@@ -5,9 +5,9 @@ from __future__ import annotations
 from collections.abc import Callable
 from datetime import UTC, date, datetime
 from enum import StrEnum
-from typing import Literal
+from typing import Annotated, Literal
 
-from pydantic import BaseModel, ConfigDict, field_serializer
+from pydantic import BaseModel, BeforeValidator, ConfigDict, field_serializer
 
 
 def str_enum[EnumT: StrEnum](enum_cls: type[EnumT]) -> Callable[[object], EnumT | None]:
@@ -38,6 +38,20 @@ def iso_date(value: object) -> object:
     if value is None or isinstance(value, date):
         return value
     return date.fromisoformat(str(value))
+
+
+def _coerce_integral_float(value: object) -> object:
+    """JSON has a single number type: ``7.0`` is a valid integer on the wire.
+
+    Strict-mode int fields would reject it; integral floats are narrowed to
+    int here while non-integral floats and strings still fail validation.
+    """
+    if isinstance(value, float) and value.is_integer():
+        return int(value)
+    return value
+
+
+JsonInt = Annotated[int, BeforeValidator(_coerce_integral_float)]
 
 
 def _to_camel(value: str) -> str:
@@ -88,3 +102,25 @@ class ErrorBody(ApiModel):
 
 class ErrorResponse(ApiModel):
     error: ErrorBody
+
+
+_ERROR_DESCRIPTIONS = {
+    400: "Malformed JSON body",
+    401: "Missing or invalid API key",
+    404: "Resource not found",
+    409: "Conflict",
+    413: "Payload too large",
+    422: "Request validation failed",
+    500: "Internal server error",
+}
+
+
+def error_response_docs(*codes: int) -> dict[int | str, dict[str, object]]:
+    """OpenAPI ``responses=`` fragment documenting the shared error envelope.
+
+    Every route must declare the status codes it can actually emit so the
+    generated OpenAPI (and contract fuzzers) see the full surface.
+    """
+    return {
+        code: {"model": ErrorResponse, "description": _ERROR_DESCRIPTIONS[code]} for code in codes
+    }

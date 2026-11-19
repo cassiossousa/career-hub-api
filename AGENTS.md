@@ -23,7 +23,8 @@ Layered architecture under `src/job_tracker_api/` (enforced by
   `os.environ`/`os.getenv`), `database.py` (engine/session), `models.py`
   (ORM), `repositories.py` (persistence). Never imports `api/` or `services/`.
 - `domain/` — pure Python: dataclasses, invariants, repository `Protocol`s.
-  Stdlib imports ONLY. No project, framework, or third-party imports.
+  Stdlib imports plus intra-`domain/` imports ONLY (e.g. `jobs.py` may import
+  `validation.py`). No framework or third-party imports.
 - `main.py` — Uvicorn entrypoint; reads config via `get_settings()` only.
 
 Dependency direction is strictly downward: `api → services → infrastructure →
@@ -80,8 +81,9 @@ domain`. Cycles are forbidden.
   **Caveat:** a browser-embedded key is extractable — interim anti-abuse
   only, NOT confidentiality. Real user auth is planned future work.
 - Errors: `{"error":{"code","message","details"}}` — 400 malformed JSON,
-  401 missing/invalid key (`WWW-Authenticate: Bearer`), 413 body > 16 KiB,
-  422 validation, 500 generic. Never echo raw input values.
+  401 missing/invalid key (`WWW-Authenticate: Bearer`), 404 not found,
+  409 dedup conflict, 413 body > 256 KiB, 422 validation, 500 generic.
+  Never echo raw input values.
 - Pagination is bounded: `limit` 1–200, `offset` 0–1_000_000 (`MAX_PAGE_OFFSET`)
   to prevent Postgres BIGINT overflow — oversized offsets return 422.
 - Security headers on every response; HSTS only in production; CORS exact
@@ -97,14 +99,14 @@ error — do not claim completion on partial runs:
 uv run python scripts/verify_all.py
 ```
 
-`verify_all.py` runs 17 steps, aborting on first failure: Ruff lint, Black
+`verify_all.py` runs 16 steps, aborting on first failure: Ruff lint, Black
 format check (Black is the formatter — Ruff format is NOT used; Black/ruff-format
 are hardcoded to 4-space indent), strict mypy (with `pydantic.mypy` plugin),
 import-linter contracts, the AST architecture check, case-sensitivity check,
 Alembic revision lint, vulture dead-code, deptry, Semgrep (via `uvx` — keeps
 Semgrep's vulnerable transitive deps out of the project env so pip-audit stays
-clean), unit+contract tests with branch-coverage ≥ 90%, Docker-backed
-integration tests, Bandit, pip-audit, clone detection, the `openapi.json`
+clean), ALL test suites (unit + contract + integration) in one pytest run with
+branch-coverage ≥ 90%, Bandit, pip-audit, clone detection, the `openapi.json`
 snapshot check, and `uv lock --check`.
 
 After AI-assisted generation or refactors touching runtime behavior, ALSO run:
@@ -114,9 +116,11 @@ uv run python scripts/audit_deep.py
 ```
 
 `audit_deep.py` does the Docker/Compose smoke: `docker compose config`,
-`up --build`, `/api/readyz` health poll, authenticated API round-trip,
-deploy-config validation, Alembic drift check, and a backup→wipe→`pg_restore`→
-API-verify drill, then tears down.
+`up --build`, `/api/readyz` health poll, authenticated API round-trip
+(including `POST /api/jobs` dedup → 409), deploy-config validation, Alembic
+drift check, and a backup→wipe→`pg_restore`→API-verify drill, then tears down.
+Set `AUDIT_DEEP_KEEP_UP=1` to leave the compose stack (and volumes) running —
+useful when the stack is already up and you don't want duplicate containers.
 
 Manual resilience tools (see `docs/runbooks/incident-response.md`):
 
@@ -149,6 +153,12 @@ so the gate parses `mutmut export-cicd-stats` and enforces a kill-rate floor.
   matches, or drop/recreate if rows are disposable.
 - Engine: `pool_pre_ping`, `pool_size=5`, `max_overflow=10`,
   `pool_recycle=1800`; request-scoped `sessionmaker(expire_on_commit=False)`.
+  Connect args: `connect_timeout` (`DB_CONNECT_TIMEOUT_SECONDS`, default 3)
+  and `tcp_user_timeout` — together they make a severed DB connection fail
+  fast instead of hanging workers (verified by `scripts/chaos_db.py`).
+- Uvicorn workers recycle after `UVICORN_MAX_REQUESTS` requests (default 1000)
+  plus `UVICORN_MAX_REQUESTS_JITTER` (default 100) — bounds latent memory
+  growth per worker. Set in Dockerfile CMD and `docker-compose.yml`.
 - Route handlers are sync `def` on purpose — DB work runs in Starlette's
   threadpool; do NOT convert to `async def` without an async driver plan.
 
@@ -160,7 +170,9 @@ so the gate parses `mutmut export-cicd-stats` and enforces a kill-rate floor.
   error envelope, security headers, body limit, docs gating, OpenAPI.
 - `tests/integration` — real `postgres:16-alpine` via Testcontainers +
   `alembic upgrade head`. **Fails hard if Docker is missing** — no silent
-  skips. Marked `integration`.
+  skips. Marked `integration`. Runs inside the same coverage-measured pytest
+  invocation as unit/contract (see `verify_all.py`), so persistence-layer
+  coverage counts toward the floor.
 - Coverage: branch coverage, 90% floor on `src/job_tracker_api` — raise it
   when coverage improves, never lower it to pass.
 - Backup/restore helper tests live in `tests/unit/test_db_utils.py`.
@@ -169,9 +181,11 @@ so the gate parses `mutmut export-cicd-stats` and enforces a kill-rate floor.
 
 - **CI** (`.github/workflows/ci.yml`): `verify` (the same steps as
   `verify_all.py`), `docker-smoke` (`audit_deep.py`), `mutation`
-  (`check_mutation_diff.py`, Linux), `workflow-security` (zizmor).
-- **Pre-commit** (`.pre-commit-config.yaml`): fast Ruff lint/format on
-  staged files only.
+  (`check_mutation_diff.py`, Linux), `api-fuzz` (bounded Schemathesis),
+  `workflow-security` (zizmor), `secrets-scan` (gitleaks), `image-scan`
+  (Trivy CRITICAL/HIGH + Syft CycloneDX SBOM artifact).
+- **Pre-commit** (`.pre-commit-config.yaml`): Ruff lint --fix + Black on
+  staged files, gitleaks secret scan, and `verify_all.py` at pre-push.
 - **Pre-push**: `verify_all.py`.
 - **Windows limitations:** mutmut is POSIX-only (skips on win32); Testcontainers
   and `audit_deep.py` need Docker Desktop; everything else runs natively.
@@ -190,7 +204,7 @@ so the gate parses `mutmut export-cicd-stats` and enforces a kill-rate floor.
   Render, migrations, backup/restore, future work (user auth, rate limiting).
 - Key source files carry a one-line pointer to their governing ADR.
 
-## 5. Extended Guardrail Toolkit (ADR 0009)
+## 9. Extended Guardrail Toolkit (ADR 0009)
 
 Every tool disposition is recorded with adopter evidence in
 `docs/adr/0009-toolkit-evidence-matrix.md`. Executable gates beyond the core

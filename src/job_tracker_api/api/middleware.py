@@ -10,8 +10,10 @@ from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
 from job_tracker_api.infrastructure.config import Settings
 
-# 16 KiB request cap rationale (OWASP API4): docs/adr/0007-api-design-contract.md
-MAX_BODY_BYTES = 16 * 1024
+# 256 KiB request cap: portfolio JSONB documents and job descriptions
+# legitimately exceed the old 16 KiB messages-era limit; the cap remains a
+# sanity bound on this authenticated private API (OWASP API4).
+MAX_BODY_BYTES = 256 * 1024
 
 _HEADERS = {
     "x-content-type-options": "nosniff",
@@ -30,7 +32,7 @@ def _set_header(headers: list[tuple[bytes, bytes]], name: str, value: str) -> No
 
 
 class MaxBodySizeMiddleware:
-    """Buffer request bodies up to 16 KiB and reject larger payloads with 413."""
+    """Buffer request bodies up to the cap and reject larger payloads with 413."""
 
     def __init__(self, app: ASGIApp, max_bytes: int = MAX_BODY_BYTES) -> None:
         self.app = app

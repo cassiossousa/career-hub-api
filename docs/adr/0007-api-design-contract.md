@@ -17,7 +17,9 @@ auth is future work.
 - **Caveat:** a browser-embedded API key is extractable; this is interim
   anti-abuse, not confidentiality. Real user auth is planned future work.
 - **Body limit:** pure-ASGI middleware buffers request bodies and returns 413
-  above **16 KiB**.
+  above **256 KiB**. Raised from the original 16 KiB messages-era cap: job
+  descriptions (20k chars) and portfolio JSONB documents legitimately exceed
+  16 KiB; the cap remains a sanity bound on this authenticated private API.
 - **Validation:** Pydantic `extra="forbid"`, camelCase aliases, strict
   scalar types; domain enums/ISO datetimes are coerced at the boundary via
   `BeforeValidator` (`str_enum`, `iso_datetime`, `iso_date` in
@@ -44,8 +46,9 @@ auth is future work.
 
 - Bearer tokens + `compare_digest`: RFC 6750 / RFC 9110 semantics; constant-
   time comparison avoids timing oracles (Python `secrets` docs).
-- 16 KiB cap: OWASP API Security Top 10 (API4: Unrestricted Resource
-  Consumption) — bound request size before parsing.
+- 256 KiB cap: OWASP API Security Top 10 (API4: Unrestricted Resource
+  Consumption) — bound request size before parsing; sized to fit the largest
+  schema-valid payloads (portfolio document, job with requirements).
 - `Annotated` Depends: FastAPI's recommended modern style; avoids B008 false
   positives while keeping bugbear fully enabled.
 - Sync handlers + threadpool: Starlette docs' guidance for sync

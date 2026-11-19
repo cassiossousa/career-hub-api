@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import UTC, datetime
 from enum import StrEnum
 from typing import Protocol
 
@@ -89,9 +89,18 @@ class RequirementClassification(StrEnum):
     UNPROVEN = "unproven"
 
 
-def _require_aware_datetime(value: datetime | None, *, field: str) -> datetime | None:
+# Salary columns are sa.Integer (Postgres int4); values above this overflow
+# at the DB layer. Domain rejects them first so the API returns 422, not 500.
+MAX_SALARY_VALUE = 2_147_483_647
+
+
+def _require_aware_datetime(
+    value: datetime | None, *, field: str, reject_future: bool = False
+) -> datetime | None:
     if value is not None and value.tzinfo is None:
         raise DomainValidationError(f"{field} must be timezone-aware")
+    if reject_future and value is not None and value > datetime.now(UTC):
+        raise DomainValidationError(f"{field} must not be in the future")
     return value
 
 
@@ -102,6 +111,9 @@ def _validate_salary(min_value: int | None, max_value: int | None) -> None:
         raise DomainValidationError("salary_max must be non-negative")
     if min_value is not None and max_value is not None and min_value > max_value:
         raise DomainValidationError("salary_min must not exceed salary_max")
+    for label, value in (("salary_min", min_value), ("salary_max", max_value)):
+        if value is not None and value > MAX_SALARY_VALUE:
+            raise DomainValidationError(f"{label} must not exceed {MAX_SALARY_VALUE}")
 
 
 def _validate_match_score(value: int | None) -> None:
@@ -224,7 +236,9 @@ class JobDraft:
         _validate_salary(self.salary_min, self.salary_max)
         object.__setattr__(self, "currency", _validate_currency(self.currency))
         object.__setattr__(
-            self, "posted_at", _require_aware_datetime(self.posted_at, field="posted_at")
+            self,
+            "posted_at",
+            _require_aware_datetime(self.posted_at, field="posted_at", reject_future=True),
         )
         _validate_match_score(self.match_score)
         _check_requirements_count(self.requirements)
@@ -310,7 +324,9 @@ class JobPatch:
             object.__setattr__(self, "currency", _validate_currency(self.currency))
         if self.posted_at is not None:
             object.__setattr__(
-                self, "posted_at", _require_aware_datetime(self.posted_at, field="posted_at")
+                self,
+                "posted_at",
+                _require_aware_datetime(self.posted_at, field="posted_at", reject_future=True),
             )
         _validate_match_score(self.match_score)
         if self.requirements is not None:

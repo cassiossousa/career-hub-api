@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from typing import Annotated, Literal
 
-from fastapi import APIRouter, Depends, Query, status
+from fastapi import APIRouter, Depends, Path, Query, status
 
 from job_tracker_api.api.dependencies import get_job_service, require_api_key
 from job_tracker_api.api.schemas import (
@@ -14,6 +14,7 @@ from job_tracker_api.api.schemas import (
     JobResponse,
     JobStatsResponse,
     RequirementSchema,
+    error_response_docs,
 )
 from job_tracker_api.domain.jobs import (
     JobArea,
@@ -28,6 +29,7 @@ from job_tracker_api.domain.jobs import (
     JobPatch as DomainJobPatch,
 )
 from job_tracker_api.domain.validation import (
+    BIGINT_MAX,
     DEFAULT_PAGE_SIZE,
     MAX_PAGE_OFFSET,
     MAX_PAGE_SIZE,
@@ -71,12 +73,23 @@ def _to_patch(body: JobPatch) -> DomainJobPatch:
     return DomainJobPatch(**data)
 
 
-@router.get("/api/jobs/stats", response_model=JobStatsResponse)
+JobIdPath = Annotated[int, Path(ge=1, le=BIGINT_MAX)]
+
+
+@router.get(
+    "/api/jobs/stats",
+    response_model=JobStatsResponse,
+    responses=error_response_docs(401, 500),
+)
 def job_stats(service: JobServiceDep) -> JobStatsResponse:
     return JobStatsResponse.model_validate(service.stats())
 
 
-@router.get("/api/jobs", response_model=JobListResponse)
+@router.get(
+    "/api/jobs",
+    response_model=JobListResponse,
+    responses=error_response_docs(401, 422, 500),
+)
 def list_jobs(
     service: JobServiceDep,
     limit: Annotated[int, Query(ge=1, le=MAX_PAGE_SIZE)] = DEFAULT_PAGE_SIZE,
@@ -108,16 +121,29 @@ def list_jobs(
     )
 
 
-@router.post("/api/jobs", status_code=status.HTTP_201_CREATED, response_model=JobResponse)
+@router.post(
+    "/api/jobs",
+    status_code=status.HTTP_201_CREATED,
+    response_model=JobResponse,
+    responses=error_response_docs(400, 401, 409, 413, 422, 500),
+)
 def create_job(body: JobCreate, service: JobServiceDep) -> JobResponse:
     return JobResponse.model_validate(service.create_job(_to_draft(body)))
 
 
-@router.get("/api/jobs/{job_id}", response_model=JobResponse)
-def get_job(job_id: int, service: JobServiceDep) -> JobResponse:
+@router.get(
+    "/api/jobs/{job_id}",
+    response_model=JobResponse,
+    responses=error_response_docs(401, 404, 422, 500),
+)
+def get_job(job_id: JobIdPath, service: JobServiceDep) -> JobResponse:
     return JobResponse.model_validate(service.get_job(JobId(job_id)))
 
 
-@router.patch("/api/jobs/{job_id}", response_model=JobResponse)
-def update_job(job_id: int, body: JobPatch, service: JobServiceDep) -> JobResponse:
+@router.patch(
+    "/api/jobs/{job_id}",
+    response_model=JobResponse,
+    responses=error_response_docs(400, 401, 404, 413, 422, 500),
+)
+def update_job(job_id: JobIdPath, body: JobPatch, service: JobServiceDep) -> JobResponse:
     return JobResponse.model_validate(service.update_job(JobId(job_id), _to_patch(body)))

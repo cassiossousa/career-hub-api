@@ -6,6 +6,7 @@ from fastapi.testclient import TestClient
 from pydantic import SecretStr
 
 from job_tracker_api.api.application import create_app
+from job_tracker_api.api.middleware import MAX_BODY_BYTES
 from job_tracker_api.infrastructure.config import Settings
 from tests.conftest import TEST_API_KEY, TEST_DATABASE_URL
 
@@ -43,7 +44,7 @@ def test_hsts_and_docs_gating_in_production() -> None:
 def test_oversized_body_returns_413(client: TestClient) -> None:
     response = client.post(
         "/api/health",
-        content=b"x" * 20000,
+        content=b"x" * (MAX_BODY_BYTES + 1),
         headers={"Content-Type": "application/json"},
     )
     assert response.status_code == 413

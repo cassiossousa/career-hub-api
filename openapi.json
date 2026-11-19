@@ -17,12 +17,15 @@
             "title": "Appliedat"
           },
           "jobId": {
+            "maximum": 9.223372036854776e+18,
+            "minimum": 1.0,
             "title": "Jobid",
             "type": "integer"
           },
           "notes": {
             "anyOf": [
               {
+                "maxLength": 2000,
                 "type": "string"
               },
               {
@@ -77,6 +80,7 @@
           "notes": {
             "anyOf": [
               {
+                "maxLength": 2000,
                 "type": "string"
               },
               {
@@ -208,14 +212,22 @@
         "properties": {
           "skills": {
             "items": {
+              "maxLength": 100,
+              "minLength": 1,
               "type": "string"
             },
             "title": "Skills",
             "type": "array"
           },
           "text": {
-            "additionalProperties": {
-              "type": "string"
+            "additionalProperties": false,
+            "minProperties": 1,
+            "patternProperties": {
+              "^[a-z]{2}(-[A-Za-z]{2})?$": {
+                "maxLength": 2000,
+                "minLength": 1,
+                "type": "string"
+              }
             },
             "title": "Text",
             "type": "object"
@@ -234,6 +246,14 @@
             "title": "Skills"
           },
           "text": {
+            "additionalProperties": false,
+            "patternProperties": {
+              "^[a-z]{2}(-[A-Za-z]{2})?$": {
+                "maxLength": 2000,
+                "minLength": 1,
+                "type": "string"
+              }
+            },
             "title": "Text"
           }
         },
@@ -250,16 +270,22 @@
             "items": {
               "$ref": "#/components/schemas/ExperienceBulletSchema-Input"
             },
+            "maxItems": 50,
             "title": "Bullets",
             "type": "array"
           },
           "company": {
+            "maxLength": 200,
+            "minLength": 1,
             "title": "Company",
             "type": "string"
           },
           "end": {
             "anyOf": [
               {
+                "maxLength": 7,
+                "minLength": 1,
+                "pattern": "^\\d{4}-(0[1-9]|1[0-2])$",
                 "type": "string"
               },
               {
@@ -271,8 +297,14 @@
           "location": {
             "anyOf": [
               {
-                "additionalProperties": {
-                  "type": "string"
+                "additionalProperties": false,
+                "minProperties": 1,
+                "patternProperties": {
+                  "^[a-z]{2}(-[A-Za-z]{2})?$": {
+                    "maxLength": 2000,
+                    "minLength": 1,
+                    "type": "string"
+                  }
                 },
                 "type": "object"
               },
@@ -283,13 +315,22 @@
             "title": "Location"
           },
           "role": {
-            "additionalProperties": {
-              "type": "string"
+            "additionalProperties": false,
+            "minProperties": 1,
+            "patternProperties": {
+              "^[a-z]{2}(-[A-Za-z]{2})?$": {
+                "maxLength": 2000,
+                "minLength": 1,
+                "type": "string"
+              }
             },
             "title": "Role",
             "type": "object"
           },
           "start": {
+            "maxLength": 7,
+            "minLength": 1,
+            "pattern": "^\\d{4}-(0[1-9]|1[0-2])$",
             "title": "Start",
             "type": "string"
           }
@@ -318,6 +359,14 @@
             "title": "Location"
           },
           "role": {
+            "additionalProperties": false,
+            "patternProperties": {
+              "^[a-z]{2}(-[A-Za-z]{2})?$": {
+                "maxLength": 2000,
+                "minLength": 1,
+                "type": "string"
+              }
+            },
             "title": "Role"
           },
           "start": {
@@ -330,19 +379,6 @@
           "start"
         ],
         "title": "ExperienceEntrySchema",
-        "type": "object"
-      },
-      "HTTPValidationError": {
-        "properties": {
-          "detail": {
-            "items": {
-              "$ref": "#/components/schemas/ValidationError"
-            },
-            "title": "Detail",
-            "type": "array"
-          }
-        },
-        "title": "HTTPValidationError",
         "type": "object"
       },
       "HealthResponse": {
@@ -384,12 +420,15 @@
             "$ref": "#/components/schemas/JobArea"
           },
           "company": {
+            "maxLength": 200,
+            "minLength": 1,
             "title": "Company",
             "type": "string"
           },
           "contractType": {
             "anyOf": [
               {
+                "maxLength": 80,
                 "type": "string"
               },
               {
@@ -400,17 +439,20 @@
           },
           "currency": {
             "default": "BRL",
+            "pattern": "^[A-Za-z]{3}$",
             "title": "Currency",
             "type": "string"
           },
           "description": {
             "default": "",
+            "maxLength": 20000,
             "title": "Description",
             "type": "string"
           },
           "externalId": {
             "anyOf": [
               {
+                "maxLength": 200,
                 "type": "string"
               },
               {
@@ -427,14 +469,16 @@
             "$ref": "#/components/schemas/JobLevel"
           },
           "location": {
+            "maxLength": 200,
+            "minLength": 1,
             "title": "Location",
             "type": "string"
           },
           "matchScore": {
             "anyOf": [
               {
-                "maximum": 100.0,
-                "minimum": 0.0,
+                "ge": 0,
+                "le": 100,
                 "type": "integer"
               },
               {
@@ -464,13 +508,15 @@
             "items": {
               "$ref": "#/components/schemas/RequirementSchema-Input"
             },
+            "maxItems": 100,
             "title": "Requirements",
             "type": "array"
           },
           "salaryMax": {
             "anyOf": [
               {
-                "minimum": 0.0,
+                "ge": 0,
+                "le": 2147483647,
                 "type": "integer"
               },
               {
@@ -482,7 +528,8 @@
           "salaryMin": {
             "anyOf": [
               {
-                "minimum": 0.0,
+                "ge": 0,
+                "le": 2147483647,
                 "type": "integer"
               },
               {
@@ -495,10 +542,14 @@
             "$ref": "#/components/schemas/JobSource"
           },
           "title": {
+            "maxLength": 200,
+            "minLength": 1,
             "title": "Title",
             "type": "string"
           },
           "url": {
+            "maxLength": 2000,
+            "minLength": 1,
             "title": "Url",
             "type": "string"
           }
@@ -572,6 +623,8 @@
           "company": {
             "anyOf": [
               {
+                "maxLength": 200,
+                "minLength": 1,
                 "type": "string"
               },
               {
@@ -583,6 +636,7 @@
           "contractType": {
             "anyOf": [
               {
+                "maxLength": 80,
                 "type": "string"
               },
               {
@@ -594,6 +648,7 @@
           "currency": {
             "anyOf": [
               {
+                "pattern": "^[A-Za-z]{3}$",
                 "type": "string"
               },
               {
@@ -605,6 +660,7 @@
           "description": {
             "anyOf": [
               {
+                "maxLength": 20000,
                 "type": "string"
               },
               {
@@ -636,6 +692,8 @@
           "location": {
             "anyOf": [
               {
+                "maxLength": 200,
+                "minLength": 1,
                 "type": "string"
               },
               {
@@ -647,8 +705,8 @@
           "matchScore": {
             "anyOf": [
               {
-                "maximum": 100.0,
-                "minimum": 0.0,
+                "ge": 0,
+                "le": 100,
                 "type": "integer"
               },
               {
@@ -686,6 +744,7 @@
                 "items": {
                   "$ref": "#/components/schemas/RequirementSchema-Input"
                 },
+                "maxItems": 100,
                 "type": "array"
               },
               {
@@ -697,7 +756,8 @@
           "salaryMax": {
             "anyOf": [
               {
-                "minimum": 0.0,
+                "ge": 0,
+                "le": 2147483647,
                 "type": "integer"
               },
               {
@@ -709,7 +769,8 @@
           "salaryMin": {
             "anyOf": [
               {
-                "minimum": 0.0,
+                "ge": 0,
+                "le": 2147483647,
                 "type": "integer"
               },
               {
@@ -721,6 +782,8 @@
           "title": {
             "anyOf": [
               {
+                "maxLength": 200,
+                "minLength": 1,
                 "type": "string"
               },
               {
@@ -889,6 +952,7 @@
           "avatarUrl": {
             "anyOf": [
               {
+                "maxLength": 2000,
                 "type": "string"
               },
               {
@@ -898,12 +962,20 @@
             "title": "Avatarurl"
           },
           "fullName": {
+            "maxLength": 200,
+            "minLength": 1,
             "title": "Fullname",
             "type": "string"
           },
           "headline": {
-            "additionalProperties": {
-              "type": "string"
+            "additionalProperties": false,
+            "minProperties": 1,
+            "patternProperties": {
+              "^[a-z]{2}(-[A-Za-z]{2})?$": {
+                "maxLength": 2000,
+                "minLength": 1,
+                "type": "string"
+              }
             },
             "title": "Headline",
             "type": "object"
@@ -912,24 +984,39 @@
             "items": {
               "$ref": "#/components/schemas/PortfolioLinkSchema-Input"
             },
+            "maxItems": 20,
             "title": "Links",
             "type": "array"
           },
           "location": {
-            "additionalProperties": {
-              "type": "string"
+            "additionalProperties": false,
+            "minProperties": 1,
+            "patternProperties": {
+              "^[a-z]{2}(-[A-Za-z]{2})?$": {
+                "maxLength": 2000,
+                "minLength": 1,
+                "type": "string"
+              }
             },
             "title": "Location",
             "type": "object"
           },
           "subtitle": {
-            "additionalProperties": {
-              "type": "string"
+            "additionalProperties": false,
+            "minProperties": 1,
+            "patternProperties": {
+              "^[a-z]{2}(-[A-Za-z]{2})?$": {
+                "maxLength": 2000,
+                "minLength": 1,
+                "type": "string"
+              }
             },
             "title": "Subtitle",
             "type": "object"
           },
           "username": {
+            "maxLength": 100,
+            "minLength": 1,
             "title": "Username",
             "type": "string"
           }
@@ -954,15 +1041,39 @@
             "title": "Fullname"
           },
           "headline": {
+            "additionalProperties": false,
+            "patternProperties": {
+              "^[a-z]{2}(-[A-Za-z]{2})?$": {
+                "maxLength": 2000,
+                "minLength": 1,
+                "type": "string"
+              }
+            },
             "title": "Headline"
           },
           "links": {
             "title": "Links"
           },
           "location": {
+            "additionalProperties": false,
+            "patternProperties": {
+              "^[a-z]{2}(-[A-Za-z]{2})?$": {
+                "maxLength": 2000,
+                "minLength": 1,
+                "type": "string"
+              }
+            },
             "title": "Location"
           },
           "subtitle": {
+            "additionalProperties": false,
+            "patternProperties": {
+              "^[a-z]{2}(-[A-Za-z]{2})?$": {
+                "maxLength": 2000,
+                "minLength": 1,
+                "type": "string"
+              }
+            },
             "title": "Subtitle"
           },
           "username": {
@@ -990,6 +1101,7 @@
             "items": {
               "$ref": "#/components/schemas/ExperienceEntrySchema-Input"
             },
+            "maxItems": 100,
             "title": "Experience",
             "type": "array"
           },
@@ -1000,6 +1112,7 @@
             "items": {
               "$ref": "#/components/schemas/ProjectEntrySchema-Input"
             },
+            "maxItems": 200,
             "title": "Projects",
             "type": "array"
           },
@@ -1007,6 +1120,7 @@
             "items": {
               "$ref": "#/components/schemas/SkillGroupSchema-Input"
             },
+            "maxItems": 50,
             "title": "Skillgroups",
             "type": "array"
           }
@@ -1036,8 +1150,11 @@
           },
           "locations": {
             "items": {
+              "maxLength": 200,
+              "minLength": 1,
               "type": "string"
             },
+            "maxItems": 50,
             "title": "Locations",
             "type": "array"
           },
@@ -1089,6 +1206,7 @@
           "label": {
             "anyOf": [
               {
+                "maxLength": 100,
                 "type": "string"
               },
               {
@@ -1098,6 +1216,8 @@
             "title": "Label"
           },
           "url": {
+            "maxLength": 2000,
+            "minLength": 1,
             "title": "Url",
             "type": "string"
           }
@@ -1170,6 +1290,7 @@
           "category": {
             "anyOf": [
               {
+                "maxLength": 80,
                 "type": "string"
               },
               {
@@ -1181,6 +1302,7 @@
           "demoUrl": {
             "anyOf": [
               {
+                "maxLength": 2000,
                 "type": "string"
               },
               {
@@ -1196,8 +1318,14 @@
           },
           "highlights": {
             "items": {
-              "additionalProperties": {
-                "type": "string"
+              "additionalProperties": false,
+              "minProperties": 1,
+              "patternProperties": {
+                "^[a-z]{2}(-[A-Za-z]{2})?$": {
+                  "maxLength": 2000,
+                  "minLength": 1,
+                  "type": "string"
+                }
               },
               "type": "object"
             },
@@ -1207,6 +1335,7 @@
           "repoUrl": {
             "anyOf": [
               {
+                "maxLength": 200,
                 "type": "string"
               },
               {
@@ -1216,13 +1345,15 @@
             "title": "Repourl"
           },
           "slug": {
+            "maxLength": 200,
+            "minLength": 1,
             "title": "Slug",
             "type": "string"
           },
           "stars": {
             "anyOf": [
               {
-                "minimum": 0.0,
+                "ge": 0,
                 "type": "integer"
               },
               {
@@ -1232,27 +1363,40 @@
             "title": "Stars"
           },
           "summary": {
-            "additionalProperties": {
-              "type": "string"
+            "additionalProperties": false,
+            "minProperties": 1,
+            "patternProperties": {
+              "^[a-z]{2}(-[A-Za-z]{2})?$": {
+                "maxLength": 2000,
+                "minLength": 1,
+                "type": "string"
+              }
             },
             "title": "Summary",
             "type": "object"
           },
           "technologies": {
             "items": {
+              "maxLength": 100,
+              "minLength": 1,
               "type": "string"
             },
             "title": "Technologies",
             "type": "array"
           },
           "title": {
+            "maxLength": 200,
+            "minLength": 1,
             "title": "Title",
             "type": "string"
           },
           "topics": {
             "items": {
+              "maxLength": 80,
+              "minLength": 1,
               "type": "string"
             },
+            "maxItems": 100,
             "title": "Topics",
             "type": "array"
           }
@@ -1290,6 +1434,14 @@
             "title": "Stars"
           },
           "summary": {
+            "additionalProperties": false,
+            "patternProperties": {
+              "^[a-z]{2}(-[A-Za-z]{2})?$": {
+                "maxLength": 2000,
+                "minLength": 1,
+                "type": "string"
+              }
+            },
             "title": "Summary"
           },
           "technologies": {
@@ -1328,6 +1480,8 @@
             "$ref": "#/components/schemas/RequirementClassification"
           },
           "text": {
+            "maxLength": 500,
+            "minLength": 1,
             "title": "Text",
             "type": "string"
           },
@@ -1385,8 +1539,11 @@
           },
           "items": {
             "items": {
+              "maxLength": 100,
+              "minLength": 1,
               "type": "string"
             },
+            "maxItems": 100,
             "title": "Items",
             "type": "array"
           }
@@ -1409,46 +1566,6 @@
           "category"
         ],
         "title": "SkillGroupSchema",
-        "type": "object"
-      },
-      "ValidationError": {
-        "properties": {
-          "ctx": {
-            "title": "Context",
-            "type": "object"
-          },
-          "input": {
-            "title": "Input"
-          },
-          "loc": {
-            "items": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "integer"
-                }
-              ]
-            },
-            "title": "Location",
-            "type": "array"
-          },
-          "msg": {
-            "title": "Message",
-            "type": "string"
-          },
-          "type": {
-            "title": "Error Type",
-            "type": "string"
-          }
-        },
-        "required": [
-          "loc",
-          "msg",
-          "type"
-        ],
-        "title": "ValidationError",
         "type": "object"
       }
     },
@@ -1492,6 +1609,8 @@
             "schema": {
               "anyOf": [
                 {
+                  "maximum": 9223372036854775807,
+                  "minimum": 1,
                   "type": "integer"
                 },
                 {
@@ -1537,15 +1656,35 @@
             },
             "description": "Successful Response"
           },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Missing or invalid API key"
+          },
           "422": {
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
+                  "$ref": "#/components/schemas/ErrorResponse"
                 }
               }
             },
-            "description": "Validation Error"
+            "description": "Request validation failed"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Internal server error"
           }
         },
         "security": [
@@ -1578,15 +1717,75 @@
             },
             "description": "Successful Response"
           },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Malformed JSON body"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Missing or invalid API key"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Resource not found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Payload too large"
+          },
           "422": {
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
+                  "$ref": "#/components/schemas/ErrorResponse"
                 }
               }
             },
-            "description": "Validation Error"
+            "description": "Request validation failed"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Internal server error"
           }
         },
         "security": [
@@ -1606,6 +1805,8 @@
             "name": "application_id",
             "required": true,
             "schema": {
+              "maximum": 9223372036854775807,
+              "minimum": 1,
               "title": "Application Id",
               "type": "integer"
             }
@@ -1622,15 +1823,45 @@
             },
             "description": "Successful Response"
           },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Missing or invalid API key"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Resource not found"
+          },
           "422": {
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
+                  "$ref": "#/components/schemas/ErrorResponse"
                 }
               }
             },
-            "description": "Validation Error"
+            "description": "Request validation failed"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Internal server error"
           }
         },
         "security": [
@@ -1648,6 +1879,8 @@
             "name": "application_id",
             "required": true,
             "schema": {
+              "maximum": 9223372036854775807,
+              "minimum": 1,
               "title": "Application Id",
               "type": "integer"
             }
@@ -1674,15 +1907,65 @@
             },
             "description": "Successful Response"
           },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Malformed JSON body"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Missing or invalid API key"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Resource not found"
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Payload too large"
+          },
           "422": {
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
+                  "$ref": "#/components/schemas/ErrorResponse"
                 }
               }
             },
-            "description": "Validation Error"
+            "description": "Request validation failed"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Internal server error"
           }
         },
         "security": [
@@ -1892,15 +2175,35 @@
             },
             "description": "Successful Response"
           },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Missing or invalid API key"
+          },
           "422": {
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
+                  "$ref": "#/components/schemas/ErrorResponse"
                 }
               }
             },
-            "description": "Validation Error"
+            "description": "Request validation failed"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Internal server error"
           }
         },
         "security": [
@@ -1933,15 +2236,65 @@
             },
             "description": "Successful Response"
           },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Malformed JSON body"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Missing or invalid API key"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Payload too large"
+          },
           "422": {
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
+                  "$ref": "#/components/schemas/ErrorResponse"
                 }
               }
             },
-            "description": "Validation Error"
+            "description": "Request validation failed"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Internal server error"
           }
         },
         "security": [
@@ -1965,6 +2318,26 @@
               }
             },
             "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Missing or invalid API key"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Internal server error"
           }
         },
         "security": [
@@ -1984,6 +2357,8 @@
             "name": "job_id",
             "required": true,
             "schema": {
+              "maximum": 9223372036854775807,
+              "minimum": 1,
               "title": "Job Id",
               "type": "integer"
             }
@@ -2000,15 +2375,45 @@
             },
             "description": "Successful Response"
           },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Missing or invalid API key"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Resource not found"
+          },
           "422": {
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
+                  "$ref": "#/components/schemas/ErrorResponse"
                 }
               }
             },
-            "description": "Validation Error"
+            "description": "Request validation failed"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Internal server error"
           }
         },
         "security": [
@@ -2026,6 +2431,8 @@
             "name": "job_id",
             "required": true,
             "schema": {
+              "maximum": 9223372036854775807,
+              "minimum": 1,
               "title": "Job Id",
               "type": "integer"
             }
@@ -2052,15 +2459,65 @@
             },
             "description": "Successful Response"
           },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Malformed JSON body"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Missing or invalid API key"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Resource not found"
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Payload too large"
+          },
           "422": {
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
+                  "$ref": "#/components/schemas/ErrorResponse"
                 }
               }
             },
-            "description": "Validation Error"
+            "description": "Request validation failed"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Internal server error"
           }
         },
         "security": [
@@ -2084,6 +2541,36 @@
               }
             },
             "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Missing or invalid API key"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Resource not found"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Internal server error"
           }
         },
         "security": [
@@ -2116,15 +2603,55 @@
             },
             "description": "Successful Response"
           },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Malformed JSON body"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Missing or invalid API key"
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Payload too large"
+          },
           "422": {
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
+                  "$ref": "#/components/schemas/ErrorResponse"
                 }
               }
             },
-            "description": "Validation Error"
+            "description": "Request validation failed"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Internal server error"
           }
         },
         "security": [

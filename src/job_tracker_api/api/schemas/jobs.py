@@ -7,8 +7,23 @@ from typing import Annotated
 
 from pydantic import BeforeValidator, Field
 
-from job_tracker_api.api.schemas.common import ApiModel, iso_datetime, str_enum
+from job_tracker_api.api.schemas.common import (
+    ApiModel,
+    JsonInt,
+    iso_datetime,
+    str_enum,
+)
 from job_tracker_api.domain.jobs import (
+    COMPANY_MAX_LENGTH,
+    CONTRACT_TYPE_MAX_LENGTH,
+    DESCRIPTION_MAX_LENGTH,
+    EXTERNAL_ID_MAX_LENGTH,
+    LOCATION_MAX_LENGTH,
+    MAX_SALARY_VALUE,
+    REQUIREMENT_TEXT_MAX_LENGTH,
+    REQUIREMENTS_MAX_COUNT,
+    TITLE_MAX_LENGTH,
+    URL_MAX_LENGTH,
     JobArea,
     JobFilterResult,
     JobLevel,
@@ -18,52 +33,56 @@ from job_tracker_api.domain.jobs import (
 
 
 class RequirementSchema(ApiModel):
-    text: str
+    text: str = Field(min_length=1, max_length=REQUIREMENT_TEXT_MAX_LENGTH)
     classification: Annotated[
         RequirementClassification,
         BeforeValidator(str_enum(RequirementClassification)),
     ]
-    weight: int = Field(default=5, ge=1, le=10)
+    weight: JsonInt = Field(default=5, ge=1, le=10)
 
 
 class JobCreate(ApiModel):
     source: Annotated[JobSource, BeforeValidator(str_enum(JobSource))]
-    url: str
-    title: str
-    company: str
-    location: str
+    url: str = Field(min_length=1, max_length=URL_MAX_LENGTH)
+    title: str = Field(min_length=1, max_length=TITLE_MAX_LENGTH)
+    company: str = Field(min_length=1, max_length=COMPANY_MAX_LENGTH)
+    location: str = Field(min_length=1, max_length=LOCATION_MAX_LENGTH)
     area: Annotated[JobArea, BeforeValidator(str_enum(JobArea))]
     level: Annotated[JobLevel, BeforeValidator(str_enum(JobLevel))]
-    external_id: str | None = None
-    contract_type: str | None = None
-    description: str = ""
+    external_id: str | None = Field(default=None, max_length=EXTERNAL_ID_MAX_LENGTH)
+    contract_type: str | None = Field(default=None, max_length=CONTRACT_TYPE_MAX_LENGTH)
+    description: str = Field(default="", max_length=DESCRIPTION_MAX_LENGTH)
     remote: bool = False
-    salary_min: int | None = Field(default=None, ge=0)
-    salary_max: int | None = Field(default=None, ge=0)
-    currency: str = "BRL"
+    salary_min: JsonInt | None = Field(default=None, ge=0, le=MAX_SALARY_VALUE)
+    salary_max: JsonInt | None = Field(default=None, ge=0, le=MAX_SALARY_VALUE)
+    currency: str = Field(default="BRL", pattern="^[A-Za-z]{3}$")
     posted_at: Annotated[datetime | None, BeforeValidator(iso_datetime)] = None
-    match_score: int | None = Field(default=None, ge=0, le=100)
-    requirements: list[RequirementSchema] = Field(default_factory=list)
+    match_score: JsonInt | None = Field(default=None, ge=0, le=100)
+    requirements: list[RequirementSchema] = Field(
+        default_factory=list, max_length=REQUIREMENTS_MAX_COUNT
+    )
     filter_result: Annotated[JobFilterResult, BeforeValidator(str_enum(JobFilterResult))] = (
         JobFilterResult.UNEVALUATED
     )
 
 
 class JobPatch(ApiModel):
-    title: str | None = None
-    company: str | None = None
-    location: str | None = None
+    title: str | None = Field(default=None, min_length=1, max_length=TITLE_MAX_LENGTH)
+    company: str | None = Field(default=None, min_length=1, max_length=COMPANY_MAX_LENGTH)
+    location: str | None = Field(default=None, min_length=1, max_length=LOCATION_MAX_LENGTH)
     area: Annotated[JobArea | None, BeforeValidator(str_enum(JobArea))] = None
     level: Annotated[JobLevel | None, BeforeValidator(str_enum(JobLevel))] = None
-    contract_type: str | None = None
-    description: str | None = None
+    contract_type: str | None = Field(default=None, max_length=CONTRACT_TYPE_MAX_LENGTH)
+    description: str | None = Field(default=None, max_length=DESCRIPTION_MAX_LENGTH)
     remote: bool | None = None
-    salary_min: int | None = Field(default=None, ge=0)
-    salary_max: int | None = Field(default=None, ge=0)
-    currency: str | None = None
+    salary_min: JsonInt | None = Field(default=None, ge=0, le=MAX_SALARY_VALUE)
+    salary_max: JsonInt | None = Field(default=None, ge=0, le=MAX_SALARY_VALUE)
+    currency: str | None = Field(default=None, pattern="^[A-Za-z]{3}$")
     posted_at: Annotated[datetime | None, BeforeValidator(iso_datetime)] = None
-    match_score: int | None = Field(default=None, ge=0, le=100)
-    requirements: list[RequirementSchema] | None = None
+    match_score: JsonInt | None = Field(default=None, ge=0, le=100)
+    requirements: list[RequirementSchema] | None = Field(
+        default=None, max_length=REQUIREMENTS_MAX_COUNT
+    )
     filter_result: Annotated[JobFilterResult | None, BeforeValidator(str_enum(JobFilterResult))] = (
         None
     )

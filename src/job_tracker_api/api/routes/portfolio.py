@@ -7,7 +7,11 @@ from typing import Annotated
 from fastapi import APIRouter, Depends
 
 from job_tracker_api.api.dependencies import get_portfolio_service, require_api_key
-from job_tracker_api.api.schemas import PortfolioDocument, PortfolioResponse
+from job_tracker_api.api.schemas import (
+    PortfolioDocument,
+    PortfolioResponse,
+    error_response_docs,
+)
 from job_tracker_api.domain.portfolio import Portfolio, PortfolioContent
 from job_tracker_api.services.portfolio import PortfolioService
 
@@ -28,12 +32,20 @@ def _to_response(portfolio: Portfolio) -> PortfolioResponse:
     return PortfolioResponse.model_validate(data)
 
 
-@router.get("/api/portfolio", response_model=PortfolioResponse)
+@router.get(
+    "/api/portfolio",
+    response_model=PortfolioResponse,
+    responses=error_response_docs(401, 404, 500),
+)
 def get_portfolio(service: PortfolioServiceDep) -> PortfolioResponse:
     return _to_response(service.get_portfolio())
 
 
-@router.put("/api/portfolio", response_model=PortfolioResponse)
+@router.put(
+    "/api/portfolio",
+    response_model=PortfolioResponse,
+    responses=error_response_docs(400, 401, 413, 422, 500),
+)
 def put_portfolio(body: PortfolioDocument, service: PortfolioServiceDep) -> PortfolioResponse:
     content = PortfolioContent.from_dict(body.model_dump())
     return _to_response(service.upsert_portfolio(content))

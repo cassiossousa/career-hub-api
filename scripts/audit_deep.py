@@ -15,6 +15,7 @@ import sys
 import time
 import urllib.error
 import urllib.request
+import uuid
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -118,9 +119,11 @@ def main() -> int:
 
         auth = {"Authorization": f"Bearer {API_KEY}"}
         json_headers = {**auth, "Content-Type": "application/json"}
+        # Unique URL per run: AUDIT_DEEP_KEEP_UP=1 leaves volumes alive, so a
+        # fixed URL would 409 on re-runs instead of exercising the 201 path.
         job_payload = {
             "source": "manual",
-            "url": "https://audit.example.com/job/1",
+            "url": f"https://audit.example.com/job/{uuid.uuid4().hex[:12]}",
             "title": "Audit Job",
             "company": "AuditCo",
             "location": "Salvador",

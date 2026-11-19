@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, Query, status
+from fastapi import APIRouter, Depends, Path, Query, status
 
 from job_tracker_api.api.dependencies import get_application_service, require_api_key
 from job_tracker_api.api.schemas import (
@@ -12,6 +12,7 @@ from job_tracker_api.api.schemas import (
     ApplicationListResponse,
     ApplicationPatch,
     ApplicationResponse,
+    error_response_docs,
 )
 from job_tracker_api.domain.applications import (
     ApplicationDraft,
@@ -22,6 +23,7 @@ from job_tracker_api.domain.applications import (
     ApplicationPatch as DomainApplicationPatch,
 )
 from job_tracker_api.domain.validation import (
+    BIGINT_MAX,
     DEFAULT_PAGE_SIZE,
     MAX_PAGE_OFFSET,
     MAX_PAGE_SIZE,
@@ -34,12 +36,19 @@ router = APIRouter(dependencies=[Depends(require_api_key)])
 
 ApplicationServiceDep = Annotated[ApplicationService, Depends(get_application_service)]
 
+ApplicationIdPath = Annotated[int, Path(ge=1, le=BIGINT_MAX)]
+JobIdQuery = Annotated[int | None, Query(alias="jobId", ge=1, le=BIGINT_MAX)]
 
-@router.get("/api/applications", response_model=ApplicationListResponse)
+
+@router.get(
+    "/api/applications",
+    response_model=ApplicationListResponse,
+    responses=error_response_docs(401, 422, 500),
+)
 def list_applications(
     service: ApplicationServiceDep,
     status_filter: Annotated[ApplicationStatus | None, Query(alias="status")] = None,
-    job_id: Annotated[int | None, Query(alias="jobId")] = None,
+    job_id: JobIdQuery = None,
     limit: Annotated[int, Query(ge=1, le=MAX_PAGE_SIZE)] = DEFAULT_PAGE_SIZE,
     offset: Annotated[int, Query(ge=0, le=MAX_PAGE_OFFSET)] = 0,
 ) -> ApplicationListResponse:
@@ -58,6 +67,7 @@ def list_applications(
     "/api/applications",
     status_code=status.HTTP_201_CREATED,
     response_model=ApplicationResponse,
+    responses=error_response_docs(400, 401, 404, 409, 413, 422, 500),
 )
 def create_application(
     body: ApplicationCreate, service: ApplicationServiceDep
@@ -71,16 +81,26 @@ def create_application(
     return ApplicationResponse.model_validate(service.create_application(draft))
 
 
-@router.get("/api/applications/{application_id}", response_model=ApplicationResponse)
-def get_application(application_id: int, service: ApplicationServiceDep) -> ApplicationResponse:
+@router.get(
+    "/api/applications/{application_id}",
+    response_model=ApplicationResponse,
+    responses=error_response_docs(401, 404, 422, 500),
+)
+def get_application(
+    application_id: ApplicationIdPath, service: ApplicationServiceDep
+) -> ApplicationResponse:
     return ApplicationResponse.model_validate(
         service.get_application(ApplicationId(application_id))
     )
 
 
-@router.patch("/api/applications/{application_id}", response_model=ApplicationResponse)
+@router.patch(
+    "/api/applications/{application_id}",
+    response_model=ApplicationResponse,
+    responses=error_response_docs(400, 401, 404, 413, 422, 500),
+)
 def update_application(
-    application_id: int, body: ApplicationPatch, service: ApplicationServiceDep
+    application_id: ApplicationIdPath, body: ApplicationPatch, service: ApplicationServiceDep
 ) -> ApplicationResponse:
     data = body.model_dump(exclude_unset=True)
     patch = DomainApplicationPatch(**data)

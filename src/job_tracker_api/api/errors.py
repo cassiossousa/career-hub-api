@@ -68,9 +68,20 @@ def _allowed_methods(request: Request) -> str | None:
     Recompute it from the app's route table instead.
     """
     methods: set[str] = set()
-    for route in _iter_app_routes(getattr(request.app, "routes", [])):
-        if getattr(route, "path", None) == request.url.path:
-            methods.update(getattr(route, "methods", None) or set())
+    path = request.url.path
+    routes = [
+        route
+        for route in _iter_app_routes(getattr(request.app, "routes", []))
+        if getattr(route, "path", None) is not None
+    ]
+    # Literal paths win: "/api/jobs/stats" must not inherit methods from the
+    # "{job_id}" template even though its regex also matches "stats".
+    literal = [r for r in routes if getattr(r, "path", None) == path]
+    candidates = literal or [
+        r for r in routes if (rx := getattr(r, "path_regex", None)) is not None and rx.match(path)
+    ]
+    for route in candidates:
+        methods.update(getattr(route, "methods", None) or set())
     methods.discard("HEAD")  # implicit on GET routes
     return ", ".join(sorted(methods)) or None
 

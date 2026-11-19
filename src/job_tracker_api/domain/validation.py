@@ -11,6 +11,9 @@ from typing import NewType
 DEFAULT_PAGE_SIZE = 50
 MAX_PAGE_SIZE = 200
 MAX_PAGE_OFFSET = 1_000_000
+# Postgres BIGINT ceiling: larger IDs overflow at the driver (DataError -> 500)
+# instead of producing a clean 422.
+BIGINT_MAX = 9_223_372_036_854_775_807
 
 JobId = NewType("JobId", int)
 ApplicationId = NewType("ApplicationId", int)

@@ -14,6 +14,8 @@ from job_tracker_api.api.schemas.common import (
     ErrorDetail,
     ErrorResponse,
     HealthResponse,
+    JsonInt,
+    error_response_docs,
 )
 from job_tracker_api.api.schemas.jobs import (
     JobCreate,
@@ -43,7 +45,9 @@ __all__ = [
     "JobPatch",
     "JobResponse",
     "JobStatsResponse",
+    "JsonInt",
     "PortfolioDocument",
     "PortfolioResponse",
     "RequirementSchema",
+    "error_response_docs",
 ]
