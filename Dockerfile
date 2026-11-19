@@ -14,6 +14,12 @@ RUN uv sync --locked --no-dev --no-editable
 
 FROM python:3.12-slim
 
+# Pull Debian security fixes the slim base hasn't picked up yet
+# (e.g. zlib1g CVE-2026-85091) so the Trivy image-scan gate stays green.
+RUN apt-get update \
+    && apt-get upgrade -y \
+    && rm -rf /var/lib/apt/lists/*
+
 ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
     PATH="/app/.venv/bin:$PATH"
