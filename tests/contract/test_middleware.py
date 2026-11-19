@@ -1,0 +1,58 @@
+"""Contract tests for security headers, docs gating, and body limits."""
+
+from __future__ import annotations
+
+from fastapi.testclient import TestClient
+from pydantic import SecretStr
+
+from job_tracker_api.api.application import create_app
+from job_tracker_api.infrastructure.config import Settings
+from tests.conftest import TEST_API_KEY, TEST_DATABASE_URL
+
+
+def test_security_headers_present(client: TestClient) -> None:
+    response = client.get("/api/health")
+    assert response.status_code == 200
+    headers = response.headers
+    assert headers["x-content-type-options"] == "nosniff"
+    assert headers["x-frame-options"] == "DENY"
+    assert headers["referrer-policy"] == "no-referrer"
+    assert headers["cache-control"] == "no-store"
+    assert "camera=()" in headers["permissions-policy"]
+
+
+def test_hsts_absent_outside_production(client: TestClient) -> None:
+    assert "strict-transport-security" not in client.get("/api/health").headers
+
+
+def test_hsts_and_docs_gating_in_production() -> None:
+    settings = Settings(
+        database_url=SecretStr(TEST_DATABASE_URL),
+        api_key=SecretStr(TEST_API_KEY),
+        environment="production",
+        _env_file=None,
+    )
+    app = create_app(settings)
+    with TestClient(app) as prod_client:
+        health = prod_client.get("/api/health")
+        assert "strict-transport-security" in health.headers
+        assert prod_client.get("/docs").status_code == 404
+        assert prod_client.get("/openapi.json").status_code == 404
+
+
+def test_oversized_body_returns_413(client: TestClient) -> None:
+    response = client.post(
+        "/api/health",
+        content=b"x" * 20000,
+        headers={"Content-Type": "application/json"},
+    )
+    assert response.status_code == 413
+    assert response.json()["error"]["code"] == "payload_too_large"
+
+
+def test_request_id_header_present(client: TestClient) -> None:
+    response = client.get("/api/health")
+    assert response.status_code == 200
+    request_id = response.headers.get("x-request-id")
+    assert request_id is not None
+    assert len(request_id) == 32

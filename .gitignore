@@ -234,3 +234,9 @@ portfolio.db-*
 # Local database backups
 backups/
 *.dump
+
+# Test/tooling artifacts
+.hypothesis/
+schemathesis-junit.xml
+locust_report.html
+.schemathesis/

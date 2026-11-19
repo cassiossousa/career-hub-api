@@ -1,0 +1,123 @@
+"""Job posting endpoints: list, stats, CRUD."""
+
+from __future__ import annotations
+
+from typing import Annotated, Literal
+
+from fastapi import APIRouter, Depends, Query, status
+
+from job_tracker_api.api.dependencies import get_job_service, require_api_key
+from job_tracker_api.api.schemas import (
+    JobCreate,
+    JobListResponse,
+    JobPatch,
+    JobResponse,
+    JobStatsResponse,
+    RequirementSchema,
+)
+from job_tracker_api.domain.jobs import (
+    JobArea,
+    JobDraft,
+    JobFilter,
+    JobLevel,
+    JobSortOrder,
+    JobSource,
+    Requirement,
+)
+from job_tracker_api.domain.jobs import (
+    JobPatch as DomainJobPatch,
+)
+from job_tracker_api.domain.validation import (
+    DEFAULT_PAGE_SIZE,
+    MAX_PAGE_OFFSET,
+    MAX_PAGE_SIZE,
+    JobId,
+)
+from job_tracker_api.services.jobs import JobService
+
+router = APIRouter(dependencies=[Depends(require_api_key)])
+
+JobServiceDep = Annotated[JobService, Depends(get_job_service)]
+
+
+def _requirements_from_schema(items: list[RequirementSchema]) -> tuple[Requirement, ...]:
+    return tuple(
+        Requirement(
+            text=item.text,
+            classification=item.classification,
+            weight=item.weight,
+        )
+        for item in items
+    )
+
+
+def _to_draft(body: JobCreate) -> JobDraft:
+    # model_dump serializes datetimes to "...Z" strings via the field_serializer;
+    # pass the parsed objects through so the domain receives real types.
+    data = body.model_dump(exclude={"requirements", "posted_at"})
+    return JobDraft(
+        requirements=_requirements_from_schema(body.requirements),
+        posted_at=body.posted_at,
+        **data,
+    )
+
+
+def _to_patch(body: JobPatch) -> DomainJobPatch:
+    data = body.model_dump(exclude_unset=True, exclude={"requirements", "posted_at"})
+    if "requirements" in body.model_fields_set:
+        data["requirements"] = _requirements_from_schema(body.requirements or [])
+    if "posted_at" in body.model_fields_set:
+        data["posted_at"] = body.posted_at
+    return DomainJobPatch(**data)
+
+
+@router.get("/api/jobs/stats", response_model=JobStatsResponse)
+def job_stats(service: JobServiceDep) -> JobStatsResponse:
+    return JobStatsResponse.model_validate(service.stats())
+
+
+@router.get("/api/jobs", response_model=JobListResponse)
+def list_jobs(
+    service: JobServiceDep,
+    limit: Annotated[int, Query(ge=1, le=MAX_PAGE_SIZE)] = DEFAULT_PAGE_SIZE,
+    offset: Annotated[int, Query(ge=0, le=MAX_PAGE_OFFSET)] = 0,
+    source: JobSource | None = None,
+    level: JobLevel | None = None,
+    area: JobArea | None = None,
+    location: str | None = None,
+    remote_only: Annotated[bool | None, Query(alias="remoteOnly")] = None,
+    min_match_score: Annotated[int | None, Query(alias="minMatchScore", ge=0, le=100)] = None,
+    max_age_days: Annotated[int | None, Query(alias="maxAgeDays", ge=1)] = None,
+    sort: JobSortOrder = JobSortOrder.POSTED_DESC,
+    preset: Literal["profile"] | None = None,
+) -> JobListResponse:
+    filters = JobFilter(
+        source=source,
+        level=level,
+        area=area,
+        location=location,
+        remote_only=remote_only,
+        min_match_score=min_match_score,
+        max_age_days=max_age_days,
+        sort=sort,
+    )
+    jobs, total = service.list_jobs(filters=filters, limit=limit, offset=offset, preset=preset)
+    return JobListResponse(
+        jobs=[JobResponse.model_validate(job) for job in jobs],
+        total=total,
+    )
+
+
+@router.post("/api/jobs", status_code=status.HTTP_201_CREATED, response_model=JobResponse)
+def create_job(body: JobCreate, service: JobServiceDep) -> JobResponse:
+    return JobResponse.model_validate(service.create_job(_to_draft(body)))
+
+
+@router.get("/api/jobs/{job_id}", response_model=JobResponse)
+def get_job(job_id: int, service: JobServiceDep) -> JobResponse:
+    return JobResponse.model_validate(service.get_job(JobId(job_id)))
+
+
+@router.patch("/api/jobs/{job_id}", response_model=JobResponse)
+def update_job(job_id: int, body: JobPatch, service: JobServiceDep) -> JobResponse:
+    return JobResponse.model_validate(service.update_job(JobId(job_id), _to_patch(body)))

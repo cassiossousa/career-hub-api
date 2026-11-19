@@ -1,0 +1,159 @@
+"""Consistent error envelope and exception handlers."""
+
+from __future__ import annotations
+
+import logging
+from collections.abc import Iterable, Iterator, Mapping
+
+from fastapi import FastAPI, Request, status
+from fastapi.exceptions import RequestValidationError
+from fastapi.responses import JSONResponse
+from starlette.exceptions import HTTPException as StarletteHTTPException
+
+from job_tracker_api.api.schemas import ErrorBody, ErrorDetail, ErrorResponse
+from job_tracker_api.domain.applications import ApplicationNotFoundError
+from job_tracker_api.domain.validation import (
+    DomainValidationError,
+    DuplicateJobError,
+    JobNotFoundError,
+    PortfolioNotFoundError,
+)
+
+logger = logging.getLogger(__name__)
+
+_STATUS_CODES = {
+    status.HTTP_400_BAD_REQUEST: "bad_request",
+    status.HTTP_401_UNAUTHORIZED: "unauthorized",
+    status.HTTP_403_FORBIDDEN: "forbidden",
+    status.HTTP_404_NOT_FOUND: "not_found",
+    status.HTTP_405_METHOD_NOT_ALLOWED: "method_not_allowed",
+    status.HTTP_413_CONTENT_TOO_LARGE: "payload_too_large",
+    status.HTTP_409_CONFLICT: "conflict",
+    status.HTTP_422_UNPROCESSABLE_CONTENT: "validation_error",
+}
+
+
+def _error_response(
+    status_code: int,
+    code: str,
+    message: str,
+    details: list[ErrorDetail] | None = None,
+    headers: Mapping[str, str] | None = None,
+) -> JSONResponse:
+    body = ErrorResponse(error=ErrorBody(code=code, message=message, details=details))
+    return JSONResponse(
+        status_code=status_code,
+        content=body.model_dump(mode="json", by_alias=True, exclude_none=True),
+        headers=headers,
+    )
+
+
+def _iter_app_routes(routes: Iterable[object]) -> Iterator[object]:
+    """Yield routes, descending into included routers (`original_router`)."""
+    for route in routes:
+        yield route
+        nested = getattr(route, "original_router", None)
+        if nested is not None:
+            yield from _iter_app_routes(getattr(nested, "routes", []))
+        sub = getattr(route, "routes", None)
+        if sub:
+            yield from _iter_app_routes(sub)
+
+
+def _allowed_methods(request: Request) -> str | None:
+    """Union of HTTP methods across all routes matching the request path.
+
+    Starlette's 405 `Allow` header only reflects the first partially-matching
+    route when a path hosts several methods, so `Allow` can be incomplete.
+    Recompute it from the app's route table instead.
+    """
+    methods: set[str] = set()
+    for route in _iter_app_routes(getattr(request.app, "routes", [])):
+        if getattr(route, "path", None) == request.url.path:
+            methods.update(getattr(route, "methods", None) or set())
+    methods.discard("HEAD")  # implicit on GET routes
+    return ", ".join(sorted(methods)) or None
+
+
+async def http_exception_handler(request: Request, exc: Exception) -> JSONResponse:
+    if not isinstance(exc, StarletteHTTPException):
+        raise exc
+    detail = exc.detail if isinstance(exc.detail, str) else "Request failed"
+    headers = dict(exc.headers) if exc.headers else {}
+    if exc.status_code == status.HTTP_405_METHOD_NOT_ALLOWED:
+        allowed = _allowed_methods(request)
+        if allowed:
+            headers["allow"] = allowed
+    return _error_response(
+        exc.status_code,
+        _STATUS_CODES.get(exc.status_code, "http_error"),
+        detail,
+        headers=headers or None,
+    )
+
+
+async def request_validation_handler(request: Request, exc: Exception) -> JSONResponse:
+    if not isinstance(exc, RequestValidationError):
+        raise exc
+    errors = exc.errors()
+    if any(error.get("type") == "json_invalid" for error in errors):
+        return _error_response(status.HTTP_400_BAD_REQUEST, "bad_request", "Malformed JSON body")
+
+    details = [
+        ErrorDetail(
+            location=[str(part) for part in error.get("loc", ())],
+            message=str(error.get("msg", "Invalid value")),
+            type=str(error.get("type", "value_error")),
+        )
+        for error in errors
+    ]
+    return _error_response(
+        status.HTTP_422_UNPROCESSABLE_CONTENT,
+        "validation_error",
+        "Request validation failed",
+        details=details,
+    )
+
+
+async def domain_validation_handler(request: Request, exc: Exception) -> JSONResponse:
+    if not isinstance(exc, DomainValidationError):
+        raise exc
+    return _error_response(
+        status.HTTP_422_UNPROCESSABLE_CONTENT,
+        "validation_error",
+        str(exc),
+    )
+
+
+_NOT_FOUND_ERRORS = (JobNotFoundError, PortfolioNotFoundError, ApplicationNotFoundError)
+
+
+async def not_found_handler(request: Request, exc: Exception) -> JSONResponse:
+    if not isinstance(exc, _NOT_FOUND_ERRORS):
+        raise exc
+    return _error_response(status.HTTP_404_NOT_FOUND, "not_found", str(exc))
+
+
+async def conflict_handler(request: Request, exc: Exception) -> JSONResponse:
+    if not isinstance(exc, DuplicateJobError):
+        raise exc
+    return _error_response(status.HTTP_409_CONFLICT, "conflict", str(exc))
+
+
+async def unhandled_exception_handler(request: Request, exc: Exception) -> JSONResponse:
+    logger.exception("Unhandled exception")
+    return _error_response(
+        status.HTTP_500_INTERNAL_SERVER_ERROR,
+        "internal_error",
+        "Internal server error",
+    )
+
+
+def register_exception_handlers(app: FastAPI) -> None:
+    app.add_exception_handler(StarletteHTTPException, http_exception_handler)
+    app.add_exception_handler(RequestValidationError, request_validation_handler)
+    app.add_exception_handler(DomainValidationError, domain_validation_handler)
+    for not_found_exc in _NOT_FOUND_ERRORS:
+        app.add_exception_handler(not_found_exc, not_found_handler)
+    app.add_exception_handler(DuplicateJobError, conflict_handler)
+    app.add_exception_handler(Exception, unhandled_exception_handler)

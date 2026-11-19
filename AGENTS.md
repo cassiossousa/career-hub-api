@@ -1,87 +1,235 @@
 # AGENTS.md — Repository Engineering Constitution
 
-You are working in a remediated, strictly typed front-end codebase. Your goal is to ship small, deterministic, verifiable changes—NEVER large unverified file dumps.
+You are working in a strictly typed Python backend. Your goal is to ship small,
+deterministic, verifiable changes — NEVER large unverified file dumps.
+
+This is a **backend API** (FastAPI + SQLAlchemy + PostgreSQL). See
+`docs/adr/` for the reasoning behind every major library/architecture choice, and DO update them whenever a new library or architecture decision is added/made to the project.
 
 ## 1. Architectural Boundaries
 
-- **Framework:** Vite + React SPA with strict client-side state separation.
-- **Directory Boundaries** (under `apps/web/src/`):
-  - `app/` — Theme, route path constants, app-level wiring only. `app/storage.ts` is the ONLY module allowed to touch Web Storage (see §2).
-  - `features/<domain>/` — Self-contained domain slices (UI components, tests). Never import internals from sibling features; enforced by `apps/web/src/architecture.spec.ts`.
-  - `components/` — Shared presentational components. Must not import from `features/` or `services/`; enforced by `apps/web/src/architecture.spec.ts`.
-  - `services/`, `i18n/`, `types/` — Shared infrastructure layers features may consume.
-  - `e2e/` (sibling of `src/`) — Playwright browser specs. Excluded from Jest via `testPathIgnorePatterns`.
-- **Dependency cycles** anywhere in `apps/web/src` are forbidden; enforced by `npm run check:arch` (dependency-cruiser).
+Layered architecture under `src/job_tracker_api/` (enforced by
+`lint-imports` contracts in `pyproject.toml` AND `scripts/check_architecture.py`):
+
+- `api/` — HTTP layer only: routers, Pydantic schemas, dependencies,
+  middleware, error envelope. Handlers are thin: parse → delegate → serialize.
+  May import `services/`, `infrastructure.config`, `infrastructure.database`
+  (session-factory seam only). NEVER import `infrastructure.models` or
+  `infrastructure.repositories`, and never import `sqlalchemy` directly.
+- `services/` — application logic. Depends on domain protocols only; may use
+  `services/factory.py` to wire infrastructure. Never imports `api/`,
+  `fastapi`, `starlette`, `pydantic`, or `sqlalchemy`.
+- `infrastructure/` — `config.py` (the ONLY module allowed to read
+  `os.environ`/`os.getenv`), `database.py` (engine/session), `models.py`
+  (ORM), `repositories.py` (persistence). Never imports `api/` or `services/`.
+- `domain/` — pure Python: dataclasses, invariants, repository `Protocol`s.
+  Stdlib imports ONLY. No project, framework, or third-party imports.
+- `main.py` — Uvicorn entrypoint; reads config via `get_settings()` only.
+
+Dependency direction is strictly downward: `api → services → infrastructure →
+domain`. Cycles are forbidden.
 
 ## 2. Hard Forbidden Anti-Patterns (Instant Rejection)
 
-- **NO Type Escape Hatches:** Never write `any`, `@ts-ignore`, `@ts-expect-error`, or `as unknown as T`. Narrow unknown data at runtime boundaries.
-- **NO `useEffect` Data-Fetching Chains:** Never synchronize derived state or fetch server data inside `useEffect`. Derive state during render or use typed query/server loaders.
-- **NO Prop-Drilling Soup:** Components accepting > 6 props must be decomposed or backed by a bounded domain hook/context.
-- **NO Ghost Files or Unapproved Dependencies:** Do not install new `npm` packages without explicit approval. Do not leave unused exports, dead helpers, or commented-out code blocks behind.
-- **NO Tautological "Test Theater":** Never write snapshot tests or `expect(fn).toHaveBeenCalled()` mocks that pass when core business logic is broken.
-- **NO Raw Web Storage:** Never call `localStorage`/`sessionStorage` directly. Use `storageGetItem`/`storageSetItem` from `apps/web/src/app/storage.ts` — raw access throws when storage is disabled (enforced by ESLint `no-restricted-syntax`). Sole exception: `app/storage.spec.ts`, which must touch raw storage to test the disabled-storage failure path (scoped per-file override in `eslint.config.ts`).
-- **NO Copy-Paste Sprawl:** Duplicated blocks ≥ 5 lines / 40 tokens fail `npm run check:clones` (jscpd). Extract shared helpers instead.
+- **NO type escape hatches:** never write `Any`, `# type: ignore`,
+  `cast()` to silence the checker, or `getattr` tricks. Narrow unknown data at
+  runtime boundaries (Pydantic at the edge, `isinstance` for `app.state`).
+- **NO env access outside `infrastructure/config.py`:** all configuration
+  flows through `Settings` (pydantic-settings). `get_database_url()` exists
+  solely so Alembic can run without `API_KEY`.
+- **NO ORM leakage:** API schemas and domain types never expose SQLAlchemy
+  models; repositories translate `JobModel`/`ApplicationModel`/`PortfolioModel`
+  ↔ domain entities internally.
+- **NO schema changes outside Alembic:** `alembic/versions/` is the only
+  place DDL lives. Never execute `schema.sql`-style bootstrap at startup.
+- **NO secrets or default credentials committed:** `.env` is gitignored;
+  `.env.example` carries names/placeholders only. `API_KEY` is a required
+  `SecretStr` ≥ 32 chars — fail closed.
+- **NO tautological tests:** no snapshot-only tests, no mocks that assert
+  their own configuration, no tests that pass when the logic is broken.
+  Assert behavior and state.
+- **NO unapproved dependencies:** every addition to `pyproject.toml` needs
+  explicit approval; `uv.lock` is the committed lockfile (`requirements.txt`
+  is gone — do not recreate it).
+- **NO weakening gates:** never edit thresholds, lint rules, coverage floors,
+  baselines, or CI workflows to make a failure pass — fix the code instead.
+  The only sanctioned exceptions are documented pressure valves (e.g.
+  mutmut's POSIX-only limitation on Windows).
+- **NO Flask/Gunicorn/psycopg2-era leftovers:** the stack is FastAPI +
+  Uvicorn + SQLAlchemy 2 + psycopg 3 + Alembic. Do not reintroduce
+  `app.py`, `requirements.txt`, `schema.sql`, or startup schema execution.
 
-## 3. Mandatory Definition of Done (Run Before Finishing)
+## 3. API Contract (frozen — see docs/adr/0007)
 
-Before concluding ANY task, you MUST execute the repository's deterministic verification suite and fix every single error or warning:
+- `GET /api/health` — public liveness; returns `{status, timestamp}` (UTC `Z`).
+- `GET /api/readyz` — public deep readiness; runs `SELECT 1` and returns 503
+  with the standard error envelope when Postgres is unreachable. Compose,
+  `render.yaml`, and `audit_deep.py` health checks use this — NOT `/api/health`.
+- `GET|POST /api/jobs`, `GET|PATCH /api/jobs/{id}`, `GET /api/jobs/stats` —
+  Bearer auth; job postings with filters (`source`, `level`, `area`,
+  `location`, `remoteOnly`, `minMatchScore`, `maxAgeDays`, `sort`,
+  `preset=profile`), bounded pagination, and dedup on `url` or
+  `(source, externalId)` (409 on conflict).
+- `GET|POST /api/applications`, `GET|PATCH /api/applications/{id}` — Bearer
+  auth; one application per job, status pipeline `saved → applied →
+  screening → interview → offer`, plus `rejected`/`withdrawn`.
+- `GET|PUT /api/portfolio` — Bearer auth; singleton resume/portfolio JSONB
+  document (localized text, experience, skills, projects, default filters).
+- All request bodies: `extra="forbid"`, camelCase aliases, strict types.
+- Auth: `Authorization: Bearer $API_KEY`, constant-time `compare_digest`.
+  **Caveat:** a browser-embedded key is extractable — interim anti-abuse
+  only, NOT confidentiality. Real user auth is planned future work.
+- Errors: `{"error":{"code","message","details"}}` — 400 malformed JSON,
+  401 missing/invalid key (`WWW-Authenticate: Bearer`), 413 body > 16 KiB,
+  422 validation, 500 generic. Never echo raw input values.
+- Pagination is bounded: `limit` 1–200, `offset` 0–1_000_000 (`MAX_PAGE_OFFSET`)
+  to prevent Postgres BIGINT overflow — oversized offsets return 422.
+- Security headers on every response; HSTS only in production; CORS exact
+  origins only (never `*`); docs disabled in production unless
+  `ENABLE_DOCS=true`.
+
+## 4. Mandatory Definition of Done
+
+Before concluding ANY task, run the deterministic local gate and fix every
+error — do not claim completion on partial runs:
 
 ```bash
-npm run verify:all
+uv run python scripts/verify_all.py
 ```
 
-If you modified business logic, reducers, or utility functions in `domain/` or `hooks/`, you MUST also verify that your tests survive mutation testing:
+`verify_all.py` runs 17 steps, aborting on first failure: Ruff lint, Black
+format check (Black is the formatter — Ruff format is NOT used; Black/ruff-format
+are hardcoded to 4-space indent), strict mypy (with `pydantic.mypy` plugin),
+import-linter contracts, the AST architecture check, case-sensitivity check,
+Alembic revision lint, vulture dead-code, deptry, Semgrep (via `uvx` — keeps
+Semgrep's vulnerable transitive deps out of the project env so pip-audit stays
+clean), unit+contract tests with branch-coverage ≥ 90%, Docker-backed
+integration tests, Bandit, pip-audit, clone detection, the `openapi.json`
+snapshot check, and `uv lock --check`.
+
+After AI-assisted generation or refactors touching runtime behavior, ALSO run:
 
 ```bash
-npm run check:mutate:diff
+uv run python scripts/audit_deep.py
 ```
 
-### Deep post-generation gate
+`audit_deep.py` does the Docker/Compose smoke: `docker compose config`,
+`up --build`, `/api/readyz` health poll, authenticated API round-trip,
+deploy-config validation, Alembic drift check, and a backup→wipe→`pg_restore`→
+API-verify drill, then tears down.
 
-After any AI-assisted generation or refactor pass, ALSO run the deep audit. It layers runtime checks that `verify:all` intentionally excludes (they need a browser and a built bundle):
+Manual resilience tools (see `docs/runbooks/incident-response.md`):
 
 ```bash
-npm run audit:deep
+uv run python scripts/chaos_db.py       # sever api<->db network; assert fail-fast 503 + recovery
+uv run python scripts/pgbench_smoke.py  # pgbench saturation smoke on a throwaway DB
+uv run python scripts/fuzz_api.py --base-url http://127.0.0.1:8000  # fuzz a live compose stack
 ```
 
-`audit:deep` runs, in order, aborting on the first failure:
+### Mutation testing (changed business logic only)
 
-1. `npm run check:arch` — dependency-cruiser boundary/cycle check.
-2. `npx jest apps/web/src/architecture.spec.ts` — feature-isolation and shared-component purity guardrails.
-3. `npx playwright test` — real-browser smoke + WCAG 2.1 AA audits for every public route, keyboard tab-order sanity (`apps/web/e2e/smoke.spec.ts`), fault-injection specs (`apps/web/e2e/resilience.spec.ts`): disabled/invalid `localStorage`, offline client-side navigation, and 360px horizontal-overflow checks in English and pt-BR, plus pixel-level visual regression (`apps/web/e2e/visual.spec.ts`) for `/` and `/work-experience` at desktop and 360px.
-4. Production-build memory-leak detection via `@memlab/api` (`apps/web/scripts/memlab-run.mjs` + `apps/web/scripts/memlab-portfolio.cjs`): builds the app, serves `vite preview` on port 4173, and fails on leaked-object clusters. Artifacts land in `apps/web/.memlab/` (gitignored).
-5. `npm run check:lighthouse` — Lighthouse CI assertions on the production build (`apps/web/lighthouserc.json`): performance ≥ 0.75, accessibility ≥ 0.9, best-practices ≥ 0.9, CLS ≤ 0.1. Reports land in `apps/web/.lighthouseci/` (gitignored).
+```bash
+uv run python scripts/check_mutation_diff.py
+```
 
-`verify:all` runs Jest with coverage thresholds (`apps/web/jest.config.cjs`: global floor plus per-directory floors for `app/`, `components/`, `features/`, `i18n/`, `services/`, `types/` — raise them when coverage improves, never lower them to pass). It additionally enforces `npm run check:bundle` after the build step — gzip budgets of 150 kB JS / 20 kB CSS plus a delta ratchet against `apps/web/.bundle-baseline.json` (growth > 5 kB fails; intentional growth requires `npm run check:bundle -- --update-baseline` committed in the same PR) — `npm run check:clones` (jscpd copy-paste ratchet over `apps/web/src`, `apps/web/e2e`, `apps/web/scripts/`, and `scripts/`), `npm run check:case` (git-index vs on-disk filename casing — catches case-only renames that pass on Windows but break Linux CI), and `npm run check:audit` (`npm audit --omit=dev --audit-level=high`, production dependencies only).
+Runs `mutmut` only when `src/` files changed vs the merge-base. **mutmut is
+POSIX-only** — on native Windows it prints a skip notice and exits 0; the
+authoritative run happens in CI (Linux) and WSL. `mutmut run` always exits 0,
+so the gate parses `mutmut export-cicd-stats` and enforces a kill-rate floor.
 
-ESLint runs `strictTypeChecked` on `apps/web/src` (typed `projectService`), plus `eslint-plugin-sonarjs` cognitive-complexity ≤ 10, `eslint-plugin-check-file` naming conventions (`PascalCase.tsx`, `camelCase.ts`; locale files and `main.tsx` exempt), `eslint-plugin-no-barrel-files`, `eslint-plugin-react-hooks` (`recommended-latest`: rules-of-hooks, exhaustive-deps, and the React Compiler purity/immutability rules), and `eslint-plugin-security` rules (excluding `services/` and specs) to reject XSS sinks like `dangerouslySetInnerHTML` and unsafe regexes. External data (`fetch().json()`, gray-matter frontmatter) must be narrowed with runtime type guards — never `as` casts.
+## 5. Database & Migration Discipline
 
-Visual-regression baselines are platform-suffixed (`*-win32.png`, `*-linux.png`) because font rasterization differs per OS, and are only valid in the environment that produced them (Playwright docs, Argos CI, and kanabun all enforce this). Rules:
+- Alembic is the only schema authority. `alembic/env.py` reads `DATABASE_URL`
+  via `get_database_url()` — never requires `API_KEY`.
+- Render runs `alembic upgrade head` as `preDeployCommand`; Compose runs
+  migrations before Uvicorn; native dev: `uv run alembic upgrade head`.
+- Migration history was rewritten for the job-tracker schema (`0001_initial_job_tracker`).
+  Deploying over a database that ran the old messages migration: take a backup,
+  then `alembic stamp 0001_initial_job_tracker` only if the schema already
+  matches, or drop/recreate if rows are disposable.
+- Engine: `pool_pre_ping`, `pool_size=5`, `max_overflow=10`,
+  `pool_recycle=1800`; request-scoped `sessionmaker(expire_on_commit=False)`.
+- Route handlers are sync `def` on purpose — DB work runs in Starlette's
+  threadpool; do NOT convert to `async def` without an async driver plan.
 
-- **Canonical environments:** win32 baselines are generated locally; linux baselines are generated inside `mcr.microsoft.com/playwright:v1.65.1-noble` — the same image the CI `e2e` job runs in. Never commit baselines from any other environment.
-- **Regenerate:** `npx playwright test visual --update-snapshots` locally for win32; for linux, copy the repo (excluding `node_modules`/`dist`/`.git`) into the container, `npm ci --ignore-scripts`, run `npx playwright test visual --update-snapshots`, and copy `apps/web/e2e/visual.spec.ts-snapshots/*.png` back.
-- **Update ritual:** baseline changes must land in the same PR as the visual change they approve — review the diff images, don't blanket-update. If a PR touches render-affecting files but the regenerated linux baselines come out byte-identical (pixel-neutral refactor), add a `no-visual-change` token to a commit message instead — `check:visual-baseline` accepts it as explicit sign-off.
-- **Scope:** `/projects` is excluded on purpose (GitHub-synced content churns upstream). macOS has no committed baseline and the suite self-skips there.
+## 6. Testing Expectations
 
-Prerequisite (one-time per machine): `npx playwright install chromium`. The MemLab and Lighthouse steps reuse the Playwright Chromium binary when present (`apps/web/scripts/playwright-chromium.mjs`).
+- `tests/unit` — pure domain/service/schema/config logic; fake repositories
+  asserting state, not call counts.
+- `tests/contract` — HTTP surface via `TestClient`: auth, validation,
+  error envelope, security headers, body limit, docs gating, OpenAPI.
+- `tests/integration` — real `postgres:16-alpine` via Testcontainers +
+  `alembic upgrade head`. **Fails hard if Docker is missing** — no silent
+  skips. Marked `integration`.
+- Coverage: branch coverage, 90% floor on `src/job_tracker_api` — raise it
+  when coverage improves, never lower it to pass.
+- Backup/restore helper tests live in `tests/unit/test_db_utils.py`.
 
-### CI, hooks, and local gates
+## 7. CI, Hooks, and Platform Notes
 
-- **CI** (`.github/workflows/ci.yml`): `verify:all` on every push/PR (the push build uses `VITE_BASE_PATH=/professional-portfolio/` and its `dist/` is uploaded as the deploy artifact, so main pushes install and build exactly once), `check:mutate:diff` + `check:visual-baseline` (fails PRs that change render-affecting source without updated linux baselines) on PRs, a dedicated `e2e` job that runs `npm run test:e2e` + `npm run check:lighthouse` in the Playwright container, and a `deploy` job (`needs: [test, e2e]`, push only) that reuses the artifact — no checkout, `npm ci`, or rebuild.
-- **Pre-commit** (`.husky/pre-commit`): `lint-staged` — oxlint, biome, prettier on staged files.
-- **Pre-push** (`.husky/pre-push`): `npm run verify:push` (types + case check + build + knip + bloat + arch + clones; browser gates stay out of the push path).
-- **Gitignored audit artifacts:** `apps/web/.memlab/`, `apps/web/.lighthouseci/`, `apps/web/test-results/`, `apps/web/playwright-report/`, `dist/`.
+- **CI** (`.github/workflows/ci.yml`): `verify` (the same steps as
+  `verify_all.py`), `docker-smoke` (`audit_deep.py`), `mutation`
+  (`check_mutation_diff.py`, Linux), `workflow-security` (zizmor).
+- **Pre-commit** (`.pre-commit-config.yaml`): fast Ruff lint/format on
+  staged files only.
+- **Pre-push**: `verify_all.py`.
+- **Windows limitations:** mutmut is POSIX-only (skips on win32); Testcontainers
+  and `audit_deep.py` need Docker Desktop; everything else runs natively.
+  Case-sensitivity is enforced by `scripts/check_case_sensitivity.py` because
+  Windows' case-insensitive FS hides casing bugs that break Linux CI.
+- **Green-CI guarantee:** every change must merge green. Check PR-scoped CI
+  steps against the files you changed. Never weaken CI, thresholds, baselines,
+  or gate logic to pass — fix the underlying code. Workflow changes require
+  an explicit user request.
 
-On-demand gates (too slow/networked for `verify:all`):
+## 8. Documentation
 
-- `npm run check:mutate:core` — Stryker mutation score (break < 85, ratchet upward as tests improve) over the pure-logic core (`services/`, `types/`, `i18n/dictionaries.ts`, `app/storage.ts`, `app/routePaths.ts`) with static mutants ignored. Run after touching core logic or periodically.
-- `npm run sync:projects:check` — regenerates `content/projects` into a temp dir and diffs against the committed MDX; fails when GitHub-synced content is stale. Requires `GITHUB_USERNAME`/`GITHUB_TOKEN`.
+- `docs/adr/` — one ADR per major decision, each citing prior art (which
+  organizations use the technology). Update ADRs when decisions change.
+- `README.md` — setup, dev commands, API contract, auth caveat, Docker,
+  Render, migrations, backup/restore, future work (user auth, rate limiting).
+- Key source files carry a one-line pointer to their governing ADR.
 
-Do not claim a task is complete until `npm run verify:all` exits with code `0`; run `npm run audit:deep` whenever the change touched runtime behavior, routing, styling, or dependencies.
+## 5. Extended Guardrail Toolkit (ADR 0009)
 
-## 4. Green-CI Guarantee and Workflow Integrity
+Every tool disposition is recorded with adopter evidence in
+`docs/adr/0009-toolkit-evidence-matrix.md`. Executable gates beyond the core
+suite:
 
-- **Every change must merge green.** Before finishing ANY task, verify that the resulting merge will pass CI — not just `verify:all`. If your change touches render-affecting source, update the linux visual baselines in the same change (or use the documented `no-visual-change` marker only when pixels are provably identical). If it touches business logic, confirm `check:mutate:diff` will pass. A local `verify:all` pass is necessary but not always sufficient — check the PR-scoped CI steps (`check:mutate:diff`, `check:visual-baseline`) against the files you changed.
-- **Never weaken CI to make it pass.** Do NOT edit `.github/workflows/`, CI scripts, thresholds, baselines, or gate logic to bypass a failure — fix the underlying code instead. The only sanctioned pressure valves are the documented ones (`no-visual-change` commit marker, `--update-baseline` for intentional bundle growth, ratchet comments in Stryker config).
-- **Workflow changes require explicit request.** Only modify CI workflows (`.github/workflows/*.yml`) when the user explicitly asks for it. All other gates — scripts, configs, thresholds in repo tooling — may be adjusted when a change legitimately requires it, but never to mask a regression.
+- `scripts/check_migrations.py` — Alembic revision lint (no non-nullable
+  add_column without default, no drops/type changes/non-concurrent indexes
+  without `# migration-lint: allow <reason>`).
+- `scripts/check_dead_code.py` — vulture, min-confidence 80.
+- `deptry src alembic tests` — dependency usage vs `pyproject.toml`.
+- `uvx --from semgrep semgrep scan --config .semgrep.yml` — 6 surgical rules incl. no
+  `.commit()` outside `api/dependencies.py` (transaction boundary lives in
+  the request-scoped session teardown).
+- `scripts/check_migration_drift.py` — testcontainers Postgres →
+  `alembic upgrade head` → `alembic check`.
+- `scripts/fuzz_api.py` — bounded schemathesis run (60 examples) against a
+  real Postgres + live uvicorn; CI `api-fuzz` job.
+- `scripts/export_openapi.py --check` — committed `openapi.json` snapshot
+  must match generated schema (update in the same change, like visual
+  baselines).
+- `tests/load/locustfile.py` + `.github/workflows/load.yml` — nightly/manual
+  load smoke, non-blocking by design.
+
+### Concurrency & query rules
+
+- Any future UPDATE/DELETE of shared rows MUST use `with_for_update()` —
+  enforced by policy now, AST rule activates when mutation endpoints exist.
+- Any future `relationship()` MUST declare explicit `lazy=` (`"raise"` or a
+  justified eager strategy) — enforced by `check_architecture.py`.
+- Integration tests run inside a per-test outer transaction with
+  `join_transaction_mode="create_savepoint"`; never commit directly in tests.
+- `QueryCounter` bounds: e.g. GET /api/jobs <= 3 DML, POST /api/jobs <= 4,
+  GET /api/jobs/stats <= 2. New endpoints must add equivalent assertions.
+- Engine connects with `statement_timeout=5s` and
+  `idle_in_transaction_session_timeout=10s` (settings:
+  `DB_STATEMENT_TIMEOUT_MS`, `DB_IDLE_IN_TRANSACTION_TIMEOUT_MS`).
+
+### Instrumentation
+
+- Logging is structlog JSON with `x-request-id` on every response.
+- OpenTelemetry is a no-op unless `OTEL_EXPORTER_OTLP_ENDPOINT` is set;
+  FastAPI + SQLAlchemy instrumentors activate together.

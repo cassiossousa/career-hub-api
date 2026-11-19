@@ -1,0 +1,82 @@
+"""FastAPI dependencies for settings, DB sessions, and auth."""
+
+from __future__ import annotations
+
+import secrets
+from collections.abc import Iterator
+from typing import Annotated
+
+from fastapi import Depends, HTTPException, Request, status
+from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
+
+from job_tracker_api.infrastructure import database as db_infra
+from job_tracker_api.infrastructure.config import Settings
+from job_tracker_api.services.applications import ApplicationService
+from job_tracker_api.services.factory import (
+    build_application_service,
+    build_job_service,
+    build_portfolio_service,
+)
+from job_tracker_api.services.jobs import JobService
+from job_tracker_api.services.portfolio import PortfolioService
+
+# Bearer auth + compare_digest rationale: docs/adr/0007-api-design-contract.md
+bearer_scheme = HTTPBearer(auto_error=False)
+
+
+def get_app_settings(request: Request) -> Settings:
+    settings = request.app.state.settings
+    if not isinstance(settings, Settings):
+        raise RuntimeError("Application settings are not configured")
+    return settings
+
+
+def get_db_session(request: Request) -> Iterator[db_infra.DbSession]:
+    factory: db_infra.SessionFactory = request.app.state.session_factory
+    with factory() as session:
+        try:
+            yield session
+        except Exception:
+            session.rollback()
+            raise
+        else:
+            # Single transaction boundary per request: repositories flush,
+            # the dependency commits once the endpoint succeeds.
+            session.commit()
+
+
+def require_api_key(
+    request: Request,
+    credentials: Annotated[HTTPAuthorizationCredentials | None, Depends(bearer_scheme)],
+) -> None:
+    settings = get_app_settings(request)
+    unauthorized = HTTPException(
+        status_code=status.HTTP_401_UNAUTHORIZED,
+        detail="Missing or invalid API key",
+        headers={"WWW-Authenticate": "Bearer"},
+    )
+    if credentials is None or credentials.scheme.lower() != "bearer":
+        raise unauthorized
+    if not secrets.compare_digest(
+        credentials.credentials,
+        settings.api_key.get_secret_value(),
+    ):
+        raise unauthorized
+
+
+def get_job_service(
+    session: Annotated[db_infra.DbSession, Depends(get_db_session)],
+) -> JobService:
+    return build_job_service(session)
+
+
+def get_application_service(
+    session: Annotated[db_infra.DbSession, Depends(get_db_session)],
+) -> ApplicationService:
+    return build_application_service(session)
+
+
+def get_portfolio_service(
+    session: Annotated[db_infra.DbSession, Depends(get_db_session)],
+) -> PortfolioService:
+    return build_portfolio_service(session)

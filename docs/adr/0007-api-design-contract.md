@@ -1,0 +1,66 @@
+# ADR 0007: API contract, auth, and request-handling decisions
+
+Status: Accepted
+Date: 2025-01-01
+
+## Context
+
+The API surface is private job-tracker data (not a public guestbook). We need
+a strict, documented contract with interim abuse protection while real user
+auth is future work.
+
+## Decision
+
+- **Auth:** `Authorization: Bearer <API_KEY>` via `HTTPBearer(auto_error=False)`
+  + `secrets.compare_digest`. `/api/health` is the only public route.
+  `API_KEY` is a required `SecretStr` >= 32 chars — fail closed.
+- **Caveat:** a browser-embedded API key is extractable; this is interim
+  anti-abuse, not confidentiality. Real user auth is planned future work.
+- **Body limit:** pure-ASGI middleware buffers request bodies and returns 413
+  above **16 KiB**.
+- **Validation:** Pydantic `extra="forbid"`, camelCase aliases, strict
+  scalar types; domain enums/ISO datetimes are coerced at the boundary via
+  `BeforeValidator` (`str_enum`, `iso_datetime`, `iso_date` in
+  `api/schemas/common.py`). Malformed JSON -> 400; schema errors -> 422; all
+  errors use `{"error":{"code","message","details"}}` without echoing
+  raw input.
+- **`createdAt`:** camelCase UTC ISO-8601 with `Z` via `serialization_alias`
+  (response-only; Python side stays snake_case).
+- **Dependencies:** `Annotated[X, Depends(...)]` style — satisfies bugbear
+  B008 without any lint exception.
+- **Sync routes:** handlers are `def` (not `async def`) so SQLAlchemy work
+  runs in Starlette's threadpool; no async DB driver needed.
+- **Security headers** on every response: `nosniff`, `DENY` frame,
+  `no-referrer`, restrictive `Permissions-Policy`, `Cache-Control: no-store`,
+  HSTS only in production.
+- **CORS:** exact origins from `CORS_ALLOWED_ORIGINS` only; never `*`;
+  disabled when unset.
+- **Docs:** `/docs`, `/redoc`, `/openapi.json` enabled outside production;
+  disabled in production unless `ENABLE_DOCS=true`.
+- **No rate limiting yet** — documented as future work (Redis/Postgres
+  backed) if abuse appears.
+
+## Rationale and prior art
+
+- Bearer tokens + `compare_digest`: RFC 6750 / RFC 9110 semantics; constant-
+  time comparison avoids timing oracles (Python `secrets` docs).
+- 16 KiB cap: OWASP API Security Top 10 (API4: Unrestricted Resource
+  Consumption) — bound request size before parsing.
+- `Annotated` Depends: FastAPI's recommended modern style; avoids B008 false
+  positives while keeping bugbear fully enabled.
+- Sync handlers + threadpool: Starlette docs' guidance for sync
+  ORM/database work; avoids async-SQLAlchemy complexity for no benefit at
+  this scale.
+
+## Consequences
+
+- The contract is frozen by contract tests (`tests/contract`) and OpenAPI
+  assertions; breaking changes require an ADR amendment.
+
+## Amendment 2025-06 (job-tracker domain)
+
+The messages surface was removed entirely. The contract now covers
+`/api/jobs` (+`/stats`), `/api/applications`, and the singleton
+`/api/portfolio`. Pagination is bounded (`limit` 1-200, `offset` 0-1_000_000)
+and all list endpoints return `{items, total}` envelopes. See ADR 0010 for
+the domain model. `/api/messages` must not be reintroduced.

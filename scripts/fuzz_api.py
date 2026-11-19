@@ -1,0 +1,171 @@
+#!/usr/bin/env python3
+"""Bounded schemathesis contract fuzzing against a real Postgres + live app.
+
+Brings up an ephemeral Postgres container, runs migrations, starts uvicorn on
+an ephemeral port, then runs `schemathesis run` with a fixed example budget.
+Requires Docker. See docs/adr/0009-toolkit-evidence-matrix.md.
+"""
+
+from __future__ import annotations
+
+import argparse
+import os
+import shutil
+import socket
+import subprocess
+import sys
+import time
+import urllib.request
+from pathlib import Path
+
+from testcontainers.community.postgres import PostgresContainer
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+
+from scripts.db_utils import plain_postgres_url
+
+ROOT = Path(__file__).resolve().parents[1]
+API_KEY = "fuzz-api-key-0123456789abcdef012345"
+MAX_EXAMPLES = "60"
+HEALTH_TIMEOUT = 120
+
+
+def _free_port() -> int:
+    with socket.socket() as sock:
+        sock.bind(("127.0.0.1", 0))
+        return int(sock.getsockname()[1])
+
+
+def _wait_health(port: int) -> bool:
+    deadline = time.monotonic() + HEALTH_TIMEOUT
+    while time.monotonic() < deadline:
+        try:
+            with urllib.request.urlopen(f"http://127.0.0.1:{port}/api/health", timeout=3) as resp:
+                if resp.status == 200:
+                    return True
+        except OSError:
+            pass
+        time.sleep(1)
+    return False
+
+
+def _run_schemathesis(base: str, api_key: str) -> int:
+    schemathesis = shutil.which("schemathesis")
+    if schemathesis is None:
+        print("schemathesis CLI not found on PATH (it ships with the dev deps).", file=sys.stderr)
+        return 2
+    env = os.environ.copy()
+    # Schemathesis prints a Unicode banner; Windows consoles default to cp1252.
+    env.setdefault("PYTHONUTF8", "1")
+    env.setdefault("PYTHONIOENCODING", "utf-8")
+    return subprocess.run(
+        [
+            schemathesis,
+            "run",
+            f"{base}/openapi.json",
+            "--checks",
+            "all",
+            "--max-examples",
+            MAX_EXAMPLES,
+            "--header",
+            f"Authorization: Bearer {api_key}",
+            "--report",
+            "junit",
+            "--report-junit-path",
+            "schemathesis-junit.xml",
+        ],
+        cwd=ROOT,
+        env=env,
+    ).returncode
+
+
+def _wait_health_url(url: str) -> bool:
+    deadline = time.monotonic() + HEALTH_TIMEOUT
+    while time.monotonic() < deadline:
+        try:
+            with urllib.request.urlopen(url, timeout=3) as resp:  # noqa: S310
+                if resp.status == 200:
+                    return True
+        except OSError:
+            pass
+        time.sleep(1)
+    return False
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument(
+        "--base-url",
+        default="",
+        help="Fuzz an already-running API (e.g. `docker compose up`) instead of "
+        "spinning up ephemeral Postgres + uvicorn. Reads the API key from the "
+        "API_KEY environment variable.",
+    )
+    args = parser.parse_args()
+
+    if args.base_url:
+        api_key = os.environ.get("API_KEY", "")
+        if len(api_key) < 32:
+            print("API_KEY env var (>=32 chars) is required with --base-url.", file=sys.stderr)
+            return 2
+        base = args.base_url.rstrip("/")
+        if not _wait_health_url(f"{base}/api/health"):
+            print(f"Fuzz target did not become healthy at {base}.", file=sys.stderr)
+            return 1
+        return _run_schemathesis(base, api_key)
+
+    if shutil.which("docker") is None:
+        print("Docker is required for API fuzzing.", file=sys.stderr)
+        return 2
+    port = _free_port()
+    with PostgresContainer("postgres:16-alpine") as postgres:
+        db_url = plain_postgres_url(postgres.get_connection_url())
+        env = os.environ.copy()
+        env["DATABASE_URL"] = db_url
+        env["API_KEY"] = API_KEY
+        env["ENVIRONMENT"] = "test"
+        env["ENABLE_DOCS"] = "true"
+
+        upgrade = subprocess.run(
+            [sys.executable, "-m", "alembic", "upgrade", "head"],
+            cwd=ROOT,
+            env=env,
+            capture_output=True,
+            text=True,
+            timeout=300,
+        )
+        if upgrade.returncode != 0:
+            print(upgrade.stdout + upgrade.stderr, file=sys.stderr)
+            return upgrade.returncode
+
+        server = subprocess.Popen(
+            [
+                sys.executable,
+                "-m",
+                "uvicorn",
+                "job_tracker_api.main:app",
+                "--host",
+                "127.0.0.1",
+                "--port",
+                str(port),
+            ],
+            cwd=ROOT,
+            env=env,
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
+        )
+        try:
+            if not _wait_health(port):
+                print("Fuzz target did not become healthy.", file=sys.stderr)
+                return 1
+            return _run_schemathesis(f"http://127.0.0.1:{port}", API_KEY)
+        finally:
+            server.terminate()
+            try:
+                server.wait(timeout=15)
+            except subprocess.TimeoutExpired:
+                server.kill()
+
+
+if __name__ == "__main__":
+    sys.exit(main())

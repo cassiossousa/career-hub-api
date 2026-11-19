@@ -1,0 +1,19 @@
+# Architecture Decision Records
+
+Every significant architectural or library choice in this repo is recorded
+here, with the prior art (which organizations use the technology) that
+justified it. When a decision changes, add a new ADR and mark the old one
+`Superseded by ADR-XXXX` — do not rewrite history.
+
+| ADR | Decision |
+|-----|----------|
+| [0001](0001-runtime-web-framework.md) | FastAPI + Uvicorn runtime |
+| [0002](0002-persistence-sqlalchemy-alembic-psycopg.md) | SQLAlchemy 2 + Alembic + psycopg 3 |
+| [0003](0003-pydantic-settings-validation.md) | Pydantic 2 + pydantic-settings |
+| [0004](0004-packaging-uv.md) | uv + uv.lock packaging |
+| [0005](0005-testing-toolchain.md) | pytest + coverage + Testcontainers |
+| [0006](0006-static-analysis-toolchain.md) | Ruff, strict mypy, import-linter, security scanners |
+| [0007](0007-api-design-contract.md) | API contract, auth, request handling |
+| [0008](0008-deployment-operations.md) | Docker + Render + backup/restore ops |
+| [0009](0009-toolkit-evidence-matrix.md) | Static-analysis toolkit evidence |
+| [0010](0010-job-tracker-domain.md) | Job-tracker domain model (jobs/applications/portfolio) |

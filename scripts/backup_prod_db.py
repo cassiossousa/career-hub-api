@@ -1,56 +1,29 @@
 #!/usr/bin/env python3
 """Back up the production Postgres database to a local pg_dump custom-format file."""
 
+from __future__ import annotations
+
 import argparse
 import os
 import shutil
-import subprocess
-from datetime import datetime, timezone
+import sys
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parents[1]
-DEFAULT_BACKUP_DIR = ROOT / "backups"
-ENV_FILE = ROOT / ".env"
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-
-def load_env_file() -> None:
-    if not ENV_FILE.exists():
-        return
-    for raw_line in ENV_FILE.read_text(encoding="utf-8").splitlines():
-        line = raw_line.strip()
-        if not line or line.startswith("#") or "=" not in line:
-            continue
-        key, value = line.split("=", 1)
-        os.environ.setdefault(key.strip(), value.strip().strip('"').strip("'"))
-
-
-def require_env(name: str) -> str:
-    value = os.environ.get(name)
-    if not value:
-        raise SystemExit(f"Missing required environment variable: {name}")
-    return value
-
-
-def truthy(value: str | None) -> bool:
-    return bool(value and value.strip().lower() in {"1", "true", "yes", "on"})
-
-
-def resolve_tool(name: str) -> str:
-    path = shutil.which(name)
-    if path is None:
-        raise SystemExit(f"Required executable not found on PATH: {name}")
-    return path
-
-
-def run(cmd: list[str]) -> None:
-    subprocess.run(cmd, check=True)
-
-
-def prune_backups(backup_dir: Path, prefix: str, retention: int) -> None:
-    dumps = sorted(backup_dir.glob(f"{prefix}-*.dump"), key=lambda path: path.name)
-    for old_dump in dumps[:-retention]:
-        old_dump.unlink()
-        print(f"Pruned old backup: {old_dump}")
+from scripts.db_utils import (
+    DEFAULT_BACKUP_DIR,
+    load_env_file,
+    pg_restore_argv,
+    prune_backups,
+    require_env,
+    resolve_backup_dir,
+    resolve_tool,
+    run,
+    truthy,
+    utc_timestamp,
+    validate_dump,
+)
 
 
 def main() -> int:
@@ -80,12 +53,9 @@ def main() -> int:
     if sync_local and not local_url:
         raise SystemExit("--sync-local requires LOCAL_DATABASE_URL")
 
-    backup_dir = Path(args.backup_dir).expanduser()
-    if not backup_dir.is_absolute():
-        backup_dir = ROOT / backup_dir
-    backup_dir.mkdir(parents=True, exist_ok=True)
+    backup_dir = resolve_backup_dir(args.backup_dir)
 
-    timestamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
+    timestamp = utc_timestamp()
     final_path = backup_dir / f"{args.prefix}-{timestamp}.dump"
     tmp_path = backup_dir / f".{final_path.name}.tmp"
 
@@ -115,28 +85,13 @@ def main() -> int:
         raise
 
     if pg_restore:
-        subprocess.run(
-            [pg_restore, "--list", str(final_path)],
-            check=True,
-            stdout=subprocess.DEVNULL,
-        )
+        validate_dump(pg_restore, final_path)
         print("Backup archive validated with pg_restore --list")
 
     if sync_local:
+        target_url = require_env("LOCAL_DATABASE_URL")
         print("Restoring dump into LOCAL_DATABASE_URL target")
-        run(
-            [
-                pg_restore,
-                "--clean",
-                "--if-exists",
-                "--no-owner",
-                "--no-privileges",
-                "--exit-on-error",
-                "--dbname",
-                local_url,
-                str(final_path),
-            ]
-        )
+        run(pg_restore_argv(pg_restore, target_url, final_path))
         print("Local database synchronized from production dump")
 
     prune_backups(backup_dir, args.prefix, max(1, args.retention))

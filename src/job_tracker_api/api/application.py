@@ -1,0 +1,66 @@
+"""FastAPI application factory."""
+
+from __future__ import annotations
+
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
+
+from fastapi import FastAPI
+from fastapi.middleware.cors import CORSMiddleware
+
+from job_tracker_api.api import errors, middleware
+from job_tracker_api.api.routes import applications, health, jobs, portfolio
+from job_tracker_api.infrastructure.config import Settings, get_settings
+from job_tracker_api.infrastructure.database import build_session_factory
+from job_tracker_api.infrastructure.logging import configure_logging
+from job_tracker_api.infrastructure.telemetry import configure_telemetry
+
+# Middleware order, docs gating, and error envelope: docs/adr/0007-api-design-contract.md
+
+
+@asynccontextmanager
+async def _lifespan(app: FastAPI) -> AsyncIterator[None]:
+    yield
+    app.state.engine.dispose()
+
+
+def create_app(settings: Settings | None = None) -> FastAPI:
+    resolved = settings or get_settings()
+    engine, session_factory = build_session_factory(resolved)
+
+    app = FastAPI(
+        title="job-tracker-api",
+        version="0.1.0",
+        docs_url="/docs" if resolved.docs_enabled else None,
+        redoc_url="/redoc" if resolved.docs_enabled else None,
+        openapi_url="/openapi.json" if resolved.docs_enabled else None,
+        lifespan=_lifespan,
+    )
+    app.state.settings = resolved
+    app.state.engine = engine
+    app.state.session_factory = session_factory
+
+    configure_logging()
+    configure_telemetry(app, engine, resolved)
+    errors.register_exception_handlers(app)
+
+    app.add_middleware(middleware.MaxBodySizeMiddleware)
+    app.add_middleware(middleware.SecurityHeadersMiddleware, settings=resolved)
+    app.add_middleware(middleware.RequestContextMiddleware)
+
+    origins = resolved.allowed_origins
+    if origins:
+        app.add_middleware(
+            CORSMiddleware,
+            allow_origins=origins,
+            allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
+            allow_headers=["Authorization", "Content-Type"],
+            allow_credentials=False,
+            max_age=600,
+        )
+
+    app.include_router(health.router)
+    app.include_router(jobs.router)
+    app.include_router(applications.router)
+    app.include_router(portfolio.router)
+    return app

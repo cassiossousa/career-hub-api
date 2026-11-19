@@ -1,0 +1,50 @@
+# Surgical Python rules for this repo. CE-only, offline-safe (no registry pull).
+rules:
+  - id: no-eval-exec-pickle-yaml
+    languages: [python]
+    severity: ERROR
+    message: "Dangerous dynamic execution / unsafe deserialization is banned."
+    pattern-regex: '\b(eval|exec|os\.system|pickle\.loads?|yaml\.load|marshal\.loads?)\s*\('
+
+  - id: no-fstring-sql
+    languages: [python]
+    severity: ERROR
+    message: "Never interpolate values into SQL text; use bound parameters via SQLAlchemy expressions."
+    pattern-regex: '\b(execute|text)\(\s*f["'']'
+
+  - id: no-percent-format-sql
+    languages: [python]
+    severity: ERROR
+    message: "Never %-format values into SQL text; use bound parameters."
+    pattern-regex: '\b(execute|text)\([^)]*%[sd]'
+
+  - id: no-print-in-src
+    languages: [python]
+    severity: WARNING
+    message: "Use structlog, not print(), inside src/."
+    paths:
+      include:
+        - "**/src/**"
+    pattern: print(...)
+
+  - id: no-commit-outside-api-dependencies
+    languages: [python]
+    severity: ERROR
+    message: "Transaction boundary lives in the get_db_session dependency teardown; repositories/services must not commit."
+    paths:
+      exclude:
+        - "**/src/job_tracker_api/api/dependencies.py"
+        - "**/tests/**"
+        - "**/scripts/**"
+    pattern: $SESSION.commit(...)
+
+  - id: no-raw-sql-text-in-services
+    languages: [python]
+    severity: ERROR
+    message: "Raw SQL text() is banned outside infrastructure/migrations; use the ORM or repository layer."
+    paths:
+      include:
+        - "**/src/job_tracker_api/services/**"
+        - "**/src/job_tracker_api/domain/**"
+        - "**/src/job_tracker_api/api/**"
+    pattern-regex: '\btext\(\s*["'']'

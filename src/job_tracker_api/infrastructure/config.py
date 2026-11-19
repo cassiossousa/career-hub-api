@@ -1,0 +1,96 @@
+"""Environment configuration. This is the only module allowed to read env vars."""
+
+from __future__ import annotations
+
+import os
+from functools import lru_cache
+from typing import Literal
+
+from pydantic import SecretStr, field_validator, model_validator
+from pydantic_settings import BaseSettings, SettingsConfigDict
+
+# SecretStr + fail-closed API key rationale: docs/adr/0003-pydantic-settings-validation.md
+MIN_API_KEY_LENGTH = 32
+
+
+def normalize_database_url(url: str) -> str:
+    """Normalize Render/Postgres URLs to the SQLAlchemy psycopg3 driver."""
+    if url.startswith("postgresql+psycopg://"):
+        return url
+    if url.startswith("postgresql://"):
+        return f"postgresql+psycopg://{url.removeprefix('postgresql://')}"
+    if url.startswith("postgres://"):
+        return f"postgresql+psycopg://{url.removeprefix('postgres://')}"
+    return url
+
+
+def get_database_url() -> str:
+    """Read DATABASE_URL for tooling (Alembic) without requiring API_KEY."""
+    url = os.environ.get("DATABASE_URL")
+    if not url:
+        raise RuntimeError("DATABASE_URL environment variable is required")
+    return normalize_database_url(url)
+
+
+class Settings(BaseSettings):
+    """Runtime settings loaded from environment variables and .env."""
+
+    model_config = SettingsConfigDict(
+        env_file=".env",
+        env_file_encoding="utf-8",
+        extra="ignore",
+    )
+
+    database_url: SecretStr = SecretStr("")
+    api_key: SecretStr = SecretStr("")
+    environment: Literal["development", "test", "production"] = "development"
+    cors_allowed_origins: str = ""
+    enable_docs: bool | None = None
+    port: int = 8000
+    db_pool_size: int = 5
+    db_max_overflow: int = 10
+    db_statement_timeout_ms: int = 5000
+    db_idle_in_transaction_timeout_ms: int = 10000
+    # TCP connect timeout: a paused/unreachable Postgres must fail fast,
+    # not hang workers (see scripts/chaos_db.py).
+    db_connect_timeout_seconds: int = 3
+    otel_exporter_otlp_endpoint: str = ""
+    otel_service_name: str = "job-tracker-api"
+
+    @field_validator("api_key")
+    @classmethod
+    def _api_key_min_length(_cls: type[object], value: SecretStr) -> SecretStr:
+        if len(value.get_secret_value()) < MIN_API_KEY_LENGTH:
+            raise ValueError(f"API_KEY must be at least {MIN_API_KEY_LENGTH} characters")
+        return value
+
+    @model_validator(mode="after")
+    def _secrets_present(self) -> Settings:
+        if not self.database_url.get_secret_value():
+            raise ValueError("DATABASE_URL environment variable is required")
+        if not self.api_key.get_secret_value():
+            raise ValueError("API_KEY environment variable is required")
+        return self
+
+    @property
+    def sqlalchemy_url(self) -> str:
+        return normalize_database_url(self.database_url.get_secret_value())
+
+    @property
+    def allowed_origins(self) -> list[str]:
+        return [origin.strip() for origin in self.cors_allowed_origins.split(",") if origin.strip()]
+
+    @property
+    def is_production(self) -> bool:
+        return self.environment == "production"
+
+    @property
+    def docs_enabled(self) -> bool:
+        if self.enable_docs is not None:
+            return self.enable_docs
+        return self.environment != "production"
+
+
+@lru_cache
+def get_settings() -> Settings:
+    return Settings()

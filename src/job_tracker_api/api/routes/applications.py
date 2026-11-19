@@ -1,0 +1,89 @@
+"""Application tracking endpoints."""
+
+from __future__ import annotations
+
+from typing import Annotated
+
+from fastapi import APIRouter, Depends, Query, status
+
+from job_tracker_api.api.dependencies import get_application_service, require_api_key
+from job_tracker_api.api.schemas import (
+    ApplicationCreate,
+    ApplicationListResponse,
+    ApplicationPatch,
+    ApplicationResponse,
+)
+from job_tracker_api.domain.applications import (
+    ApplicationDraft,
+    ApplicationFilter,
+    ApplicationStatus,
+)
+from job_tracker_api.domain.applications import (
+    ApplicationPatch as DomainApplicationPatch,
+)
+from job_tracker_api.domain.validation import (
+    DEFAULT_PAGE_SIZE,
+    MAX_PAGE_OFFSET,
+    MAX_PAGE_SIZE,
+    ApplicationId,
+    JobId,
+)
+from job_tracker_api.services.applications import ApplicationService
+
+router = APIRouter(dependencies=[Depends(require_api_key)])
+
+ApplicationServiceDep = Annotated[ApplicationService, Depends(get_application_service)]
+
+
+@router.get("/api/applications", response_model=ApplicationListResponse)
+def list_applications(
+    service: ApplicationServiceDep,
+    status_filter: Annotated[ApplicationStatus | None, Query(alias="status")] = None,
+    job_id: Annotated[int | None, Query(alias="jobId")] = None,
+    limit: Annotated[int, Query(ge=1, le=MAX_PAGE_SIZE)] = DEFAULT_PAGE_SIZE,
+    offset: Annotated[int, Query(ge=0, le=MAX_PAGE_OFFSET)] = 0,
+) -> ApplicationListResponse:
+    filters = ApplicationFilter(
+        status=status_filter,
+        job_id=JobId(job_id) if job_id is not None else None,
+    )
+    apps, total = service.list_applications(filters=filters, limit=limit, offset=offset)
+    return ApplicationListResponse(
+        applications=[ApplicationResponse.model_validate(app) for app in apps],
+        total=total,
+    )
+
+
+@router.post(
+    "/api/applications",
+    status_code=status.HTTP_201_CREATED,
+    response_model=ApplicationResponse,
+)
+def create_application(
+    body: ApplicationCreate, service: ApplicationServiceDep
+) -> ApplicationResponse:
+    draft = ApplicationDraft(
+        job_id=JobId(body.job_id),
+        status=body.status,
+        notes=body.notes,
+        applied_at=body.applied_at,
+    )
+    return ApplicationResponse.model_validate(service.create_application(draft))
+
+
+@router.get("/api/applications/{application_id}", response_model=ApplicationResponse)
+def get_application(application_id: int, service: ApplicationServiceDep) -> ApplicationResponse:
+    return ApplicationResponse.model_validate(
+        service.get_application(ApplicationId(application_id))
+    )
+
+
+@router.patch("/api/applications/{application_id}", response_model=ApplicationResponse)
+def update_application(
+    application_id: int, body: ApplicationPatch, service: ApplicationServiceDep
+) -> ApplicationResponse:
+    data = body.model_dump(exclude_unset=True)
+    patch = DomainApplicationPatch(**data)
+    return ApplicationResponse.model_validate(
+        service.update_application(ApplicationId(application_id), patch)
+    )

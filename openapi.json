@@ -1,0 +1,2166 @@
+{
+  "components": {
+    "schemas": {
+      "ApplicationCreate": {
+        "additionalProperties": false,
+        "properties": {
+          "appliedAt": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Appliedat"
+          },
+          "jobId": {
+            "title": "Jobid",
+            "type": "integer"
+          },
+          "notes": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Notes"
+          },
+          "status": {
+            "$ref": "#/components/schemas/ApplicationStatus",
+            "default": "saved"
+          }
+        },
+        "required": [
+          "jobId"
+        ],
+        "title": "ApplicationCreate",
+        "type": "object"
+      },
+      "ApplicationListResponse": {
+        "additionalProperties": false,
+        "properties": {
+          "applications": {
+            "title": "Applications"
+          },
+          "total": {
+            "title": "Total"
+          }
+        },
+        "required": [
+          "applications",
+          "total"
+        ],
+        "title": "ApplicationListResponse",
+        "type": "object"
+      },
+      "ApplicationPatch": {
+        "additionalProperties": false,
+        "properties": {
+          "appliedAt": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Appliedat"
+          },
+          "notes": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Notes"
+          },
+          "status": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ApplicationStatus"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "title": "ApplicationPatch",
+        "type": "object"
+      },
+      "ApplicationResponse": {
+        "additionalProperties": false,
+        "properties": {
+          "appliedAt": {
+            "title": "Appliedat"
+          },
+          "createdAt": {
+            "title": "Createdat"
+          },
+          "id": {
+            "title": "Id"
+          },
+          "jobId": {
+            "title": "Jobid"
+          },
+          "notes": {
+            "title": "Notes"
+          },
+          "portfolioId": {
+            "title": "Portfolioid"
+          },
+          "status": {},
+          "statusChangedAt": {
+            "title": "Statuschangedat"
+          }
+        },
+        "required": [
+          "id",
+          "jobId",
+          "portfolioId",
+          "status",
+          "notes",
+          "appliedAt",
+          "statusChangedAt",
+          "createdAt"
+        ],
+        "title": "ApplicationResponse",
+        "type": "object"
+      },
+      "ApplicationStatus": {
+        "enum": [
+          "saved",
+          "applied",
+          "screening",
+          "interview",
+          "offer",
+          "rejected",
+          "withdrawn"
+        ],
+        "title": "ApplicationStatus",
+        "type": "string"
+      },
+      "ErrorBody": {
+        "additionalProperties": false,
+        "properties": {
+          "code": {
+            "title": "Code"
+          },
+          "details": {
+            "title": "Details"
+          },
+          "message": {
+            "title": "Message"
+          }
+        },
+        "required": [
+          "code",
+          "message"
+        ],
+        "title": "ErrorBody",
+        "type": "object"
+      },
+      "ErrorDetail": {
+        "additionalProperties": false,
+        "properties": {
+          "location": {
+            "title": "Location"
+          },
+          "message": {
+            "title": "Message"
+          },
+          "type": {
+            "title": "Type"
+          }
+        },
+        "required": [
+          "location",
+          "message",
+          "type"
+        ],
+        "title": "ErrorDetail",
+        "type": "object"
+      },
+      "ErrorResponse": {
+        "additionalProperties": false,
+        "properties": {
+          "error": {}
+        },
+        "required": [
+          "error"
+        ],
+        "title": "ErrorResponse",
+        "type": "object"
+      },
+      "ExperienceBulletSchema-Input": {
+        "additionalProperties": false,
+        "properties": {
+          "skills": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Skills",
+            "type": "array"
+          },
+          "text": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "title": "Text",
+            "type": "object"
+          }
+        },
+        "required": [
+          "text"
+        ],
+        "title": "ExperienceBulletSchema",
+        "type": "object"
+      },
+      "ExperienceBulletSchema-Output": {
+        "additionalProperties": false,
+        "properties": {
+          "skills": {
+            "title": "Skills"
+          },
+          "text": {
+            "title": "Text"
+          }
+        },
+        "required": [
+          "text"
+        ],
+        "title": "ExperienceBulletSchema",
+        "type": "object"
+      },
+      "ExperienceEntrySchema-Input": {
+        "additionalProperties": false,
+        "properties": {
+          "bullets": {
+            "items": {
+              "$ref": "#/components/schemas/ExperienceBulletSchema-Input"
+            },
+            "title": "Bullets",
+            "type": "array"
+          },
+          "company": {
+            "title": "Company",
+            "type": "string"
+          },
+          "end": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "End"
+          },
+          "location": {
+            "anyOf": [
+              {
+                "additionalProperties": {
+                  "type": "string"
+                },
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Location"
+          },
+          "role": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "title": "Role",
+            "type": "object"
+          },
+          "start": {
+            "title": "Start",
+            "type": "string"
+          }
+        },
+        "required": [
+          "company",
+          "role",
+          "start"
+        ],
+        "title": "ExperienceEntrySchema",
+        "type": "object"
+      },
+      "ExperienceEntrySchema-Output": {
+        "additionalProperties": false,
+        "properties": {
+          "bullets": {
+            "title": "Bullets"
+          },
+          "company": {
+            "title": "Company"
+          },
+          "end": {
+            "title": "End"
+          },
+          "location": {
+            "title": "Location"
+          },
+          "role": {
+            "title": "Role"
+          },
+          "start": {
+            "title": "Start"
+          }
+        },
+        "required": [
+          "company",
+          "role",
+          "start"
+        ],
+        "title": "ExperienceEntrySchema",
+        "type": "object"
+      },
+      "HTTPValidationError": {
+        "properties": {
+          "detail": {
+            "items": {
+              "$ref": "#/components/schemas/ValidationError"
+            },
+            "title": "Detail",
+            "type": "array"
+          }
+        },
+        "title": "HTTPValidationError",
+        "type": "object"
+      },
+      "HealthResponse": {
+        "additionalProperties": false,
+        "properties": {
+          "status": {
+            "title": "Status"
+          },
+          "timestamp": {
+            "title": "Timestamp"
+          }
+        },
+        "required": [
+          "status",
+          "timestamp"
+        ],
+        "title": "HealthResponse",
+        "type": "object"
+      },
+      "JobArea": {
+        "enum": [
+          "frontend",
+          "backend",
+          "fullstack",
+          "data",
+          "devops",
+          "mobile",
+          "qa",
+          "management",
+          "other"
+        ],
+        "title": "JobArea",
+        "type": "string"
+      },
+      "JobCreate": {
+        "additionalProperties": false,
+        "properties": {
+          "area": {
+            "$ref": "#/components/schemas/JobArea"
+          },
+          "company": {
+            "title": "Company",
+            "type": "string"
+          },
+          "contractType": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Contracttype"
+          },
+          "currency": {
+            "default": "BRL",
+            "title": "Currency",
+            "type": "string"
+          },
+          "description": {
+            "default": "",
+            "title": "Description",
+            "type": "string"
+          },
+          "externalId": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Externalid"
+          },
+          "filterResult": {
+            "$ref": "#/components/schemas/JobFilterResult",
+            "default": "unevaluated"
+          },
+          "level": {
+            "$ref": "#/components/schemas/JobLevel"
+          },
+          "location": {
+            "title": "Location",
+            "type": "string"
+          },
+          "matchScore": {
+            "anyOf": [
+              {
+                "maximum": 100.0,
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Matchscore"
+          },
+          "postedAt": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Postedat"
+          },
+          "remote": {
+            "default": false,
+            "title": "Remote",
+            "type": "boolean"
+          },
+          "requirements": {
+            "items": {
+              "$ref": "#/components/schemas/RequirementSchema-Input"
+            },
+            "title": "Requirements",
+            "type": "array"
+          },
+          "salaryMax": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Salarymax"
+          },
+          "salaryMin": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Salarymin"
+          },
+          "source": {
+            "$ref": "#/components/schemas/JobSource"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "url": {
+            "title": "Url",
+            "type": "string"
+          }
+        },
+        "required": [
+          "source",
+          "url",
+          "title",
+          "company",
+          "location",
+          "area",
+          "level"
+        ],
+        "title": "JobCreate",
+        "type": "object"
+      },
+      "JobFilterResult": {
+        "enum": [
+          "unevaluated",
+          "passed",
+          "filtered_level",
+          "filtered_location",
+          "filtered_area",
+          "filtered_remote",
+          "filtered_age"
+        ],
+        "title": "JobFilterResult",
+        "type": "string"
+      },
+      "JobLevel": {
+        "enum": [
+          "intern",
+          "junior",
+          "mid",
+          "senior",
+          "lead"
+        ],
+        "title": "JobLevel",
+        "type": "string"
+      },
+      "JobListResponse": {
+        "additionalProperties": false,
+        "properties": {
+          "jobs": {
+            "title": "Jobs"
+          },
+          "total": {
+            "title": "Total"
+          }
+        },
+        "required": [
+          "jobs",
+          "total"
+        ],
+        "title": "JobListResponse",
+        "type": "object"
+      },
+      "JobPatch": {
+        "additionalProperties": false,
+        "properties": {
+          "area": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/JobArea"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "company": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Company"
+          },
+          "contractType": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Contracttype"
+          },
+          "currency": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Currency"
+          },
+          "description": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Description"
+          },
+          "filterResult": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/JobFilterResult"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "level": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/JobLevel"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "location": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Location"
+          },
+          "matchScore": {
+            "anyOf": [
+              {
+                "maximum": 100.0,
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Matchscore"
+          },
+          "postedAt": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Postedat"
+          },
+          "remote": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Remote"
+          },
+          "requirements": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/RequirementSchema-Input"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Requirements"
+          },
+          "salaryMax": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Salarymax"
+          },
+          "salaryMin": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Salarymin"
+          },
+          "title": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Title"
+          }
+        },
+        "title": "JobPatch",
+        "type": "object"
+      },
+      "JobResponse": {
+        "additionalProperties": false,
+        "properties": {
+          "area": {},
+          "company": {
+            "title": "Company"
+          },
+          "contractType": {
+            "title": "Contracttype"
+          },
+          "createdAt": {
+            "title": "Createdat"
+          },
+          "currency": {
+            "title": "Currency"
+          },
+          "description": {
+            "title": "Description"
+          },
+          "externalId": {
+            "title": "Externalid"
+          },
+          "filterResult": {},
+          "id": {
+            "title": "Id"
+          },
+          "lastSeenAt": {
+            "title": "Lastseenat"
+          },
+          "level": {},
+          "location": {
+            "title": "Location"
+          },
+          "matchScore": {
+            "title": "Matchscore"
+          },
+          "postedAt": {
+            "title": "Postedat"
+          },
+          "remote": {
+            "title": "Remote"
+          },
+          "requirements": {
+            "title": "Requirements"
+          },
+          "salaryMax": {
+            "title": "Salarymax"
+          },
+          "salaryMin": {
+            "title": "Salarymin"
+          },
+          "source": {},
+          "title": {
+            "title": "Title"
+          },
+          "url": {
+            "title": "Url"
+          }
+        },
+        "required": [
+          "id",
+          "title",
+          "company",
+          "location",
+          "remote",
+          "area",
+          "level",
+          "source",
+          "url",
+          "description",
+          "contractType",
+          "externalId",
+          "requirements",
+          "filterResult",
+          "createdAt",
+          "salaryMin",
+          "salaryMax",
+          "currency",
+          "matchScore",
+          "postedAt",
+          "lastSeenAt"
+        ],
+        "title": "JobResponse",
+        "type": "object"
+      },
+      "JobSortOrder": {
+        "enum": [
+          "posted_desc",
+          "match_score_desc",
+          "match_score_asc"
+        ],
+        "title": "JobSortOrder",
+        "type": "string"
+      },
+      "JobSource": {
+        "enum": [
+          "gupy",
+          "solides",
+          "empregos_com_br",
+          "sine_bahia",
+          "casa_do_trabalhador",
+          "remote",
+          "google_jobs",
+          "manual",
+          "other"
+        ],
+        "title": "JobSource",
+        "type": "string"
+      },
+      "JobStatsResponse": {
+        "additionalProperties": false,
+        "properties": {
+          "applicationsByStatus": {
+            "title": "Applicationsbystatus"
+          },
+          "avgMatchScore": {
+            "title": "Avgmatchscore"
+          },
+          "byArea": {
+            "title": "Byarea"
+          },
+          "byLevel": {
+            "title": "Bylevel"
+          },
+          "bySource": {
+            "title": "Bysource"
+          },
+          "filtered": {
+            "title": "Filtered"
+          },
+          "jobsByAge": {
+            "title": "Jobsbyage"
+          },
+          "total": {
+            "title": "Total"
+          }
+        },
+        "required": [
+          "total",
+          "byLevel",
+          "bySource",
+          "filtered",
+          "byArea",
+          "applicationsByStatus",
+          "jobsByAge",
+          "avgMatchScore"
+        ],
+        "title": "JobStatsResponse",
+        "type": "object"
+      },
+      "PortfolioBasicsSchema-Input": {
+        "additionalProperties": false,
+        "properties": {
+          "avatarUrl": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Avatarurl"
+          },
+          "fullName": {
+            "title": "Fullname",
+            "type": "string"
+          },
+          "headline": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "title": "Headline",
+            "type": "object"
+          },
+          "links": {
+            "items": {
+              "$ref": "#/components/schemas/PortfolioLinkSchema-Input"
+            },
+            "title": "Links",
+            "type": "array"
+          },
+          "location": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "title": "Location",
+            "type": "object"
+          },
+          "subtitle": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "title": "Subtitle",
+            "type": "object"
+          },
+          "username": {
+            "title": "Username",
+            "type": "string"
+          }
+        },
+        "required": [
+          "fullName",
+          "headline",
+          "subtitle",
+          "username",
+          "location"
+        ],
+        "title": "PortfolioBasicsSchema",
+        "type": "object"
+      },
+      "PortfolioBasicsSchema-Output": {
+        "additionalProperties": false,
+        "properties": {
+          "avatarUrl": {
+            "title": "Avatarurl"
+          },
+          "fullName": {
+            "title": "Fullname"
+          },
+          "headline": {
+            "title": "Headline"
+          },
+          "links": {
+            "title": "Links"
+          },
+          "location": {
+            "title": "Location"
+          },
+          "subtitle": {
+            "title": "Subtitle"
+          },
+          "username": {
+            "title": "Username"
+          }
+        },
+        "required": [
+          "fullName",
+          "headline",
+          "subtitle",
+          "username",
+          "location"
+        ],
+        "title": "PortfolioBasicsSchema",
+        "type": "object"
+      },
+      "PortfolioDocument": {
+        "additionalProperties": false,
+        "description": "PUT /api/portfolio body: the full JSONB document.",
+        "properties": {
+          "basics": {
+            "$ref": "#/components/schemas/PortfolioBasicsSchema-Input"
+          },
+          "experience": {
+            "items": {
+              "$ref": "#/components/schemas/ExperienceEntrySchema-Input"
+            },
+            "title": "Experience",
+            "type": "array"
+          },
+          "filters": {
+            "$ref": "#/components/schemas/PortfolioFiltersSchema-Input"
+          },
+          "projects": {
+            "items": {
+              "$ref": "#/components/schemas/ProjectEntrySchema-Input"
+            },
+            "title": "Projects",
+            "type": "array"
+          },
+          "skillGroups": {
+            "items": {
+              "$ref": "#/components/schemas/SkillGroupSchema-Input"
+            },
+            "title": "Skillgroups",
+            "type": "array"
+          }
+        },
+        "required": [
+          "basics"
+        ],
+        "title": "PortfolioDocument",
+        "type": "object"
+      },
+      "PortfolioFiltersSchema-Input": {
+        "additionalProperties": false,
+        "properties": {
+          "areas": {
+            "items": {
+              "$ref": "#/components/schemas/JobArea"
+            },
+            "title": "Areas",
+            "type": "array"
+          },
+          "levels": {
+            "items": {
+              "$ref": "#/components/schemas/JobLevel"
+            },
+            "title": "Levels",
+            "type": "array"
+          },
+          "locations": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Locations",
+            "type": "array"
+          },
+          "remoteOnly": {
+            "default": false,
+            "title": "Remoteonly",
+            "type": "boolean"
+          }
+        },
+        "title": "PortfolioFiltersSchema",
+        "type": "object"
+      },
+      "PortfolioFiltersSchema-Output": {
+        "additionalProperties": false,
+        "properties": {
+          "areas": {
+            "title": "Areas"
+          },
+          "levels": {
+            "title": "Levels"
+          },
+          "locations": {
+            "title": "Locations"
+          },
+          "remoteOnly": {
+            "title": "Remoteonly"
+          }
+        },
+        "title": "PortfolioFiltersSchema",
+        "type": "object"
+      },
+      "PortfolioLinkKind": {
+        "enum": [
+          "github",
+          "linkedin",
+          "website",
+          "email",
+          "other"
+        ],
+        "title": "PortfolioLinkKind",
+        "type": "string"
+      },
+      "PortfolioLinkSchema-Input": {
+        "additionalProperties": false,
+        "properties": {
+          "kind": {
+            "$ref": "#/components/schemas/PortfolioLinkKind"
+          },
+          "label": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Label"
+          },
+          "url": {
+            "title": "Url",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "url"
+        ],
+        "title": "PortfolioLinkSchema",
+        "type": "object"
+      },
+      "PortfolioLinkSchema-Output": {
+        "additionalProperties": false,
+        "properties": {
+          "kind": {},
+          "label": {
+            "title": "Label"
+          },
+          "url": {
+            "title": "Url"
+          }
+        },
+        "required": [
+          "kind",
+          "url"
+        ],
+        "title": "PortfolioLinkSchema",
+        "type": "object"
+      },
+      "PortfolioResponse": {
+        "additionalProperties": false,
+        "properties": {
+          "basics": {},
+          "createdAt": {
+            "title": "Createdat"
+          },
+          "experience": {
+            "title": "Experience"
+          },
+          "filters": {},
+          "id": {
+            "title": "Id"
+          },
+          "projects": {
+            "title": "Projects"
+          },
+          "skillGroups": {
+            "title": "Skillgroups"
+          },
+          "updatedAt": {
+            "title": "Updatedat"
+          }
+        },
+        "required": [
+          "id",
+          "basics",
+          "experience",
+          "skillGroups",
+          "projects",
+          "filters",
+          "createdAt",
+          "updatedAt"
+        ],
+        "title": "PortfolioResponse",
+        "type": "object"
+      },
+      "ProjectEntrySchema-Input": {
+        "additionalProperties": false,
+        "properties": {
+          "category": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Category"
+          },
+          "demoUrl": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Demourl"
+          },
+          "featured": {
+            "default": false,
+            "title": "Featured",
+            "type": "boolean"
+          },
+          "highlights": {
+            "items": {
+              "additionalProperties": {
+                "type": "string"
+              },
+              "type": "object"
+            },
+            "title": "Highlights",
+            "type": "array"
+          },
+          "repoUrl": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Repourl"
+          },
+          "slug": {
+            "title": "Slug",
+            "type": "string"
+          },
+          "stars": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Stars"
+          },
+          "summary": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "title": "Summary",
+            "type": "object"
+          },
+          "technologies": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Technologies",
+            "type": "array"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "topics": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Topics",
+            "type": "array"
+          }
+        },
+        "required": [
+          "slug",
+          "title",
+          "summary"
+        ],
+        "title": "ProjectEntrySchema",
+        "type": "object"
+      },
+      "ProjectEntrySchema-Output": {
+        "additionalProperties": false,
+        "properties": {
+          "category": {
+            "title": "Category"
+          },
+          "demoUrl": {
+            "title": "Demourl"
+          },
+          "featured": {
+            "title": "Featured"
+          },
+          "highlights": {
+            "title": "Highlights"
+          },
+          "repoUrl": {
+            "title": "Repourl"
+          },
+          "slug": {
+            "title": "Slug"
+          },
+          "stars": {
+            "title": "Stars"
+          },
+          "summary": {
+            "title": "Summary"
+          },
+          "technologies": {
+            "title": "Technologies"
+          },
+          "title": {
+            "title": "Title"
+          },
+          "topics": {
+            "title": "Topics"
+          }
+        },
+        "required": [
+          "slug",
+          "title",
+          "summary"
+        ],
+        "title": "ProjectEntrySchema",
+        "type": "object"
+      },
+      "RequirementClassification": {
+        "description": "Wilson's 4-tier adherence classification.",
+        "enum": [
+          "proven",
+          "equivalent",
+          "partial",
+          "unproven"
+        ],
+        "title": "RequirementClassification",
+        "type": "string"
+      },
+      "RequirementSchema-Input": {
+        "additionalProperties": false,
+        "properties": {
+          "classification": {
+            "$ref": "#/components/schemas/RequirementClassification"
+          },
+          "text": {
+            "title": "Text",
+            "type": "string"
+          },
+          "weight": {
+            "default": 5,
+            "maximum": 10.0,
+            "minimum": 1.0,
+            "title": "Weight",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "text",
+          "classification"
+        ],
+        "title": "RequirementSchema",
+        "type": "object"
+      },
+      "RequirementSchema-Output": {
+        "additionalProperties": false,
+        "properties": {
+          "classification": {},
+          "text": {
+            "title": "Text"
+          },
+          "weight": {
+            "title": "Weight"
+          }
+        },
+        "required": [
+          "text",
+          "classification"
+        ],
+        "title": "RequirementSchema",
+        "type": "object"
+      },
+      "SkillCategory": {
+        "description": "Career-hub skill categories.",
+        "enum": [
+          "frontend",
+          "backend",
+          "databases",
+          "distributed",
+          "cloud",
+          "testing"
+        ],
+        "title": "SkillCategory",
+        "type": "string"
+      },
+      "SkillGroupSchema-Input": {
+        "additionalProperties": false,
+        "properties": {
+          "category": {
+            "$ref": "#/components/schemas/SkillCategory"
+          },
+          "items": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Items",
+            "type": "array"
+          }
+        },
+        "required": [
+          "category"
+        ],
+        "title": "SkillGroupSchema",
+        "type": "object"
+      },
+      "SkillGroupSchema-Output": {
+        "additionalProperties": false,
+        "properties": {
+          "category": {},
+          "items": {
+            "title": "Items"
+          }
+        },
+        "required": [
+          "category"
+        ],
+        "title": "SkillGroupSchema",
+        "type": "object"
+      },
+      "ValidationError": {
+        "properties": {
+          "ctx": {
+            "title": "Context",
+            "type": "object"
+          },
+          "input": {
+            "title": "Input"
+          },
+          "loc": {
+            "items": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "integer"
+                }
+              ]
+            },
+            "title": "Location",
+            "type": "array"
+          },
+          "msg": {
+            "title": "Message",
+            "type": "string"
+          },
+          "type": {
+            "title": "Error Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "loc",
+          "msg",
+          "type"
+        ],
+        "title": "ValidationError",
+        "type": "object"
+      }
+    },
+    "securitySchemes": {
+      "HTTPBearer": {
+        "scheme": "bearer",
+        "type": "http"
+      }
+    }
+  },
+  "info": {
+    "title": "job-tracker-api",
+    "version": "0.1.0"
+  },
+  "openapi": "3.1.0",
+  "paths": {
+    "/api/applications": {
+      "get": {
+        "operationId": "list_applications_api_applications_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "status",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/ApplicationStatus"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Status"
+            }
+          },
+          {
+            "in": "query",
+            "name": "jobId",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Jobid"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 50,
+              "maximum": 200,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "offset",
+            "required": false,
+            "schema": {
+              "default": 0,
+              "maximum": 1000000,
+              "minimum": 0,
+              "title": "Offset",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApplicationListResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "List Applications"
+      },
+      "post": {
+        "operationId": "create_application_api_applications_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ApplicationCreate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApplicationResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Create Application"
+      }
+    },
+    "/api/applications/{application_id}": {
+      "get": {
+        "operationId": "get_application_api_applications__application_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "application_id",
+            "required": true,
+            "schema": {
+              "title": "Application Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApplicationResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Get Application"
+      },
+      "patch": {
+        "operationId": "update_application_api_applications__application_id__patch",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "application_id",
+            "required": true,
+            "schema": {
+              "title": "Application Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ApplicationPatch"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApplicationResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Update Application"
+      }
+    },
+    "/api/health": {
+      "get": {
+        "operationId": "health_api_health_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HealthResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Health"
+      }
+    },
+    "/api/jobs": {
+      "get": {
+        "operationId": "list_jobs_api_jobs_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 50,
+              "maximum": 200,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "offset",
+            "required": false,
+            "schema": {
+              "default": 0,
+              "maximum": 1000000,
+              "minimum": 0,
+              "title": "Offset",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "source",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/JobSource"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Source"
+            }
+          },
+          {
+            "in": "query",
+            "name": "level",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/JobLevel"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Level"
+            }
+          },
+          {
+            "in": "query",
+            "name": "area",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/JobArea"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Area"
+            }
+          },
+          {
+            "in": "query",
+            "name": "location",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Location"
+            }
+          },
+          {
+            "in": "query",
+            "name": "remoteOnly",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "boolean"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Remoteonly"
+            }
+          },
+          {
+            "in": "query",
+            "name": "minMatchScore",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maximum": 100,
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Minmatchscore"
+            }
+          },
+          {
+            "in": "query",
+            "name": "maxAgeDays",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "minimum": 1,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Maxagedays"
+            }
+          },
+          {
+            "in": "query",
+            "name": "sort",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/JobSortOrder",
+              "default": "posted_desc"
+            }
+          },
+          {
+            "in": "query",
+            "name": "preset",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "const": "profile",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Preset"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JobListResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "List Jobs"
+      },
+      "post": {
+        "operationId": "create_job_api_jobs_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/JobCreate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JobResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Create Job"
+      }
+    },
+    "/api/jobs/stats": {
+      "get": {
+        "operationId": "job_stats_api_jobs_stats_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JobStatsResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Job Stats"
+      }
+    },
+    "/api/jobs/{job_id}": {
+      "get": {
+        "operationId": "get_job_api_jobs__job_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "job_id",
+            "required": true,
+            "schema": {
+              "title": "Job Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JobResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Get Job"
+      },
+      "patch": {
+        "operationId": "update_job_api_jobs__job_id__patch",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "job_id",
+            "required": true,
+            "schema": {
+              "title": "Job Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/JobPatch"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JobResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Update Job"
+      }
+    },
+    "/api/portfolio": {
+      "get": {
+        "operationId": "get_portfolio_api_portfolio_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PortfolioResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Get Portfolio"
+      },
+      "put": {
+        "operationId": "put_portfolio_api_portfolio_put",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PortfolioDocument"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PortfolioResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Put Portfolio"
+      }
+    },
+    "/api/readyz": {
+      "get": {
+        "description": "Deep readiness: 503 when the database cannot serve queries.\n\n`/api/health` stays a cheap liveness probe; orchestrators and load balancers\nshould gate traffic on this endpoint instead.",
+        "operationId": "readyz_api_readyz_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Database unreachable"
+          }
+        },
+        "summary": "Readyz"
+      }
+    }
+  }
+}
