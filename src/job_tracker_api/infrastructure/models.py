@@ -124,3 +124,26 @@ class ApplicationModel(Base):
     created_at: Mapped[datetime] = mapped_column(
         UtcDateTime, nullable=False, server_default=sa.func.now()
     )
+
+
+class ResumeModel(Base):
+    """Per-application resume document (JSONB); one row per application."""
+
+    __tablename__ = "resumes"
+    __table_args__ = (sa.Index("ix_resumes_submitted_at", "submitted_at"),)
+
+    id: Mapped[int] = mapped_column(sa.BigInteger, sa.Identity(), primary_key=True)
+    application_id: Mapped[int] = mapped_column(
+        sa.BigInteger,
+        sa.ForeignKey("applications.id", ondelete="CASCADE"),
+        nullable=False,
+        unique=True,
+    )
+    data: Mapped[dict[str, object]] = mapped_column(JSONB, nullable=False)
+    submitted_at: Mapped[datetime | None] = mapped_column(UtcDateTime)
+    created_at: Mapped[datetime] = mapped_column(
+        UtcDateTime, nullable=False, server_default=sa.func.now()
+    )
+    updated_at: Mapped[datetime] = mapped_column(
+        UtcDateTime, nullable=False, server_default=sa.func.now(), onupdate=sa.func.now()
+    )

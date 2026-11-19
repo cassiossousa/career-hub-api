@@ -52,6 +52,10 @@ def _coerce_integral_float(value: object) -> object:
 
 
 JsonInt = Annotated[int, BeforeValidator(_coerce_integral_float)]
+# Optional variant: ``JsonInt | None`` makes Pydantic leak raw ``ge``/``le``
+# keys into the JSON schema instead of ``minimum``/``maximum``, which contract
+# fuzzers ignore. ``OptJsonInt`` keeps Field(ge/le) constraints schema-valid.
+OptJsonInt = Annotated[int | None, BeforeValidator(_coerce_integral_float)]
 
 
 def _to_camel(value: str) -> str:

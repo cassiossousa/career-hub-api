@@ -10,6 +10,11 @@ import subprocess
 import sys
 import time
 from dataclasses import dataclass
+from pathlib import Path
+
+# `alembic/` is not a package (no __init__.py — adding one would shadow the
+# alembic library), so pylint gets its files enumerated explicitly.
+ALEMBIC_FILES = sorted(str(path) for path in Path("alembic").rglob("*.py") if path.is_file())
 
 
 @dataclass(frozen=True)
@@ -26,6 +31,7 @@ STEPS: list[Step] = [
     Step("architecture AST", [sys.executable, "scripts/check_architecture.py"]),
     Step("case sensitivity", [sys.executable, "scripts/check_case_sensitivity.py"]),
     Step("migration lint", [sys.executable, "scripts/check_migrations.py"]),
+    Step("single-migration gate", [sys.executable, "scripts/check_single_migration.py"]),
     Step("dead code (vulture)", [sys.executable, "scripts/check_dead_code.py"]),
     Step("deptry", ["deptry", "src", "alembic", "tests"]),
     # semgrep runs via `uvx` (ephemeral env) instead of a project dependency:
@@ -70,6 +76,18 @@ STEPS: list[Step] = [
     Step(
         "clone detection",
         ["pylint", "--disable=all", "--enable=duplicate-code", "src", "scripts"],
+    ),
+    Step(
+        "module length",
+        [
+            "pylint",
+            "--disable=all",
+            "--enable=too-many-lines",
+            "src",
+            "tests",
+            "scripts",
+            *ALEMBIC_FILES,
+        ],
     ),
     Step("openapi snapshot", [sys.executable, "scripts/export_openapi.py", "--check"]),
     Step("lockfile check", [sys.executable, "-m", "uv", "lock", "--check"]),

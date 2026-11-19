@@ -17,3 +17,7 @@ justified it. When a decision changes, add a new ADR and mark the old one
 | [0008](0008-deployment-operations.md) | Docker + Render + backup/restore ops |
 | [0009](0009-toolkit-evidence-matrix.md) | Static-analysis toolkit evidence |
 | [0010](0010-job-tracker-domain.md) | Job-tracker domain model (jobs/applications/portfolio) |
+| [0011](0011-resume-document.md) | Per-application resume documents (JSON, lock-on-submit) |
+| [0012](0012-single-locale-documents.md) | Single-locale resume/portfolio documents |
+| [0013](0013-test-layout.md) | Mirrored, layer-scoped unit-test tree |
+| [0014](0014-single-migration-policy.md) | One unmerged migration at a time |

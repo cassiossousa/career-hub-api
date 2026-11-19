@@ -12,6 +12,7 @@ from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from job_tracker_api.api.schemas import ErrorBody, ErrorDetail, ErrorResponse
 from job_tracker_api.domain.applications import ApplicationNotFoundError
+from job_tracker_api.domain.resumes import ResumeLockedError, ResumeNotFoundError
 from job_tracker_api.domain.validation import (
     DomainValidationError,
     DuplicateJobError,
@@ -136,7 +137,12 @@ async def domain_validation_handler(request: Request, exc: Exception) -> JSONRes
     )
 
 
-_NOT_FOUND_ERRORS = (JobNotFoundError, PortfolioNotFoundError, ApplicationNotFoundError)
+_NOT_FOUND_ERRORS = (
+    JobNotFoundError,
+    PortfolioNotFoundError,
+    ApplicationNotFoundError,
+    ResumeNotFoundError,
+)
 
 
 async def not_found_handler(request: Request, exc: Exception) -> JSONResponse:
@@ -149,6 +155,12 @@ async def conflict_handler(request: Request, exc: Exception) -> JSONResponse:
     if not isinstance(exc, DuplicateJobError):
         raise exc
     return _error_response(status.HTTP_409_CONFLICT, "conflict", str(exc))
+
+
+async def resume_locked_handler(request: Request, exc: Exception) -> JSONResponse:
+    if not isinstance(exc, ResumeLockedError):
+        raise exc
+    return _error_response(status.HTTP_409_CONFLICT, "resume_locked", str(exc))
 
 
 async def unhandled_exception_handler(request: Request, exc: Exception) -> JSONResponse:
@@ -167,4 +179,5 @@ def register_exception_handlers(app: FastAPI) -> None:
     for not_found_exc in _NOT_FOUND_ERRORS:
         app.add_exception_handler(not_found_exc, not_found_handler)
     app.add_exception_handler(DuplicateJobError, conflict_handler)
+    app.add_exception_handler(ResumeLockedError, resume_locked_handler)
     app.add_exception_handler(Exception, unhandled_exception_handler)

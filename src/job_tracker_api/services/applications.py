@@ -9,9 +9,11 @@ from job_tracker_api.domain.applications import (
     ApplicationNotFoundError,
     ApplicationPatch,
     ApplicationRepository,
+    ApplicationStatus,
 )
 from job_tracker_api.domain.jobs import JobRepository
 from job_tracker_api.domain.portfolio import PortfolioRepository
+from job_tracker_api.domain.resumes import ResumeRepository
 from job_tracker_api.domain.validation import (
     ApplicationId,
     DuplicateJobError,
@@ -28,10 +30,12 @@ class ApplicationService:
         applications: ApplicationRepository,
         jobs: JobRepository,
         portfolio: PortfolioRepository,
+        resumes: ResumeRepository,
     ) -> None:
         self._applications = applications
         self._jobs = jobs
         self._portfolio = portfolio
+        self._resumes = resumes
 
     def list_applications(
         self,
@@ -62,7 +66,9 @@ class ApplicationService:
         existing = self._applications.get_by_job(draft.job_id)
         if existing is not None:
             raise DuplicateJobError("job already has an application")
-        return self._applications.add(draft, portfolio.id)
+        created = self._applications.add(draft, portfolio.id)
+        self._freeze_resume_if_submitted(created.status, created.id)
+        return created
 
     def update_application(
         self, application_id: ApplicationId, patch: ApplicationPatch
@@ -70,4 +76,13 @@ class ApplicationService:
         updated = self._applications.update(application_id, patch)
         if updated is None:
             raise ApplicationNotFoundError(f"application {application_id} not found")
+        if patch.status is not None:
+            self._freeze_resume_if_submitted(updated.status, updated.id)
         return updated
+
+    def _freeze_resume_if_submitted(
+        self, status: ApplicationStatus, application_id: ApplicationId
+    ) -> None:
+        """Stamp ``submitted_at`` once the application leaves ``saved``."""
+        if status is not ApplicationStatus.SAVED:
+            self._resumes.mark_submitted(application_id)

@@ -1,4 +1,4 @@
-"""Singleton portfolio endpoints: GET document, PUT upsert."""
+"""Singleton portfolio endpoints: GET document map, PUT per-locale upsert."""
 
 from __future__ import annotations
 
@@ -12,7 +12,11 @@ from job_tracker_api.api.schemas import (
     PortfolioResponse,
     error_response_docs,
 )
-from job_tracker_api.domain.portfolio import Portfolio, PortfolioContent
+from job_tracker_api.domain.portfolio import (
+    Portfolio,
+    PortfolioContent,
+    PortfolioFilters,
+)
 from job_tracker_api.services.portfolio import PortfolioService
 
 router = APIRouter(dependencies=[Depends(require_api_key)])
@@ -21,14 +25,13 @@ PortfolioServiceDep = Annotated[PortfolioService, Depends(get_portfolio_service)
 
 
 def _to_response(portfolio: Portfolio) -> PortfolioResponse:
-    data = portfolio.content().to_dict()
-    data.update(
-        {
-            "id": int(portfolio.id),
-            "created_at": portfolio.created_at,
-            "updated_at": portfolio.updated_at,
-        }
-    )
+    data = {
+        "id": int(portfolio.id),
+        "filters": portfolio.filters.to_dict(),
+        "documents": {locale: content.to_dict() for locale, content in portfolio.documents.items()},
+        "created_at": portfolio.created_at,
+        "updated_at": portfolio.updated_at,
+    }
     return PortfolioResponse.model_validate(data)
 
 
@@ -47,5 +50,9 @@ def get_portfolio(service: PortfolioServiceDep) -> PortfolioResponse:
     responses=error_response_docs(400, 401, 413, 422, 500),
 )
 def put_portfolio(body: PortfolioDocument, service: PortfolioServiceDep) -> PortfolioResponse:
-    content = PortfolioContent.from_dict(body.model_dump())
-    return _to_response(service.upsert_portfolio(content))
+    content_data = body.model_dump(exclude={"locale", "filters"})
+    content = PortfolioContent.from_dict(content_data)
+    filters = (
+        PortfolioFilters.from_dict(body.filters.model_dump()) if body.filters is not None else None
+    )
+    return _to_response(service.upsert_portfolio(body.locale, content, filters))

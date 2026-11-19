@@ -29,6 +29,12 @@ from job_tracker_api.api.schemas.portfolio import (
     PortfolioDocument,
     PortfolioResponse,
 )
+from job_tracker_api.api.schemas.resumes import (
+    ResumeCreate,
+    ResumeDocument,
+    ResumeListResponse,
+    ResumeResponse,
+)
 
 __all__ = [
     "ApiModel",
@@ -49,5 +55,9 @@ __all__ = [
     "PortfolioDocument",
     "PortfolioResponse",
     "RequirementSchema",
+    "ResumeCreate",
+    "ResumeDocument",
+    "ResumeListResponse",
+    "ResumeResponse",
     "error_response_docs",
 ]

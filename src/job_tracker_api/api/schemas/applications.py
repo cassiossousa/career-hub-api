@@ -9,11 +9,11 @@ from pydantic import BeforeValidator, Field
 
 from job_tracker_api.api.schemas.common import ApiModel, JsonInt, iso_date, str_enum
 from job_tracker_api.domain.applications import NOTES_MAX_LENGTH, ApplicationStatus
-from job_tracker_api.domain.validation import BIGINT_MAX
+from job_tracker_api.domain.validation import ID_MAX
 
 
 class ApplicationCreate(ApiModel):
-    job_id: JsonInt = Field(ge=1, le=BIGINT_MAX)
+    job_id: JsonInt = Field(ge=1, le=ID_MAX)
     status: Annotated[ApplicationStatus, BeforeValidator(str_enum(ApplicationStatus))] = (
         ApplicationStatus.SAVED
     )

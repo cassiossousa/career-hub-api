@@ -1,0 +1,116 @@
+"""In-memory JobRepository; records list_filtered calls for assertions."""
+
+from __future__ import annotations
+
+from dataclasses import replace
+
+from job_tracker_api.domain.jobs import (
+    Job,
+    JobDraft,
+    JobFilter,
+    JobPatch,
+    JobSource,
+    JobStats,
+)
+from job_tracker_api.domain.validation import JobId
+from tests.support.fakes.builders import job as _job
+
+
+class FakeJobRepository:
+    """In-memory JobRepository; records list_filtered calls for assertions."""
+
+    def __init__(self, jobs: list[Job] | None = None) -> None:
+        self.jobs = list(jobs or [])
+        self.list_calls: list[JobFilter] = []
+        self._next_id = 100
+
+    def list_filtered(
+        self, *, filters: JobFilter, limit: int, offset: int
+    ) -> tuple[list[Job], int]:
+        self.list_calls.append(filters)
+        return self.jobs[offset : offset + limit], len(self.jobs)
+
+    def get(self, job_id: JobId) -> Job | None:
+        return next((j for j in self.jobs if j.id == job_id), None)
+
+    def add(self, draft: JobDraft) -> Job:
+        self._next_id += 1
+        job = replace(
+            _job(self._next_id),
+            source=draft.source,
+            url=draft.url,
+            title=draft.title,
+            company=draft.company,
+            location=draft.location,
+            area=draft.area,
+            level=draft.level,
+            external_id=draft.external_id,
+            contract_type=draft.contract_type,
+            description=draft.description,
+            remote=draft.remote,
+            salary_min=draft.salary_min,
+            salary_max=draft.salary_max,
+            currency=draft.currency,
+            posted_at=draft.posted_at,
+            match_score=draft.match_score,
+            requirements=draft.requirements,
+            filter_result=draft.filter_result,
+        )
+        self.jobs.append(job)
+        return job
+
+    def update(self, job_id: JobId, patch: JobPatch) -> Job | None:
+        job = self.get(job_id)
+        if job is None:
+            return None
+        updated = Job(
+            id=job.id,
+            source=job.source,
+            url=job.url,
+            title=patch.title if patch.title is not None else job.title,
+            company=patch.company if patch.company is not None else job.company,
+            location=patch.location if patch.location is not None else job.location,
+            area=patch.area if patch.area is not None else job.area,
+            level=patch.level if patch.level is not None else job.level,
+            external_id=job.external_id,
+            contract_type=(
+                patch.contract_type if patch.contract_type is not None else job.contract_type
+            ),
+            description=patch.description if patch.description is not None else job.description,
+            remote=patch.remote if patch.remote is not None else job.remote,
+            salary_min=patch.salary_min if patch.salary_min is not None else job.salary_min,
+            salary_max=patch.salary_max if patch.salary_max is not None else job.salary_max,
+            currency=patch.currency if patch.currency is not None else job.currency,
+            posted_at=patch.posted_at if patch.posted_at is not None else job.posted_at,
+            last_seen_at=job.last_seen_at,
+            match_score=patch.match_score if patch.match_score is not None else job.match_score,
+            requirements=(
+                patch.requirements if patch.requirements is not None else job.requirements
+            ),
+            filter_result=(
+                patch.filter_result if patch.filter_result is not None else job.filter_result
+            ),
+            created_at=job.created_at,
+        )
+        self.jobs = [updated if j.id == job_id else j for j in self.jobs]
+        return updated
+
+    def find_by_dedup(self, *, source: JobSource, external_id: str | None, url: str) -> Job | None:
+        for j in self.jobs:
+            if j.url == url or (
+                external_id is not None and j.source == source and j.external_id == external_id
+            ):
+                return j
+        return None
+
+    def stats(self) -> JobStats:
+        return JobStats(
+            total=len(self.jobs),
+            by_source={},
+            by_level={},
+            by_area={},
+            filtered={},
+            applications_by_status={},
+            avg_match_score=None,
+            jobs_by_age={},
+        )

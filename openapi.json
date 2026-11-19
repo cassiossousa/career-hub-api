@@ -17,7 +17,7 @@
             "title": "Appliedat"
           },
           "jobId": {
-            "maximum": 9.223372036854776e+18,
+            "maximum": 9007199254740991.0,
             "minimum": 1.0,
             "title": "Jobid",
             "type": "integer"
@@ -155,6 +155,186 @@
         "title": "ApplicationStatus",
         "type": "string"
       },
+      "CertificationEntrySchema-Input": {
+        "additionalProperties": false,
+        "properties": {
+          "issuer": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Issuer"
+          },
+          "name": {
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Name",
+            "type": "string"
+          },
+          "url": {
+            "anyOf": [
+              {
+                "maxLength": 2000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Url"
+          },
+          "year": {
+            "anyOf": [
+              {
+                "maximum": 2100.0,
+                "minimum": 1900.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Year"
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "title": "CertificationEntrySchema",
+        "type": "object"
+      },
+      "CertificationEntrySchema-Output": {
+        "additionalProperties": false,
+        "properties": {
+          "issuer": {
+            "title": "Issuer"
+          },
+          "name": {
+            "title": "Name"
+          },
+          "url": {
+            "title": "Url"
+          },
+          "year": {
+            "title": "Year"
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "title": "CertificationEntrySchema",
+        "type": "object"
+      },
+      "EducationEntrySchema-Input": {
+        "additionalProperties": false,
+        "properties": {
+          "degree": {
+            "maxLength": 2000,
+            "minLength": 1,
+            "title": "Degree",
+            "type": "string"
+          },
+          "details": {
+            "anyOf": [
+              {
+                "maxLength": 2000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Details"
+          },
+          "end": {
+            "anyOf": [
+              {
+                "maxLength": 7,
+                "minLength": 1,
+                "pattern": "^\\d{4}-(0[1-9]|1[0-2])$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "End"
+          },
+          "fieldOfStudy": {
+            "anyOf": [
+              {
+                "maxLength": 2000,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Fieldofstudy"
+          },
+          "institution": {
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Institution",
+            "type": "string"
+          },
+          "start": {
+            "anyOf": [
+              {
+                "maxLength": 7,
+                "minLength": 1,
+                "pattern": "^\\d{4}-(0[1-9]|1[0-2])$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Start"
+          }
+        },
+        "required": [
+          "institution",
+          "degree"
+        ],
+        "title": "EducationEntrySchema",
+        "type": "object"
+      },
+      "EducationEntrySchema-Output": {
+        "additionalProperties": false,
+        "properties": {
+          "degree": {
+            "title": "Degree"
+          },
+          "details": {
+            "title": "Details"
+          },
+          "end": {
+            "title": "End"
+          },
+          "fieldOfStudy": {
+            "title": "Fieldofstudy"
+          },
+          "institution": {
+            "title": "Institution"
+          },
+          "start": {
+            "title": "Start"
+          }
+        },
+        "required": [
+          "institution",
+          "degree"
+        ],
+        "title": "EducationEntrySchema",
+        "type": "object"
+      },
       "ErrorBody": {
         "additionalProperties": false,
         "properties": {
@@ -220,17 +400,10 @@
             "type": "array"
           },
           "text": {
-            "additionalProperties": false,
-            "minProperties": 1,
-            "patternProperties": {
-              "^[a-z]{2}(-[A-Za-z]{2})?$": {
-                "maxLength": 2000,
-                "minLength": 1,
-                "type": "string"
-              }
-            },
+            "maxLength": 2000,
+            "minLength": 1,
             "title": "Text",
-            "type": "object"
+            "type": "string"
           }
         },
         "required": [
@@ -246,14 +419,6 @@
             "title": "Skills"
           },
           "text": {
-            "additionalProperties": false,
-            "patternProperties": {
-              "^[a-z]{2}(-[A-Za-z]{2})?$": {
-                "maxLength": 2000,
-                "minLength": 1,
-                "type": "string"
-              }
-            },
             "title": "Text"
           }
         },
@@ -297,16 +462,9 @@
           "location": {
             "anyOf": [
               {
-                "additionalProperties": false,
-                "minProperties": 1,
-                "patternProperties": {
-                  "^[a-z]{2}(-[A-Za-z]{2})?$": {
-                    "maxLength": 2000,
-                    "minLength": 1,
-                    "type": "string"
-                  }
-                },
-                "type": "object"
+                "maxLength": 2000,
+                "minLength": 1,
+                "type": "string"
               },
               {
                 "type": "null"
@@ -315,17 +473,10 @@
             "title": "Location"
           },
           "role": {
-            "additionalProperties": false,
-            "minProperties": 1,
-            "patternProperties": {
-              "^[a-z]{2}(-[A-Za-z]{2})?$": {
-                "maxLength": 2000,
-                "minLength": 1,
-                "type": "string"
-              }
-            },
+            "maxLength": 2000,
+            "minLength": 1,
             "title": "Role",
-            "type": "object"
+            "type": "string"
           },
           "start": {
             "maxLength": 7,
@@ -359,14 +510,6 @@
             "title": "Location"
           },
           "role": {
-            "additionalProperties": false,
-            "patternProperties": {
-              "^[a-z]{2}(-[A-Za-z]{2})?$": {
-                "maxLength": 2000,
-                "minLength": 1,
-                "type": "string"
-              }
-            },
             "title": "Role"
           },
           "start": {
@@ -477,8 +620,8 @@
           "matchScore": {
             "anyOf": [
               {
-                "ge": 0,
-                "le": 100,
+                "maximum": 100.0,
+                "minimum": 0.0,
                 "type": "integer"
               },
               {
@@ -515,8 +658,8 @@
           "salaryMax": {
             "anyOf": [
               {
-                "ge": 0,
-                "le": 2147483647,
+                "maximum": 2147483647.0,
+                "minimum": 0.0,
                 "type": "integer"
               },
               {
@@ -528,8 +671,8 @@
           "salaryMin": {
             "anyOf": [
               {
-                "ge": 0,
-                "le": 2147483647,
+                "maximum": 2147483647.0,
+                "minimum": 0.0,
                 "type": "integer"
               },
               {
@@ -705,8 +848,8 @@
           "matchScore": {
             "anyOf": [
               {
-                "ge": 0,
-                "le": 100,
+                "maximum": 100.0,
+                "minimum": 0.0,
                 "type": "integer"
               },
               {
@@ -756,8 +899,8 @@
           "salaryMax": {
             "anyOf": [
               {
-                "ge": 0,
-                "le": 2147483647,
+                "maximum": 2147483647.0,
+                "minimum": 0.0,
                 "type": "integer"
               },
               {
@@ -769,8 +912,8 @@
           "salaryMin": {
             "anyOf": [
               {
-                "ge": 0,
-                "le": 2147483647,
+                "maximum": 2147483647.0,
+                "minimum": 0.0,
                 "type": "integer"
               },
               {
@@ -946,6 +1089,50 @@
         "title": "JobStatsResponse",
         "type": "object"
       },
+      "LanguageEntrySchema-Input": {
+        "additionalProperties": false,
+        "properties": {
+          "name": {
+            "maxLength": 100,
+            "minLength": 1,
+            "title": "Name",
+            "type": "string"
+          },
+          "proficiency": {
+            "anyOf": [
+              {
+                "maxLength": 100,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Proficiency"
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "title": "LanguageEntrySchema",
+        "type": "object"
+      },
+      "LanguageEntrySchema-Output": {
+        "additionalProperties": false,
+        "properties": {
+          "name": {
+            "title": "Name"
+          },
+          "proficiency": {
+            "title": "Proficiency"
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "title": "LanguageEntrySchema",
+        "type": "object"
+      },
       "PortfolioBasicsSchema-Input": {
         "additionalProperties": false,
         "properties": {
@@ -968,17 +1155,10 @@
             "type": "string"
           },
           "headline": {
-            "additionalProperties": false,
-            "minProperties": 1,
-            "patternProperties": {
-              "^[a-z]{2}(-[A-Za-z]{2})?$": {
-                "maxLength": 2000,
-                "minLength": 1,
-                "type": "string"
-              }
-            },
+            "maxLength": 2000,
+            "minLength": 1,
             "title": "Headline",
-            "type": "object"
+            "type": "string"
           },
           "links": {
             "items": {
@@ -989,30 +1169,16 @@
             "type": "array"
           },
           "location": {
-            "additionalProperties": false,
-            "minProperties": 1,
-            "patternProperties": {
-              "^[a-z]{2}(-[A-Za-z]{2})?$": {
-                "maxLength": 2000,
-                "minLength": 1,
-                "type": "string"
-              }
-            },
+            "maxLength": 2000,
+            "minLength": 1,
             "title": "Location",
-            "type": "object"
+            "type": "string"
           },
           "subtitle": {
-            "additionalProperties": false,
-            "minProperties": 1,
-            "patternProperties": {
-              "^[a-z]{2}(-[A-Za-z]{2})?$": {
-                "maxLength": 2000,
-                "minLength": 1,
-                "type": "string"
-              }
-            },
+            "maxLength": 2000,
+            "minLength": 1,
             "title": "Subtitle",
-            "type": "object"
+            "type": "string"
           },
           "username": {
             "maxLength": 100,
@@ -1041,39 +1207,15 @@
             "title": "Fullname"
           },
           "headline": {
-            "additionalProperties": false,
-            "patternProperties": {
-              "^[a-z]{2}(-[A-Za-z]{2})?$": {
-                "maxLength": 2000,
-                "minLength": 1,
-                "type": "string"
-              }
-            },
             "title": "Headline"
           },
           "links": {
             "title": "Links"
           },
           "location": {
-            "additionalProperties": false,
-            "patternProperties": {
-              "^[a-z]{2}(-[A-Za-z]{2})?$": {
-                "maxLength": 2000,
-                "minLength": 1,
-                "type": "string"
-              }
-            },
             "title": "Location"
           },
           "subtitle": {
-            "additionalProperties": false,
-            "patternProperties": {
-              "^[a-z]{2}(-[A-Za-z]{2})?$": {
-                "maxLength": 2000,
-                "minLength": 1,
-                "type": "string"
-              }
-            },
             "title": "Subtitle"
           },
           "username": {
@@ -1090,9 +1232,30 @@
         "title": "PortfolioBasicsSchema",
         "type": "object"
       },
+      "PortfolioContentSchema": {
+        "additionalProperties": false,
+        "description": "One locale's portfolio content (no locale tag, no shared filters).",
+        "properties": {
+          "basics": {},
+          "experience": {
+            "title": "Experience"
+          },
+          "projects": {
+            "title": "Projects"
+          },
+          "skillGroups": {
+            "title": "Skillgroups"
+          }
+        },
+        "required": [
+          "basics"
+        ],
+        "title": "PortfolioContentSchema",
+        "type": "object"
+      },
       "PortfolioDocument": {
         "additionalProperties": false,
-        "description": "PUT /api/portfolio body: the full JSONB document.",
+        "description": "PUT /api/portfolio body: one locale's document + optional shared filters.\n\n``filters`` is entity-level, not per-locale: when present it replaces the\nportfolio's stored filter rules; when absent the existing rules are kept.",
         "properties": {
           "basics": {
             "$ref": "#/components/schemas/PortfolioBasicsSchema-Input"
@@ -1106,7 +1269,21 @@
             "type": "array"
           },
           "filters": {
-            "$ref": "#/components/schemas/PortfolioFiltersSchema-Input"
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PortfolioFiltersSchema-Input"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "locale": {
+            "maxLength": 16,
+            "minLength": 2,
+            "pattern": "^[a-z]{2}(-[A-Za-z]{2})?$",
+            "title": "Locale",
+            "type": "string"
           },
           "projects": {
             "items": {
@@ -1126,7 +1303,8 @@
           }
         },
         "required": [
-          "basics"
+          "basics",
+          "locale"
         ],
         "title": "PortfolioDocument",
         "type": "object"
@@ -1250,22 +1428,15 @@
       "PortfolioResponse": {
         "additionalProperties": false,
         "properties": {
-          "basics": {},
           "createdAt": {
             "title": "Createdat"
           },
-          "experience": {
-            "title": "Experience"
+          "documents": {
+            "title": "Documents"
           },
           "filters": {},
           "id": {
             "title": "Id"
-          },
-          "projects": {
-            "title": "Projects"
-          },
-          "skillGroups": {
-            "title": "Skillgroups"
           },
           "updatedAt": {
             "title": "Updatedat"
@@ -1273,11 +1444,8 @@
         },
         "required": [
           "id",
-          "basics",
-          "experience",
-          "skillGroups",
-          "projects",
           "filters",
+          "documents",
           "createdAt",
           "updatedAt"
         ],
@@ -1318,16 +1486,9 @@
           },
           "highlights": {
             "items": {
-              "additionalProperties": false,
-              "minProperties": 1,
-              "patternProperties": {
-                "^[a-z]{2}(-[A-Za-z]{2})?$": {
-                  "maxLength": 2000,
-                  "minLength": 1,
-                  "type": "string"
-                }
-              },
-              "type": "object"
+              "maxLength": 2000,
+              "minLength": 1,
+              "type": "string"
             },
             "title": "Highlights",
             "type": "array"
@@ -1353,7 +1514,7 @@
           "stars": {
             "anyOf": [
               {
-                "ge": 0,
+                "minimum": 0.0,
                 "type": "integer"
               },
               {
@@ -1363,17 +1524,10 @@
             "title": "Stars"
           },
           "summary": {
-            "additionalProperties": false,
-            "minProperties": 1,
-            "patternProperties": {
-              "^[a-z]{2}(-[A-Za-z]{2})?$": {
-                "maxLength": 2000,
-                "minLength": 1,
-                "type": "string"
-              }
-            },
+            "maxLength": 2000,
+            "minLength": 1,
             "title": "Summary",
-            "type": "object"
+            "type": "string"
           },
           "technologies": {
             "items": {
@@ -1434,14 +1588,6 @@
             "title": "Stars"
           },
           "summary": {
-            "additionalProperties": false,
-            "patternProperties": {
-              "^[a-z]{2}(-[A-Za-z]{2})?$": {
-                "maxLength": 2000,
-                "minLength": 1,
-                "type": "string"
-              }
-            },
             "title": "Summary"
           },
           "technologies": {
@@ -1516,6 +1662,241 @@
           "classification"
         ],
         "title": "RequirementSchema",
+        "type": "object"
+      },
+      "ResumeCreate": {
+        "additionalProperties": false,
+        "description": "POST /api/resumes body: target application + document.",
+        "properties": {
+          "applicationId": {
+            "maximum": 9007199254740991.0,
+            "minimum": 1.0,
+            "title": "Applicationid",
+            "type": "integer"
+          },
+          "basics": {
+            "$ref": "#/components/schemas/PortfolioBasicsSchema-Input"
+          },
+          "certifications": {
+            "items": {
+              "$ref": "#/components/schemas/CertificationEntrySchema-Input"
+            },
+            "maxItems": 50,
+            "title": "Certifications",
+            "type": "array"
+          },
+          "education": {
+            "items": {
+              "$ref": "#/components/schemas/EducationEntrySchema-Input"
+            },
+            "maxItems": 50,
+            "title": "Education",
+            "type": "array"
+          },
+          "experience": {
+            "items": {
+              "$ref": "#/components/schemas/ExperienceEntrySchema-Input"
+            },
+            "maxItems": 100,
+            "title": "Experience",
+            "type": "array"
+          },
+          "languages": {
+            "items": {
+              "$ref": "#/components/schemas/LanguageEntrySchema-Input"
+            },
+            "maxItems": 50,
+            "title": "Languages",
+            "type": "array"
+          },
+          "locale": {
+            "maxLength": 16,
+            "minLength": 2,
+            "pattern": "^[a-z]{2}(-[A-Za-z]{2})?$",
+            "title": "Locale",
+            "type": "string"
+          },
+          "projects": {
+            "items": {
+              "$ref": "#/components/schemas/ProjectEntrySchema-Input"
+            },
+            "maxItems": 200,
+            "title": "Projects",
+            "type": "array"
+          },
+          "skillGroups": {
+            "items": {
+              "$ref": "#/components/schemas/SkillGroupSchema-Input"
+            },
+            "maxItems": 50,
+            "title": "Skillgroups",
+            "type": "array"
+          },
+          "summary": {
+            "maxLength": 2000,
+            "minLength": 1,
+            "title": "Summary",
+            "type": "string"
+          }
+        },
+        "required": [
+          "locale",
+          "summary",
+          "basics",
+          "applicationId"
+        ],
+        "title": "ResumeCreate",
+        "type": "object"
+      },
+      "ResumeDocument": {
+        "additionalProperties": false,
+        "description": "Resume content body: one locale's full JSONB document (no Markdown).",
+        "properties": {
+          "basics": {
+            "$ref": "#/components/schemas/PortfolioBasicsSchema-Input"
+          },
+          "certifications": {
+            "items": {
+              "$ref": "#/components/schemas/CertificationEntrySchema-Input"
+            },
+            "maxItems": 50,
+            "title": "Certifications",
+            "type": "array"
+          },
+          "education": {
+            "items": {
+              "$ref": "#/components/schemas/EducationEntrySchema-Input"
+            },
+            "maxItems": 50,
+            "title": "Education",
+            "type": "array"
+          },
+          "experience": {
+            "items": {
+              "$ref": "#/components/schemas/ExperienceEntrySchema-Input"
+            },
+            "maxItems": 100,
+            "title": "Experience",
+            "type": "array"
+          },
+          "languages": {
+            "items": {
+              "$ref": "#/components/schemas/LanguageEntrySchema-Input"
+            },
+            "maxItems": 50,
+            "title": "Languages",
+            "type": "array"
+          },
+          "locale": {
+            "maxLength": 16,
+            "minLength": 2,
+            "pattern": "^[a-z]{2}(-[A-Za-z]{2})?$",
+            "title": "Locale",
+            "type": "string"
+          },
+          "projects": {
+            "items": {
+              "$ref": "#/components/schemas/ProjectEntrySchema-Input"
+            },
+            "maxItems": 200,
+            "title": "Projects",
+            "type": "array"
+          },
+          "skillGroups": {
+            "items": {
+              "$ref": "#/components/schemas/SkillGroupSchema-Input"
+            },
+            "maxItems": 50,
+            "title": "Skillgroups",
+            "type": "array"
+          },
+          "summary": {
+            "maxLength": 2000,
+            "minLength": 1,
+            "title": "Summary",
+            "type": "string"
+          }
+        },
+        "required": [
+          "locale",
+          "summary",
+          "basics"
+        ],
+        "title": "ResumeDocument",
+        "type": "object"
+      },
+      "ResumeListResponse": {
+        "additionalProperties": false,
+        "properties": {
+          "resumes": {
+            "title": "Resumes"
+          },
+          "total": {
+            "title": "Total"
+          }
+        },
+        "required": [
+          "resumes",
+          "total"
+        ],
+        "title": "ResumeListResponse",
+        "type": "object"
+      },
+      "ResumeResponse": {
+        "additionalProperties": false,
+        "properties": {
+          "applicationId": {
+            "title": "Applicationid"
+          },
+          "basics": {},
+          "certifications": {
+            "title": "Certifications"
+          },
+          "createdAt": {
+            "title": "Createdat"
+          },
+          "education": {
+            "title": "Education"
+          },
+          "experience": {
+            "title": "Experience"
+          },
+          "id": {
+            "title": "Id"
+          },
+          "languages": {
+            "title": "Languages"
+          },
+          "locale": {
+            "title": "Locale"
+          },
+          "projects": {
+            "title": "Projects"
+          },
+          "skillGroups": {
+            "title": "Skillgroups"
+          },
+          "submittedAt": {
+            "title": "Submittedat"
+          },
+          "summary": {
+            "title": "Summary"
+          },
+          "updatedAt": {
+            "title": "Updatedat"
+          }
+        },
+        "required": [
+          "locale",
+          "summary",
+          "basics",
+          "id",
+          "applicationId",
+          "submittedAt",
+          "createdAt",
+          "updatedAt"
+        ],
+        "title": "ResumeResponse",
         "type": "object"
       },
       "SkillCategory": {
@@ -1976,6 +2357,196 @@
         "summary": "Update Application"
       }
     },
+    "/api/applications/{application_id}/resume": {
+      "get": {
+        "operationId": "get_application_resume_api_applications__application_id__resume_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "application_id",
+            "required": true,
+            "schema": {
+              "maximum": 9223372036854775807,
+              "minimum": 1,
+              "title": "Application Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResumeResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Missing or invalid API key"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Resource not found"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Request validation failed"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Internal server error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Get Application Resume"
+      },
+      "put": {
+        "operationId": "put_application_resume_api_applications__application_id__resume_put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "application_id",
+            "required": true,
+            "schema": {
+              "maximum": 9223372036854775807,
+              "minimum": 1,
+              "title": "Application Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ResumeDocument"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResumeResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Malformed JSON body"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Missing or invalid API key"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Resource not found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Payload too large"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Request validation failed"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Internal server error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Put Application Resume"
+      }
+    },
     "/api/health": {
       "get": {
         "operationId": "health_api_health_get",
@@ -2127,6 +2698,7 @@
             "schema": {
               "anyOf": [
                 {
+                  "maximum": 36500,
                   "minimum": 1,
                   "type": "integer"
                 },
@@ -2687,6 +3259,376 @@
           }
         },
         "summary": "Readyz"
+      }
+    },
+    "/api/resumes": {
+      "get": {
+        "operationId": "list_resumes_api_resumes_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 50,
+              "maximum": 200,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "offset",
+            "required": false,
+            "schema": {
+              "default": 0,
+              "maximum": 1000000,
+              "minimum": 0,
+              "title": "Offset",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResumeListResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Missing or invalid API key"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Request validation failed"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Internal server error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "List Resumes"
+      },
+      "post": {
+        "operationId": "create_resume_api_resumes_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ResumeCreate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResumeResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Malformed JSON body"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Missing or invalid API key"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Resource not found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Payload too large"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Request validation failed"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Internal server error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Create Resume"
+      }
+    },
+    "/api/resumes/{resume_id}": {
+      "get": {
+        "operationId": "get_resume_api_resumes__resume_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "resume_id",
+            "required": true,
+            "schema": {
+              "maximum": 9223372036854775807,
+              "minimum": 1,
+              "title": "Resume Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResumeResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Missing or invalid API key"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Resource not found"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Request validation failed"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Internal server error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Get Resume"
+      },
+      "put": {
+        "operationId": "update_resume_api_resumes__resume_id__put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "resume_id",
+            "required": true,
+            "schema": {
+              "maximum": 9223372036854775807,
+              "minimum": 1,
+              "title": "Resume Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ResumeDocument"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResumeResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Malformed JSON body"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Missing or invalid API key"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Resource not found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Payload too large"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Request validation failed"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Internal server error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Update Resume"
       }
     }
   }

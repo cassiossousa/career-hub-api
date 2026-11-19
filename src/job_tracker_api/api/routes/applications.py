@@ -6,12 +6,19 @@ from typing import Annotated
 
 from fastapi import APIRouter, Depends, Path, Query, status
 
-from job_tracker_api.api.dependencies import get_application_service, require_api_key
+from job_tracker_api.api.dependencies import (
+    get_application_service,
+    get_resume_service,
+    require_api_key,
+)
+from job_tracker_api.api.routes.resumes import document_to_content, resume_to_response
 from job_tracker_api.api.schemas import (
     ApplicationCreate,
     ApplicationListResponse,
     ApplicationPatch,
     ApplicationResponse,
+    ResumeDocument,
+    ResumeResponse,
     error_response_docs,
 )
 from job_tracker_api.domain.applications import (
@@ -31,10 +38,12 @@ from job_tracker_api.domain.validation import (
     JobId,
 )
 from job_tracker_api.services.applications import ApplicationService
+from job_tracker_api.services.resumes import ResumeService
 
 router = APIRouter(dependencies=[Depends(require_api_key)])
 
 ApplicationServiceDep = Annotated[ApplicationService, Depends(get_application_service)]
+ResumeServiceDep = Annotated[ResumeService, Depends(get_resume_service)]
 
 ApplicationIdPath = Annotated[int, Path(ge=1, le=BIGINT_MAX)]
 JobIdQuery = Annotated[int | None, Query(alias="jobId", ge=1, le=BIGINT_MAX)]
@@ -82,7 +91,7 @@ def create_application(
 
 
 @router.get(
-    "/api/applications/{application_id}",
+    "/api/applications/{application_id:int}",
     response_model=ApplicationResponse,
     responses=error_response_docs(401, 404, 422, 500),
 )
@@ -95,7 +104,7 @@ def get_application(
 
 
 @router.patch(
-    "/api/applications/{application_id}",
+    "/api/applications/{application_id:int}",
     response_model=ApplicationResponse,
     responses=error_response_docs(400, 401, 404, 413, 422, 500),
 )
@@ -106,4 +115,28 @@ def update_application(
     patch = DomainApplicationPatch(**data)
     return ApplicationResponse.model_validate(
         service.update_application(ApplicationId(application_id), patch)
+    )
+
+
+@router.get(
+    "/api/applications/{application_id:int}/resume",
+    response_model=ResumeResponse,
+    responses=error_response_docs(401, 404, 422, 500),
+)
+def get_application_resume(
+    application_id: ApplicationIdPath, service: ResumeServiceDep
+) -> ResumeResponse:
+    return resume_to_response(service.get_for_application(ApplicationId(application_id)))
+
+
+@router.put(
+    "/api/applications/{application_id:int}/resume",
+    response_model=ResumeResponse,
+    responses=error_response_docs(400, 401, 404, 409, 413, 422, 500),
+)
+def put_application_resume(
+    application_id: ApplicationIdPath, body: ResumeDocument, service: ResumeServiceDep
+) -> ResumeResponse:
+    return resume_to_response(
+        service.put_for_application(ApplicationId(application_id), document_to_content(body))
     )

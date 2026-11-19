@@ -2,6 +2,8 @@
 
 Status: Accepted
 Date: 2025-06-01
+Amended by: ADR 0012 (portfolio `data` is now `{filters, documents:
+{locale: doc}}` — per-locale documents with plain-string text fields)
 
 ## Context
 
@@ -42,10 +44,11 @@ history rewritten — the messages migration is gone):
   offer`, plus `rejected` / `withdrawn`. At most one application per job
   (unique `job_id`, 409 on conflict). Requires the portfolio singleton to
   exist (applications reference `portfolio_id`).
-- **`portfolio`** — singleton row (id = 1) holding the JSONB resume
-  document: localized `basics`, `experience` entries with per-bullet skill
-  lists, grouped `skill_groups`, `projects`, and default `filters`
+- **`portfolio`** — singleton row (id = 1) holding the JSONB profile:
+  per-locale `documents` (basics, experience entries with per-bullet skill
+  lists, grouped `skill_groups`, `projects`) plus shared `filters`
   (levels/areas/locations/remote_only) used by `GET /api/jobs?preset=profile`.
+  See ADR 0012 for the per-locale document shape.
 
 API surface (ADR 0007 governs transport): camelCase JSON, `extra="forbid"`,
 strict scalars with boundary coercion for enums/ISO dates, bounded

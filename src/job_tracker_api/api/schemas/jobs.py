@@ -10,6 +10,7 @@ from pydantic import BeforeValidator, Field
 from job_tracker_api.api.schemas.common import (
     ApiModel,
     JsonInt,
+    OptJsonInt,
     iso_datetime,
     str_enum,
 )
@@ -53,11 +54,11 @@ class JobCreate(ApiModel):
     contract_type: str | None = Field(default=None, max_length=CONTRACT_TYPE_MAX_LENGTH)
     description: str = Field(default="", max_length=DESCRIPTION_MAX_LENGTH)
     remote: bool = False
-    salary_min: JsonInt | None = Field(default=None, ge=0, le=MAX_SALARY_VALUE)
-    salary_max: JsonInt | None = Field(default=None, ge=0, le=MAX_SALARY_VALUE)
+    salary_min: OptJsonInt = Field(default=None, ge=0, le=MAX_SALARY_VALUE)
+    salary_max: OptJsonInt = Field(default=None, ge=0, le=MAX_SALARY_VALUE)
     currency: str = Field(default="BRL", pattern="^[A-Za-z]{3}$")
     posted_at: Annotated[datetime | None, BeforeValidator(iso_datetime)] = None
-    match_score: JsonInt | None = Field(default=None, ge=0, le=100)
+    match_score: OptJsonInt = Field(default=None, ge=0, le=100)
     requirements: list[RequirementSchema] = Field(
         default_factory=list, max_length=REQUIREMENTS_MAX_COUNT
     )
@@ -75,11 +76,11 @@ class JobPatch(ApiModel):
     contract_type: str | None = Field(default=None, max_length=CONTRACT_TYPE_MAX_LENGTH)
     description: str | None = Field(default=None, max_length=DESCRIPTION_MAX_LENGTH)
     remote: bool | None = None
-    salary_min: JsonInt | None = Field(default=None, ge=0, le=MAX_SALARY_VALUE)
-    salary_max: JsonInt | None = Field(default=None, ge=0, le=MAX_SALARY_VALUE)
+    salary_min: OptJsonInt = Field(default=None, ge=0, le=MAX_SALARY_VALUE)
+    salary_max: OptJsonInt = Field(default=None, ge=0, le=MAX_SALARY_VALUE)
     currency: str | None = Field(default=None, pattern="^[A-Za-z]{3}$")
     posted_at: Annotated[datetime | None, BeforeValidator(iso_datetime)] = None
-    match_score: JsonInt | None = Field(default=None, ge=0, le=100)
+    match_score: OptJsonInt = Field(default=None, ge=0, le=100)
     requirements: list[RequirementSchema] | None = Field(
         default=None, max_length=REQUIREMENTS_MAX_COUNT
     )

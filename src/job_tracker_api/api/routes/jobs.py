@@ -17,6 +17,7 @@ from job_tracker_api.api.schemas import (
     error_response_docs,
 )
 from job_tracker_api.domain.jobs import (
+    MAX_AGE_DAYS,
     JobArea,
     JobDraft,
     JobFilter,
@@ -100,7 +101,7 @@ def list_jobs(
     location: str | None = None,
     remote_only: Annotated[bool | None, Query(alias="remoteOnly")] = None,
     min_match_score: Annotated[int | None, Query(alias="minMatchScore", ge=0, le=100)] = None,
-    max_age_days: Annotated[int | None, Query(alias="maxAgeDays", ge=1)] = None,
+    max_age_days: Annotated[int | None, Query(alias="maxAgeDays", ge=1, le=MAX_AGE_DAYS)] = None,
     sort: JobSortOrder = JobSortOrder.POSTED_DESC,
     preset: Literal["profile"] | None = None,
 ) -> JobListResponse:
@@ -132,7 +133,7 @@ def create_job(body: JobCreate, service: JobServiceDep) -> JobResponse:
 
 
 @router.get(
-    "/api/jobs/{job_id}",
+    "/api/jobs/{job_id:int}",
     response_model=JobResponse,
     responses=error_response_docs(401, 404, 422, 500),
 )
@@ -141,7 +142,7 @@ def get_job(job_id: JobIdPath, service: JobServiceDep) -> JobResponse:
 
 
 @router.patch(
-    "/api/jobs/{job_id}",
+    "/api/jobs/{job_id:int}",
     response_model=JobResponse,
     responses=error_response_docs(400, 401, 404, 413, 422, 500),
 )

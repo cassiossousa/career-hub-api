@@ -39,8 +39,8 @@ domain`. Cycles are forbidden.
   flows through `Settings` (pydantic-settings). `get_database_url()` exists
   solely so Alembic can run without `API_KEY`.
 - **NO ORM leakage:** API schemas and domain types never expose SQLAlchemy
-  models; repositories translate `JobModel`/`ApplicationModel`/`PortfolioModel`
-  ↔ domain entities internally.
+  models; repositories translate `JobModel`/`ApplicationModel`/`PortfolioModel`/
+  `ResumeModel` ↔ domain entities internally.
 - **NO schema changes outside Alembic:** `alembic/versions/` is the only
   place DDL lives. Never execute `schema.sql`-style bootstrap at startup.
 - **NO secrets or default credentials committed:** `.env` is gitignored;
@@ -74,16 +74,27 @@ domain`. Cycles are forbidden.
 - `GET|POST /api/applications`, `GET|PATCH /api/applications/{id}` — Bearer
   auth; one application per job, status pipeline `saved → applied →
   screening → interview → offer`, plus `rejected`/`withdrawn`.
-- `GET|PUT /api/portfolio` — Bearer auth; singleton resume/portfolio JSONB
-  document (localized text, experience, skills, projects, default filters).
+- `GET|PUT /api/applications/{id}/resume` — Bearer auth; the application's
+  tailored resume document (JSON, never Markdown, single-locale with a
+  top-level `locale` field — see ADR 0012). Editable only while the
+  application is `saved` (or before the resume exists); once the application
+  leaves `saved` the resume is frozen — PUT returns 409 `resume_locked`.
+  `submittedAt` is stamped write-once when the application is submitted.
+- `GET /api/resumes`, `GET|PUT /api/resumes/{id}`, `POST /api/resumes` —
+  Bearer auth; standalone view of the same per-application resume documents
+  (`POST` takes `applicationId` + document, 409 if one exists).
+- `GET|PUT /api/portfolio` — Bearer auth; singleton JSONB holding
+  `documents` (one content doc per locale) + shared `filters`. PUT body is
+  `{locale, ...content, filters?}` — merges that locale's document;
+  `filters` absent preserves stored rules.
 - All request bodies: `extra="forbid"`, camelCase aliases, strict types.
 - Auth: `Authorization: Bearer $API_KEY`, constant-time `compare_digest`.
   **Caveat:** a browser-embedded key is extractable — interim anti-abuse
   only, NOT confidentiality. Real user auth is planned future work.
 - Errors: `{"error":{"code","message","details"}}` — 400 malformed JSON,
   401 missing/invalid key (`WWW-Authenticate: Bearer`), 404 not found,
-  409 dedup conflict, 413 body > 256 KiB, 422 validation, 500 generic.
-  Never echo raw input values.
+  409 dedup conflict / `resume_locked`, 413 body > 256 KiB, 422 validation,
+  500 generic. Never echo raw input values.
 - Pagination is bounded: `limit` 1–200, `offset` 0–1_000_000 (`MAX_PAGE_OFFSET`)
   to prevent Postgres BIGINT overflow — oversized offsets return 422.
 - Security headers on every response; HSTS only in production; CORS exact
@@ -99,15 +110,17 @@ error — do not claim completion on partial runs:
 uv run python scripts/verify_all.py
 ```
 
-`verify_all.py` runs 16 steps, aborting on first failure: Ruff lint, Black
+`verify_all.py` runs 18 steps, aborting on first failure: Ruff lint, Black
 format check (Black is the formatter — Ruff format is NOT used; Black/ruff-format
 are hardcoded to 4-space indent), strict mypy (with `pydantic.mypy` plugin),
 import-linter contracts, the AST architecture check, case-sensitivity check,
-Alembic revision lint, vulture dead-code, deptry, Semgrep (via `uvx` — keeps
+Alembic revision lint, the single-migration gate, vulture dead-code, deptry,
+Semgrep (via `uvx` — keeps
 Semgrep's vulnerable transitive deps out of the project env so pip-audit stays
 clean), ALL test suites (unit + contract + integration) in one pytest run with
-branch-coverage ≥ 90%, Bandit, pip-audit, clone detection, the `openapi.json`
-snapshot check, and `uv lock --check`.
+branch-coverage ≥ 90%, Bandit, pip-audit, clone detection, the module-length
+cap (pylint `too-many-lines`, 300 physical lines per file — split before
+growing past it), the `openapi.json` snapshot check, and `uv lock --check`.
 
 After AI-assisted generation or refactors touching runtime behavior, ALSO run:
 
@@ -145,6 +158,13 @@ so the gate parses `mutmut export-cicd-stats` and enforces a kill-rate floor.
 
 - Alembic is the only schema authority. `alembic/env.py` reads `DATABASE_URL`
   via `get_database_url()` — never requires `API_KEY`.
+- **At most one unmerged migration at a time** (ADR 0014):
+  `scripts/check_single_migration.py` (a `verify_all.py` step) fails when the
+  diff vs the merge-base with `origin/main` — including staged, unstaged, and
+  untracked files — adds more than one `.py` under `alembic/versions/`.
+  Land the pending migration before authoring the next.
+- Data migrations that legitimately exceed the 300-line module cap carry
+  `# pylint: disable=too-many-lines` — applied history is not refactored.
 - Render runs `alembic upgrade head` as `preDeployCommand`; Compose runs
   migrations before Uvicorn; native dev: `uv run alembic upgrade head`.
 - Migration history was rewritten for the job-tracker schema (`0001_initial_job_tracker`).
@@ -164,8 +184,14 @@ so the gate parses `mutmut export-cicd-stats` and enforces a kill-rate floor.
 
 ## 6. Testing Expectations
 
-- `tests/unit` — pure domain/service/schema/config logic; fake repositories
-  asserting state, not call counts.
+- `tests/unit/<layer>/` — pure unit tests mirroring `src/job_tracker_api/`:
+  `domain/`, `services/`, `api/`, `infrastructure/`. File names map to the
+  module under test (`test_jobs.py` → `jobs.py`). A unit test may only
+  import its own layer plus layers below it — the same downward-only rule
+  as `src/` — and every `test_*.py` must correspond to a real src module.
+  Enforced by `scripts/check_architecture.py` (see ADR 0013), not just
+  convention. Fake repositories/builders live in `tests/support/fakes/`
+  (domain imports only) and are shared by unit and contract suites.
 - `tests/contract` — HTTP surface via `TestClient`: auth, validation,
   error envelope, security headers, body limit, docs gating, OpenAPI.
 - `tests/integration` — real `postgres:16-alpine` via Testcontainers +
@@ -175,7 +201,6 @@ so the gate parses `mutmut export-cicd-stats` and enforces a kill-rate floor.
   coverage counts toward the floor.
 - Coverage: branch coverage, 90% floor on `src/job_tracker_api` — raise it
   when coverage improves, never lower it to pass.
-- Backup/restore helper tests live in `tests/unit/test_db_utils.py`.
 
 ## 7. CI, Hooks, and Platform Notes
 
@@ -191,6 +216,15 @@ so the gate parses `mutmut export-cicd-stats` and enforces a kill-rate floor.
   and `audit_deep.py` need Docker Desktop; everything else runs natively.
   Case-sensitivity is enforced by `scripts/check_case_sensitivity.py` because
   Windows' case-insensitive FS hides casing bugs that break Linux CI.
+- **Compose stack is the runtime of choice:** before triggering anything that
+  brings the stack up (`audit_deep.py`, `docker compose up`, a manual uvicorn),
+  check `docker compose ps` first. If the stack is already running, reuse it —
+  point live checks (`fuzz_api.py --base-url`, curl smoke) at
+  `http://127.0.0.1:8000` and prefer it over booting a parallel `.venv`
+  instance. Recreating/restarting the stack is fine when the change actually
+  requires it (new image, migrations), but never run a second concurrent
+  instance. `AUDIT_DEEP_KEEP_UP=1` leaves the stack up afterward for exactly
+  this reuse.
 - **Green-CI guarantee:** every change must merge green. Check PR-scoped CI
   steps against the files you changed. Never weaken CI, thresholds, baselines,
   or gate logic to pass — fix the underlying code. Workflow changes require
@@ -222,6 +256,8 @@ suite:
   `alembic upgrade head` → `alembic check`.
 - `scripts/fuzz_api.py` — bounded schemathesis run (60 examples) against a
   real Postgres + live uvicorn; CI `api-fuzz` job.
+  `schemathesis.toml` (repo root) extends ST201's expected statuses with 413 —
+  the documented body-cap rejection on every mutating route.
 - `scripts/export_openapi.py --check` — committed `openapi.json` snapshot
   must match generated schema (update in the same change, like visual
   baselines).
@@ -237,7 +273,8 @@ suite:
 - Integration tests run inside a per-test outer transaction with
   `join_transaction_mode="create_savepoint"`; never commit directly in tests.
 - `QueryCounter` bounds: e.g. GET /api/jobs <= 3 DML, POST /api/jobs <= 4,
-  GET /api/jobs/stats <= 2. New endpoints must add equivalent assertions.
+  GET /api/jobs/stats <= 2, PUT /api/applications/{id}/resume <= 5.
+  New endpoints must add equivalent assertions.
 - Engine connects with `statement_timeout=5s` and
   `idle_in_transaction_session_timeout=10s` (settings:
   `DB_STATEMENT_TIMEOUT_MS`, `DB_IDLE_IN_TRANSACTION_TIMEOUT_MS`).

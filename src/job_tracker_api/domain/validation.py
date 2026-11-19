@@ -3,8 +3,7 @@
 from __future__ import annotations
 
 import re
-from collections.abc import Mapping
-from dataclasses import dataclass
+from collections.abc import Callable, Mapping
 from enum import StrEnum
 from typing import NewType
 
@@ -14,13 +13,21 @@ MAX_PAGE_OFFSET = 1_000_000
 # Postgres BIGINT ceiling: larger IDs overflow at the driver (DataError -> 500)
 # instead of producing a clean 422.
 BIGINT_MAX = 9_223_372_036_854_775_807
+# Largest integer exactly representable as a JSON number (2**53 - 1). API
+# request-body schemas bound IDs by this: FastAPI serializes larger bounds as
+# floats (9.223372036854776e+18), which lets fuzzers generate values the
+# server must reject. Path/query params still use BIGINT_MAX.
+ID_MAX = 9_007_199_254_740_991
 
 JobId = NewType("JobId", int)
 ApplicationId = NewType("ApplicationId", int)
 PortfolioId = NewType("PortfolioId", int)
+ResumeId = NewType("ResumeId", int)
 
 LOCALE_PATTERN = re.compile(r"^[a-z]{2}(-[A-Za-z]{2})?$")
-LOCALIZED_TEXT_MAX_LENGTH = 2000
+LOCALE_MAX_LENGTH = 16
+TEXT_MAX_LENGTH = 2000
+MONTH_PATTERN = re.compile(r"^\d{4}-(0[1-9]|1[0-2])$")
 
 
 class DomainValidationError(ValueError):
@@ -39,9 +46,16 @@ class DuplicateJobError(ValueError):
     """Raised when a job posting violates a uniqueness constraint."""
 
 
+def _strip_nul(value: str) -> str:
+    """Remove NUL bytes: Postgres text/jsonb cannot store ``\\x00`` (500 at
+    the driver), and JSON Schema cannot forbid them per-field, so boundary
+    cleaning drops them instead of rejecting schema-valid input."""
+    return value.replace("\x00", "")
+
+
 def clean_text(value: str, *, field: str, max_length: int) -> str:
     """Strip, require non-empty, and bound length for a text field."""
-    cleaned = value.strip()
+    cleaned = _strip_nul(value).strip()
     if not cleaned:
         raise DomainValidationError(f"{field} is required")
     if len(cleaned) > max_length:
@@ -53,7 +67,7 @@ def clean_optional_text(value: str | None, *, field: str, max_length: int) -> st
     """Strip and bound an optional text field; blank becomes None."""
     if value is None:
         return None
-    cleaned = value.strip()
+    cleaned = _strip_nul(value).strip()
     if not cleaned:
         return None
     if len(cleaned) > max_length:
@@ -61,46 +75,12 @@ def clean_optional_text(value: str | None, *, field: str, max_length: int) -> st
     return cleaned
 
 
-@dataclass(frozen=True, slots=True)
-class LocalizedText:
-    """A map of locale -> text. At least one locale is required."""
-
-    translations: Mapping[str, str]
-
-    def __post_init__(self) -> None:
-        if not self.translations:
-            raise DomainValidationError("localized text requires at least one locale")
-        cleaned: dict[str, str] = {}
-        for locale, raw in self.translations.items():
-            if not LOCALE_PATTERN.match(locale):
-                raise DomainValidationError(f"invalid locale '{locale}'")
-            value = raw.strip()
-            if not value:
-                raise DomainValidationError(f"translation for '{locale}' is empty")
-            if len(value) > LOCALIZED_TEXT_MAX_LENGTH:
-                raise DomainValidationError(
-                    f"translation for '{locale}' must be at most "
-                    f"{LOCALIZED_TEXT_MAX_LENGTH} characters"
-                )
-            cleaned[locale] = value
-        object.__setattr__(self, "translations", cleaned)
-
-    def to_dict(self) -> dict[str, str]:
-        """Serialize to a plain dict for JSONB storage."""
-        return dict(self.translations)
-
-    @classmethod
-    def from_dict(cls, data: Mapping[str, str]) -> LocalizedText:
-        """Deserialize from a JSONB dict."""
-        return cls(translations=dict(data))
-
-    def get(self, locale: str, *, default: str | None = None) -> str | None:
-        """Return the translation for a locale, or default."""
-        return self.translations.get(locale, default)
-
-    def primary(self) -> str:
-        """Return a deterministic translation (first locale alphabetically)."""
-        return self.translations[min(self.translations)]
+def clean_locale(value: str, *, field: str = "locale") -> str:
+    """Strip and validate a BCP-47-style locale tag (``en``, ``pt-BR``)."""
+    cleaned = clean_text(value, field=field, max_length=LOCALE_MAX_LENGTH)
+    if not LOCALE_PATTERN.match(cleaned):
+        raise DomainValidationError(f"{field} must match {LOCALE_PATTERN.pattern}")
+    return cleaned
 
 
 def as_enum_tuple[EnumT: StrEnum](
@@ -108,3 +88,38 @@ def as_enum_tuple[EnumT: StrEnum](
 ) -> tuple[EnumT, ...]:
     """Coerce each tuple item to the enum; members pass through unchanged."""
     return tuple(enum_cls(item) for item in value)
+
+
+def as_mapping(value: object) -> Mapping[str, object]:
+    """Narrow a JSONB value to an object mapping."""
+    if not isinstance(value, Mapping):
+        raise DomainValidationError("expected an object")
+    return value
+
+
+def as_opt_int(value: object) -> int | None:
+    """Narrow a JSONB scalar to int|None; bools are rejected."""
+    if value is None:
+        return None
+    if isinstance(value, bool):
+        raise DomainValidationError("expected an integer")
+    if isinstance(value, int):
+        return value
+    return int(str(value))
+
+
+def entries_from[EntryT](
+    value: object, factory: Callable[[Mapping[str, object]], EntryT]
+) -> tuple[EntryT, ...]:
+    """Parse a JSONB list of objects through ``factory``; non-lists -> ()."""
+    if not isinstance(value, list):
+        return ()
+    return tuple(factory(item) for item in value if isinstance(item, Mapping))
+
+
+def validate_month(value: str, *, field_name: str) -> str:
+    """Require a cleaned ``YYYY-MM`` month string."""
+    cleaned = clean_text(value, field=field_name, max_length=7)
+    if not MONTH_PATTERN.match(cleaned):
+        raise DomainValidationError(f"{field_name} must be YYYY-MM")
+    return cleaned

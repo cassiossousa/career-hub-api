@@ -33,12 +33,18 @@ Layer rules are enforced by `import-linter` contracts (`pyproject.toml`), a cust
 | POST   | `/api/applications`      | Bearer   | track an application (201, one per job)   |
 | GET    | `/api/applications/{id}` | Bearer   | fetch one application                     |
 | PATCH  | `/api/applications/{id}` | Bearer   | update status/notes                       |
-| GET    | `/api/portfolio`         | Bearer   | singleton resume/portfolio document       |
-| PUT    | `/api/portfolio`         | Bearer   | upsert the singleton document             |
+| GET    | `/api/applications/{id}/resume` | Bearer | tailored resume document (JSON)     |
+| PUT    | `/api/applications/{id}/resume` | Bearer | upsert resume; locked once submitted |
+| GET    | `/api/resumes`           | Bearer   | list resume documents                     |
+| POST   | `/api/resumes`           | Bearer   | create resume for an application (201)    |
+| GET    | `/api/resumes/{id}`      | Bearer   | fetch one resume document                 |
+| PUT    | `/api/resumes/{id}`      | Bearer   | replace document; locked once submitted   |
+| GET    | `/api/portfolio`         | Bearer   | per-locale portfolio documents + filters  |
+| PUT    | `/api/portfolio`         | Bearer   | upsert one locale's document (`{locale, ...}`) |
 
 All `/api/*` endpoints except health/readyz require `Authorization: Bearer $API_KEY` (constant-time compare). Errors use the envelope `{"error": {"code", "message", "details"}}`. Request/response JSON is camelCase; datetimes serialize as UTC `Z`.
 
-The Radar stores and ranks opportunities — it never submits applications for you. Job dedup is enforced on `url` or `(source, externalId)`; a job can have at most one application. Import a portfolio document with `uv run python scripts/import_portfolio.py portfolio.json` (see `API_URL`/`API_KEY` env vars).
+The Radar stores and ranks opportunities — it never submits applications for you. Job dedup is enforced on `url` or `(source, externalId)`; a job can have at most one application. Each application can carry one tailored resume document (structured JSON in a single `locale` — summary, basics, experience, education, skills, projects, certifications, languages); it stays editable while the application is `saved` and freezes with a `submittedAt` stamp once you move it forward, so you can always check exactly what you sent. The portfolio holds one document per locale plus shared job-match `filters`; `PUT /api/portfolio` takes `{locale, ...content, filters?}` and merges just that locale. Import a portfolio document with `uv run python scripts/import_portfolio.py portfolio.json` (see `API_URL`/`API_KEY` env vars).
 
 ## Local development
 
@@ -65,8 +71,8 @@ uv run alembic upgrade head
 ## Verification gates
 
 ```bash
-uv run python scripts/verify_all.py        # 17-step gate: lint, types, arch, dead code, deptry, semgrep (via uvx), black,
-                                           # migration lint, tests+coverage, security scans, openapi snapshot
+uv run python scripts/verify_all.py        # 18-step gate: lint, types, arch, dead code, deptry, semgrep (via uvx), black,
+                                           # migration lint, single-migration gate, tests+coverage, security scans, openapi snapshot
 uv run python scripts/audit_deep.py        # compose smoke + API round-trip + deploy config + alembic drift + restore drill
 uv run python scripts/fuzz_api.py          # bounded schemathesis fuzzing (needs Docker)
 uv run python scripts/check_mutation_diff.py  # mutmut on changed files (WSL/Linux/CI)

@@ -9,7 +9,7 @@ from pydantic import BeforeValidator, Field
 
 from job_tracker_api.api.schemas.common import (
     ApiModel,
-    JsonInt,
+    OptJsonInt,
     str_enum,
 )
 from job_tracker_api.domain.jobs import JobArea, JobLevel
@@ -37,29 +37,20 @@ from job_tracker_api.domain.portfolio import (
     PortfolioLinkKind,
     SkillCategory,
 )
-from job_tracker_api.domain.validation import LOCALIZED_TEXT_MAX_LENGTH
+from job_tracker_api.domain.validation import LOCALE_MAX_LENGTH, LOCALE_PATTERN, TEXT_MAX_LENGTH
 
 _MONTH = r"^\d{4}-(0[1-9]|1[0-2])$"
 
-# Mirrors domain LocalizedText invariants: >=1 locale, locale keys matching
-# LOCALE_PATTERN, bounded non-empty values. Strip-level empties (" ") still
-# fall through to the domain's 422 — JSON Schema cannot express "non-blank".
-LocalizedTextSchema = Annotated[
-    dict[str, Annotated[str, Field(max_length=LOCALIZED_TEXT_MAX_LENGTH)]],
-    Field(
-        min_length=1,
-        json_schema_extra={
-            "patternProperties": {
-                r"^[a-z]{2}(-[A-Za-z]{2})?$": {
-                    "type": "string",
-                    "minLength": 1,
-                    "maxLength": LOCALIZED_TEXT_MAX_LENGTH,
-                }
-            },
-            "additionalProperties": False,
-        },
-    ),
+# Mirrors domain clean_locale: bounded, LOCALE_PATTERN-shaped tag.
+LocaleSchema = Annotated[
+    str,
+    Field(min_length=2, max_length=LOCALE_MAX_LENGTH, pattern=LOCALE_PATTERN.pattern),
 ]
+
+# Mirrors domain clean_text bounds on document text fields. Strip-level
+# empties (" ") still fall through to the domain's 422 — JSON Schema cannot
+# express "non-blank".
+TextSchema = Annotated[str, Field(min_length=1, max_length=TEXT_MAX_LENGTH)]
 
 
 class PortfolioLinkSchema(ApiModel):
@@ -70,16 +61,16 @@ class PortfolioLinkSchema(ApiModel):
 
 class PortfolioBasicsSchema(ApiModel):
     full_name: str = Field(min_length=1, max_length=NAME_MAX_LENGTH)
-    headline: LocalizedTextSchema
-    subtitle: LocalizedTextSchema
+    headline: TextSchema
+    subtitle: TextSchema
     username: str = Field(min_length=1, max_length=USERNAME_MAX_LENGTH)
-    location: LocalizedTextSchema
+    location: TextSchema
     avatar_url: str | None = Field(default=None, max_length=AVATAR_URL_MAX_LENGTH)
     links: list[PortfolioLinkSchema] = Field(default_factory=list, max_length=MAX_LINKS)
 
 
 class ExperienceBulletSchema(ApiModel):
-    text: LocalizedTextSchema
+    text: TextSchema
     skills: list[Annotated[str, Field(min_length=1, max_length=ITEM_MAX_LENGTH)]] = Field(
         default_factory=list
     )
@@ -87,8 +78,8 @@ class ExperienceBulletSchema(ApiModel):
 
 class ExperienceEntrySchema(ApiModel):
     company: str = Field(min_length=1, max_length=COMPANY_MAX_LENGTH)
-    role: LocalizedTextSchema
-    location: LocalizedTextSchema | None = None
+    role: TextSchema
+    location: TextSchema | None = None
     start: str = Field(min_length=1, max_length=7, pattern=_MONTH)
     end: str | None = Field(default=None, min_length=1, max_length=7, pattern=_MONTH)
     bullets: list[ExperienceBulletSchema] = Field(
@@ -106,8 +97,8 @@ class SkillGroupSchema(ApiModel):
 class ProjectEntrySchema(ApiModel):
     slug: str = Field(min_length=1, max_length=SLUG_MAX_LENGTH)
     title: str = Field(min_length=1, max_length=TITLE_MAX_LENGTH)
-    summary: LocalizedTextSchema
-    highlights: list[LocalizedTextSchema] = Field(default_factory=list)
+    summary: TextSchema
+    highlights: list[TextSchema] = Field(default_factory=list)
     repo_url: str | None = Field(default=None, max_length=REPO_MAX_LENGTH)
     demo_url: str | None = Field(default=None, max_length=URL_MAX_LENGTH)
     featured: bool = False
@@ -118,7 +109,7 @@ class ProjectEntrySchema(ApiModel):
         default_factory=list, max_length=MAX_ITEMS_PER_GROUP
     )
     category: str | None = Field(default=None, max_length=TOPIC_MAX_LENGTH)
-    stars: JsonInt | None = Field(default=None, ge=0)
+    stars: OptJsonInt = Field(default=None, ge=0)
 
 
 class PortfolioFiltersSchema(ApiModel):
@@ -134,8 +125,8 @@ class PortfolioFiltersSchema(ApiModel):
     remote_only: bool = False
 
 
-class PortfolioDocument(ApiModel):
-    """PUT /api/portfolio body: the full JSONB document."""
+class PortfolioContentSchema(ApiModel):
+    """One locale's portfolio content (no locale tag, no shared filters)."""
 
     basics: PortfolioBasicsSchema
     experience: list[ExperienceEntrySchema] = Field(
@@ -143,15 +134,22 @@ class PortfolioDocument(ApiModel):
     )
     skill_groups: list[SkillGroupSchema] = Field(default_factory=list, max_length=MAX_SKILL_GROUPS)
     projects: list[ProjectEntrySchema] = Field(default_factory=list, max_length=MAX_PROJECTS)
-    filters: PortfolioFiltersSchema = Field(default_factory=PortfolioFiltersSchema)
+
+
+class PortfolioDocument(PortfolioContentSchema):
+    """PUT /api/portfolio body: one locale's document + optional shared filters.
+
+    ``filters`` is entity-level, not per-locale: when present it replaces the
+    portfolio's stored filter rules; when absent the existing rules are kept.
+    """
+
+    locale: LocaleSchema
+    filters: PortfolioFiltersSchema | None = None
 
 
 class PortfolioResponse(ApiModel):
     id: int
-    basics: PortfolioBasicsSchema
-    experience: list[ExperienceEntrySchema]
-    skill_groups: list[SkillGroupSchema]
-    projects: list[ProjectEntrySchema]
     filters: PortfolioFiltersSchema
+    documents: dict[str, PortfolioContentSchema]
     created_at: datetime
     updated_at: datetime

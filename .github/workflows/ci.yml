@@ -95,11 +95,14 @@ jobs:
           ignore-unfixed: true
           exit-code: '1'
       - name: Syft SBOM
-        uses: anchore/syft@1a72047fd46c72e0a12ee77e24b23d2316753d08 # v1.57.2
+        uses: anchore/sbom-action@66cbf4bc1f1c0d2edc94016e65bc221b6bb0ad6c # v0.24.3
         with:
           image: job-tracker-api:ci
-          output: sbom.cyclonedx.json
           format: cyclonedx-json
+          output-file: sbom.cyclonedx.json
+          syft-version: v1.57.2
+          upload-artifact: 'false'
+          upload-release-assets: 'false'
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: sbom

@@ -16,9 +16,11 @@ from job_tracker_api.services.factory import (
     build_application_service,
     build_job_service,
     build_portfolio_service,
+    build_resume_service,
 )
 from job_tracker_api.services.jobs import JobService
 from job_tracker_api.services.portfolio import PortfolioService
+from job_tracker_api.services.resumes import ResumeService
 
 # Bearer auth + compare_digest rationale: docs/adr/0007-api-design-contract.md
 bearer_scheme = HTTPBearer(auto_error=False)
@@ -80,3 +82,9 @@ def get_portfolio_service(
     session: Annotated[db_infra.DbSession, Depends(get_db_session)],
 ) -> PortfolioService:
     return build_portfolio_service(session)
+
+
+def get_resume_service(
+    session: Annotated[db_infra.DbSession, Depends(get_db_session)],
+) -> ResumeService:
+    return build_resume_service(session)

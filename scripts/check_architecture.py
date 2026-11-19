@@ -15,6 +15,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 SRC = ROOT / "src" / "job_tracker_api"
+TESTS = ROOT / "tests"
 
 STDLIB = sys.stdlib_module_names
 FRAMEWORK_PREFIXES = ("fastapi", "starlette", "uvicorn")
@@ -22,6 +23,7 @@ PERSISTENCE_MODULES = {
     "job_tracker_api.infrastructure.models",
     "job_tracker_api.infrastructure.repositories",
 }
+PERSISTENCE_PREFIXES = tuple(f"{name}." for name in PERSISTENCE_MODULES)
 LAYER_DIRS = {"api", "services", "infrastructure", "domain"}
 
 violations: list[str] = []
@@ -90,7 +92,11 @@ def _check_infrastructure(rel: Path, module: str) -> None:
 
 def _check_api(rel: Path, module: str) -> None:
     top = module.split(".")[0]
-    if module in PERSISTENCE_MODULES or top == "sqlalchemy":
+    if (
+        module in PERSISTENCE_MODULES
+        or module.startswith(PERSISTENCE_PREFIXES)
+        or top == "sqlalchemy"
+    ):
         _forbid(rel, module, "api imports persistence")
 
 
@@ -140,16 +146,79 @@ def check_file(path: Path) -> None:
         _check_env_access(rel, tree)
 
 
+# --- Test-tree layout (tests/ mirrors src/job_tracker_api by layer) ---
+
+UNIT_LAYERS = ("domain", "services", "api", "infrastructure")
+UNIT_ALLOWED_PREFIXES: dict[str, tuple[str, ...]] = {
+    "domain": ("job_tracker_api.domain",),
+    "services": ("job_tracker_api.services", "job_tracker_api.domain"),
+    "api": (
+        "job_tracker_api.api",
+        "job_tracker_api.services",
+        "job_tracker_api.domain",
+    ),
+    "infrastructure": ("job_tracker_api.infrastructure", "job_tracker_api.domain"),
+}
+SUPPORT_ALLOWED_PREFIXES = ("job_tracker_api.domain",)
+
+
+def _allowed(module: str, prefixes: tuple[str, ...]) -> bool:
+    return any(module == p or module.startswith(f"{p}.") for p in prefixes)
+
+
+def _check_unit_test(rel: Path, layer: str, path: Path, modules: list[str]) -> None:
+    for module in modules:
+        if module.startswith("job_tracker_api.") and not _allowed(
+            module, UNIT_ALLOWED_PREFIXES[layer]
+        ):
+            violations.append(f"{rel}: tests/unit/{layer} may not import '{module}'")
+    if path.name.startswith("test_"):
+        stem = path.name.removeprefix("test_").removesuffix(".py")
+        if not (
+            (SRC / layer / f"{stem}.py").is_file() or (SRC / layer / stem / "__init__.py").is_file()
+        ):
+            violations.append(f"{rel}: no matching src/job_tracker_api/{layer}/{stem} module")
+
+
+def check_test_file(path: Path) -> None:
+    """Enforce the mirrored unit-test layout and downward-only test imports."""
+    rel = path.relative_to(ROOT)
+    parts = path.relative_to(TESTS).parts
+    tree = ast.parse(path.read_text(encoding="utf-8"), filename=str(path))
+    modules = _imports(tree)
+    for module in modules:
+        if module.startswith("tests.unit."):
+            violations.append(f"{rel}: test imports private unit module '{module}'")
+
+    in_layer = (
+        len(parts) == 3 and parts[0] == "unit" and parts[1] in UNIT_LAYERS and path.suffix == ".py"
+    )
+    if parts[0] == "unit" and not in_layer and path.name != "__init__.py":
+        violations.append(f"{rel}: unit tests must live at tests/unit/<layer>/")
+        return
+    if in_layer:
+        _check_unit_test(rel, parts[1], path, modules)
+    elif parts[0] == "support":
+        for module in modules:
+            if module.startswith("job_tracker_api.") and not _allowed(
+                module, SUPPORT_ALLOWED_PREFIXES
+            ):
+                violations.append(f"{rel}: tests.support may only import domain")
+
+
 def main() -> int:
     files = sorted(SRC.rglob("*.py"))
     for path in files:
         check_file(path)
+    test_files = sorted(TESTS.rglob("*.py"))
+    for path in test_files:
+        check_test_file(path)
     if violations:
         print("Architecture violations:")
         for violation in violations:
             print(f"  - {violation}")
         return 1
-    print(f"Architecture checks passed ({len(files)} files).")
+    print(f"Architecture checks passed ({len(files)} src files, " f"{len(test_files)} test files).")
     return 0
 
 
