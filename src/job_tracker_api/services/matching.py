@@ -1,0 +1,173 @@
+"""Match service: runtime scoring of jobs against resume/portfolio documents.
+
+Scores are never persisted — every call recomputes deterministically via
+``domain.matching.score_match``. See ``docs/adr/0015-runtime-match-scoring.md``.
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+
+from job_tracker_api.domain.applications import ApplicationNotFoundError, ApplicationRepository
+from job_tracker_api.domain.job_documents import JobDraft
+from job_tracker_api.domain.jobs import Job, JobRepository
+from job_tracker_api.domain.matching import (
+    DEFAULT_MATCH_ALGORITHM,
+    MatchAlgorithm,
+    MatchBaseline,
+    MatchBaselineKind,
+    MatchResult,
+    score_match,
+)
+from job_tracker_api.domain.portfolio import Portfolio, PortfolioRepository
+from job_tracker_api.domain.resumes import ResumeContent, ResumeRepository
+from job_tracker_api.domain.validation import (
+    ApplicationId,
+    DomainValidationError,
+    JobId,
+    JobNotFoundError,
+    PortfolioNotFoundError,
+    clean_locale,
+)
+
+
+class MatchService:
+    """Resolves the candidate baseline, then scores deterministically."""
+
+    def __init__(
+        self,
+        jobs: JobRepository,
+        portfolio: PortfolioRepository,
+        resumes: ResumeRepository,
+        applications: ApplicationRepository,
+    ) -> None:
+        self._jobs = jobs
+        self._portfolio = portfolio
+        self._resumes = resumes
+        self._applications = applications
+
+    def match_job(
+        self,
+        job_id: JobId,
+        *,
+        algorithm: MatchAlgorithm = DEFAULT_MATCH_ALGORITHM,
+        application_id: ApplicationId | None = None,
+        locale: str | None = None,
+    ) -> MatchResult:
+        job = self._jobs.get(job_id)
+        if job is None:
+            raise JobNotFoundError(f"job {job_id} not found")
+        return self._score_job(
+            job, algorithm=algorithm, application_id=application_id, locale=locale
+        )
+
+    def match_application(
+        self,
+        application_id: ApplicationId,
+        *,
+        algorithm: MatchAlgorithm = DEFAULT_MATCH_ALGORITHM,
+        locale: str | None = None,
+    ) -> MatchResult:
+        application = self._applications.get(application_id)
+        if application is None:
+            raise ApplicationNotFoundError(f"application {application_id} not found")
+        job = self._jobs.get(application.job_id)
+        if job is None:
+            raise JobNotFoundError(f"job {application.job_id} not found")
+        return self._score_job(
+            job, algorithm=algorithm, application_id=application_id, locale=locale
+        )
+
+    def match_inline(
+        self,
+        job: JobDraft,
+        resume: ResumeContent,
+        *,
+        algorithm: MatchAlgorithm = DEFAULT_MATCH_ALGORITHM,
+    ) -> MatchResult:
+        """Score an arbitrary job draft against an arbitrary resume document."""
+        return score_match(
+            job,
+            resume,
+            algorithm,
+            MatchBaseline(kind=MatchBaselineKind.RESUME, locale=resume.locale),
+        )
+
+    def _score_job(
+        self,
+        job: Job,
+        *,
+        algorithm: MatchAlgorithm,
+        application_id: ApplicationId | None,
+        locale: str | None,
+    ) -> MatchResult:
+        resolved = self._resolve_baseline(application_id, locale)
+        if resolved.resume is not None:
+            return score_match(job, resolved.resume, algorithm, resolved.info)
+        portfolio = self._require_portfolio()
+        if resolved.info.locale is not None:
+            document = portfolio.documents.get(resolved.info.locale)
+            if document is None:
+                raise DomainValidationError(
+                    f"portfolio has no document for locale {resolved.info.locale}"
+                )
+            return score_match(job, document, algorithm, resolved.info)
+        return self._best_portfolio_locale(job, portfolio, algorithm, resolved.info)
+
+    def _resolve_baseline(
+        self, application_id: ApplicationId | None, locale: str | None
+    ) -> _ResolvedBaseline:
+        if application_id is not None:
+            application = self._applications.get(application_id)
+            if application is None:
+                raise ApplicationNotFoundError(f"application {application_id} not found")
+            resume = self._resumes.get_by_application(application_id)
+            if resume is not None:
+                return _ResolvedBaseline(
+                    resume=resume.content,
+                    info=MatchBaseline(
+                        kind=MatchBaselineKind.RESUME,
+                        locale=resume.content.locale,
+                        application_id=int(application_id),
+                    ),
+                )
+        wanted = clean_locale(locale) if locale is not None else None
+        return _ResolvedBaseline(
+            resume=None,
+            info=MatchBaseline(kind=MatchBaselineKind.PORTFOLIO, locale=wanted),
+        )
+
+    def _require_portfolio(self) -> Portfolio:
+        portfolio = self._portfolio.get()
+        if portfolio is None:
+            raise PortfolioNotFoundError("portfolio must exist before matching")
+        return portfolio
+
+    @staticmethod
+    def _best_portfolio_locale(
+        job: Job,
+        portfolio: Portfolio,
+        algorithm: MatchAlgorithm,
+        baseline: MatchBaseline,
+    ) -> MatchResult:
+        """Score every locale document; keep the max (first wins ties)."""
+        best: MatchResult | None = None
+        for locale in sorted(portfolio.documents):
+            result = score_match(
+                job,
+                portfolio.documents[locale],
+                algorithm,
+                MatchBaseline(kind=MatchBaselineKind.PORTFOLIO, locale=locale),
+            )
+            if best is None or result.score > best.score:
+                best = result
+        if best is None:
+            # Unreachable: PortfolioContent enforces at least one document.
+            raise PortfolioNotFoundError("portfolio has no documents")
+        return best
+
+
+@dataclass(frozen=True, slots=True)
+class _ResolvedBaseline:
+    resume: ResumeContent | None
+    info: MatchBaseline

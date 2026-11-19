@@ -41,6 +41,17 @@ Layer rules are enforced by `import-linter` contracts (`pyproject.toml`), a cust
 | PUT    | `/api/resumes/{id}`      | Bearer   | replace document; locked once submitted   |
 | GET    | `/api/portfolio`         | Bearer   | per-locale portfolio documents + filters  |
 | PUT    | `/api/portfolio`         | Bearer   | upsert one locale's document (`{locale, ...}`) |
+| GET    | `/api/jobs/{id}/match`   | Bearer   | runtime match score vs resume/portfolio   |
+| GET    | `/api/applications/{id}/match` | Bearer | match score for that application's job |
+| POST   | `/api/match`             | Bearer   | inline `{job, resume}` match score        |
+
+Match scores are always computed at request time by a deterministic matcher
+(`keyword`, `tfidf`, or `hybrid` — default `hybrid`) against the application's
+tailored resume when present, else the portfolio documents — and are NEVER
+stored (ADR 0015). `GET` match endpoints accept `algorithm`, `locale`, and
+(for jobs) `applicationId` query params; responses include the score plus a
+full breakdown (`components`, `matchedTerms`, `missingTerms`,
+`requirements[]`).
 
 All `/api/*` endpoints except health/readyz require `Authorization: Bearer $API_KEY` (constant-time compare). Errors use the envelope `{"error": {"code", "message", "details"}}`. Request/response JSON is camelCase; datetimes serialize as UTC `Z`.
 

@@ -54,7 +54,7 @@ def _requirements_from_schema(items: list[RequirementSchema]) -> tuple[Requireme
     )
 
 
-def _to_draft(body: JobCreate) -> JobDraft:
+def job_create_to_draft(body: JobCreate) -> JobDraft:
     # model_dump serializes datetimes to "...Z" strings via the field_serializer;
     # pass the parsed objects through so the domain receives real types.
     data = body.model_dump(exclude={"requirements", "posted_at"})
@@ -100,7 +100,6 @@ def list_jobs(
     area: JobArea | None = None,
     location: str | None = None,
     remote_only: Annotated[bool | None, Query(alias="remoteOnly")] = None,
-    min_match_score: Annotated[int | None, Query(alias="minMatchScore", ge=0, le=100)] = None,
     max_age_days: Annotated[int | None, Query(alias="maxAgeDays", ge=1, le=MAX_AGE_DAYS)] = None,
     sort: JobSortOrder = JobSortOrder.POSTED_DESC,
     preset: Literal["profile"] | None = None,
@@ -111,7 +110,6 @@ def list_jobs(
         area=area,
         location=location,
         remote_only=remote_only,
-        min_match_score=min_match_score,
         max_age_days=max_age_days,
         sort=sort,
     )
@@ -129,7 +127,7 @@ def list_jobs(
     responses=error_response_docs(400, 401, 409, 413, 422, 500),
 )
 def create_job(body: JobCreate, service: JobServiceDep) -> JobResponse:
-    return JobResponse.model_validate(service.create_job(_to_draft(body)))
+    return JobResponse.model_validate(service.create_job(job_create_to_draft(body)))
 
 
 @router.get(

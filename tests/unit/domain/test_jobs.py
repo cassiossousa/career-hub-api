@@ -54,14 +54,6 @@ class TestJobDomain:
             replace(_base_draft(), currency="US1")
         assert replace(_base_draft(), currency="usd").currency == "USD"
 
-    def test_draft_match_score_bounds(self) -> None:
-        with pytest.raises(val.DomainValidationError):
-            replace(_base_draft(), match_score=-1)
-        with pytest.raises(val.DomainValidationError):
-            replace(_base_draft(), match_score=101)
-        assert replace(_base_draft(), match_score=0).match_score == 0
-        assert replace(_base_draft(), match_score=100).match_score == 100
-
     def test_draft_posted_at_requires_tz(self) -> None:
         with pytest.raises(val.DomainValidationError):
             replace(_base_draft(), posted_at=datetime(2025, 1, 1))  # noqa: DTZ001
@@ -106,13 +98,11 @@ class TestJobDomain:
             replace(_base_draft(), requirements=many)
 
     def test_patch_semantics(self) -> None:
-        patch = job_domain.JobPatch(title="New", match_score=88)
+        patch = job_domain.JobPatch(title="New", salary_min=1000)
         assert patch.title == "New"
         assert patch.company is None
         with pytest.raises(val.DomainValidationError):
             job_domain.JobPatch(title="  ")
-        with pytest.raises(val.DomainValidationError):
-            job_domain.JobPatch(match_score=200)
         with pytest.raises(val.DomainValidationError):
             job_domain.JobPatch(salary_min=10, salary_max=5)
         with pytest.raises(val.DomainValidationError):
@@ -129,8 +119,6 @@ class TestJobDomain:
             job_domain.JobFilter(max_age_days=0)
         with pytest.raises(val.DomainValidationError):
             job_domain.JobFilter(max_age_days=job_domain.MAX_AGE_DAYS + 1)
-        with pytest.raises(val.DomainValidationError):
-            job_domain.JobFilter(min_match_score=101)
         with pytest.raises(val.DomainValidationError):
             job_domain.JobFilter(location="x" * 201)
         with pytest.raises(val.DomainValidationError):

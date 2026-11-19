@@ -31,7 +31,6 @@ from job_tracker_api.domain.job_types import (
     _as_enum,
     _require_aware_datetime,
     _validate_currency,
-    _validate_match_score,
     _validate_salary,
 )
 from job_tracker_api.domain.validation import (
@@ -94,7 +93,6 @@ class JobDraft:
     salary_max: int | None = None
     currency: str = "BRL"
     posted_at: datetime | None = None
-    match_score: int | None = None
     requirements: tuple[Requirement, ...] = ()
     filter_result: JobFilterResult = JobFilterResult.UNEVALUATED
 
@@ -154,7 +152,6 @@ class JobDraft:
             "posted_at",
             _require_aware_datetime(self.posted_at, field="posted_at", reject_future=True),
         )
-        _validate_match_score(self.match_score)
         _check_requirements_count(self.requirements)
         object.__setattr__(self, "requirements", tuple(self.requirements))
 
@@ -222,7 +219,6 @@ class JobPatch:
     salary_max: int | None = None
     currency: str | None = None
     posted_at: datetime | None = None
-    match_score: int | None = None
     requirements: tuple[Requirement, ...] | None = None
     filter_result: JobFilterResult | None = None
 
@@ -241,7 +237,6 @@ class JobPatch:
                 "posted_at",
                 _require_aware_datetime(self.posted_at, field="posted_at", reject_future=True),
             )
-        _validate_match_score(self.match_score)
         if self.requirements is not None:
             _check_requirements_count(self.requirements)
             object.__setattr__(self, "requirements", tuple(self.requirements))

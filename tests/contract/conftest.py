@@ -12,12 +12,14 @@ from job_tracker_api.api.application import create_app
 from job_tracker_api.api.dependencies import (
     get_application_service,
     get_job_service,
+    get_match_service,
     get_portfolio_service,
     get_resume_service,
 )
 from job_tracker_api.infrastructure.config import Settings
 from job_tracker_api.services.applications import ApplicationService
 from job_tracker_api.services.jobs import JobService
+from job_tracker_api.services.matching import MatchService
 from job_tracker_api.services.portfolio import PortfolioService
 from job_tracker_api.services.resumes import ResumeService
 from tests.support.fakes import (
@@ -64,6 +66,9 @@ def api_client(settings: Settings) -> Iterator[TestClient]:
     )
     app.dependency_overrides[get_portfolio_service] = lambda: PortfolioService(portfolio_repo)
     app.dependency_overrides[get_resume_service] = lambda: ResumeService(resumes, apps)
+    app.dependency_overrides[get_match_service] = lambda: MatchService(
+        jobs, portfolio_repo, resumes, apps
+    )
     with TestClient(app) as client:
         yield client
     app.dependency_overrides.clear()

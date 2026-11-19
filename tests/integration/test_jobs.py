@@ -22,7 +22,7 @@ class TestJobs:
         requirements = job["requirements"]
         assert isinstance(requirements, list)
         assert requirements[0]["classification"] == "proven"
-        assert job["matchScore"] == 82
+        assert "matchScore" not in job
         created_at = job["createdAt"]
         assert isinstance(created_at, str)
         assert created_at.endswith("Z")
@@ -33,12 +33,11 @@ class TestJobs:
 
         patched = integration_client.patch(
             f"/api/jobs/{job['id']}",
-            json={"level": "senior", "matchScore": 91},
+            json={"level": "senior"},
             headers=auth_headers,
         )
         assert patched.status_code == 200
         assert patched.json()["level"] == "senior"
-        assert patched.json()["matchScore"] == 91
 
     def test_dedup_by_url_and_source_external_id(
         self, integration_client: TestClient, auth_headers: dict[str, str]
@@ -86,7 +85,6 @@ class TestJobs:
             area="frontend",
             level="senior",
             remote=True,
-            matchScore=95,
         )
         query_counter.count = 0
         response = integration_client.get(
@@ -94,9 +92,8 @@ class TestJobs:
             params={
                 "area": "backend",
                 "level": "mid",
-                "minMatchScore": 50,
                 "maxAgeDays": 3650,
-                "sort": "match_score_desc",
+                "sort": "posted_desc",
                 "limit": 10,
             },
             headers=auth_headers,
@@ -146,7 +143,7 @@ class TestJobs:
         assert stats["total"] >= 1
         assert stats["bySource"]["gupy"] >= 1
         assert stats["byArea"]["backend"] >= 1
-        assert stats["avgMatchScore"] is not None
+        assert "avgMatchScore" not in stats
 
     def test_missing_job_404(
         self, integration_client: TestClient, auth_headers: dict[str, str]

@@ -26,7 +26,6 @@ def job_stats(session: Session) -> JobStats:
     apps_by_status = {
         ApplicationStatus(str(status)).value: int(count) for status, count in status_rows
     }
-    avg_score = session.scalar(select(func.avg(JobModel.match_score)))
     return JobStats(
         total=total,
         by_source=_grouped(session, JobModel.source),
@@ -34,7 +33,6 @@ def job_stats(session: Session) -> JobStats:
         by_area=_grouped(session, JobModel.area),
         filtered=filtered,
         applications_by_status=apps_by_status,
-        avg_match_score=float(avg_score) if avg_score is not None else None,
         jobs_by_age=_age_buckets(session),
     )
 

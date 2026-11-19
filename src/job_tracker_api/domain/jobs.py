@@ -25,8 +25,6 @@ from job_tracker_api.domain.job_types import (
     DESCRIPTION_MAX_LENGTH,
     EXTERNAL_ID_MAX_LENGTH,
     LOCATION_MAX_LENGTH,
-    MATCH_SCORE_MAX,
-    MATCH_SCORE_MIN,
     MAX_AGE_DAYS,
     MAX_SALARY_VALUE,
     REQUIREMENT_TEXT_MAX_LENGTH,
@@ -41,7 +39,6 @@ from job_tracker_api.domain.job_types import (
     JobSortOrder,
     JobSource,
     _as_enum,
-    _validate_match_score,
 )
 from job_tracker_api.domain.validation import (
     DomainValidationError,
@@ -59,8 +56,6 @@ __all__ = [
     "DESCRIPTION_MAX_LENGTH",
     "EXTERNAL_ID_MAX_LENGTH",
     "LOCATION_MAX_LENGTH",
-    "MATCH_SCORE_MAX",
-    "MATCH_SCORE_MIN",
     "MAX_AGE_DAYS",
     "MAX_SALARY_VALUE",
     "REQUIREMENTS_MAX_COUNT",
@@ -106,7 +101,6 @@ class Job:
     currency: str
     posted_at: datetime | None
     last_seen_at: datetime | None
-    match_score: int | None
     requirements: tuple[Requirement, ...]
     filter_result: JobFilterResult
     created_at: datetime
@@ -129,7 +123,6 @@ class JobFilter:
     location: str | None = None
     locations: tuple[str, ...] = ()
     remote_only: bool | None = None
-    min_match_score: int | None = None
     max_age_days: int | None = None
     sort: JobSortOrder = JobSortOrder.POSTED_DESC
 
@@ -153,8 +146,6 @@ class JobFilter:
                 for loc in self.locations
             ),
         )
-        if self.min_match_score is not None:
-            _validate_match_score(self.min_match_score)
         if self.max_age_days is not None and not 1 <= self.max_age_days <= MAX_AGE_DAYS:
             raise DomainValidationError(f"max_age_days must be between 1 and {MAX_AGE_DAYS}")
 
@@ -169,7 +160,6 @@ class JobStats:
     by_area: dict[str, int]
     filtered: dict[str, int]
     applications_by_status: dict[str, int]
-    avg_match_score: float | None
     jobs_by_age: dict[str, int]
 
 

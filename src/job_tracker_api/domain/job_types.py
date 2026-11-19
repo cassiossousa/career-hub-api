@@ -63,8 +63,6 @@ class JobArea(StrEnum):
 
 class JobSortOrder(StrEnum):
     POSTED_DESC = "posted_desc"
-    MATCH_SCORE_DESC = "match_score_desc"
-    MATCH_SCORE_ASC = "match_score_asc"
 
 
 class JobFilterResult(StrEnum):
@@ -105,13 +103,6 @@ def _validate_salary(min_value: int | None, max_value: int | None) -> None:
     for label, value in (("salary_min", min_value), ("salary_max", max_value)):
         if value is not None and value > MAX_SALARY_VALUE:
             raise DomainValidationError(f"{label} must not exceed {MAX_SALARY_VALUE}")
-
-
-def _validate_match_score(value: int | None) -> None:
-    if value is not None and not MATCH_SCORE_MIN <= value <= MATCH_SCORE_MAX:
-        raise DomainValidationError(
-            f"match_score must be between {MATCH_SCORE_MIN} and {MATCH_SCORE_MAX}"
-        )
 
 
 def _as_enum[EnumT: StrEnum](value: EnumT | None, enum_cls: type[EnumT]) -> EnumT | None:

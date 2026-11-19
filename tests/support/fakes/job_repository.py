@@ -52,7 +52,6 @@ class FakeJobRepository:
             salary_max=draft.salary_max,
             currency=draft.currency,
             posted_at=draft.posted_at,
-            match_score=draft.match_score,
             requirements=draft.requirements,
             filter_result=draft.filter_result,
         )
@@ -83,7 +82,6 @@ class FakeJobRepository:
             currency=patch.currency if patch.currency is not None else job.currency,
             posted_at=patch.posted_at if patch.posted_at is not None else job.posted_at,
             last_seen_at=job.last_seen_at,
-            match_score=patch.match_score if patch.match_score is not None else job.match_score,
             requirements=(
                 patch.requirements if patch.requirements is not None else job.requirements
             ),
@@ -111,6 +109,5 @@ class FakeJobRepository:
             by_area={},
             filtered={},
             applications_by_status={},
-            avg_match_score=None,
             jobs_by_age={},
         )

@@ -67,7 +67,7 @@ class TestFuzzRegressions:
         # JSON has one number type: 7.0 is a valid integer on the wire.
         response = api_client.patch(
             "/api/jobs/1",
-            json={"matchScore": 88.0, "requirements": []},
+            json={"salaryMin": 5000.0, "requirements": []},
             headers=auth_headers,
         )
         assert response.status_code == 200

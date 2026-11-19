@@ -617,19 +617,6 @@
             "title": "Location",
             "type": "string"
           },
-          "matchScore": {
-            "anyOf": [
-              {
-                "maximum": 100.0,
-                "minimum": 0.0,
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Matchscore"
-          },
           "postedAt": {
             "anyOf": [
               {
@@ -845,19 +832,6 @@
             ],
             "title": "Location"
           },
-          "matchScore": {
-            "anyOf": [
-              {
-                "maximum": 100.0,
-                "minimum": 0.0,
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Matchscore"
-          },
           "postedAt": {
             "anyOf": [
               {
@@ -972,9 +946,6 @@
           "location": {
             "title": "Location"
           },
-          "matchScore": {
-            "title": "Matchscore"
-          },
           "postedAt": {
             "title": "Postedat"
           },
@@ -1017,7 +988,6 @@
           "salaryMin",
           "salaryMax",
           "currency",
-          "matchScore",
           "postedAt",
           "lastSeenAt"
         ],
@@ -1026,9 +996,7 @@
       },
       "JobSortOrder": {
         "enum": [
-          "posted_desc",
-          "match_score_desc",
-          "match_score_asc"
+          "posted_desc"
         ],
         "title": "JobSortOrder",
         "type": "string"
@@ -1053,9 +1021,6 @@
         "properties": {
           "applicationsByStatus": {
             "title": "Applicationsbystatus"
-          },
-          "avgMatchScore": {
-            "title": "Avgmatchscore"
           },
           "byArea": {
             "title": "Byarea"
@@ -1083,8 +1048,7 @@
           "filtered",
           "byArea",
           "applicationsByStatus",
-          "jobsByAge",
-          "avgMatchScore"
+          "jobsByAge"
         ],
         "title": "JobStatsResponse",
         "type": "object"
@@ -1131,6 +1095,99 @@
           "name"
         ],
         "title": "LanguageEntrySchema",
+        "type": "object"
+      },
+      "MatchAlgorithm": {
+        "description": "Selectable scoring algorithm (Taleo-style modes).",
+        "enum": [
+          "keyword",
+          "tfidf",
+          "hybrid"
+        ],
+        "title": "MatchAlgorithm",
+        "type": "string"
+      },
+      "MatchBaselineKind": {
+        "description": "Which candidate document produced the score.",
+        "enum": [
+          "resume",
+          "portfolio"
+        ],
+        "title": "MatchBaselineKind",
+        "type": "string"
+      },
+      "MatchBaselineSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "applicationId": {
+            "title": "Applicationid"
+          },
+          "kind": {},
+          "locale": {
+            "title": "Locale"
+          }
+        },
+        "required": [
+          "kind",
+          "locale",
+          "applicationId"
+        ],
+        "title": "MatchBaselineSchema",
+        "type": "object"
+      },
+      "MatchRequest": {
+        "additionalProperties": false,
+        "description": "POST /api/match body: inline job posting + resume document.",
+        "properties": {
+          "algorithm": {
+            "$ref": "#/components/schemas/MatchAlgorithm",
+            "default": "hybrid"
+          },
+          "job": {
+            "$ref": "#/components/schemas/JobCreate"
+          },
+          "resume": {
+            "$ref": "#/components/schemas/ResumeDocument"
+          }
+        },
+        "required": [
+          "job",
+          "resume"
+        ],
+        "title": "MatchRequest",
+        "type": "object"
+      },
+      "MatchResponse": {
+        "additionalProperties": false,
+        "properties": {
+          "algorithm": {},
+          "baseline": {},
+          "components": {
+            "title": "Components"
+          },
+          "matchedTerms": {
+            "title": "Matchedterms"
+          },
+          "missingTerms": {
+            "title": "Missingterms"
+          },
+          "requirements": {
+            "title": "Requirements"
+          },
+          "score": {
+            "title": "Score"
+          }
+        },
+        "required": [
+          "score",
+          "algorithm",
+          "baseline",
+          "components",
+          "matchedTerms",
+          "missingTerms",
+          "requirements"
+        ],
+        "title": "MatchResponse",
         "type": "object"
       },
       "PortfolioBasicsSchema-Input": {
@@ -1618,6 +1675,31 @@
         ],
         "title": "RequirementClassification",
         "type": "string"
+      },
+      "RequirementMatchSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "matched": {
+            "title": "Matched"
+          },
+          "score": {
+            "title": "Score"
+          },
+          "text": {
+            "title": "Text"
+          },
+          "weight": {
+            "title": "Weight"
+          }
+        },
+        "required": [
+          "text",
+          "weight",
+          "matched",
+          "score"
+        ],
+        "title": "RequirementMatchSchema",
+        "type": "object"
       },
       "RequirementSchema-Input": {
         "additionalProperties": false,
@@ -2357,6 +2439,107 @@
         "summary": "Update Application"
       }
     },
+    "/api/applications/{application_id}/match": {
+      "get": {
+        "operationId": "match_application_api_applications__application_id__match_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "application_id",
+            "required": true,
+            "schema": {
+              "maximum": 9223372036854775807,
+              "minimum": 1,
+              "title": "Application Id",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "algorithm",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/MatchAlgorithm",
+              "default": "hybrid"
+            }
+          },
+          {
+            "in": "query",
+            "name": "locale",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Locale"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MatchResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Missing or invalid API key"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Resource not found"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Request validation failed"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Internal server error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Match Application"
+      }
+    },
     "/api/applications/{application_id}/resume": {
       "get": {
         "operationId": "get_application_resume_api_applications__application_id__resume_get",
@@ -2671,24 +2854,6 @@
                 }
               ],
               "title": "Remoteonly"
-            }
-          },
-          {
-            "in": "query",
-            "name": "minMatchScore",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "maximum": 100,
-                  "minimum": 0,
-                  "type": "integer"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Minmatchscore"
             }
           },
           {
@@ -3098,6 +3263,208 @@
           }
         ],
         "summary": "Update Job"
+      }
+    },
+    "/api/jobs/{job_id}/match": {
+      "get": {
+        "operationId": "match_job_api_jobs__job_id__match_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "job_id",
+            "required": true,
+            "schema": {
+              "maximum": 9223372036854775807,
+              "minimum": 1,
+              "title": "Job Id",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "algorithm",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/MatchAlgorithm",
+              "default": "hybrid"
+            }
+          },
+          {
+            "in": "query",
+            "name": "applicationId",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maximum": 9223372036854775807,
+                  "minimum": 1,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Applicationid"
+            }
+          },
+          {
+            "in": "query",
+            "name": "locale",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Locale"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MatchResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Missing or invalid API key"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Resource not found"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Request validation failed"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Internal server error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Match Job"
+      }
+    },
+    "/api/match": {
+      "post": {
+        "operationId": "match_inline_api_match_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MatchRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MatchResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Malformed JSON body"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Missing or invalid API key"
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Payload too large"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Request validation failed"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Internal server error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Match Inline"
       }
     },
     "/api/portfolio": {

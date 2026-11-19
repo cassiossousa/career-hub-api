@@ -21,3 +21,4 @@ justified it. When a decision changes, add a new ADR and mark the old one
 | [0012](0012-single-locale-documents.md) | Single-locale resume/portfolio documents |
 | [0013](0013-test-layout.md) | Mirrored, layer-scoped unit-test tree |
 | [0014](0014-single-migration-policy.md) | One unmerged migration at a time |
+| [0015](0015-runtime-match-scoring.md) | Runtime-only deterministic match scoring (never stored) |

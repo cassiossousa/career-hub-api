@@ -97,8 +97,6 @@ def _apply_job_patch_values(model: JobModel, patch: JobPatch) -> None:
         model.salary_max = patch.salary_max
     if patch.posted_at is not None:
         model.posted_at = patch.posted_at
-    if patch.match_score is not None:
-        model.match_score = patch.match_score
 
 
 def _apply_job_patch_relations(model: JobModel, patch: JobPatch) -> None:
@@ -195,7 +193,6 @@ class SqlAlchemyJobRepository:
             salary_max=draft.salary_max,
             currency=draft.currency,
             posted_at=draft.posted_at,
-            match_score=draft.match_score,
             requirements=_requirements_to_json(draft.requirements),
             filter_result=draft.filter_result.value,
         )
@@ -228,8 +225,6 @@ class SqlAlchemyJobRepository:
         clauses.extend(_categorical_clauses(filters))
         if filters.remote_only is True:
             clauses.append(JobModel.remote.is_(True))
-        if filters.min_match_score is not None:
-            clauses.append(JobModel.match_score >= filters.min_match_score)
         if filters.max_age_days is not None:
             cutoff = datetime.now(UTC) - timedelta(days=filters.max_age_days)
             clauses.append(JobModel.posted_at >= cutoff)
@@ -237,10 +232,6 @@ class SqlAlchemyJobRepository:
 
     def _order_by(self, sort: JobSortOrder) -> list[sa.sql.ColumnExpressionArgument[object]]:
         posted = JobModel.posted_at.desc().nullslast()
-        if sort is JobSortOrder.MATCH_SCORE_DESC:
-            return [JobModel.match_score.desc().nullslast(), posted, JobModel.id.desc()]
-        if sort is JobSortOrder.MATCH_SCORE_ASC:
-            return [JobModel.match_score.asc().nullslast(), posted, JobModel.id.desc()]
         return [posted, JobModel.id.desc()]
 
     @staticmethod
@@ -263,7 +254,6 @@ class SqlAlchemyJobRepository:
             currency=model.currency,
             posted_at=model.posted_at,
             last_seen_at=model.last_seen_at,
-            match_score=model.match_score,
             requirements=_requirements_from_json(model.requirements),
             filter_result=JobFilterResult(model.filter_result),
             created_at=model.created_at,

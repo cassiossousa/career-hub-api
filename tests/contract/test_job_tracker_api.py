@@ -52,7 +52,7 @@ class TestJobs:
     ) -> None:
         response = api_client.get(
             "/api/jobs",
-            params={"level": "senior", "remoteOnly": "true", "minMatchScore": 50},
+            params={"level": "senior", "remoteOnly": "true"},
             headers=auth_headers,
         )
         assert response.status_code == 200

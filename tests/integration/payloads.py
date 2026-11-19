@@ -15,7 +15,6 @@ JOB_PAYLOAD: dict[str, object] = {
     "level": "mid",
     "remote": False,
     "postedAt": "2025-06-01T12:00:00Z",
-    "matchScore": 82,
     "requirements": [
         {"text": "Python 3.12", "classification": "proven", "weight": 8},
         {"text": "Kubernetes", "classification": "unproven", "weight": 4},

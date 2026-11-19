@@ -18,6 +18,7 @@ from job_tracker_api.infrastructure.repositories import (
 )
 from job_tracker_api.services.applications import ApplicationService
 from job_tracker_api.services.jobs import JobService
+from job_tracker_api.services.matching import MatchService
 from job_tracker_api.services.portfolio import PortfolioService
 from job_tracker_api.services.resumes import ResumeService
 
@@ -56,6 +57,15 @@ def build_portfolio_service(session: Session) -> PortfolioService:
 
 def build_resume_service(session: Session) -> ResumeService:
     return ResumeService(
+        _resume_repo(session),
+        _application_repo(session),
+    )
+
+
+def build_match_service(session: Session) -> MatchService:
+    return MatchService(
+        SqlAlchemyJobRepository(session),
+        _portfolio_repo(session),
         _resume_repo(session),
         _application_repo(session),
     )

@@ -25,6 +25,10 @@ from job_tracker_api.api.schemas.jobs import (
     JobStatsResponse,
     RequirementSchema,
 )
+from job_tracker_api.api.schemas.matching import (
+    MatchRequest,
+    MatchResponse,
+)
 from job_tracker_api.api.schemas.portfolio import (
     PortfolioDocument,
     PortfolioResponse,
@@ -52,6 +56,8 @@ __all__ = [
     "JobResponse",
     "JobStatsResponse",
     "JsonInt",
+    "MatchRequest",
+    "MatchResponse",
     "PortfolioDocument",
     "PortfolioResponse",
     "RequirementSchema",

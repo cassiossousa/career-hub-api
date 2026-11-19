@@ -3,7 +3,9 @@
 Status: Accepted
 Date: 2025-06-01
 Amended by: ADR 0012 (portfolio `data` is now `{filters, documents:
-{locale: doc}}` — per-locale documents with plain-string text fields)
+{locale: doc}}` — per-locale documents with plain-string text fields);
+ADR 0015 (`match_score` was dropped — scores are computed at request time
+and never stored)
 
 ## Context
 
@@ -37,9 +39,10 @@ history rewritten — the messages migration is gone):
   external_id)` when an external id exists — enforced by a service-level
   `find_by_dedup` check plus a unique constraint, surfaced as 409.
   `requirements` is a JSONB list of `{text, classification, weight}`;
-  `match_score` (0-100) and `filter_result` are writable now and computed by
-  a future matcher. `last_seen_at` supports scraper refresh; `posted_at`
-  drives `maxAgeDays` filtering.
+  `filter_result` is writable now. `last_seen_at` supports scraper refresh;
+  `posted_at` drives `maxAgeDays` filtering. (Match scores were originally
+  a stored placeholder here — ADR 0015 replaced that with runtime-only
+  deterministic scoring; the column no longer exists.)
 - **`applications`** — pipeline `saved → applied → screening → interview →
   offer`, plus `rejected` / `withdrawn`. At most one application per job
   (unique `job_id`, 409 on conflict). Requires the portfolio singleton to
@@ -69,14 +72,16 @@ aggregates for the dashboard.
   if needed later without a schema migration per field (same trade-off as
   GitHub's `react-json-schema`-style flexible payloads and most modern
   Postgres-backed document stores).
-- **Writable match fields before the matcher exists:** the plan explicitly
-  separates storage from computation so scrapers/matcher can land later
-  without an API redesign; `unevaluated` is the default `filter_result`.
+- **Runtime match scoring instead of stored scores:** ADR 0015 superseded
+  the original writable-placeholder plan — a stored score can go stale and
+  invites trusting derived data; computing it per request keeps the
+  invariant honest.
 
 ## Consequences
 
 - `/api/messages` and its migration are gone for good; tests assert 404.
 - Query-count budgets are asserted in integration tests (list ≤ 3 DML,
   create ≤ 4, stats ≤ 2) to keep the dashboard cheap.
-- Future work (separate ADRs when built): scrapers/ingestion, deterministic
-  matcher + Wilson scoring, filter statistics rollups, real user auth.
+- Future work (separate ADRs when built): scrapers/ingestion, filter
+  statistics rollups, real user auth. (The deterministic matcher landed in
+  ADR 0015.)

@@ -80,9 +80,14 @@ domain`. Cycles are forbidden.
   `render.yaml`, and `audit_deep.py` health checks use this — NOT `/api/health`.
 - `GET|POST /api/jobs`, `GET|PATCH /api/jobs/{id}`, `GET /api/jobs/stats` —
   Bearer auth; job postings with filters (`source`, `level`, `area`,
-  `location`, `remoteOnly`, `minMatchScore`, `maxAgeDays`, `sort`,
+  `location`, `remoteOnly`, `maxAgeDays`, `sort`,
   `preset=profile`), bounded pagination, and dedup on `url` or
   `(source, externalId)` (409 on conflict).
+- `GET /api/jobs/{id}/match`, `GET /api/applications/{id}/match`,
+  `POST /api/match` — Bearer auth; deterministic runtime match scores
+  (`keyword`/`tfidf`/`hybrid`, default `hybrid`) against the application
+  resume or portfolio documents. Scores are computed per request and NEVER
+  stored — see ADR 0015.
 - `GET|POST /api/applications`, `GET|PATCH /api/applications/{id}` — Bearer
   auth; one application per job, status pipeline `saved → applied →
   screening → interview → offer`, plus `rejected`/`withdrawn`.

@@ -9,7 +9,14 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from job_tracker_api.api import errors, middleware
-from job_tracker_api.api.routes import applications, health, jobs, portfolio, resumes
+from job_tracker_api.api.routes import (
+    applications,
+    health,
+    jobs,
+    matching,
+    portfolio,
+    resumes,
+)
 from job_tracker_api.infrastructure.config import Settings, get_settings
 from job_tracker_api.infrastructure.database import build_session_factory
 from job_tracker_api.infrastructure.logging import configure_logging
@@ -64,4 +71,5 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(applications.router)
     app.include_router(portfolio.router)
     app.include_router(resumes.router)
+    app.include_router(matching.router)
     return app

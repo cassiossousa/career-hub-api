@@ -58,7 +58,6 @@ class JobCreate(ApiModel):
     salary_max: OptJsonInt = Field(default=None, ge=0, le=MAX_SALARY_VALUE)
     currency: str = Field(default="BRL", pattern="^[A-Za-z]{3}$")
     posted_at: Annotated[datetime | None, BeforeValidator(iso_datetime)] = None
-    match_score: OptJsonInt = Field(default=None, ge=0, le=100)
     requirements: list[RequirementSchema] = Field(
         default_factory=list, max_length=REQUIREMENTS_MAX_COUNT
     )
@@ -80,7 +79,6 @@ class JobPatch(ApiModel):
     salary_max: OptJsonInt = Field(default=None, ge=0, le=MAX_SALARY_VALUE)
     currency: str | None = Field(default=None, pattern="^[A-Za-z]{3}$")
     posted_at: Annotated[datetime | None, BeforeValidator(iso_datetime)] = None
-    match_score: OptJsonInt = Field(default=None, ge=0, le=100)
     requirements: list[RequirementSchema] | None = Field(
         default=None, max_length=REQUIREMENTS_MAX_COUNT
     )
@@ -108,7 +106,6 @@ class JobResponse(ApiModel):
     salary_min: int | None
     salary_max: int | None
     currency: str
-    match_score: int | None
     posted_at: datetime | None
     last_seen_at: datetime | None
 
@@ -126,4 +123,3 @@ class JobStatsResponse(ApiModel):
     by_area: dict[str, int]
     applications_by_status: dict[str, int]
     jobs_by_age: dict[str, int]
-    avg_match_score: float | None
