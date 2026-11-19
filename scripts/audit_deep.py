@@ -184,7 +184,7 @@ def main() -> int:
                 "-d",
                 "job_tracker",
                 "--no-owner",
-                "/drill.dump  # inside the ephemeral db container, not the host",
+                "/drill.dump",
             )
             if wipe.returncode != 0 or restore.returncode != 0:
                 drill_ok = False
