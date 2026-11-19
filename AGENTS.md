@@ -43,6 +43,11 @@ domain`. Cycles are forbidden.
   `ResumeModel` ↔ domain entities internally.
 - **NO schema changes outside Alembic:** `alembic/versions/` is the only
   place DDL lives. Never execute `schema.sql`-style bootstrap at startup.
+- **NO multiple unmerged migrations:** at most ONE Alembic revision may be
+  pending vs `origin/main` at a time — committed, staged, unstaged, or
+  untracked. `scripts/check_single_migration.py` (a `verify_all.py` step)
+  fails otherwise. Land the pending migration before authoring the next
+  (ADR 0014). Instant rejection.
 - **NO secrets or default credentials committed:** `.env` is gitignored;
   `.env.example` carries names/placeholders only. `API_KEY` is a required
   `SecretStr` ≥ 32 chars — fail closed.
@@ -59,6 +64,13 @@ domain`. Cycles are forbidden.
 - **NO Flask/Gunicorn/psycopg2-era leftovers:** the stack is FastAPI +
   Uvicorn + SQLAlchemy 2 + psycopg 3 + Alembic. Do not reintroduce
   `app.py`, `requirements.txt`, `schema.sql`, or startup schema execution.
+- **NO ad-hoc container instances:** never run `docker compose up`,
+  `docker run`, `docker build`, or manual pytest/audit invocations that
+  spawn containers outside the sanctioned gates (`verify_all.py`,
+  `audit_deep.py`, CI). Before anything that touches the stack, run
+  `docker compose ps` — if it is already up, reuse it (`AUDIT_DEEP_KEEP_UP=1`,
+  `fuzz_api.py --base-url http://127.0.0.1:8000`). Never boot a second
+  concurrent instance. Instant rejection.
 
 ## 3. API Contract (frozen — see docs/adr/0007)
 

@@ -39,7 +39,7 @@ company requests multiple locale variants for a single application.
   returns `{id, filters, documents: {locale: doc}}`; resume GETs return
   the single-locale document including its `locale`. No `?locale=` query
   param yet — it can be added later as a pure read-side selector.
-- **Data migration `0002_resumes_and_localized_documents`** rewrites
+- **Data migration `0002_resumes_localized_docs`** rewrites
   existing portfolio JSONB: it expands the union of per-field locale sets
   into per-locale documents (fields missing a locale fall back to that
   field's primary translation). No resume rewrite is needed — the

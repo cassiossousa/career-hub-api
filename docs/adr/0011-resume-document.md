@@ -28,7 +28,7 @@ append-only event logs — the row *is* the record of what was sent.
 
 ## Decision
 
-- **`resumes` table** (migration `0002_resumes_and_localized_documents`): `id`, `application_id`
+- **`resumes` table** (migration `0002_resumes_localized_docs`): `id`, `application_id`
   (FK → `applications.id`, `ON DELETE CASCADE`, `UNIQUE` — one resume per
   application), `data` JSONB, `submitted_at` nullable, timestamps.
 - **`ResumeContent`** domain document: `locale` + `summary` (the tailored

@@ -20,7 +20,7 @@ from job_tracker_api.domain.portfolio import (
     MAX_PROJECTS,
     MAX_SKILL_GROUPS,
 )
-from job_tracker_api.domain.resumes import (
+from job_tracker_api.domain.resume_entries import (
     CERT_YEAR_MAX,
     CERT_YEAR_MIN,
     CERTIFICATION_ISSUER_MAX_LENGTH,

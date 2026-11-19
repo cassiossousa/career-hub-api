@@ -14,7 +14,7 @@ docs/adr/0012-single-locale-documents.md).
 The ``resumes`` table is created empty in this same revision, so no
 old-format resume rows can exist and no resume data transform is needed.
 
-Revision ID: 0002_resumes_and_localized_documents
+Revision ID: 0002_resumes_localized_docs
 Revises: 0001_initial_job_tracker
 Create Date: 2025-01-02 00:00:00.000000
 
@@ -30,7 +30,7 @@ from sqlalchemy.dialects import postgresql
 from alembic import op
 
 # revision identifiers, used by Alembic.
-revision = "0002_resumes_and_localized_documents"
+revision = "0002_resumes_localized_docs"
 down_revision = "0001_initial_job_tracker"
 branch_labels = None
 depends_on = None

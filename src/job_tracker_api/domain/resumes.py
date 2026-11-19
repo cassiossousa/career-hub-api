@@ -3,8 +3,8 @@
 A resume is a validated JSON document (never Markdown) authored by the user
 or generated externally — the API's job is validation and storage. One
 resume per application; editable while the application is ``saved`` and
-frozen once it is submitted. Entry types live in ``resume_entries.py`` and
-are re-exported here so ``domain.resumes`` import paths stay stable. See
+frozen once it is submitted. Entry types and their bounds live in
+``resume_entries.py`` — import them from there. See
 ``docs/adr/0011-resume-document.md``.
 """
 
@@ -25,15 +25,6 @@ from job_tracker_api.domain.portfolio import (
     SkillGroup,
 )
 from job_tracker_api.domain.resume_entries import (
-    CERT_YEAR_MAX,
-    CERT_YEAR_MIN,
-    CERTIFICATION_ISSUER_MAX_LENGTH,
-    CERTIFICATION_NAME_MAX_LENGTH,
-    CERTIFICATION_URL_MAX_LENGTH,
-    EDUCATION_DETAILS_MAX_LENGTH,
-    INSTITUTION_MAX_LENGTH,
-    LANGUAGE_NAME_MAX_LENGTH,
-    LANGUAGE_PROFICIENCY_MAX_LENGTH,
     MAX_CERTIFICATIONS,
     MAX_EDUCATION_ENTRIES,
     MAX_LANGUAGES,
@@ -53,21 +44,6 @@ from job_tracker_api.domain.validation import (
 )
 
 __all__ = [
-    "CERTIFICATION_ISSUER_MAX_LENGTH",
-    "CERTIFICATION_NAME_MAX_LENGTH",
-    "CERTIFICATION_URL_MAX_LENGTH",
-    "CERT_YEAR_MAX",
-    "CERT_YEAR_MIN",
-    "EDUCATION_DETAILS_MAX_LENGTH",
-    "INSTITUTION_MAX_LENGTH",
-    "LANGUAGE_NAME_MAX_LENGTH",
-    "LANGUAGE_PROFICIENCY_MAX_LENGTH",
-    "MAX_CERTIFICATIONS",
-    "MAX_EDUCATION_ENTRIES",
-    "MAX_LANGUAGES",
-    "CertificationEntry",
-    "EducationEntry",
-    "LanguageEntry",
     "Resume",
     "ResumeContent",
     "ResumeDraft",

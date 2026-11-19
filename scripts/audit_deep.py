@@ -13,6 +13,9 @@ from __future__ import annotations
 import json
 import sys
 import uuid
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from scripts.audit_deep_checks import (
     auth_headers,

@@ -7,13 +7,12 @@ from datetime import UTC, datetime
 import pytest
 
 from job_tracker_api.domain.portfolio import PortfolioBasics
-from job_tracker_api.domain.resumes import (
+from job_tracker_api.domain.resume_entries import (
     CertificationEntry,
     EducationEntry,
     LanguageEntry,
-    Resume,
-    ResumeContent,
 )
+from job_tracker_api.domain.resumes import Resume, ResumeContent
 from job_tracker_api.domain.validation import (
     ApplicationId,
     DomainValidationError,
