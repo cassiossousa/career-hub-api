@@ -96,5 +96,6 @@ class JobService:
             locations=locations,
             remote_only=remote_only,
             max_age_days=filters.max_age_days,
+            tag=filters.tag,
             sort=filters.sort,
         )

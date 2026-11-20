@@ -14,6 +14,8 @@ from job_tracker_api.api.dependencies import (
 from job_tracker_api.api.routes.resumes import document_to_content, resume_to_response
 from job_tracker_api.api.schemas import (
     ApplicationCreate,
+    ApplicationEventListResponse,
+    ApplicationEventResponse,
     ApplicationListResponse,
     ApplicationPatch,
     ApplicationResponse,
@@ -24,6 +26,7 @@ from job_tracker_api.api.schemas import (
 from job_tracker_api.domain.applications import (
     ApplicationDraft,
     ApplicationFilter,
+    ApplicationFollowUpFilter,
     ApplicationStatus,
 )
 from job_tracker_api.domain.applications import (
@@ -47,6 +50,8 @@ ResumeServiceDep = Annotated[ResumeService, Depends(get_resume_service)]
 
 ApplicationIdPath = Annotated[int, Path(ge=1, le=BIGINT_MAX)]
 JobIdQuery = Annotated[int | None, Query(alias="jobId", ge=1, le=BIGINT_MAX)]
+TagQuery = Annotated[str | None, Query()]
+FollowUpQuery = Annotated[ApplicationFollowUpFilter | None, Query(alias="followUp")]
 
 
 @router.get(
@@ -58,12 +63,16 @@ def list_applications(
     service: ApplicationServiceDep,
     status_filter: Annotated[ApplicationStatus | None, Query(alias="status")] = None,
     job_id: JobIdQuery = None,
+    tag: TagQuery = None,
+    follow_up: FollowUpQuery = None,
     limit: Annotated[int, Query(ge=1, le=MAX_PAGE_SIZE)] = DEFAULT_PAGE_SIZE,
     offset: Annotated[int, Query(ge=0, le=MAX_PAGE_OFFSET)] = 0,
 ) -> ApplicationListResponse:
     filters = ApplicationFilter(
         status=status_filter,
         job_id=JobId(job_id) if job_id is not None else None,
+        tag=tag,
+        follow_up=follow_up,
     )
     apps, total = service.list_applications(filters=filters, limit=limit, offset=offset)
     return ApplicationListResponse(
@@ -86,6 +95,8 @@ def create_application(
         status=body.status,
         notes=body.notes,
         applied_at=body.applied_at,
+        follow_up_at=body.follow_up_at,
+        tags=tuple(body.tags) if body.tags is not None else (),
     )
     return ApplicationResponse.model_validate(service.create_application(draft))
 
@@ -111,10 +122,36 @@ def get_application(
 def update_application(
     application_id: ApplicationIdPath, body: ApplicationPatch, service: ApplicationServiceDep
 ) -> ApplicationResponse:
-    data = body.model_dump(exclude_unset=True)
-    patch = DomainApplicationPatch(**data)
+    data = {name: getattr(body, name) for name in body.model_fields_set}
+    tags = data.pop("tags", None)
+    clear_follow_up = "follow_up_at" in data and data["follow_up_at"] is None
+    if clear_follow_up:
+        data.pop("follow_up_at")
+    patch = DomainApplicationPatch(
+        **data,
+        tags=tuple(tags) if tags is not None else None,
+        clear_follow_up=clear_follow_up,
+    )
     return ApplicationResponse.model_validate(
         service.update_application(ApplicationId(application_id), patch)
+    )
+
+
+@router.get(
+    "/api/applications/{application_id:int}/events",
+    response_model=ApplicationEventListResponse,
+    responses=error_response_docs(401, 404, 422, 500),
+)
+def list_application_events(
+    application_id: ApplicationIdPath,
+    service: ApplicationServiceDep,
+    limit: Annotated[int, Query(ge=1, le=MAX_PAGE_SIZE)] = DEFAULT_PAGE_SIZE,
+    offset: Annotated[int, Query(ge=0, le=MAX_PAGE_OFFSET)] = 0,
+) -> ApplicationEventListResponse:
+    events, total = service.list_events(ApplicationId(application_id), limit=limit, offset=offset)
+    return ApplicationEventListResponse(
+        events=[ApplicationEventResponse.model_validate(event) for event in events],
+        total=total,
     )
 
 

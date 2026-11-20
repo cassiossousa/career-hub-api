@@ -133,6 +133,36 @@ class TestJobs:
         jobs = response.json()["jobs"]
         assert [j["id"] for j in jobs] == [fresh["id"]]
 
+    def test_job_tags_roundtrip_and_filter(
+        self, integration_client: TestClient, auth_headers: dict[str, str]
+    ) -> None:
+        job = create_job(
+            integration_client,
+            auth_headers,
+            tags=["Remote", "Backend-Team", "remote"],
+        )
+        assert job["tags"] == ["backend-team", "remote"]
+
+        patched = integration_client.patch(
+            f"/api/jobs/{job['id']}",
+            json={"tags": ["priority"]},
+            headers=auth_headers,
+        )
+        assert patched.status_code == 200
+        assert patched.json()["tags"] == ["priority"]
+
+        filtered = integration_client.get(
+            "/api/jobs", params={"tag": "priority"}, headers=auth_headers
+        )
+        assert filtered.json()["total"] == 1
+        assert filtered.json()["jobs"][0]["id"] == job["id"]
+
+        cleared = integration_client.patch(
+            f"/api/jobs/{job['id']}", json={"tags": []}, headers=auth_headers
+        )
+        assert cleared.status_code == 200
+        assert cleared.json()["tags"] == []
+
     def test_stats_endpoint(
         self, integration_client: TestClient, auth_headers: dict[str, str]
     ) -> None:

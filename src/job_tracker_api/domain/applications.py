@@ -13,6 +13,7 @@ from job_tracker_api.domain.validation import (
     JobId,
     PortfolioId,
     clean_optional_text,
+    clean_tags,
 )
 
 
@@ -33,6 +34,13 @@ class ApplicationStatus(StrEnum):
     WITHDRAWN = "withdrawn"
 
 
+class ApplicationFollowUpFilter(StrEnum):
+    """List filter over ``follow_up_at``: past-due vs. still upcoming."""
+
+    DUE = "due"
+    UPCOMING = "upcoming"
+
+
 def _require_aware_datetime(value: datetime | None, *, field: str) -> datetime | None:
     if value is not None and value.tzinfo is None:
         raise DomainValidationError(f"{field} must be timezone-aware")
@@ -51,26 +59,43 @@ class ApplicationDraft:
     status: ApplicationStatus = ApplicationStatus.SAVED
     notes: str | None = None
     applied_at: date | None = None
+    follow_up_at: datetime | None = None
+    tags: tuple[str, ...] = ()
 
     def __post_init__(self) -> None:
         if not isinstance(self.status, ApplicationStatus):
             object.__setattr__(self, "status", ApplicationStatus(self.status))
         object.__setattr__(self, "notes", _validate_notes(self.notes))
+        _require_aware_datetime(self.follow_up_at, field="follow_up_at")
+        object.__setattr__(self, "tags", clean_tags(self.tags))
 
 
 @dataclass(frozen=True, slots=True)
 class ApplicationPatch:
-    """Partial update for an application. ``None`` means "leave unchanged"."""
+    """Partial update for an application. ``None`` means "leave unchanged".
+
+    ``follow_up_at=None`` also means unchanged — clearing the follow-up is
+    the explicit ``clear_follow_up`` flag (set by the route when the client
+    sends ``followUpAt: null``).
+    """
 
     status: ApplicationStatus | None = None
     notes: str | None = None
     applied_at: date | None = None
+    follow_up_at: datetime | None = None
+    clear_follow_up: bool = False
+    tags: tuple[str, ...] | None = None
 
     def __post_init__(self) -> None:
         if self.status is not None and not isinstance(self.status, ApplicationStatus):
             object.__setattr__(self, "status", ApplicationStatus(self.status))
         if self.notes is not None:
             object.__setattr__(self, "notes", _validate_notes(self.notes))
+        if self.clear_follow_up and self.follow_up_at is not None:
+            raise DomainValidationError("clear_follow_up cannot be combined with follow_up_at")
+        _require_aware_datetime(self.follow_up_at, field="follow_up_at")
+        if self.tags is not None:
+            object.__setattr__(self, "tags", clean_tags(self.tags))
 
 
 @dataclass(frozen=True, slots=True)
@@ -85,10 +110,16 @@ class Application:
     applied_at: date | None
     status_changed_at: datetime
     created_at: datetime
+    updated_at: datetime
+    follow_up_at: datetime | None = None
+    tags: tuple[str, ...] = ()
 
     def __post_init__(self) -> None:
         _require_aware_datetime(self.status_changed_at, field="status_changed_at")
         _require_aware_datetime(self.created_at, field="created_at")
+        _require_aware_datetime(self.updated_at, field="updated_at")
+        _require_aware_datetime(self.follow_up_at, field="follow_up_at")
+        object.__setattr__(self, "tags", clean_tags(self.tags))
 
 
 @dataclass(frozen=True, slots=True)
@@ -97,10 +128,17 @@ class ApplicationFilter:
 
     status: ApplicationStatus | None = None
     job_id: JobId | None = None
+    tag: str | None = None
+    follow_up: ApplicationFollowUpFilter | None = None
 
     def __post_init__(self) -> None:
         if self.status is not None and not isinstance(self.status, ApplicationStatus):
             object.__setattr__(self, "status", ApplicationStatus(self.status))
+        if self.follow_up is not None and not isinstance(self.follow_up, ApplicationFollowUpFilter):
+            object.__setattr__(self, "follow_up", ApplicationFollowUpFilter(self.follow_up))
+        if self.tag is not None:
+            cleaned_tag = clean_tags((self.tag,))
+            object.__setattr__(self, "tag", cleaned_tag[0] if cleaned_tag else None)
 
 
 class ApplicationRepository(Protocol):
@@ -111,6 +149,8 @@ class ApplicationRepository(Protocol):
         *,
         status: ApplicationStatus | None,
         job_id: JobId | None,
+        tag: str | None,
+        follow_up: ApplicationFollowUpFilter | None,
         limit: int,
         offset: int,
     ) -> tuple[list[Application], int]:
@@ -123,6 +163,14 @@ class ApplicationRepository(Protocol):
 
     def get_by_job(self, job_id: JobId) -> Application | None:
         """Return the application tracking a job, or None."""
+        ...
+
+    def list_by_ids(self, ids: tuple[ApplicationId, ...]) -> list[Application]:
+        """Return applications for the given ids (batch lookup)."""
+        ...
+
+    def list_follow_ups(self, start: datetime, end: datetime) -> list[Application]:
+        """Return applications with ``follow_up_at`` in ``[start, end)``, soonest first."""
         ...
 
     def add(self, draft: ApplicationDraft, portfolio_id: PortfolioId) -> Application:

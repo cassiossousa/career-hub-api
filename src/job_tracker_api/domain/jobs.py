@@ -45,6 +45,7 @@ from job_tracker_api.domain.validation import (
     JobId,
     as_enum_tuple,
     clean_optional_text,
+    clean_tags,
     clean_text,
 )
 
@@ -103,6 +104,7 @@ class Job:
     last_seen_at: datetime | None
     requirements: tuple[Requirement, ...]
     filter_result: JobFilterResult
+    tags: tuple[str, ...]
     created_at: datetime
 
 
@@ -124,6 +126,7 @@ class JobFilter:
     locations: tuple[str, ...] = ()
     remote_only: bool | None = None
     max_age_days: int | None = None
+    tag: str | None = None
     sort: JobSortOrder = JobSortOrder.POSTED_DESC
 
     def __post_init__(self) -> None:
@@ -146,6 +149,8 @@ class JobFilter:
                 for loc in self.locations
             ),
         )
+        if self.tag is not None:
+            object.__setattr__(self, "tag", clean_tags((self.tag,))[0])
         if self.max_age_days is not None and not 1 <= self.max_age_days <= MAX_AGE_DAYS:
             raise DomainValidationError(f"max_age_days must be between 1 and {MAX_AGE_DAYS}")
 
@@ -174,6 +179,10 @@ class JobRepository(Protocol):
 
     def get(self, job_id: JobId) -> Job | None:
         """Return a single job by id, or None."""
+        ...
+
+    def get_many(self, job_ids: tuple[JobId, ...]) -> dict[JobId, Job]:
+        """Return jobs keyed by id for the given ids (batch lookup)."""
         ...
 
     def add(self, draft: JobDraft) -> Job:

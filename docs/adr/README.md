@@ -22,3 +22,11 @@ justified it. When a decision changes, add a new ADR and mark the old one
 | [0013](0013-test-layout.md) | Mirrored, layer-scoped unit-test tree |
 | [0014](0014-single-migration-policy.md) | One unmerged migration at a time |
 | [0015](0015-runtime-match-scoring.md) | Runtime-only deterministic match scoring (never stored) |
+| [0016](0016-application-depth.md) | Application timeline events, follow-up dates, tags |
+| [0017](0017-interviews-calendar.md) | Interview scheduling + deterministic iCalendar feed |
+| [0018](0018-contacts.md) | Contact directory + per-application links |
+| [0019](0019-offers.md) | Offer records + single-accept invariant |
+| [0020](0020-cover-letters.md) | Per-application cover letters (plain text, upsert) |
+| [0021](0021-technical-skills.md) | Technical-skill catalog + derived skills section |
+| [0022](0022-filter-presets.md) | Job tags + saved filter presets |
+| [0023](0023-application-export.md) | Application export CSV/JSON |

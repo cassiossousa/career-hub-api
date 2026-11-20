@@ -1,0 +1,120 @@
+"""Unit tests for the skill service: catalog CRUD + resume derivation."""
+
+from __future__ import annotations
+
+import pytest
+
+from job_tracker_api.domain.portfolio import (
+    ExperienceBullet,
+    ExperienceEntry,
+    SkillCategory,
+)
+from job_tracker_api.domain.resumes import ResumeContent, ResumeNotFoundError
+from job_tracker_api.domain.skills import (
+    DuplicateSkillError,
+    SkillDraft,
+    SkillNotFoundError,
+    SkillPatch,
+)
+from job_tracker_api.domain.validation import ApplicationId, SkillId
+from job_tracker_api.services.skills import SkillService
+from tests.support.fakes import (
+    FakeResumeRepository,
+    FakeSkillRepository,
+    portfolio_basics,
+)
+
+
+def _service() -> tuple[SkillService, FakeSkillRepository, FakeResumeRepository]:
+    skills = FakeSkillRepository()
+    resumes = FakeResumeRepository()
+    return SkillService(skills, resumes), skills, resumes
+
+
+class TestCrud:
+    def test_create_get_list_delete(self) -> None:
+        service, skills, _ = _service()
+        created = service.create_skill(SkillDraft(name="React", group=SkillCategory.FRONTEND))
+        assert created.name == "React"
+        assert created.group is SkillCategory.FRONTEND
+
+        assert service.get_skill(created.id).name == "React"
+        listed, total = service.list_skills(group=None, limit=50, offset=0)
+        assert total == 1
+        assert listed[0].id == created.id
+
+        filtered, filtered_total = service.list_skills(
+            group=SkillCategory.BACKEND, limit=50, offset=0
+        )
+        assert filtered == []
+        assert filtered_total == 0
+
+        service.delete_skill(created.id)
+        assert skills.skills == []
+
+    def test_duplicate_name_conflicts_case_insensitive(self) -> None:
+        service, _, _ = _service()
+        service.create_skill(SkillDraft(name="React", group=SkillCategory.FRONTEND))
+        with pytest.raises(DuplicateSkillError):
+            service.create_skill(SkillDraft(name="  react ", group=SkillCategory.BACKEND))
+
+    def test_update_renames_and_regroups(self) -> None:
+        service, _, _ = _service()
+        created = service.create_skill(SkillDraft(name="react", group=SkillCategory.FRONTEND))
+        updated = service.update_skill(
+            created.id, SkillPatch(name="React.js", group=SkillCategory.BACKEND)
+        )
+        assert updated.name == "React.js"
+        assert updated.group is SkillCategory.BACKEND
+
+    def test_update_rejects_name_clash(self) -> None:
+        service, _, _ = _service()
+        service.create_skill(SkillDraft(name="react", group=SkillCategory.FRONTEND))
+        other = service.create_skill(SkillDraft(name="vue", group=SkillCategory.FRONTEND))
+        with pytest.raises(DuplicateSkillError):
+            service.update_skill(other.id, SkillPatch(name="React"))
+
+    def test_missing_skill_404(self) -> None:
+        service, _, _ = _service()
+        with pytest.raises(SkillNotFoundError):
+            service.get_skill(SkillId(999))
+        with pytest.raises(SkillNotFoundError):
+            service.delete_skill(SkillId(999))
+        with pytest.raises(SkillNotFoundError):
+            service.update_skill(SkillId(999), SkillPatch(name="x"))
+
+
+class TestDeriveForApplication:
+    def _seed_resume(self, resumes: FakeResumeRepository, application_id: int) -> None:
+        content = ResumeContent(
+            locale="en",
+            summary="s",
+            basics=portfolio_basics(),
+            experience=(
+                ExperienceEntry(
+                    company="Acme",
+                    role="Engineer",
+                    location=None,
+                    start="2023-01",
+                    end=None,
+                    bullets=(ExperienceBullet(text="Built UI", skills=("React",)),),
+                ),
+            ),
+        )
+        resumes.upsert_for_application(ApplicationId(application_id), content, submitted=False)
+
+    def test_derives_grouped_section(self) -> None:
+        service, skills, resumes = _service()
+        skills.add(SkillDraft(name="react", group=SkillCategory.FRONTEND))
+        self._seed_resume(resumes, 7)
+
+        result = service.derive_for_application(ApplicationId(7))
+        assert len(result.groups) == 1
+        assert result.groups[0].category is SkillCategory.FRONTEND
+        assert result.groups[0].items[0].name == "react"
+        assert result.groups[0].items[0].evidence[0].text == "Built UI"
+
+    def test_missing_resume_404(self) -> None:
+        service, _, _ = _service()
+        with pytest.raises(ResumeNotFoundError):
+            service.derive_for_application(ApplicationId(42))

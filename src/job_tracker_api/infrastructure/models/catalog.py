@@ -1,16 +1,14 @@
-"""SQLAlchemy ORM models for the job-tracker schema.
+"""Catalog-side ORM models: portfolio singleton, jobs, technical skills.
 
-Schema authority lives in ``alembic/versions/``; these models must stay in
-sync (``alembic check`` drift gate). Portfolio is a singleton JSONB document;
-jobs carry requirements as a JSONB array; applications link job+portfolio.
+Re-exported through ``infrastructure.models`` so import paths stay stable.
 """
 
 from __future__ import annotations
 
-from datetime import date, datetime
+from datetime import datetime
 
 import sqlalchemy as sa
-from sqlalchemy.dialects.postgresql import JSONB
+from sqlalchemy.dialects.postgresql import ARRAY, JSONB
 from sqlalchemy.orm import Mapped, mapped_column
 
 from job_tracker_api.infrastructure.database import Base
@@ -83,58 +81,48 @@ class JobModel(Base):
         JSONB, nullable=False, default=list
     )
     filter_result: Mapped[str] = mapped_column(sa.Text, nullable=False, default="unevaluated")
+    tags: Mapped[list[str]] = mapped_column(
+        ARRAY(sa.Text), nullable=False, server_default=sa.text("'{}'::text[]")
+    )
     created_at: Mapped[datetime] = mapped_column(
         UtcDateTime, nullable=False, server_default=sa.func.now()
     )
 
 
-class ApplicationModel(Base):
-    """Application pipeline entry: one per job, bound to the portfolio."""
+class FilterPresetModel(Base):
+    """Named, scoped blob of list-filter parameters."""
 
-    __tablename__ = "applications"
+    __tablename__ = "filter_presets"
+    __table_args__ = (sa.UniqueConstraint("name", name="uq_filter_presets_name"),)
+
+    id: Mapped[int] = mapped_column(sa.BigInteger, sa.Identity(), primary_key=True)
+    name: Mapped[str] = mapped_column(sa.Text, nullable=False)
+    scope: Mapped[str] = mapped_column(sa.Text, nullable=False)
+    payload: Mapped[dict[str, object]] = mapped_column(JSONB, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(
+        UtcDateTime, nullable=False, server_default=sa.func.now()
+    )
+    updated_at: Mapped[datetime] = mapped_column(
+        UtcDateTime,
+        nullable=False,
+        server_default=sa.func.now(),
+        onupdate=sa.func.now(),
+    )
+
+
+class TechnicalSkillModel(Base):
+    """Canonical technical skill -> skill-group mapping."""
+
+    __tablename__ = "technical_skills"
     __table_args__ = (
-        sa.Index("ix_applications_status", "status"),
-        sa.Index("ix_applications_applied_at", "applied_at"),
+        sa.UniqueConstraint("name_key", name="uq_technical_skills_name_key"),
+        sa.Index("ix_technical_skills_group", "group"),
     )
 
     id: Mapped[int] = mapped_column(sa.BigInteger, sa.Identity(), primary_key=True)
-    job_id: Mapped[int] = mapped_column(
-        sa.BigInteger,
-        sa.ForeignKey("jobs.id", ondelete="CASCADE"),
-        nullable=False,
-        unique=True,
-    )
-    portfolio_id: Mapped[int] = mapped_column(
-        sa.BigInteger,
-        sa.ForeignKey("portfolio.id", ondelete="RESTRICT"),
-        nullable=False,
-    )
-    status: Mapped[str] = mapped_column(sa.Text, nullable=False, default="saved")
-    notes: Mapped[str | None] = mapped_column(sa.Text)
-    applied_at: Mapped[date | None] = mapped_column(sa.Date)
-    status_changed_at: Mapped[datetime] = mapped_column(
-        UtcDateTime, nullable=False, server_default=sa.func.now()
-    )
-    created_at: Mapped[datetime] = mapped_column(
-        UtcDateTime, nullable=False, server_default=sa.func.now()
-    )
-
-
-class ResumeModel(Base):
-    """Per-application resume document (JSONB); one row per application."""
-
-    __tablename__ = "resumes"
-    __table_args__ = (sa.Index("ix_resumes_submitted_at", "submitted_at"),)
-
-    id: Mapped[int] = mapped_column(sa.BigInteger, sa.Identity(), primary_key=True)
-    application_id: Mapped[int] = mapped_column(
-        sa.BigInteger,
-        sa.ForeignKey("applications.id", ondelete="CASCADE"),
-        nullable=False,
-        unique=True,
-    )
-    data: Mapped[dict[str, object]] = mapped_column(JSONB, nullable=False)
-    submitted_at: Mapped[datetime | None] = mapped_column(UtcDateTime)
+    name: Mapped[str] = mapped_column(sa.Text, nullable=False)
+    name_key: Mapped[str] = mapped_column(sa.Text, nullable=False)
+    group: Mapped[str] = mapped_column(sa.Text, nullable=False)
     created_at: Mapped[datetime] = mapped_column(
         UtcDateTime, nullable=False, server_default=sa.func.now()
     )

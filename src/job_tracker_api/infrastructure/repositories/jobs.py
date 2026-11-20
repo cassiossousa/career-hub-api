@@ -108,6 +108,8 @@ def _apply_job_patch_relations(model: JobModel, patch: JobPatch) -> None:
         model.requirements = _requirements_to_json(patch.requirements)
     if patch.filter_result is not None:
         model.filter_result = patch.filter_result.value
+    if patch.tags is not None:
+        model.tags = list(patch.tags)
 
 
 def _apply_job_patch(model: JobModel, patch: JobPatch) -> None:
@@ -164,6 +166,14 @@ class SqlAlchemyJobRepository:
         return self._to_domain(row) if row is not None else None
 
     @retry_read
+    def get_many(self, job_ids: tuple[JobId, ...]) -> dict[JobId, Job]:
+        if not job_ids:
+            return {}
+        stmt = select(JobModel).where(JobModel.id.in_([int(i) for i in job_ids]))
+        rows = self._session.scalars(stmt).all()
+        return {JobId(row.id): self._to_domain(row) for row in rows}
+
+    @retry_read
     def find_by_dedup(self, *, source: JobSource, external_id: str | None, url: str) -> Job | None:
         clauses: list[sa.ColumnElement[bool]] = [JobModel.url == url]
         if external_id is not None:
@@ -195,6 +205,7 @@ class SqlAlchemyJobRepository:
             posted_at=draft.posted_at,
             requirements=_requirements_to_json(draft.requirements),
             filter_result=draft.filter_result.value,
+            tags=list(draft.tags),
         )
         self._session.add(model)
         flush_translating_errors(
@@ -228,6 +239,8 @@ class SqlAlchemyJobRepository:
         if filters.max_age_days is not None:
             cutoff = datetime.now(UTC) - timedelta(days=filters.max_age_days)
             clauses.append(JobModel.posted_at >= cutoff)
+        if filters.tag is not None:
+            clauses.append(JobModel.tags.contains([filters.tag]))
         return clauses
 
     def _order_by(self, sort: JobSortOrder) -> list[sa.sql.ColumnExpressionArgument[object]]:
@@ -256,5 +269,6 @@ class SqlAlchemyJobRepository:
             last_seen_at=model.last_seen_at,
             requirements=_requirements_from_json(model.requirements),
             filter_result=JobFilterResult(model.filter_result),
+            tags=tuple(model.tags or ()),
             created_at=model.created_at,
         )

@@ -1,0 +1,67 @@
+"""Application timeline event persistence."""
+
+from __future__ import annotations
+
+from sqlalchemy import func, select
+from sqlalchemy.orm import Session
+
+from job_tracker_api.domain.application_events import (
+    ApplicationEvent,
+    ApplicationEventDraft,
+    ApplicationEventKind,
+)
+from job_tracker_api.domain.validation import ApplicationEventId, ApplicationId
+from job_tracker_api.infrastructure.models import ApplicationEventModel
+from job_tracker_api.infrastructure.resilience import retry_read
+
+
+class SqlAlchemyApplicationEventRepository:
+    """Append-only timeline event persistence."""
+
+    def __init__(self, session: Session) -> None:
+        self._session = session
+
+    @retry_read
+    def list_by_application(
+        self,
+        application_id: ApplicationId,
+        *,
+        limit: int,
+        offset: int,
+    ) -> tuple[list[ApplicationEvent], int]:
+        clauses = [ApplicationEventModel.application_id == int(application_id)]
+        total = self._session.scalar(
+            select(func.count()).select_from(ApplicationEventModel).where(*clauses)
+        )
+        stmt = (
+            select(ApplicationEventModel)
+            .where(*clauses)
+            .order_by(
+                ApplicationEventModel.created_at.desc(),
+                ApplicationEventModel.id.desc(),
+            )
+            .limit(limit)
+            .offset(offset)
+        )
+        rows = self._session.scalars(stmt).all()
+        return [self._to_domain(row) for row in rows], int(total or 0)
+
+    def add(self, draft: ApplicationEventDraft) -> ApplicationEvent:
+        model = ApplicationEventModel(
+            application_id=int(draft.application_id),
+            kind=draft.kind.value,
+            payload=dict(draft.payload),
+        )
+        self._session.add(model)
+        self._session.flush()
+        return self._to_domain(model)
+
+    @staticmethod
+    def _to_domain(model: ApplicationEventModel) -> ApplicationEvent:
+        return ApplicationEvent(
+            id=ApplicationEventId(model.id),
+            application_id=ApplicationId(model.application_id),
+            kind=ApplicationEventKind(model.kind),
+            payload=model.payload,
+            created_at=model.created_at,
+        )

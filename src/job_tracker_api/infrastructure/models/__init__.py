@@ -1,0 +1,43 @@
+"""SQLAlchemy ORM models for the job-tracker schema.
+
+Schema authority lives in ``alembic/versions/``; these models must stay in
+sync (``alembic check`` drift gate). Portfolio is a singleton JSONB document;
+jobs carry requirements as a JSONB array; applications link job+portfolio.
+Models live in ``catalog.py`` and ``applications.py``; this package
+``__init__`` re-exports them so ``infrastructure.models`` import paths stay
+stable.
+"""
+
+from __future__ import annotations
+
+from job_tracker_api.infrastructure.models.applications import (
+    ApplicationContactModel,
+    ApplicationEventModel,
+    ApplicationModel,
+    ContactModel,
+    CoverLetterModel,
+    InterviewModel,
+    OfferModel,
+    ResumeModel,
+)
+from job_tracker_api.infrastructure.models.catalog import (
+    FilterPresetModel,
+    JobModel,
+    PortfolioModel,
+    TechnicalSkillModel,
+)
+
+__all__ = [
+    "ApplicationContactModel",
+    "ApplicationEventModel",
+    "ApplicationModel",
+    "ContactModel",
+    "CoverLetterModel",
+    "FilterPresetModel",
+    "InterviewModel",
+    "JobModel",
+    "OfferModel",
+    "PortfolioModel",
+    "ResumeModel",
+    "TechnicalSkillModel",
+]

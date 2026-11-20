@@ -103,6 +103,7 @@ def list_jobs(
     max_age_days: Annotated[int | None, Query(alias="maxAgeDays", ge=1, le=MAX_AGE_DAYS)] = None,
     sort: JobSortOrder = JobSortOrder.POSTED_DESC,
     preset: Literal["profile"] | None = None,
+    tag: str | None = None,
 ) -> JobListResponse:
     filters = JobFilter(
         source=source,
@@ -112,6 +113,7 @@ def list_jobs(
         remote_only=remote_only,
         max_age_days=max_age_days,
         sort=sort,
+        tag=tag,
     )
     jobs, total = service.list_jobs(filters=filters, limit=limit, offset=offset, preset=preset)
     return JobListResponse(

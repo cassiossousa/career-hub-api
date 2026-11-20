@@ -36,6 +36,7 @@ from job_tracker_api.domain.job_types import (
 from job_tracker_api.domain.validation import (
     DomainValidationError,
     clean_optional_text,
+    clean_tags,
     clean_text,
 )
 
@@ -95,6 +96,7 @@ class JobDraft:
     posted_at: datetime | None = None
     requirements: tuple[Requirement, ...] = ()
     filter_result: JobFilterResult = JobFilterResult.UNEVALUATED
+    tags: tuple[str, ...] = ()
 
     def __post_init__(self) -> None:
         if not isinstance(self.source, JobSource):
@@ -154,6 +156,7 @@ class JobDraft:
         )
         _check_requirements_count(self.requirements)
         object.__setattr__(self, "requirements", tuple(self.requirements))
+        object.__setattr__(self, "tags", clean_tags(self.tags))
 
 
 def _check_requirements_count(requirements: tuple[Requirement, ...]) -> None:
@@ -221,6 +224,7 @@ class JobPatch:
     posted_at: datetime | None = None
     requirements: tuple[Requirement, ...] | None = None
     filter_result: JobFilterResult | None = None
+    tags: tuple[str, ...] | None = None
 
     def __post_init__(self) -> None:
         object.__setattr__(self, "area", _as_enum(self.area, JobArea))
@@ -240,3 +244,5 @@ class JobPatch:
         if self.requirements is not None:
             _check_requirements_count(self.requirements)
             object.__setattr__(self, "requirements", tuple(self.requirements))
+        if self.tags is not None:
+            object.__setattr__(self, "tags", clean_tags(self.tags))

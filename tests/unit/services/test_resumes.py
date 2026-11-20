@@ -25,6 +25,7 @@ from job_tracker_api.services.applications import ApplicationService
 from job_tracker_api.services.resumes import ResumeService
 from tests.support.fakes import (
     NOW,
+    FakeApplicationEventRepository,
     FakeApplicationRepository,
     FakeJobRepository,
     FakePortfolioRepository,
@@ -41,7 +42,9 @@ class TestResumeService:
         apps = FakeApplicationRepository()
         jobs = FakeJobRepository([job(7)])
         portfolio_repo = FakePortfolioRepository(portfolio())
-        app_service = ApplicationService(apps, jobs, portfolio_repo, FakeResumeRepository())
+        app_service = ApplicationService(
+            apps, jobs, portfolio_repo, FakeResumeRepository(), FakeApplicationEventRepository()
+        )
         app = app_service.create_application(ApplicationDraft(job_id=JobId(7), status=status))
         self.application_id = app.id
         self.resumes = FakeResumeRepository()

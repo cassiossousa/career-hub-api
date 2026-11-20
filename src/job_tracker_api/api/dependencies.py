@@ -12,17 +12,31 @@ from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from job_tracker_api.infrastructure import database as db_infra
 from job_tracker_api.infrastructure.config import Settings
 from job_tracker_api.services.applications import ApplicationService
+from job_tracker_api.services.contacts import ContactService
+from job_tracker_api.services.cover_letters import CoverLetterService
+from job_tracker_api.services.export import ExportService
 from job_tracker_api.services.factory import (
     build_application_service,
+    build_contact_service,
+    build_cover_letter_service,
+    build_export_service,
+    build_filter_preset_service,
+    build_interview_service,
     build_job_service,
     build_match_service,
+    build_offer_service,
     build_portfolio_service,
     build_resume_service,
+    build_skill_service,
 )
+from job_tracker_api.services.filter_presets import FilterPresetService
+from job_tracker_api.services.interviews import InterviewService
 from job_tracker_api.services.jobs import JobService
 from job_tracker_api.services.matching import MatchService
+from job_tracker_api.services.offers import OfferService
 from job_tracker_api.services.portfolio import PortfolioService
 from job_tracker_api.services.resumes import ResumeService
+from job_tracker_api.services.skills import SkillService
 
 # Bearer auth + compare_digest rationale: docs/adr/0007-api-design-contract.md
 bearer_scheme = HTTPBearer(auto_error=False)
@@ -80,6 +94,30 @@ def get_application_service(
     return build_application_service(session)
 
 
+def get_interview_service(
+    session: Annotated[db_infra.DbSession, Depends(get_db_session)],
+) -> InterviewService:
+    return build_interview_service(session)
+
+
+def get_contact_service(
+    session: Annotated[db_infra.DbSession, Depends(get_db_session)],
+) -> ContactService:
+    return build_contact_service(session)
+
+
+def get_cover_letter_service(
+    session: Annotated[db_infra.DbSession, Depends(get_db_session)],
+) -> CoverLetterService:
+    return build_cover_letter_service(session)
+
+
+def get_offer_service(
+    session: Annotated[db_infra.DbSession, Depends(get_db_session)],
+) -> OfferService:
+    return build_offer_service(session)
+
+
 def get_portfolio_service(
     session: Annotated[db_infra.DbSession, Depends(get_db_session)],
 ) -> PortfolioService:
@@ -96,3 +134,21 @@ def get_match_service(
     session: Annotated[db_infra.DbSession, Depends(get_db_session)],
 ) -> MatchService:
     return build_match_service(session)
+
+
+def get_skill_service(
+    session: Annotated[db_infra.DbSession, Depends(get_db_session)],
+) -> SkillService:
+    return build_skill_service(session)
+
+
+def get_filter_preset_service(
+    session: Annotated[db_infra.DbSession, Depends(get_db_session)],
+) -> FilterPresetService:
+    return build_filter_preset_service(session)
+
+
+def get_export_service(
+    session: Annotated[db_infra.DbSession, Depends(get_db_session)],
+) -> ExportService:
+    return build_export_service(session)

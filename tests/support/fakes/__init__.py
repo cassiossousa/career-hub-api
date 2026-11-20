@@ -6,6 +6,9 @@ Re-exports keep ``tests.support.fakes`` import paths stable. Modules are named
 
 from __future__ import annotations
 
+from tests.support.fakes.application_event_repository import (
+    FakeApplicationEventRepository,
+)
 from tests.support.fakes.application_repository import FakeApplicationRepository
 from tests.support.fakes.builders import (
     NOW,
@@ -16,16 +19,29 @@ from tests.support.fakes.builders import (
     portfolio_content,
     resume_content,
 )
+from tests.support.fakes.contact_repository import FakeContactRepository
+from tests.support.fakes.cover_letter_repository import FakeCoverLetterRepository
+from tests.support.fakes.filter_preset_repository import FakeFilterPresetRepository
+from tests.support.fakes.interview_repository import FakeInterviewRepository
 from tests.support.fakes.job_repository import FakeJobRepository
+from tests.support.fakes.offer_repository import FakeOfferRepository
 from tests.support.fakes.portfolio_repository import FakePortfolioRepository
 from tests.support.fakes.resume_repository import FakeResumeRepository
+from tests.support.fakes.skill_repository import FakeSkillRepository
 
 __all__ = [
     "NOW",
+    "FakeApplicationEventRepository",
     "FakeApplicationRepository",
+    "FakeContactRepository",
+    "FakeCoverLetterRepository",
+    "FakeFilterPresetRepository",
+    "FakeInterviewRepository",
     "FakeJobRepository",
+    "FakeOfferRepository",
     "FakePortfolioRepository",
     "FakeResumeRepository",
+    "FakeSkillRepository",
     "job",
     "job_draft",
     "portfolio",

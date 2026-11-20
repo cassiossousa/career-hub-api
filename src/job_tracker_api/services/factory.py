@@ -11,16 +11,30 @@ from job_tracker_api.domain.applications import ApplicationRepository
 from job_tracker_api.domain.portfolio import PortfolioRepository
 from job_tracker_api.domain.resumes import ResumeRepository
 from job_tracker_api.infrastructure.repositories import (
+    SqlAlchemyApplicationEventRepository,
     SqlAlchemyApplicationRepository,
+    SqlAlchemyContactRepository,
+    SqlAlchemyCoverLetterRepository,
+    SqlAlchemyFilterPresetRepository,
+    SqlAlchemyInterviewRepository,
     SqlAlchemyJobRepository,
+    SqlAlchemyOfferRepository,
     SqlAlchemyPortfolioRepository,
     SqlAlchemyResumeRepository,
+    SqlAlchemySkillRepository,
 )
 from job_tracker_api.services.applications import ApplicationService
+from job_tracker_api.services.contacts import ContactService
+from job_tracker_api.services.cover_letters import CoverLetterService
+from job_tracker_api.services.export import ExportService
+from job_tracker_api.services.filter_presets import FilterPresetService
+from job_tracker_api.services.interviews import InterviewService
 from job_tracker_api.services.jobs import JobService
 from job_tracker_api.services.matching import MatchService
+from job_tracker_api.services.offers import OfferService
 from job_tracker_api.services.portfolio import PortfolioService
 from job_tracker_api.services.resumes import ResumeService
+from job_tracker_api.services.skills import SkillService
 
 
 def _portfolio_repo(session: Session) -> PortfolioRepository:
@@ -48,7 +62,29 @@ def build_application_service(session: Session) -> ApplicationService:
         SqlAlchemyJobRepository(session),
         _portfolio_repo(session),
         _resume_repo(session),
+        SqlAlchemyApplicationEventRepository(session),
     )
+
+
+def build_interview_service(session: Session) -> InterviewService:
+    return InterviewService(
+        SqlAlchemyInterviewRepository(session),
+        _application_repo(session),
+        SqlAlchemyJobRepository(session),
+    )
+
+
+def build_contact_service(session: Session) -> ContactService:
+    contacts = SqlAlchemyContactRepository(session)
+    return ContactService(contacts, contacts, _application_repo(session))
+
+
+def build_cover_letter_service(session: Session) -> CoverLetterService:
+    return CoverLetterService(SqlAlchemyCoverLetterRepository(session), _application_repo(session))
+
+
+def build_offer_service(session: Session) -> OfferService:
+    return OfferService(SqlAlchemyOfferRepository(session), _application_repo(session))
 
 
 def build_portfolio_service(session: Session) -> PortfolioService:
@@ -69,3 +105,15 @@ def build_match_service(session: Session) -> MatchService:
         _resume_repo(session),
         _application_repo(session),
     )
+
+
+def build_skill_service(session: Session) -> SkillService:
+    return SkillService(SqlAlchemySkillRepository(session), _resume_repo(session))
+
+
+def build_filter_preset_service(session: Session) -> FilterPresetService:
+    return FilterPresetService(SqlAlchemyFilterPresetRepository(session))
+
+
+def build_export_service(session: Session) -> ExportService:
+    return ExportService(_application_repo(session), SqlAlchemyJobRepository(session))

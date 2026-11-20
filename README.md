@@ -28,11 +28,40 @@ Layer rules are enforced by `import-linter` contracts (`pyproject.toml`), a cust
 | POST   | `/api/jobs`              | Bearer   | create a job posting (201)                |
 | GET    | `/api/jobs/stats`        | Bearer   | aggregate counts for the dashboard        |
 | GET    | `/api/jobs/{id}`         | Bearer   | fetch one job                             |
-| PATCH  | `/api/jobs/{id}`         | Bearer   | partial update                            |
-| GET    | `/api/applications`      | Bearer   | list applications                         |
+| PATCH  | `/api/jobs/{id}`         | Bearer   | partial update (incl. `tags`)            |
+| GET    | `/api/filter-presets`    | Bearer   | list saved filter presets (paginated)    |
+| POST   | `/api/filter-presets`    | Bearer   | save a named filter preset (201)         |
+| GET    | `/api/filter-presets/{id}` | Bearer | fetch one preset                       |
+| PATCH  | `/api/filter-presets/{id}` | Bearer | update name/scope/payload              |
+| DELETE | `/api/filter-presets/{id}` | Bearer | delete a preset (204)                  |
+| GET    | `/api/applications`      | Bearer   | list applications (`status`, `jobId`, `tag`, `followUp` filters) |
 | POST   | `/api/applications`      | Bearer   | track an application (201, one per job)   |
 | GET    | `/api/applications/{id}` | Bearer   | fetch one application                     |
-| PATCH  | `/api/applications/{id}` | Bearer   | update status/notes                       |
+| PATCH  | `/api/applications/{id}` | Bearer   | update status/notes/followUpAt/tags       |
+| GET    | `/api/applications/{id}/events` | Bearer | timeline audit log (newest first)  |
+| GET    | `/api/applications/{id}/interviews` | Bearer | scheduled interview rounds   |
+| POST   | `/api/applications/{id}/interviews` | Bearer | schedule an interview round (201) |
+| GET    | `/api/interviews/{id}`         | Bearer   | fetch one interview                   |
+| PATCH  | `/api/interviews/{id}`         | Bearer   | reschedule/update outcome             |
+| DELETE | `/api/interviews/{id}`         | Bearer   | delete an interview (204)             |
+| GET    | `/api/calendar.ics`            | Bearer   | iCalendar feed: interviews + follow-ups |
+| GET    | `/api/contacts`                | Bearer   | list contact directory (paginated)      |
+| POST   | `/api/contacts`                | Bearer   | create a contact (201)                  |
+| GET    | `/api/contacts/{id}`           | Bearer   | fetch one contact                       |
+| PATCH  | `/api/contacts/{id}`           | Bearer   | partial update                          |
+| DELETE | `/api/contacts/{id}`           | Bearer   | delete a contact (204)                  |
+| GET    | `/api/applications/{id}/contacts` | Bearer | contacts linked to an application    |
+| POST   | `/api/applications/{id}/contacts/{contactId}` | Bearer | link a contact (`?primary=true`) (201) |
+| DELETE | `/api/applications/{id}/contacts/{contactId}` | Bearer | unlink a contact (204)              |
+| GET    | `/api/applications/{id}/offers` | Bearer   | offers recorded for an application   |
+| POST   | `/api/applications/{id}/offers` | Bearer   | record an offer (201)                |
+| GET    | `/api/offers`               | Bearer   | all offers (`status` filter)         |
+| GET    | `/api/offers/{id}`          | Bearer   | fetch one offer                      |
+| PATCH  | `/api/offers/{id}`          | Bearer   | update status/compensation           |
+| DELETE | `/api/offers/{id}`          | Bearer   | delete an offer (204)                |
+| GET    | `/api/applications/{id}/cover-letter` | Bearer | cover letter (404 if none)   |
+| PUT    | `/api/applications/{id}/cover-letter` | Bearer | upsert cover letter (plain text) |
+| DELETE | `/api/applications/{id}/cover-letter` | Bearer | delete cover letter (204)      |
 | GET    | `/api/applications/{id}/resume` | Bearer | tailored resume document (JSON)     |
 | PUT    | `/api/applications/{id}/resume` | Bearer | upsert resume; locked once submitted |
 | GET    | `/api/resumes`           | Bearer   | list resume documents                     |
@@ -41,6 +70,13 @@ Layer rules are enforced by `import-linter` contracts (`pyproject.toml`), a cust
 | PUT    | `/api/resumes/{id}`      | Bearer   | replace document; locked once submitted   |
 | GET    | `/api/portfolio`         | Bearer   | per-locale portfolio documents + filters  |
 | PUT    | `/api/portfolio`         | Bearer   | upsert one locale's document (`{locale, ...}`) |
+| GET    | `/api/skills`            | Bearer   | list technical-skill catalog (`group` filter) |
+| POST   | `/api/skills`            | Bearer   | catalog a skill -> group (201)             |
+| GET    | `/api/skills/{id}`       | Bearer   | fetch one skill                            |
+| PATCH  | `/api/skills/{id}`       | Bearer   | update name/group                          |
+| DELETE | `/api/skills/{id}`       | Bearer   | delete a skill (204)                       |
+| GET    | `/api/applications/{id}/resume/skills` | Bearer | derived grouped skills + evidence |
+| GET    | `/api/export/applications` | Bearer | export pipeline as CSV/JSON (`format`, app filters, 10k cap) |
 | GET    | `/api/jobs/{id}/match`   | Bearer   | runtime match score vs resume/portfolio   |
 | GET    | `/api/applications/{id}/match` | Bearer | match score for that application's job |
 | POST   | `/api/match`             | Bearer   | inline `{job, resume}` match score        |

@@ -28,10 +28,17 @@ class FakeJobRepository:
         self, *, filters: JobFilter, limit: int, offset: int
     ) -> tuple[list[Job], int]:
         self.list_calls.append(filters)
-        return self.jobs[offset : offset + limit], len(self.jobs)
+        rows = self.jobs
+        if filters.tag is not None:
+            rows = [j for j in rows if filters.tag in j.tags]
+        return rows[offset : offset + limit], len(rows)
 
     def get(self, job_id: JobId) -> Job | None:
         return next((j for j in self.jobs if j.id == job_id), None)
+
+    def get_many(self, job_ids: tuple[JobId, ...]) -> dict[JobId, Job]:
+        wanted = set(job_ids)
+        return {j.id: j for j in self.jobs if j.id in wanted}
 
     def add(self, draft: JobDraft) -> Job:
         self._next_id += 1
@@ -54,6 +61,7 @@ class FakeJobRepository:
             posted_at=draft.posted_at,
             requirements=draft.requirements,
             filter_result=draft.filter_result,
+            tags=draft.tags,
         )
         self.jobs.append(job)
         return job
@@ -88,6 +96,7 @@ class FakeJobRepository:
             filter_result=(
                 patch.filter_result if patch.filter_result is not None else job.filter_result
             ),
+            tags=patch.tags if patch.tags is not None else job.tags,
             created_at=job.created_at,
         )
         self.jobs = [updated if j.id == job_id else j for j in self.jobs]

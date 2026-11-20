@@ -12,7 +12,13 @@ from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from job_tracker_api.api.schemas import ErrorBody, ErrorDetail, ErrorResponse
 from job_tracker_api.domain.applications import ApplicationNotFoundError
+from job_tracker_api.domain.contacts import ContactNotFoundError
+from job_tracker_api.domain.cover_letters import CoverLetterNotFoundError
+from job_tracker_api.domain.filter_presets import FilterPresetNotFoundError
+from job_tracker_api.domain.interviews import InterviewNotFoundError
+from job_tracker_api.domain.offers import OfferNotFoundError
 from job_tracker_api.domain.resumes import ResumeLockedError, ResumeNotFoundError
+from job_tracker_api.domain.skills import SkillNotFoundError
 from job_tracker_api.domain.validation import (
     DomainValidationError,
     DuplicateJobError,
@@ -141,7 +147,13 @@ _NOT_FOUND_ERRORS = (
     JobNotFoundError,
     PortfolioNotFoundError,
     ApplicationNotFoundError,
+    InterviewNotFoundError,
+    ContactNotFoundError,
+    CoverLetterNotFoundError,
+    FilterPresetNotFoundError,
+    OfferNotFoundError,
     ResumeNotFoundError,
+    SkillNotFoundError,
 )
 
 

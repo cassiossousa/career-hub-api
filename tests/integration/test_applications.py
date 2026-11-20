@@ -34,7 +34,7 @@ class TestApplications:
         assert created.status_code == 201, created.text
         app = created.json()
         assert app["status"] == "saved"
-        assert query_counter.count <= 4
+        assert query_counter.count <= 5
 
         duplicate = integration_client.post(
             "/api/applications", json={"jobId": job["id"]}, headers=auth_headers
@@ -59,3 +59,61 @@ class TestApplications:
 
         missing_app = integration_client.get("/api/applications/999999", headers=auth_headers)
         assert missing_app.status_code == 404
+
+    def test_events_tags_and_follow_up(
+        self,
+        integration_client: TestClient,
+        auth_headers: dict[str, str],
+        query_counter: QueryCounter,
+    ) -> None:
+        integration_client.put("/api/portfolio", json=PORTFOLIO_PAYLOAD, headers=auth_headers)
+        job = create_job(integration_client, auth_headers)
+        created = integration_client.post(
+            "/api/applications",
+            json={"jobId": job["id"], "tags": ["backend", "fintech"]},
+            headers=auth_headers,
+        )
+        assert created.status_code == 201
+        app = created.json()
+        assert app["tags"] == ["backend", "fintech"]
+        assert app["followUpAt"] is None
+
+        patched = integration_client.patch(
+            f"/api/applications/{app['id']}",
+            json={
+                "status": "interview",
+                "followUpAt": "2030-01-01T10:00:00Z",
+                "notes": "panel scheduled",
+            },
+            headers=auth_headers,
+        )
+        assert patched.status_code == 200
+        assert patched.json()["followUpAt"] == "2030-01-01T10:00:00Z"
+
+        query_counter.count = 0
+        events = integration_client.get(
+            f"/api/applications/{app['id']}/events", headers=auth_headers
+        )
+        assert events.status_code == 200
+        payload = events.json()
+        assert payload["total"] == 4
+        assert [e["kind"] for e in payload["events"]] == [
+            "follow_up_set",
+            "note_added",
+            "status_changed",
+            "created",
+        ]
+        assert query_counter.count <= 3
+
+        by_tag = integration_client.get(
+            "/api/applications", params={"tag": "fintech"}, headers=auth_headers
+        )
+        assert by_tag.json()["total"] == 1
+        due = integration_client.get(
+            "/api/applications", params={"followUp": "due"}, headers=auth_headers
+        )
+        assert due.json()["total"] == 0
+        upcoming = integration_client.get(
+            "/api/applications", params={"followUp": "upcoming"}, headers=auth_headers
+        )
+        assert upcoming.json()["total"] == 1

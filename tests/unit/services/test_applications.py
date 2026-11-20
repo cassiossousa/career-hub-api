@@ -21,6 +21,8 @@ from job_tracker_api.domain.validation import (
 )
 from job_tracker_api.services.applications import ApplicationService
 from tests.support.fakes import (
+    NOW,
+    FakeApplicationEventRepository,
     FakeApplicationRepository,
     FakeJobRepository,
     FakePortfolioRepository,
@@ -36,7 +38,8 @@ class TestApplicationService:
         apps = FakeApplicationRepository()
         portfolio_repo = FakePortfolioRepository(portfolio() if with_portfolio else None)
         self.resumes = FakeResumeRepository()
-        return ApplicationService(apps, jobs, portfolio_repo, self.resumes)
+        self.events = FakeApplicationEventRepository()
+        return ApplicationService(apps, jobs, portfolio_repo, self.resumes, self.events)
 
     def test_create_requires_existing_job(self) -> None:
         service = self._setup()
@@ -93,3 +96,62 @@ class TestApplicationService:
         app = service.create_application(ApplicationDraft(job_id=JobId(7)))
         service.update_application(app.id, ApplicationPatch(notes="note"))
         assert self.resumes.marked == []
+
+
+class TestApplicationEvents:
+    def _setup(self) -> ApplicationService:
+        jobs = FakeJobRepository([job(7)])
+        self.events = FakeApplicationEventRepository()
+        return ApplicationService(
+            FakeApplicationRepository(),
+            jobs,
+            FakePortfolioRepository(portfolio()),
+            FakeResumeRepository(),
+            self.events,
+        )
+
+    def test_create_emits_created_event(self) -> None:
+        service = self._setup()
+        app = service.create_application(ApplicationDraft(job_id=JobId(7)))
+        assert len(self.events.events) == 1
+        event = self.events.events[0]
+        assert event.application_id == app.id
+        assert event.kind.value == "created"
+        assert event.payload == {"status": "saved"}
+
+    def test_status_change_emits_event_with_transition(self) -> None:
+        service = self._setup()
+        app = service.create_application(ApplicationDraft(job_id=JobId(7)))
+        service.update_application(app.id, ApplicationPatch(status=ApplicationStatus.APPLIED))
+        kinds = [e.kind.value for e in self.events.events]
+        assert kinds == ["created", "status_changed"]
+        assert self.events.events[1].payload == {"from": "saved", "to": "applied"}
+
+    def test_same_status_emits_no_event(self) -> None:
+        service = self._setup()
+        app = service.create_application(
+            ApplicationDraft(job_id=JobId(7), status=ApplicationStatus.APPLIED)
+        )
+        service.update_application(app.id, ApplicationPatch(status=ApplicationStatus.APPLIED))
+        assert [e.kind.value for e in self.events.events] == ["created"]
+
+    def test_note_edit_emits_note_added(self) -> None:
+        service = self._setup()
+        app = service.create_application(ApplicationDraft(job_id=JobId(7)))
+        service.update_application(app.id, ApplicationPatch(notes="recruiter call"))
+        assert self.events.events[-1].kind.value == "note_added"
+
+    def test_follow_up_set_and_clear_emit_events(self) -> None:
+        service = self._setup()
+        app = service.create_application(ApplicationDraft(job_id=JobId(7)))
+        when = NOW.replace(day=15)
+        service.update_application(app.id, ApplicationPatch(follow_up_at=when))
+        service.update_application(app.id, ApplicationPatch(clear_follow_up=True))
+        kinds = [e.kind.value for e in self.events.events]
+        assert kinds == ["created", "follow_up_set", "follow_up_cleared"]
+        assert self.events.events[1].payload == {"at": when.isoformat()}
+
+    def test_list_events_404_for_missing_application(self) -> None:
+        service = self._setup()
+        with pytest.raises(ApplicationNotFoundError):
+            service.list_events(ApplicationId(999), limit=10, offset=0)

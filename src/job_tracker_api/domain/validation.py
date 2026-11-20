@@ -21,13 +21,24 @@ ID_MAX = 9_007_199_254_740_991
 
 JobId = NewType("JobId", int)
 ApplicationId = NewType("ApplicationId", int)
+ApplicationEventId = NewType("ApplicationEventId", int)
+InterviewId = NewType("InterviewId", int)
+ContactId = NewType("ContactId", int)
+OfferId = NewType("OfferId", int)
+CoverLetterId = NewType("CoverLetterId", int)
+FilterPresetId = NewType("FilterPresetId", int)
 PortfolioId = NewType("PortfolioId", int)
 ResumeId = NewType("ResumeId", int)
+SkillId = NewType("SkillId", int)
 
 LOCALE_PATTERN = re.compile(r"^[a-z]{2}(-[A-Za-z]{2})?$")
 LOCALE_MAX_LENGTH = 16
 TEXT_MAX_LENGTH = 2000
 MONTH_PATTERN = re.compile(r"^\d{4}-(0[1-9]|1[0-2])$")
+
+TAG_MAX_COUNT = 20
+TAG_MAX_LENGTH = 40
+TAG_PATTERN = re.compile(r"^[a-z0-9]+(?:-[a-z0-9]+)*$")
 
 
 class DomainValidationError(ValueError):
@@ -81,6 +92,35 @@ def clean_locale(value: str, *, field: str = "locale") -> str:
     if not LOCALE_PATTERN.match(cleaned):
         raise DomainValidationError(f"{field} must match {LOCALE_PATTERN.pattern}")
     return cleaned
+
+
+def clean_tags(
+    value: tuple[str, ...] | list[str] | None, *, field: str = "tags"
+) -> tuple[str, ...]:
+    """Normalize tags to a sorted, deduplicated slug tuple.
+
+    Entries are lowercased and stripped; blanks are dropped. Anything that
+    is not a lowercase slug (``python``, ``full-stack``) is rejected so the
+    stored set stays queryable. ``None`` means "no tags".
+    """
+    if value is None:
+        return ()
+    cleaned: list[str] = []
+    seen: set[str] = set()
+    for raw in value:
+        tag = _strip_nul(raw).strip().lower()
+        if not tag:
+            continue
+        if len(tag) > TAG_MAX_LENGTH or not TAG_PATTERN.match(tag):
+            raise DomainValidationError(
+                f"{field} entries must be lowercase slugs of at most {TAG_MAX_LENGTH} characters"
+            )
+        if tag not in seen:
+            seen.add(tag)
+            cleaned.append(tag)
+    if len(cleaned) > TAG_MAX_COUNT:
+        raise DomainValidationError(f"{field} must have at most {TAG_MAX_COUNT} entries")
+    return tuple(sorted(cleaned))
 
 
 def as_enum_tuple[EnumT: StrEnum](

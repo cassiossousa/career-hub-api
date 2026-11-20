@@ -69,6 +69,7 @@ def job(job_id: int = 1) -> Job:
         last_seen_at=None,
         requirements=(),
         filter_result=JobFilterResult.UNEVALUATED,
+        tags=(),
         created_at=NOW,
     )
 

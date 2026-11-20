@@ -61,6 +61,7 @@ class JobCreate(ApiModel):
     requirements: list[RequirementSchema] = Field(
         default_factory=list, max_length=REQUIREMENTS_MAX_COUNT
     )
+    tags: list[str] = Field(default_factory=list, max_length=20)
     filter_result: Annotated[JobFilterResult, BeforeValidator(str_enum(JobFilterResult))] = (
         JobFilterResult.UNEVALUATED
     )
@@ -82,6 +83,7 @@ class JobPatch(ApiModel):
     requirements: list[RequirementSchema] | None = Field(
         default=None, max_length=REQUIREMENTS_MAX_COUNT
     )
+    tags: list[str] | None = Field(default=None, max_length=20)
     filter_result: Annotated[JobFilterResult | None, BeforeValidator(str_enum(JobFilterResult))] = (
         None
     )
@@ -101,6 +103,7 @@ class JobResponse(ApiModel):
     contract_type: str | None
     external_id: str | None
     requirements: tuple[RequirementSchema, ...]
+    tags: tuple[str, ...]
     filter_result: JobFilterResult
     created_at: datetime
     salary_min: int | None

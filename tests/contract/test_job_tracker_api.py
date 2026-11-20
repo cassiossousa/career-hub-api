@@ -146,3 +146,71 @@ class TestApplications:
     ) -> None:
         response = api_client.post("/api/applications", json={"jobId": 9999}, headers=auth_headers)
         assert response.status_code == 404
+
+    def test_application_depth_fields_and_events(
+        self, api_client: TestClient, auth_headers: dict[str, str]
+    ) -> None:
+        job = api_client.post("/api/jobs", json=JOB_PAYLOAD, headers=auth_headers).json()
+        created = api_client.post(
+            "/api/applications",
+            json={"jobId": job["id"], "tags": ["Backend", "fintech", "backend"]},
+            headers=auth_headers,
+        )
+        assert created.status_code == 201
+        app = created.json()
+        assert app["tags"] == ["backend", "fintech"]
+        assert app["followUpAt"] is None
+
+        patched = api_client.patch(
+            f"/api/applications/{app['id']}",
+            json={
+                "status": "applied",
+                "followUpAt": "2025-07-01T12:00:00Z",
+                "notes": "sent materials",
+            },
+            headers=auth_headers,
+        )
+        assert patched.status_code == 200
+        body = patched.json()
+        assert body["followUpAt"] == "2025-07-01T12:00:00Z"
+
+        events = api_client.get(f"/api/applications/{app['id']}/events", headers=auth_headers)
+        assert events.status_code == 200
+        payload = events.json()
+        assert payload["total"] == 4
+        kinds = [e["kind"] for e in payload["events"]]
+        assert kinds == ["follow_up_set", "note_added", "status_changed", "created"]
+
+        cleared = api_client.patch(
+            f"/api/applications/{app['id']}",
+            json={"followUpAt": None},
+            headers=auth_headers,
+        )
+        assert cleared.status_code == 200
+        assert cleared.json()["followUpAt"] is None
+
+        by_tag = api_client.get(
+            "/api/applications", params={"tag": "fintech"}, headers=auth_headers
+        )
+        assert by_tag.json()["total"] == 1
+        by_follow_up = api_client.get(
+            "/api/applications", params={"followUp": "upcoming"}, headers=auth_headers
+        )
+        assert by_follow_up.json()["total"] == 0
+
+    def test_events_endpoint_404(
+        self, api_client: TestClient, auth_headers: dict[str, str]
+    ) -> None:
+        response = api_client.get("/api/applications/9999/events", headers=auth_headers)
+        assert response.status_code == 404
+
+    def test_application_rejects_invalid_tags(
+        self, api_client: TestClient, auth_headers: dict[str, str]
+    ) -> None:
+        job = api_client.post("/api/jobs", json=JOB_PAYLOAD, headers=auth_headers).json()
+        response = api_client.post(
+            "/api/applications",
+            json={"jobId": job["id"], "tags": ["Not A Slug"]},
+            headers=auth_headers,
+        )
+        assert response.status_code == 422

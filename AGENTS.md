@@ -80,9 +80,19 @@ domain`. Cycles are forbidden.
   `render.yaml`, and `audit_deep.py` health checks use this — NOT `/api/health`.
 - `GET|POST /api/jobs`, `GET|PATCH /api/jobs/{id}`, `GET /api/jobs/stats` —
   Bearer auth; job postings with filters (`source`, `level`, `area`,
-  `location`, `remoteOnly`, `maxAgeDays`, `sort`,
+  `location`, `remoteOnly`, `maxAgeDays`, `sort`, `tag`,
   `preset=profile`), bounded pagination, and dedup on `url` or
-  `(source, externalId)` (409 on conflict).
+  `(source, externalId)` (409 on conflict). Jobs carry normalized slug
+  `tags` on create/patch/response.
+- `GET /api/export/applications?format=csv|json` — Bearer auth; bounded
+  (10,000 rows, `X-Export-Truncated` header when capped) deterministic
+  export of applications joined with job fields. Accepts the same
+  filters as `GET /api/applications`; CSV is RFC 4180 + UTF-8 BOM, JSON
+  is a flat array (ADR 0023).
+- `GET|POST /api/filter-presets`, `GET|PATCH|DELETE /api/filter-presets/{id}` —
+  Bearer auth; named, scoped (`jobs`|`applications`) blobs of list-filter
+  parameters. Payload keys are whitelisted per scope and values restricted
+  to JSON scalars; unique `name` → 409 on conflict (ADR 0022).
 - `GET /api/jobs/{id}/match`, `GET /api/applications/{id}/match`,
   `POST /api/match` — Bearer auth; deterministic runtime match scores
   (`keyword`/`tfidf`/`hybrid`, default `hybrid`) against the application
@@ -90,7 +100,30 @@ domain`. Cycles are forbidden.
   stored — see ADR 0015.
 - `GET|POST /api/applications`, `GET|PATCH /api/applications/{id}` — Bearer
   auth; one application per job, status pipeline `saved → applied →
-  screening → interview → offer`, plus `rejected`/`withdrawn`.
+  screening → interview → offer`, plus `rejected`/`withdrawn`. Applications
+  carry `followUpAt` (tz-aware timestamp, `followUp=due|upcoming` list
+  filters) and normalized slug `tags` (`tag=` list filter). Mutations
+  append rows to the `application_events` timeline in the same
+  transaction; `GET /api/applications/{id}/events` reads it (ADR 0016).
+- `GET|POST /api/applications/{id}/interviews`,
+  `GET|PATCH|DELETE /api/interviews/{id}` — Bearer auth; scheduled
+  interview rounds per application (`mode`, `outcome`, nullable fields
+  cleared via explicit null/blank on PATCH). `GET /api/calendar.ics`
+  emits a deterministic RFC 5545 feed of interviews + follow-ups —
+  `DTSTAMP` comes from row `updated_at`, never the wall clock (ADR 0017).
+- `GET|POST /api/contacts`, `GET|PATCH|DELETE /api/contacts/{id}` plus
+  `GET|POST|DELETE /api/applications/{id}/contacts[/{contactId}]` —
+  Bearer auth; global contact directory linked per application with at
+  most one `is_primary` (partial unique index + service demotion;
+  `?primary=true` on attach). 409 on duplicate link (ADR 0018).
+- `GET|POST /api/applications/{id}/offers`, `GET /api/offers?status=`,
+  `GET|PATCH|DELETE /api/offers/{id}` — Bearer auth; compensation records
+  per application (`currency` ISO-3, salary range, equity/benefits notes,
+  `received|negotiating|accepted|declined|expired`). At most one `accepted`
+  offer per application — second accept returns 409 (ADR 0019).
+- `GET|PUT|DELETE /api/applications/{id}/cover-letter` — Bearer auth;
+  one plain-text single-locale letter per application, PUT upserts,
+  editable for the application's whole life (no lock-on-submit, ADR 0020).
 - `GET|PUT /api/applications/{id}/resume` — Bearer auth; the application's
   tailored resume document (JSON, never Markdown, single-locale with a
   top-level `locale` field — see ADR 0012). Editable only while the
@@ -104,6 +137,14 @@ domain`. Cycles are forbidden.
   `documents` (one content doc per locale) + shared `filters`. PUT body is
   `{locale, ...content, filters?}` — merges that locale's document;
   `filters` absent preserves stored rules.
+- `GET|POST /api/skills`, `GET|PATCH|DELETE /api/skills/{id}` — Bearer
+  auth; canonical technical-skill -> `SkillCategory` group catalog
+  (`?group=` filter, 409 on duplicate normalized name). Plus
+  `GET /api/applications/{id}/resume/skills` — derives the grouped
+  Technical Skills section from the application's resume: skill tags on
+  experience bullets and project `technologies` resolve through the
+  catalog into `groups → items → evidence` (backing bullet/project per
+  skill); uncataloged tags return under `unmatched` (ADR 0021).
 - All request bodies: `extra="forbid"`, camelCase aliases, strict types.
 - Auth: `Authorization: Bearer $API_KEY`, constant-time `compare_digest`.
   **Caveat:** a browser-embedded key is extractable — interim anti-abuse
@@ -290,7 +331,10 @@ suite:
 - Integration tests run inside a per-test outer transaction with
   `join_transaction_mode="create_savepoint"`; never commit directly in tests.
 - `QueryCounter` bounds: e.g. GET /api/jobs <= 3 DML, POST /api/jobs <= 4,
-  GET /api/jobs/stats <= 2, PUT /api/applications/{id}/resume <= 5.
+  GET /api/jobs/stats <= 2, PUT /api/applications/{id}/resume <= 5,
+  GET /api/calendar.ics <= 8,
+  GET /api/applications/{id}/contacts <= 2,
+  GET /api/applications/{id}/offers <= 3.
   New endpoints must add equivalent assertions.
 - Engine connects with `statement_timeout=5s` and
   `idle_in_transaction_session_timeout=10s` (settings:

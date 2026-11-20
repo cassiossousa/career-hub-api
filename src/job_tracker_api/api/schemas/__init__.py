@@ -4,6 +4,8 @@ from __future__ import annotations
 
 from job_tracker_api.api.schemas.applications import (
     ApplicationCreate,
+    ApplicationEventListResponse,
+    ApplicationEventResponse,
     ApplicationListResponse,
     ApplicationPatch,
     ApplicationResponse,
@@ -17,6 +19,29 @@ from job_tracker_api.api.schemas.common import (
     JsonInt,
     error_response_docs,
 )
+from job_tracker_api.api.schemas.contacts import (
+    ApplicationContactResponse,
+    ContactCreate,
+    ContactListResponse,
+    ContactPatch,
+    ContactResponse,
+)
+from job_tracker_api.api.schemas.cover_letters import (
+    CoverLetterResponse,
+    CoverLetterUpsert,
+)
+from job_tracker_api.api.schemas.filter_presets import (
+    FilterPresetCreate,
+    FilterPresetListResponse,
+    FilterPresetPatch,
+    FilterPresetResponse,
+)
+from job_tracker_api.api.schemas.interviews import (
+    InterviewCreate,
+    InterviewListResponse,
+    InterviewPatch,
+    InterviewResponse,
+)
 from job_tracker_api.api.schemas.jobs import (
     JobCreate,
     JobListResponse,
@@ -29,6 +54,12 @@ from job_tracker_api.api.schemas.matching import (
     MatchRequest,
     MatchResponse,
 )
+from job_tracker_api.api.schemas.offers import (
+    OfferCreate,
+    OfferListResponse,
+    OfferPatch,
+    OfferResponse,
+)
 from job_tracker_api.api.schemas.portfolio import (
     PortfolioDocument,
     PortfolioResponse,
@@ -39,17 +70,46 @@ from job_tracker_api.api.schemas.resumes import (
     ResumeListResponse,
     ResumeResponse,
 )
+from job_tracker_api.api.schemas.skills import (
+    DerivedSkillGroupResponse,
+    DerivedSkillResponse,
+    SkillCreate,
+    SkillEvidenceResponse,
+    SkillListResponse,
+    SkillPatch,
+    SkillResponse,
+    SkillsDerivationResponse,
+)
 
 __all__ = [
     "ApiModel",
+    "ApplicationContactResponse",
     "ApplicationCreate",
+    "ApplicationEventListResponse",
+    "ApplicationEventResponse",
     "ApplicationListResponse",
     "ApplicationPatch",
     "ApplicationResponse",
+    "ContactCreate",
+    "ContactListResponse",
+    "ContactPatch",
+    "ContactResponse",
+    "CoverLetterResponse",
+    "CoverLetterUpsert",
+    "DerivedSkillGroupResponse",
+    "DerivedSkillResponse",
     "ErrorBody",
     "ErrorDetail",
     "ErrorResponse",
+    "FilterPresetCreate",
+    "FilterPresetListResponse",
+    "FilterPresetPatch",
+    "FilterPresetResponse",
     "HealthResponse",
+    "InterviewCreate",
+    "InterviewListResponse",
+    "InterviewPatch",
+    "InterviewResponse",
     "JobCreate",
     "JobListResponse",
     "JobPatch",
@@ -58,6 +118,10 @@ __all__ = [
     "JsonInt",
     "MatchRequest",
     "MatchResponse",
+    "OfferCreate",
+    "OfferListResponse",
+    "OfferPatch",
+    "OfferResponse",
     "PortfolioDocument",
     "PortfolioResponse",
     "RequirementSchema",
@@ -65,5 +129,11 @@ __all__ = [
     "ResumeDocument",
     "ResumeListResponse",
     "ResumeResponse",
+    "SkillCreate",
+    "SkillEvidenceResponse",
+    "SkillListResponse",
+    "SkillPatch",
+    "SkillResponse",
+    "SkillsDerivationResponse",
     "error_response_docs",
 ]

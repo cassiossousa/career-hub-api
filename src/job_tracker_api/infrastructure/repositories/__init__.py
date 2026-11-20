@@ -6,18 +6,46 @@ Re-exports keep ``infrastructure.repositories`` import paths stable; see
 
 from __future__ import annotations
 
+from job_tracker_api.infrastructure.repositories.application_events import (
+    SqlAlchemyApplicationEventRepository,
+)
 from job_tracker_api.infrastructure.repositories.applications import (
     SqlAlchemyApplicationRepository,
 )
+from job_tracker_api.infrastructure.repositories.contacts import (
+    SqlAlchemyContactRepository,
+)
+from job_tracker_api.infrastructure.repositories.cover_letters import (
+    SqlAlchemyCoverLetterRepository,
+)
+from job_tracker_api.infrastructure.repositories.filter_presets import (
+    SqlAlchemyFilterPresetRepository,
+)
+from job_tracker_api.infrastructure.repositories.interviews import (
+    SqlAlchemyInterviewRepository,
+)
 from job_tracker_api.infrastructure.repositories.jobs import SqlAlchemyJobRepository
+from job_tracker_api.infrastructure.repositories.offers import (
+    SqlAlchemyOfferRepository,
+)
 from job_tracker_api.infrastructure.repositories.portfolio import (
     SqlAlchemyPortfolioRepository,
 )
 from job_tracker_api.infrastructure.repositories.resumes import SqlAlchemyResumeRepository
+from job_tracker_api.infrastructure.repositories.skills import (
+    SqlAlchemySkillRepository,
+)
 
 __all__ = [
+    "SqlAlchemyApplicationEventRepository",
     "SqlAlchemyApplicationRepository",
+    "SqlAlchemyContactRepository",
+    "SqlAlchemyCoverLetterRepository",
+    "SqlAlchemyFilterPresetRepository",
+    "SqlAlchemyInterviewRepository",
     "SqlAlchemyJobRepository",
+    "SqlAlchemyOfferRepository",
     "SqlAlchemyPortfolioRepository",
     "SqlAlchemyResumeRepository",
+    "SqlAlchemySkillRepository",
 ]
