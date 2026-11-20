@@ -197,6 +197,14 @@ class JobRepository(Protocol):
         """Return an existing job conflicting on url or (source, external_id)."""
         ...
 
+    def upsert_seen(self, draft: JobDraft, *, seen_at: datetime) -> tuple[Job, bool]:
+        """Insert or refresh an ingested job; returns ``(job, created)``.
+
+        On dedup hit the mutable fields are overwritten from ``draft`` and
+        ``last_seen_at`` is stamped with ``seen_at``.
+        """
+        ...
+
     def stats(self) -> JobStats:
         """Return aggregated statistics for the dashboard."""
         ...

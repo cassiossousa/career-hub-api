@@ -21,6 +21,7 @@ from job_tracker_api.services.factory import (
     build_cover_letter_service,
     build_export_service,
     build_filter_preset_service,
+    build_ingestion_service,
     build_interview_service,
     build_job_service,
     build_match_service,
@@ -30,6 +31,7 @@ from job_tracker_api.services.factory import (
     build_skill_service,
 )
 from job_tracker_api.services.filter_presets import FilterPresetService
+from job_tracker_api.services.ingestion import IngestionService
 from job_tracker_api.services.interviews import InterviewService
 from job_tracker_api.services.jobs import JobService
 from job_tracker_api.services.matching import MatchService
@@ -152,3 +154,9 @@ def get_export_service(
     session: Annotated[db_infra.DbSession, Depends(get_db_session)],
 ) -> ExportService:
     return build_export_service(session)
+
+
+def get_ingestion_service(
+    session: Annotated[db_infra.DbSession, Depends(get_db_session)],
+) -> IngestionService:
+    return build_ingestion_service(session)

@@ -1178,6 +1178,41 @@
         "title": "FilterPresetScope",
         "type": "string"
       },
+      "FilterReevaluationRequest": {
+        "additionalProperties": false,
+        "description": "Recompute ``filter_result``; omitted ``source`` means all jobs.",
+        "properties": {
+          "source": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/JobSource"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "title": "FilterReevaluationRequest",
+        "type": "object"
+      },
+      "FilterReevaluationResponse": {
+        "additionalProperties": false,
+        "properties": {
+          "evaluated": {
+            "title": "Evaluated"
+          },
+          "truncated": {
+            "title": "Truncated"
+          }
+        },
+        "required": [
+          "evaluated",
+          "truncated"
+        ],
+        "title": "FilterReevaluationResponse",
+        "type": "object"
+      },
       "HTTPValidationError": {
         "properties": {
           "detail": {
@@ -1207,6 +1242,100 @@
         ],
         "title": "HealthResponse",
         "type": "object"
+      },
+      "IngestionRunCreate": {
+        "additionalProperties": false,
+        "description": "Trigger runs; omitted ``source`` means \"all ingestible sources\".",
+        "properties": {
+          "source": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/JobSource"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "title": "IngestionRunCreate",
+        "type": "object"
+      },
+      "IngestionRunListResponse": {
+        "additionalProperties": false,
+        "properties": {
+          "runs": {
+            "title": "Runs"
+          },
+          "total": {
+            "title": "Total"
+          }
+        },
+        "required": [
+          "runs",
+          "total"
+        ],
+        "title": "IngestionRunListResponse",
+        "type": "object"
+      },
+      "IngestionRunResponse": {
+        "additionalProperties": false,
+        "properties": {
+          "createdAt": {
+            "title": "Createdat"
+          },
+          "error": {
+            "title": "Error"
+          },
+          "failed": {
+            "title": "Failed"
+          },
+          "fetched": {
+            "title": "Fetched"
+          },
+          "finishedAt": {
+            "title": "Finishedat"
+          },
+          "id": {
+            "title": "Id"
+          },
+          "inserted": {
+            "title": "Inserted"
+          },
+          "source": {},
+          "startedAt": {
+            "title": "Startedat"
+          },
+          "status": {},
+          "updated": {
+            "title": "Updated"
+          }
+        },
+        "required": [
+          "id",
+          "startedAt",
+          "finishedAt",
+          "createdAt",
+          "source",
+          "status",
+          "fetched",
+          "error",
+          "inserted",
+          "updated",
+          "failed"
+        ],
+        "title": "IngestionRunResponse",
+        "type": "object"
+      },
+      "IngestionRunStatus": {
+        "description": "Terminal states of a synchronous ingestion run.",
+        "enum": [
+          "succeeded",
+          "partial",
+          "failed"
+        ],
+        "title": "IngestionRunStatus",
+        "type": "string"
       },
       "InterviewCreate": {
         "additionalProperties": false,
@@ -1638,7 +1767,8 @@
           "junior",
           "mid",
           "senior",
-          "lead"
+          "lead",
+          "unknown"
         ],
         "title": "JobLevel",
         "type": "string"
@@ -6335,6 +6465,327 @@
           }
         },
         "summary": "Health"
+      }
+    },
+    "/api/ingestion/reevaluate": {
+      "post": {
+        "description": "Recompute ``filter_result`` against current portfolio filters.",
+        "operationId": "reevaluate_filters_api_ingestion_reevaluate_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FilterReevaluationRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FilterReevaluationResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Malformed JSON body"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Missing or invalid API key"
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Payload too large"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Request validation failed"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Internal server error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Reevaluate Filters"
+      }
+    },
+    "/api/ingestion/runs": {
+      "get": {
+        "operationId": "list_ingestion_runs_api_ingestion_runs_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 50,
+              "maximum": 200,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "offset",
+            "required": false,
+            "schema": {
+              "default": 0,
+              "maximum": 1000000,
+              "minimum": 0,
+              "title": "Offset",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/IngestionRunListResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Missing or invalid API key"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Request validation failed"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Internal server error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "List Ingestion Runs"
+      },
+      "post": {
+        "description": "Run one source (``source``) or all ingestible sources (omitted).",
+        "operationId": "trigger_ingestion_runs_api_ingestion_runs_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/IngestionRunCreate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/IngestionRunListResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Malformed JSON body"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Missing or invalid API key"
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Payload too large"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Request validation failed"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Internal server error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Trigger Ingestion Runs"
+      }
+    },
+    "/api/ingestion/runs/{run_id}": {
+      "get": {
+        "operationId": "get_ingestion_run_api_ingestion_runs__run_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "run_id",
+            "required": true,
+            "schema": {
+              "maximum": 9223372036854775807,
+              "minimum": 1,
+              "title": "Run Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/IngestionRunResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Missing or invalid API key"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Resource not found"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Request validation failed"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Internal server error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Get Ingestion Run"
       }
     },
     "/api/interviews/{interview_id}": {

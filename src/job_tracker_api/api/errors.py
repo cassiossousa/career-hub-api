@@ -15,6 +15,7 @@ from job_tracker_api.domain.applications import ApplicationNotFoundError
 from job_tracker_api.domain.contacts import ContactNotFoundError
 from job_tracker_api.domain.cover_letters import CoverLetterNotFoundError
 from job_tracker_api.domain.filter_presets import FilterPresetNotFoundError
+from job_tracker_api.domain.ingestion import IngestionRunNotFoundError
 from job_tracker_api.domain.interviews import InterviewNotFoundError
 from job_tracker_api.domain.offers import OfferNotFoundError
 from job_tracker_api.domain.resumes import ResumeLockedError, ResumeNotFoundError
@@ -151,6 +152,7 @@ _NOT_FOUND_ERRORS = (
     ContactNotFoundError,
     CoverLetterNotFoundError,
     FilterPresetNotFoundError,
+    IngestionRunNotFoundError,
     OfferNotFoundError,
     ResumeNotFoundError,
     SkillNotFoundError,

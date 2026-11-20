@@ -22,6 +22,7 @@ from job_tracker_api.infrastructure.models.applications import (
 )
 from job_tracker_api.infrastructure.models.catalog import (
     FilterPresetModel,
+    IngestionRunModel,
     JobModel,
     PortfolioModel,
     TechnicalSkillModel,
@@ -34,6 +35,7 @@ __all__ = [
     "ContactModel",
     "CoverLetterModel",
     "FilterPresetModel",
+    "IngestionRunModel",
     "InterviewModel",
     "JobModel",
     "OfferModel",

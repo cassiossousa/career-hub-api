@@ -98,6 +98,13 @@ domain`. Cycles are forbidden.
   (`keyword`/`tfidf`/`hybrid`, default `hybrid`) against the application
   resume or portfolio documents. Scores are computed per request and NEVER
   stored — see ADR 0015.
+- `POST /api/ingestion/runs`, `GET /api/ingestion/runs[/{id}]`,
+  `POST /api/ingestion/reevaluate` — Bearer auth; scraper pipeline
+  triggers + run audit. The same `IngestionService` backs
+  `python -m job_tracker_api.ingestion_worker` (compose profile
+  `ingestion`, Render cron) — see ADR 0024. Fetchers live in
+  `infrastructure/ingestion/`; unsupported sources record honest
+  `failed` runs; dedup via `JobRepository.upsert_seen`.
 - `GET|POST /api/applications`, `GET|PATCH /api/applications/{id}` — Bearer
   auth; one application per job, status pipeline `saved → applied →
   screening → interview → offer`, plus `rejected`/`withdrawn`. Applications

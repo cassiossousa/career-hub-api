@@ -47,6 +47,9 @@ class JobLevel(StrEnum):
     MID = "mid"
     SENIOR = "senior"
     LEAD = "lead"
+    # Scraped postings rarely state seniority; UNKNOWN keeps ingestion
+    # honest instead of guessing. Filter evaluation skips this level.
+    UNKNOWN = "unknown"
 
 
 class JobArea(StrEnum):

@@ -15,6 +15,7 @@ from job_tracker_api.api.dependencies import (
     get_cover_letter_service,
     get_export_service,
     get_filter_preset_service,
+    get_ingestion_service,
     get_interview_service,
     get_job_service,
     get_match_service,
@@ -23,12 +24,15 @@ from job_tracker_api.api.dependencies import (
     get_resume_service,
     get_skill_service,
 )
+from job_tracker_api.domain.ingestion import IngestedJob
+from job_tracker_api.domain.job_types import JobSource
 from job_tracker_api.infrastructure.config import Settings
 from job_tracker_api.services.applications import ApplicationService
 from job_tracker_api.services.contacts import ContactService
 from job_tracker_api.services.cover_letters import CoverLetterService
 from job_tracker_api.services.export import ExportService
 from job_tracker_api.services.filter_presets import FilterPresetService
+from job_tracker_api.services.ingestion import IngestionService
 from job_tracker_api.services.interviews import InterviewService
 from job_tracker_api.services.jobs import JobService
 from job_tracker_api.services.matching import MatchService
@@ -42,6 +46,7 @@ from tests.support.fakes import (
     FakeContactRepository,
     FakeCoverLetterRepository,
     FakeFilterPresetRepository,
+    FakeIngestionRunRepository,
     FakeInterviewRepository,
     FakeJobRepository,
     FakeOfferRepository,
@@ -74,6 +79,31 @@ PORTFOLIO_PAYLOAD = {
 }
 
 
+class StubFetcher:
+    """Test fetcher returning canned IngestedJob items (no network)."""
+
+    def __init__(self, source: JobSource, items: tuple[IngestedJob, ...]) -> None:
+        self._source = source
+        self._items = items
+
+    @property
+    def source(self) -> JobSource:
+        return self._source
+
+    def fetch(self) -> tuple[IngestedJob, ...]:
+        return self._items
+
+
+STUB_INGESTED_JOB = IngestedJob(
+    url="https://remoteok.com/remote-jobs/1",
+    title="Remote Backend Dev",
+    company="Acme",
+    location="Remote",
+    external_id="remoteok-1",
+    remote=True,
+)
+
+
 @pytest.fixture
 def api_client(settings: Settings) -> Iterator[TestClient]:
     app: FastAPI = create_app(settings)
@@ -88,6 +118,7 @@ def api_client(settings: Settings) -> Iterator[TestClient]:
     cover_letters = FakeCoverLetterRepository()
     skills = FakeSkillRepository()
     presets = FakeFilterPresetRepository()
+    ingestion_runs = FakeIngestionRunRepository()
     app.dependency_overrides[get_job_service] = lambda: JobService(jobs, portfolio_repo)
     app.dependency_overrides[get_application_service] = lambda: ApplicationService(
         apps, jobs, portfolio_repo, resumes, events
@@ -108,6 +139,12 @@ def api_client(settings: Settings) -> Iterator[TestClient]:
     app.dependency_overrides[get_skill_service] = lambda: SkillService(skills, resumes)
     app.dependency_overrides[get_filter_preset_service] = lambda: FilterPresetService(presets)
     app.dependency_overrides[get_export_service] = lambda: ExportService(apps, jobs)
+    app.dependency_overrides[get_ingestion_service] = lambda: IngestionService(
+        jobs,
+        ingestion_runs,
+        portfolio_repo,
+        {JobSource.REMOTE: StubFetcher(JobSource.REMOTE, (STUB_INGESTED_JOB,))},
+    )
     with TestClient(app) as client:
         yield client
     app.dependency_overrides.clear()

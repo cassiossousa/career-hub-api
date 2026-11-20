@@ -30,3 +30,4 @@ justified it. When a decision changes, add a new ADR and mark the old one
 | [0021](0021-technical-skills.md) | Technical-skill catalog + derived skills section |
 | [0022](0022-filter-presets.md) | Job tags + saved filter presets |
 | [0023](0023-application-export.md) | Application export CSV/JSON |
+| [0024](0024-ingestion-pipeline.md) | Job ingestion pipeline + scrapers |

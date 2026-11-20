@@ -1,0 +1,157 @@
+"""Deterministic parsers: fetched payloads -> IngestedJob tuples.
+
+Pure functions over strings/JSON — no I/O, no clock (``posted_at`` comes
+from the source payload). HTML text extraction uses BeautifulSoup.
+"""
+
+from __future__ import annotations
+
+import hashlib
+from datetime import UTC, datetime
+from email.utils import parsedate_to_datetime
+from xml.etree.ElementTree import Element
+
+from bs4 import BeautifulSoup
+from defusedxml import ElementTree as ET
+
+from job_tracker_api.domain.ingestion import IngestedJob
+
+REMOTEOK_API_URL = "https://remoteok.com/api"
+WEWORKREMOTELY_PROGRAMMING_RSS = "https://weworkremotely.com/categories/remote-programming-jobs.rss"
+
+_CONTENT_NS = "{http://purl.org/rss/1.0/modules/content/}encoded"
+_REGION_NS = "{http://weworkremotely.com/}region"
+
+
+def html_to_text(html: str) -> str:
+    """Strip HTML to plain text (collapses whitespace, keeps line breaks)."""
+    soup = BeautifulSoup(html, "html.parser")
+    for tag in soup(["script", "style"]):
+        tag.decompose()
+    text = soup.get_text("\n")
+    lines = (line.strip() for line in text.splitlines())
+    return "\n".join(line for line in lines if line)
+
+
+def _as_str(value: object) -> str:
+    return value if isinstance(value, str) else ""
+
+
+def _as_int(value: object) -> int | None:
+    if isinstance(value, bool):
+        return None
+    if isinstance(value, int):
+        return value
+    if isinstance(value, float) and value.is_integer():
+        return int(value)
+    if isinstance(value, str):
+        try:
+            return int(value)
+        except ValueError:
+            return None
+    return None
+
+
+def _epoch_to_dt(value: object) -> datetime | None:
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        return None
+    try:
+        return datetime.fromtimestamp(float(value), tz=UTC)
+    except (OverflowError, OSError, ValueError):
+        return None
+
+
+def parse_remoteok(payload: object) -> tuple[IngestedJob, ...]:
+    """Parse the RemoteOK public JSON API into IngestedJob tuples.
+
+    The API returns a JSON array whose first element is a legal/metadata
+    notice (no ``id``); real postings carry ``id``, ``position``,
+    ``company``, ``location``, ``url``, ``description`` (HTML), ``date``
+    (epoch), and optional ``salary_min``/``salary_max``.
+    """
+    if not isinstance(payload, list):
+        raise ValueError("remoteok payload is not a list")
+    jobs: list[IngestedJob] = []
+    for item in payload:
+        if not isinstance(item, dict):
+            continue
+        job_id = item.get("id")
+        position = _as_str(item.get("position"))
+        company = _as_str(item.get("company"))
+        url = _as_str(item.get("url"))
+        if job_id is None or not position or not company or not url:
+            continue
+        absolute_url = url if url.startswith("http") else f"https://remoteok.com{url}"
+        jobs.append(
+            IngestedJob(
+                url=absolute_url,
+                title=position,
+                company=company,
+                location=_as_str(item.get("location")) or "Remote",
+                external_id=f"remoteok-{job_id}",
+                description=html_to_text(_as_str(item.get("description"))),
+                remote=True,
+                posted_at=_epoch_to_dt(item.get("date")),
+                salary_min=_as_int(item.get("salary_min")),
+                salary_max=_as_int(item.get("salary_max")),
+            )
+        )
+    return tuple(jobs)
+
+
+def parse_rfc822_date(value: str) -> datetime | None:
+    """Parse an RFC 822/1123 date (RSS ``pubDate``) into aware UTC datetime."""
+    try:
+        parsed = parsedate_to_datetime(value)
+    except (TypeError, ValueError):
+        return None
+    if parsed.tzinfo is None:
+        return None
+    return parsed.astimezone(UTC)
+
+
+def _item_text(item: Element, tag: str) -> str:
+    return (item.findtext(tag) or "").strip()
+
+
+def parse_weworkremotely(rss_xml: str) -> tuple[IngestedJob, ...]:
+    """Parse a WeWorkRemotely RSS feed into IngestedJob tuples.
+
+    Item titles look like ``"Company: Role"``; ``link`` is the posting
+    URL, ``pubDate`` the publish time, and ``content:encoded`` carries
+    the HTML description.
+    """
+    try:
+        root = ET.fromstring(rss_xml)
+    except ET.ParseError as exc:
+        raise ValueError(f"invalid RSS XML: {exc}") from exc
+    jobs: list[IngestedJob] = []
+    for item in root.iter("item"):
+        title = _item_text(item, "title")
+        link = _item_text(item, "link")
+        if not title or not link:
+            continue
+        company, sep, role = title.partition(": ")
+        if not sep or not company.strip():
+            # ``IngestedJob.company`` is required; titles without the
+            # "Company: Role" convention cannot be represented — skip them.
+            continue
+        description = _item_text(item, _CONTENT_NS) or _item_text(item, "description")
+        region = (
+            _item_text(item, _REGION_NS)
+            or _item_text(item, "region")
+            or _item_text(item, "category")
+        )
+        jobs.append(
+            IngestedJob(
+                url=link,
+                title=role.strip(),
+                company=company.strip(),
+                location=region or "Remote",
+                external_id=f"wwr-{hashlib.sha256(link.encode()).hexdigest()[:16]}",
+                description=html_to_text(description),
+                remote=True,
+                posted_at=parse_rfc822_date(_item_text(item, "pubDate")),
+            )
+        )
+    return tuple(jobs)

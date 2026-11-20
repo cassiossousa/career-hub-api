@@ -49,5 +49,21 @@ services:
       timeout: 5s
       retries: 5
 
+  # Opt-in ingestion worker: `docker compose --profile ingestion up worker`.
+  # Shares IngestionService with the API; interval via INGESTION_INTERVAL_SECONDS.
+  worker:
+    profiles: ["ingestion"]
+    build: .
+    environment:
+      DATABASE_URL: postgres://postgres:postgres@db:5432/job_tracker
+      API_KEY: ${API_KEY:?Set API_KEY in .env (see .env.example)}
+      ENVIRONMENT: development
+      INGESTION_INTERVAL_SECONDS: ${INGESTION_INTERVAL_SECONDS:-21600}
+    command: sh -c "python -m job_tracker_api.ingestion_worker --interval $${INGESTION_INTERVAL_SECONDS}"
+    depends_on:
+      api:
+        condition: service_healthy
+    restart: unless-stopped
+
 volumes:
   postgres-data:

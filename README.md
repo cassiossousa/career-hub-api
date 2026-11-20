@@ -80,6 +80,10 @@ Layer rules are enforced by `import-linter` contracts (`pyproject.toml`), a cust
 | GET    | `/api/jobs/{id}/match`   | Bearer   | runtime match score vs resume/portfolio   |
 | GET    | `/api/applications/{id}/match` | Bearer | match score for that application's job |
 | POST   | `/api/match`             | Bearer   | inline `{job, resume}` match score        |
+| POST   | `/api/ingestion/runs`    | Bearer   | trigger scraper runs (`source` optional = all ingestible) |
+| GET    | `/api/ingestion/runs`    | Bearer   | list ingestion runs, newest first          |
+| GET    | `/api/ingestion/runs/{id}` | Bearer | fetch one ingestion run                   |
+| POST   | `/api/ingestion/reevaluate` | Bearer | recompute `filterResult` vs portfolio filters |
 
 Match scores are always computed at request time by a deterministic matcher
 (`keyword`, `tfidf`, or `hybrid` — default `hybrid`) against the application's
@@ -90,6 +94,8 @@ full breakdown (`components`, `matchedTerms`, `missingTerms`,
 `requirements[]`).
 
 All `/api/*` endpoints except health/readyz require `Authorization: Bearer $API_KEY` (constant-time compare). Errors use the envelope `{"error": {"code", "message", "details"}}`. Request/response JSON is camelCase; datetimes serialize as UTC `Z`.
+
+Ingestion scrapes job boards into `jobs` through a shared `IngestionService`: `POST /api/ingestion/runs` triggers one source or all ingestible sources on demand; `python -m job_tracker_api.ingestion_worker [--interval SECONDS]` runs the same service on a schedule (compose profile `ingestion`, Render cron every 6h). Every run is audited in `ingestion_runs`; dedup/upsert matches on `url` or `(source, externalId)`; ingested jobs get `filterResult` stamped against portfolio filters. Only deterministic public feeds are implemented for real (RemoteOK + WeWorkRemotely under `remote`); sources without a stable feed record honest `failed` runs (ADR 0024).
 
 The Radar stores and ranks opportunities — it never submits applications for you. Job dedup is enforced on `url` or `(source, externalId)`; a job can have at most one application. Each application can carry one tailored resume document (structured JSON in a single `locale` — summary, basics, experience, education, skills, projects, certifications, languages); it stays editable while the application is `saved` and freezes with a `submittedAt` stamp once you move it forward, so you can always check exactly what you sent. The portfolio holds one document per locale plus shared job-match `filters`; `PUT /api/portfolio` takes `{locale, ...content, filters?}` and merges just that locale. Import a portfolio document with `uv run python scripts/import_portfolio.py portfolio.json` (see `API_URL`/`API_KEY` env vars).
 

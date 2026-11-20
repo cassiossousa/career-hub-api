@@ -36,6 +36,13 @@ from job_tracker_api.api.schemas.filter_presets import (
     FilterPresetPatch,
     FilterPresetResponse,
 )
+from job_tracker_api.api.schemas.ingestion import (
+    FilterReevaluationRequest,
+    FilterReevaluationResponse,
+    IngestionRunCreate,
+    IngestionRunListResponse,
+    IngestionRunResponse,
+)
 from job_tracker_api.api.schemas.interviews import (
     InterviewCreate,
     InterviewListResponse,
@@ -105,7 +112,12 @@ __all__ = [
     "FilterPresetListResponse",
     "FilterPresetPatch",
     "FilterPresetResponse",
+    "FilterReevaluationRequest",
+    "FilterReevaluationResponse",
     "HealthResponse",
+    "IngestionRunCreate",
+    "IngestionRunListResponse",
+    "IngestionRunResponse",
     "InterviewCreate",
     "InterviewListResponse",
     "InterviewPatch",

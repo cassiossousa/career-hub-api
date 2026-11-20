@@ -110,6 +110,27 @@ class FilterPresetModel(Base):
     )
 
 
+class IngestionRunModel(Base):
+    """Audit record for one ingestion run (API- or worker-triggered)."""
+
+    __tablename__ = "ingestion_runs"
+    __table_args__ = (sa.Index("ix_ingestion_runs_source_started", "source", "started_at"),)
+
+    id: Mapped[int] = mapped_column(sa.BigInteger, sa.Identity(), primary_key=True)
+    source: Mapped[str] = mapped_column(sa.Text, nullable=False)
+    status: Mapped[str] = mapped_column(sa.Text, nullable=False)
+    fetched: Mapped[int] = mapped_column(sa.Integer, nullable=False, default=0)
+    inserted: Mapped[int] = mapped_column(sa.Integer, nullable=False, default=0)
+    updated: Mapped[int] = mapped_column(sa.Integer, nullable=False, default=0)
+    failed: Mapped[int] = mapped_column(sa.Integer, nullable=False, default=0)
+    error: Mapped[str | None] = mapped_column(sa.Text)
+    started_at: Mapped[datetime] = mapped_column(UtcDateTime, nullable=False)
+    finished_at: Mapped[datetime] = mapped_column(UtcDateTime, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(
+        UtcDateTime, nullable=False, server_default=sa.func.now()
+    )
+
+
 class TechnicalSkillModel(Base):
     """Canonical technical skill -> skill-group mapping."""
 

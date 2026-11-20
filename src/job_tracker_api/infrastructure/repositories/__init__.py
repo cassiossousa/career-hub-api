@@ -21,6 +21,9 @@ from job_tracker_api.infrastructure.repositories.cover_letters import (
 from job_tracker_api.infrastructure.repositories.filter_presets import (
     SqlAlchemyFilterPresetRepository,
 )
+from job_tracker_api.infrastructure.repositories.ingestion_runs import (
+    SqlAlchemyIngestionRunRepository,
+)
 from job_tracker_api.infrastructure.repositories.interviews import (
     SqlAlchemyInterviewRepository,
 )
@@ -42,6 +45,7 @@ __all__ = [
     "SqlAlchemyContactRepository",
     "SqlAlchemyCoverLetterRepository",
     "SqlAlchemyFilterPresetRepository",
+    "SqlAlchemyIngestionRunRepository",
     "SqlAlchemyInterviewRepository",
     "SqlAlchemyJobRepository",
     "SqlAlchemyOfferRepository",

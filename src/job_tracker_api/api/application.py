@@ -16,6 +16,7 @@ from job_tracker_api.api.routes import (
     export,
     filter_presets,
     health,
+    ingestion,
     interviews,
     jobs,
     matching,
@@ -86,4 +87,5 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(skills.router)
     app.include_router(filter_presets.router)
     app.include_router(export.router)
+    app.include_router(ingestion.router)
     return app

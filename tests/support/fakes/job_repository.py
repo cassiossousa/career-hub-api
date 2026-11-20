@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from dataclasses import replace
+from datetime import datetime
 
 from job_tracker_api.domain.jobs import (
     Job,
@@ -101,6 +102,38 @@ class FakeJobRepository:
         )
         self.jobs = [updated if j.id == job_id else j for j in self.jobs]
         return updated
+
+    def upsert_seen(self, draft: JobDraft, *, seen_at: datetime) -> tuple[Job, bool]:
+        existing = self.find_by_dedup(
+            source=draft.source, external_id=draft.external_id, url=draft.url
+        )
+        if existing is None:
+            job = self.add(draft)
+            updated = replace(job, last_seen_at=seen_at)
+            self.jobs = [updated if j.id == job.id else j for j in self.jobs]
+            return updated, True
+        patch = JobPatch(
+            title=draft.title,
+            company=draft.company,
+            location=draft.location,
+            area=draft.area,
+            level=draft.level,
+            contract_type=draft.contract_type,
+            description=draft.description,
+            remote=draft.remote,
+            salary_min=draft.salary_min,
+            salary_max=draft.salary_max,
+            currency=draft.currency,
+            posted_at=draft.posted_at,
+            requirements=draft.requirements,
+            filter_result=draft.filter_result,
+            tags=draft.tags,
+        )
+        patched = self.update(existing.id, patch)
+        assert patched is not None
+        refreshed = replace(patched, last_seen_at=seen_at)
+        self.jobs = [refreshed if j.id == existing.id else j for j in self.jobs]
+        return refreshed, False
 
     def find_by_dedup(self, *, source: JobSource, external_id: str | None, url: str) -> Job | None:
         for j in self.jobs:

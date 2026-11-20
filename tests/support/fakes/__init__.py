@@ -22,6 +22,7 @@ from tests.support.fakes.builders import (
 from tests.support.fakes.contact_repository import FakeContactRepository
 from tests.support.fakes.cover_letter_repository import FakeCoverLetterRepository
 from tests.support.fakes.filter_preset_repository import FakeFilterPresetRepository
+from tests.support.fakes.ingestion_run_repository import FakeIngestionRunRepository
 from tests.support.fakes.interview_repository import FakeInterviewRepository
 from tests.support.fakes.job_repository import FakeJobRepository
 from tests.support.fakes.offer_repository import FakeOfferRepository
@@ -36,6 +37,7 @@ __all__ = [
     "FakeContactRepository",
     "FakeCoverLetterRepository",
     "FakeFilterPresetRepository",
+    "FakeIngestionRunRepository",
     "FakeInterviewRepository",
     "FakeJobRepository",
     "FakeOfferRepository",

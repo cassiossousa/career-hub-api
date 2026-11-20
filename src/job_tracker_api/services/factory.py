@@ -10,12 +10,17 @@ if TYPE_CHECKING:
 from job_tracker_api.domain.applications import ApplicationRepository
 from job_tracker_api.domain.portfolio import PortfolioRepository
 from job_tracker_api.domain.resumes import ResumeRepository
+from job_tracker_api.infrastructure.ingestion import (
+    PoliteHttpClient,
+    build_fetchers,
+)
 from job_tracker_api.infrastructure.repositories import (
     SqlAlchemyApplicationEventRepository,
     SqlAlchemyApplicationRepository,
     SqlAlchemyContactRepository,
     SqlAlchemyCoverLetterRepository,
     SqlAlchemyFilterPresetRepository,
+    SqlAlchemyIngestionRunRepository,
     SqlAlchemyInterviewRepository,
     SqlAlchemyJobRepository,
     SqlAlchemyOfferRepository,
@@ -28,6 +33,7 @@ from job_tracker_api.services.contacts import ContactService
 from job_tracker_api.services.cover_letters import CoverLetterService
 from job_tracker_api.services.export import ExportService
 from job_tracker_api.services.filter_presets import FilterPresetService
+from job_tracker_api.services.ingestion import IngestionService
 from job_tracker_api.services.interviews import InterviewService
 from job_tracker_api.services.jobs import JobService
 from job_tracker_api.services.matching import MatchService
@@ -117,3 +123,13 @@ def build_filter_preset_service(session: Session) -> FilterPresetService:
 
 def build_export_service(session: Session) -> ExportService:
     return ExportService(_application_repo(session), SqlAlchemyJobRepository(session))
+
+
+def build_ingestion_service(session: Session) -> IngestionService:
+    http = PoliteHttpClient()
+    return IngestionService(
+        SqlAlchemyJobRepository(session),
+        SqlAlchemyIngestionRunRepository(session),
+        _portfolio_repo(session),
+        build_fetchers(http),
+    )
