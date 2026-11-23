@@ -144,6 +144,34 @@ class TechnicalSkillModel(Base):
     name: Mapped[str] = mapped_column(sa.Text, nullable=False)
     name_key: Mapped[str] = mapped_column(sa.Text, nullable=False)
     group: Mapped[str] = mapped_column(sa.Text, nullable=False)
+    labels: Mapped[dict[str, object]] = mapped_column(
+        JSONB,
+        nullable=False,
+        default=dict,
+        server_default=sa.text("'{}'::jsonb"),
+    )
+    created_at: Mapped[datetime] = mapped_column(
+        UtcDateTime, nullable=False, server_default=sa.func.now()
+    )
+    updated_at: Mapped[datetime] = mapped_column(
+        UtcDateTime, nullable=False, server_default=sa.func.now(), onupdate=sa.func.now()
+    )
+
+
+class SkillGroupLabelModel(Base):
+    """Per-locale display labels for one ``SkillCategory`` group."""
+
+    __tablename__ = "skill_group_labels"
+    __table_args__ = (sa.UniqueConstraint("group", name="uq_skill_group_labels_group"),)
+
+    id: Mapped[int] = mapped_column(sa.BigInteger, sa.Identity(), primary_key=True)
+    group: Mapped[str] = mapped_column(sa.Text, nullable=False)
+    labels: Mapped[dict[str, object]] = mapped_column(
+        JSONB,
+        nullable=False,
+        default=dict,
+        server_default=sa.text("'{}'::jsonb"),
+    )
     created_at: Mapped[datetime] = mapped_column(
         UtcDateTime, nullable=False, server_default=sa.func.now()
     )

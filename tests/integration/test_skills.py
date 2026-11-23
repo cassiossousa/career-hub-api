@@ -68,6 +68,48 @@ class TestSkills:
         )
         assert integration_client.get("/api/skills", headers=auth_headers).json()["total"] == 0
 
+    def test_labels_persist(
+        self, integration_client: TestClient, auth_headers: dict[str, str]
+    ) -> None:
+        created = integration_client.post(
+            "/api/skills",
+            json={
+                "name": "react",
+                "group": "frontend",
+                "labels": {"en": "React", "pt-BR": "React"},
+            },
+            headers=auth_headers,
+        )
+        assert created.status_code == 201, created.text
+        skill_id = created.json()["id"]
+
+        patched = integration_client.patch(
+            f"/api/skills/{skill_id}",
+            json={"labels": {"pt-BR": "React.js"}},
+            headers=auth_headers,
+        )
+        assert patched.status_code == 200, patched.text
+        assert patched.json()["labels"] == {"pt-BR": "React.js"}
+
+        fetched = integration_client.get(f"/api/skills/{skill_id}", headers=auth_headers)
+        assert fetched.json()["labels"] == {"pt-BR": "React.js"}
+
+        put = integration_client.put(
+            "/api/skill-group-labels/frontend",
+            json={"labels": {"en": "Frontend", "pt-BR": "Front-end"}},
+            headers=auth_headers,
+        )
+        assert put.status_code == 200, put.text
+        groups = integration_client.get("/api/skill-group-labels", headers=auth_headers).json()[
+            "groups"
+        ]
+        by_group = {group["group"]: group for group in groups}
+        assert by_group["frontend"]["labels"] == {
+            "en": "Frontend",
+            "pt-BR": "Front-end",
+        }
+        assert by_group["backend"]["labels"] == {}
+
     def test_derivation_against_resume(
         self, integration_client: TestClient, auth_headers: dict[str, str]
     ) -> None:

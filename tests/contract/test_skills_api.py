@@ -122,6 +122,106 @@ class TestSkillsCrud:
     def test_requires_auth(self, api_client: TestClient) -> None:
         assert api_client.get("/api/skills").status_code == 401
 
+    def test_skill_labels_create_patch_and_read(
+        self, api_client: TestClient, auth_headers: dict[str, str]
+    ) -> None:
+        created = api_client.post(
+            "/api/skills",
+            json={
+                "name": "react",
+                "group": "frontend",
+                "labels": {"en": "React", "pt-BR": "React", "fr": "  "},
+            },
+            headers=auth_headers,
+        )
+        assert created.status_code == 201, created.text
+        assert created.json()["labels"] == {"en": "React", "pt-BR": "React"}
+
+        patched = api_client.patch(
+            f"/api/skills/{created.json()['id']}",
+            json={"labels": {"pt-BR": "React.js"}},
+            headers=auth_headers,
+        )
+        assert patched.status_code == 200, patched.text
+        assert patched.json()["labels"] == {"pt-BR": "React.js"}
+
+        listed = api_client.get("/api/skills", headers=auth_headers).json()
+        assert listed["skills"][0]["labels"] == {"pt-BR": "React.js"}
+
+    def test_skill_labels_reject_invalid_locale(
+        self, api_client: TestClient, auth_headers: dict[str, str]
+    ) -> None:
+        created = _create_skill(api_client, auth_headers, "react", "frontend")
+        response = api_client.patch(
+            f"/api/skills/{created['id']}",
+            json={"labels": {"not a locale": "x"}},
+            headers=auth_headers,
+        )
+        assert response.status_code == 422
+        assert response.json()["error"]["code"] == "validation_error"
+
+
+class TestSkillGroupLabels:
+    def test_lists_all_groups_then_replaces_labels(
+        self, api_client: TestClient, auth_headers: dict[str, str]
+    ) -> None:
+        initial = api_client.get("/api/skill-group-labels", headers=auth_headers)
+        assert initial.status_code == 200, initial.text
+        groups = initial.json()["groups"]
+        assert len(groups) == 6
+        assert all(group["labels"] == {} for group in groups)
+
+        updated = api_client.put(
+            "/api/skill-group-labels/frontend",
+            json={"labels": {"en": "Frontend", "pt-BR": "Front-end"}},
+            headers=auth_headers,
+        )
+        assert updated.status_code == 200, updated.text
+        assert updated.json() == {
+            "group": "frontend",
+            "labels": {"en": "Frontend", "pt-BR": "Front-end"},
+        }
+
+        listed = api_client.get("/api/skill-group-labels", headers=auth_headers).json()
+        by_group = {group["group"]: group for group in listed["groups"]}
+        assert by_group["frontend"]["labels"] == {
+            "en": "Frontend",
+            "pt-BR": "Front-end",
+        }
+        assert by_group["backend"]["labels"] == {}
+
+    def test_put_replaces_and_validates(
+        self, api_client: TestClient, auth_headers: dict[str, str]
+    ) -> None:
+        api_client.put(
+            "/api/skill-group-labels/backend",
+            json={"labels": {"en": "Backend"}},
+            headers=auth_headers,
+        )
+        cleared = api_client.put(
+            "/api/skill-group-labels/backend",
+            json={"labels": {}},
+            headers=auth_headers,
+        )
+        assert cleared.status_code == 200
+        assert cleared.json()["labels"] == {}
+
+        bad_locale = api_client.put(
+            "/api/skill-group-labels/cloud",
+            json={"labels": {"!!": "x"}},
+            headers=auth_headers,
+        )
+        assert bad_locale.status_code == 422
+
+        bad_group = api_client.put(
+            "/api/skill-group-labels/nope",
+            json={"labels": {}},
+            headers=auth_headers,
+        )
+        assert bad_group.status_code == 422
+
+        assert api_client.get("/api/skill-group-labels").status_code == 401
+
 
 class TestSkillsDerivation:
     def test_derives_grouped_section_with_evidence(

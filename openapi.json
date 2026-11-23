@@ -3353,6 +3353,13 @@
           "group": {
             "$ref": "#/components/schemas/SkillCategory"
           },
+          "labels": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "title": "Labels",
+            "type": "object"
+          },
           "name": {
             "maxLength": 100,
             "minLength": 1,
@@ -3394,6 +3401,48 @@
         ],
         "title": "SkillEvidenceSource",
         "type": "string"
+      },
+      "SkillGroupLabelsListResponse": {
+        "additionalProperties": false,
+        "properties": {
+          "groups": {
+            "title": "Groups"
+          }
+        },
+        "required": [
+          "groups"
+        ],
+        "title": "SkillGroupLabelsListResponse",
+        "type": "object"
+      },
+      "SkillGroupLabelsResponse": {
+        "additionalProperties": false,
+        "properties": {
+          "group": {},
+          "labels": {
+            "title": "Labels"
+          }
+        },
+        "required": [
+          "group",
+          "labels"
+        ],
+        "title": "SkillGroupLabelsResponse",
+        "type": "object"
+      },
+      "SkillGroupLabelsUpdate": {
+        "additionalProperties": false,
+        "properties": {
+          "labels": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "title": "Labels",
+            "type": "object"
+          }
+        },
+        "title": "SkillGroupLabelsUpdate",
+        "type": "object"
       },
       "SkillGroupSchema-Input": {
         "additionalProperties": false,
@@ -3462,6 +3511,20 @@
               }
             ]
           },
+          "labels": {
+            "anyOf": [
+              {
+                "additionalProperties": {
+                  "type": "string"
+                },
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Labels"
+          },
           "name": {
             "anyOf": [
               {
@@ -3489,6 +3552,9 @@
           "id": {
             "title": "Id"
           },
+          "labels": {
+            "title": "Labels"
+          },
           "name": {
             "title": "Name"
           },
@@ -3500,6 +3566,7 @@
           "id",
           "name",
           "group",
+          "labels",
           "createdAt",
           "updatedAt"
         ],
@@ -8651,6 +8718,152 @@
           }
         ],
         "summary": "Update Resume"
+      }
+    },
+    "/api/skill-group-labels": {
+      "get": {
+        "operationId": "list_skill_group_labels_api_skill_group_labels_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SkillGroupLabelsListResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Missing or invalid API key"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Request validation failed"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Internal server error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "List Skill Group Labels"
+      }
+    },
+    "/api/skill-group-labels/{group}": {
+      "put": {
+        "operationId": "replace_skill_group_labels_api_skill_group_labels__group__put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "group",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/SkillCategory"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SkillGroupLabelsUpdate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SkillGroupLabelsResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Malformed JSON body"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Missing or invalid API key"
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Payload too large"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Request validation failed"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Internal server error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Replace Skill Group Labels"
       }
     },
     "/api/skills": {

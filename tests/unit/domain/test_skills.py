@@ -14,6 +14,7 @@ from job_tracker_api.domain.skills import (
     DuplicateSkillError,
     SkillDraft,
     SkillEvidenceSource,
+    SkillGroupLabels,
     SkillPatch,
     TechnicalSkill,
     derive_skill_groups,
@@ -78,6 +79,54 @@ class TestSkillPatch:
         patch = SkillPatch(group=SkillCategory.BACKEND)
         assert patch.name is None
         assert patch.group is SkillCategory.BACKEND
+
+
+class TestLabels:
+    def test_draft_accepts_and_cleans_labels(self) -> None:
+        draft = SkillDraft(
+            name="react",
+            group=SkillCategory.FRONTEND,
+            labels={"en": "  React  ", "pt-BR": "React", "fr": "   "},
+        )
+        assert draft.labels == {"en": "React", "pt-BR": "React"}
+
+    def test_patch_labels_none_means_unchanged(self) -> None:
+        assert SkillPatch(name="x").labels is None
+        patch = SkillPatch(labels={"en": "React"})
+        assert patch.labels == {"en": "React"}
+
+    def test_skill_and_group_entities_clean_labels(self) -> None:
+        skill = _skill("react", SkillCategory.FRONTEND)
+        assert dict(skill.labels) == {}
+        labeled = TechnicalSkill(
+            id=skill.id,
+            name=skill.name,
+            group=skill.group,
+            created_at=NOW,
+            updated_at=NOW,
+            labels={"en": "React", "de": ""},
+        )
+        assert dict(labeled.labels) == {"en": "React"}
+        group = SkillGroupLabels(group=SkillCategory.FRONTEND, labels={"pt-BR": "Front-end"})
+        assert group.group is SkillCategory.FRONTEND
+        assert dict(group.labels) == {"pt-BR": "Front-end"}
+
+    def test_invalid_locale_rejected(self) -> None:
+        with pytest.raises(DomainValidationError):
+            SkillDraft(
+                name="react",
+                group=SkillCategory.FRONTEND,
+                labels={"not a locale!": "x"},
+            )
+
+    def test_label_too_long_rejected(self) -> None:
+        with pytest.raises(DomainValidationError):
+            SkillGroupLabels(group=SkillCategory.FRONTEND, labels={"en": "x" * 101})
+
+    def test_too_many_locales_rejected(self) -> None:
+        labels = {f"{chr(97 + i // 26)}{chr(97 + i % 26)}": "x" for i in range(21)}
+        with pytest.raises(DomainValidationError):
+            SkillGroupLabels(group=SkillCategory.FRONTEND, labels=labels)
 
 
 class TestDeriveSkillGroups:

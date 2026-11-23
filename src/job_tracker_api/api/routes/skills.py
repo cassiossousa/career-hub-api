@@ -12,6 +12,9 @@ from job_tracker_api.api.schemas import (
     DerivedSkillResponse,
     SkillCreate,
     SkillEvidenceResponse,
+    SkillGroupLabelsListResponse,
+    SkillGroupLabelsResponse,
+    SkillGroupLabelsUpdate,
     SkillListResponse,
     SkillPatch,
     SkillResponse,
@@ -21,6 +24,7 @@ from job_tracker_api.api.schemas import (
 from job_tracker_api.domain.portfolio import SkillCategory
 from job_tracker_api.domain.skills import (
     SkillDraft,
+    TechnicalSkill,
 )
 from job_tracker_api.domain.skills import (
     SkillPatch as DomainSkillPatch,
@@ -42,6 +46,17 @@ SkillIdPath = Annotated[int, Path(ge=1, le=BIGINT_MAX)]
 ApplicationIdPath = Annotated[int, Path(ge=1, le=BIGINT_MAX)]
 
 
+def _skill_response(skill: TechnicalSkill) -> SkillResponse:
+    return SkillResponse(
+        id=int(skill.id),
+        name=skill.name,
+        group=skill.group,
+        labels=dict(skill.labels),
+        created_at=skill.created_at,
+        updated_at=skill.updated_at,
+    )
+
+
 @router.get(
     "/api/skills",
     response_model=SkillListResponse,
@@ -55,7 +70,7 @@ def list_skills(
 ) -> SkillListResponse:
     skills, total = service.list_skills(group=group, limit=limit, offset=offset)
     return SkillListResponse(
-        skills=[SkillResponse.model_validate(skill) for skill in skills],
+        skills=[_skill_response(skill) for skill in skills],
         total=total,
     )
 
@@ -67,8 +82,8 @@ def list_skills(
     responses=error_response_docs(400, 401, 409, 413, 422, 500),
 )
 def create_skill(body: SkillCreate, service: SkillServiceDep) -> SkillResponse:
-    draft = SkillDraft(name=body.name, group=body.group)
-    return SkillResponse.model_validate(service.create_skill(draft))
+    draft = SkillDraft(name=body.name, group=body.group, labels=body.labels)
+    return _skill_response(service.create_skill(draft))
 
 
 @router.get(
@@ -77,7 +92,7 @@ def create_skill(body: SkillCreate, service: SkillServiceDep) -> SkillResponse:
     responses=error_response_docs(401, 404, 422, 500),
 )
 def get_skill(skill_id: SkillIdPath, service: SkillServiceDep) -> SkillResponse:
-    return SkillResponse.model_validate(service.get_skill(SkillId(skill_id)))
+    return _skill_response(service.get_skill(SkillId(skill_id)))
 
 
 @router.patch(
@@ -92,8 +107,9 @@ def update_skill(
     patch = DomainSkillPatch(
         name=body.name if "name" in fields else None,
         group=body.group if "group" in fields else None,
+        labels=body.labels if "labels" in fields else None,
     )
-    return SkillResponse.model_validate(service.update_skill(SkillId(skill_id), patch))
+    return _skill_response(service.update_skill(SkillId(skill_id), patch))
 
 
 @router.delete(
@@ -104,6 +120,34 @@ def update_skill(
 def delete_skill(skill_id: SkillIdPath, service: SkillServiceDep) -> Response:
     service.delete_skill(SkillId(skill_id))
     return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+
+@router.get(
+    "/api/skill-group-labels",
+    response_model=SkillGroupLabelsListResponse,
+    responses=error_response_docs(401, 422, 500),
+)
+def list_skill_group_labels(service: SkillServiceDep) -> SkillGroupLabelsListResponse:
+    return SkillGroupLabelsListResponse(
+        groups=[
+            SkillGroupLabelsResponse(group=entry.group, labels=dict(entry.labels))
+            for entry in service.list_group_labels()
+        ]
+    )
+
+
+@router.put(
+    "/api/skill-group-labels/{group}",
+    response_model=SkillGroupLabelsResponse,
+    responses=error_response_docs(400, 401, 413, 422, 500),
+)
+def replace_skill_group_labels(
+    group: Annotated[SkillCategory, Path()],
+    body: SkillGroupLabelsUpdate,
+    service: SkillServiceDep,
+) -> SkillGroupLabelsResponse:
+    entry = service.replace_group_labels(group, body.labels)
+    return SkillGroupLabelsResponse(group=entry.group, labels=dict(entry.labels))
 
 
 @router.get(

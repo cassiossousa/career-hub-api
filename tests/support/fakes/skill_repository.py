@@ -7,6 +7,7 @@ from dataclasses import replace
 from job_tracker_api.domain.portfolio import SkillCategory
 from job_tracker_api.domain.skills import (
     SkillDraft,
+    SkillGroupLabels,
     SkillPatch,
     TechnicalSkill,
     skill_name_key,
@@ -18,6 +19,7 @@ from tests.support.fakes.builders import NOW
 class FakeSkillRepository:
     def __init__(self) -> None:
         self.skills: list[TechnicalSkill] = []
+        self.group_labels: dict[SkillCategory, SkillGroupLabels] = {}
         self._next_id = 1
 
     def list_all(
@@ -49,6 +51,7 @@ class FakeSkillRepository:
             group=draft.group,
             created_at=NOW,
             updated_at=NOW,
+            labels=draft.labels,
         )
         self.skills.append(skill)
         return skill
@@ -61,6 +64,7 @@ class FakeSkillRepository:
             skill,
             name=skill.name if patch.name is None else patch.name,
             group=skill.group if patch.group is None else patch.group,
+            labels=skill.labels if patch.labels is None else patch.labels,
             updated_at=NOW,
         )
         self.skills = [updated if s.id == skill_id else s for s in self.skills]
@@ -70,3 +74,10 @@ class FakeSkillRepository:
         before = len(self.skills)
         self.skills = [s for s in self.skills if s.id != skill_id]
         return len(self.skills) < before
+
+    def list_group_labels(self) -> list[SkillGroupLabels]:
+        return [self.group_labels[group] for group in SkillCategory if group in self.group_labels]
+
+    def replace_group_labels(self, entry: SkillGroupLabels) -> SkillGroupLabels:
+        self.group_labels[entry.group] = entry
+        return entry

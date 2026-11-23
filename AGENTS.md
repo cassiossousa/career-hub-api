@@ -146,7 +146,11 @@ domain`. Cycles are forbidden.
   `filters` absent preserves stored rules.
 - `GET|POST /api/skills`, `GET|PATCH|DELETE /api/skills/{id}` — Bearer
   auth; canonical technical-skill -> `SkillCategory` group catalog
-  (`?group=` filter, 409 on duplicate normalized name). Plus
+  (`?group=` filter, 409 on duplicate normalized name). Skills carry a
+  `labels` JSONB map (locale -> display label; absent locale falls back to
+  `name`), settable on create and replaceable via PATCH `labels`. Plus
+  `GET|PUT /api/skill-group-labels[/{group}]` — per-locale labels for the
+  six `SkillCategory` groups (PUT replaces the whole map). And
   `GET /api/applications/{id}/resume/skills` — derives the grouped
   Technical Skills section from the application's resume: skill tags on
   experience bullets and project `technologies` resolve through the

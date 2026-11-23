@@ -12,9 +12,10 @@ backs it. See ``docs/adr/0021-technical-skills.md``.
 from __future__ import annotations
 
 from collections.abc import Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import datetime
 from enum import StrEnum
+from types import MappingProxyType
 from typing import Protocol
 
 from job_tracker_api.domain.portfolio import (
@@ -23,12 +24,17 @@ from job_tracker_api.domain.portfolio import (
     SkillCategory,
 )
 from job_tracker_api.domain.validation import (
+    DomainValidationError,
     DuplicateJobError,
     SkillId,
+    clean_locale,
+    clean_optional_text,
     clean_text,
 )
 
 SKILL_NAME_MAX_LENGTH = 100
+SKILL_LABEL_MAX_LENGTH = 100
+MAX_SKILL_LABEL_LOCALES = 20
 MAX_SKILL_EVIDENCE = 10
 
 
@@ -55,16 +61,38 @@ def _clean_group(value: SkillCategory) -> SkillCategory:
     return SkillCategory(str(value))
 
 
+def clean_labels(value: Mapping[str, str] | None) -> Mapping[str, str]:
+    """Normalize a locale -> label map: valid BCP-47 keys, bounded labels.
+
+    Blank labels drop their locale entry so callers can clear a translation
+    by omitting it; the result is read-only for frozen domain entities.
+    """
+    if value is None:
+        return MappingProxyType({})
+    cleaned: dict[str, str] = {}
+    for raw_locale, raw_label in value.items():
+        locale = clean_locale(raw_locale, field="labels")
+        label = clean_optional_text(raw_label, field="labels", max_length=SKILL_LABEL_MAX_LENGTH)
+        if label is None:
+            continue
+        cleaned[locale] = label
+    if len(cleaned) > MAX_SKILL_LABEL_LOCALES:
+        raise DomainValidationError(f"labels must have at most {MAX_SKILL_LABEL_LOCALES} locales")
+    return MappingProxyType(cleaned)
+
+
 @dataclass(frozen=True, slots=True)
 class SkillDraft:
     """Validated input for cataloging a technical skill."""
 
     name: str
     group: SkillCategory
+    labels: Mapping[str, str] = field(default_factory=dict)
 
     def __post_init__(self) -> None:
         object.__setattr__(self, "name", _clean_skill_name(self.name))
         object.__setattr__(self, "group", _clean_group(self.group))
+        object.__setattr__(self, "labels", clean_labels(self.labels))
 
 
 @dataclass(frozen=True, slots=True)
@@ -73,27 +101,44 @@ class SkillPatch:
 
     name: str | None = None
     group: SkillCategory | None = None
+    labels: Mapping[str, str] | None = None
 
     def __post_init__(self) -> None:
         if self.name is not None:
             object.__setattr__(self, "name", _clean_skill_name(self.name))
         if self.group is not None:
             object.__setattr__(self, "group", _clean_group(self.group))
+        if self.labels is not None:
+            object.__setattr__(self, "labels", clean_labels(self.labels))
 
 
 @dataclass(frozen=True, slots=True)
 class TechnicalSkill:
-    """Persisted skill -> group mapping."""
+    """Persisted skill -> group mapping with per-locale display labels."""
 
     id: SkillId
     name: str
     group: SkillCategory
     created_at: datetime
     updated_at: datetime
+    labels: Mapping[str, str] = field(default_factory=dict)
 
     def __post_init__(self) -> None:
         object.__setattr__(self, "name", _clean_skill_name(self.name))
         object.__setattr__(self, "group", _clean_group(self.group))
+        object.__setattr__(self, "labels", clean_labels(self.labels))
+
+
+@dataclass(frozen=True, slots=True)
+class SkillGroupLabels:
+    """Per-locale display labels for one ``SkillCategory`` group."""
+
+    group: SkillCategory
+    labels: Mapping[str, str] = field(default_factory=dict)
+
+    def __post_init__(self) -> None:
+        object.__setattr__(self, "group", _clean_group(self.group))
+        object.__setattr__(self, "labels", clean_labels(self.labels))
 
 
 class SkillRepository(Protocol):
@@ -131,6 +176,14 @@ class SkillRepository(Protocol):
 
     def delete(self, skill_id: SkillId) -> bool:
         """Delete a skill; return False when it does not exist."""
+        ...
+
+    def list_group_labels(self) -> list[SkillGroupLabels]:
+        """Return stored group-label rows (only groups that were labeled)."""
+        ...
+
+    def replace_group_labels(self, entry: SkillGroupLabels) -> SkillGroupLabels:
+        """Upsert the label map for ``entry.group`` and return it."""
         ...
 
 

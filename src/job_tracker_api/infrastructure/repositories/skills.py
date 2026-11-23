@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from collections.abc import Mapping
 from datetime import UTC, datetime
 
 from sqlalchemy import func, select
@@ -10,13 +11,22 @@ from sqlalchemy.orm import Session
 from job_tracker_api.domain.portfolio import SkillCategory
 from job_tracker_api.domain.skills import (
     SkillDraft,
+    SkillGroupLabels,
     SkillPatch,
     TechnicalSkill,
     skill_name_key,
 )
 from job_tracker_api.domain.validation import SkillId
-from job_tracker_api.infrastructure.models import TechnicalSkillModel
+from job_tracker_api.infrastructure.models import (
+    SkillGroupLabelModel,
+    TechnicalSkillModel,
+)
 from job_tracker_api.infrastructure.resilience import retry_read
+
+
+def _string_labels(raw: Mapping[str, object]) -> dict[str, str]:
+    """JSONB columns hold arbitrary objects; keep only string label values."""
+    return {key: value for key, value in raw.items() if isinstance(value, str)}
 
 
 class SqlAlchemySkillRepository:
@@ -72,6 +82,7 @@ class SqlAlchemySkillRepository:
             name=draft.name,
             name_key=skill_name_key(draft.name),
             group=draft.group.value,
+            labels=dict(draft.labels),
         )
         self._session.add(model)
         self._session.flush()
@@ -86,6 +97,8 @@ class SqlAlchemySkillRepository:
             model.name_key = skill_name_key(patch.name)
         if patch.group is not None:
             model.group = patch.group.value
+        if patch.labels is not None:
+            model.labels = dict(patch.labels)
         model.updated_at = datetime.now(UTC)
         self._session.flush()
         return self._to_domain(model)
@@ -98,6 +111,31 @@ class SqlAlchemySkillRepository:
         self._session.flush()
         return True
 
+    @retry_read
+    def list_group_labels(self) -> list[SkillGroupLabels]:
+        rows = self._session.scalars(
+            select(SkillGroupLabelModel).order_by(SkillGroupLabelModel.group.asc())
+        ).all()
+        return [
+            SkillGroupLabels(
+                group=SkillCategory(row.group),
+                labels=_string_labels(row.labels),
+            )
+            for row in rows
+        ]
+
+    def replace_group_labels(self, entry: SkillGroupLabels) -> SkillGroupLabels:
+        model = self._session.scalars(
+            select(SkillGroupLabelModel).where(SkillGroupLabelModel.group == entry.group.value)
+        ).first()
+        if model is None:
+            model = SkillGroupLabelModel(group=entry.group.value, labels={})
+            self._session.add(model)
+        model.labels = dict(entry.labels)
+        model.updated_at = datetime.now(UTC)
+        self._session.flush()
+        return entry
+
     @staticmethod
     def _to_domain(model: TechnicalSkillModel) -> TechnicalSkill:
         return TechnicalSkill(
@@ -106,4 +144,5 @@ class SqlAlchemySkillRepository:
             group=SkillCategory(model.group),
             created_at=model.created_at,
             updated_at=model.updated_at,
+            labels=_string_labels(model.labels),
         )

@@ -83,6 +83,48 @@ class TestCrud:
         with pytest.raises(SkillNotFoundError):
             service.update_skill(SkillId(999), SkillPatch(name="x"))
 
+    def test_labels_roundtrip_via_patch(self) -> None:
+        service, _, _ = _service()
+        created = service.create_skill(
+            SkillDraft(
+                name="react",
+                group=SkillCategory.FRONTEND,
+                labels={"en": "React", "pt-BR": "React"},
+            )
+        )
+        assert created.labels == {"en": "React", "pt-BR": "React"}
+
+        updated = service.update_skill(created.id, SkillPatch(labels={"pt-BR": "React.js"}))
+        assert updated.labels == {"pt-BR": "React.js"}
+        # Absent labels field leaves the map untouched.
+        renamed = service.update_skill(created.id, SkillPatch(name="React.js"))
+        assert renamed.labels == {"pt-BR": "React.js"}
+
+
+class TestGroupLabels:
+    def test_lists_every_category_with_empty_defaults(self) -> None:
+        service, _, _ = _service()
+        entries = service.list_group_labels()
+        assert [entry.group for entry in entries] == list(SkillCategory)
+        assert all(dict(entry.labels) == {} for entry in entries)
+
+    def test_replace_upserts_and_merges_with_defaults(self) -> None:
+        service, _, _ = _service()
+        entry = service.replace_group_labels(
+            SkillCategory.FRONTEND, {"en": "Frontend", "pt-BR": "Front-end"}
+        )
+        assert entry.group is SkillCategory.FRONTEND
+        assert entry.labels == {"en": "Frontend", "pt-BR": "Front-end"}
+
+        entries = {e.group: e for e in service.list_group_labels()}
+        assert entries[SkillCategory.FRONTEND].labels == entry.labels
+        assert dict(entries[SkillCategory.BACKEND].labels) == {}
+
+        cleared = service.replace_group_labels(SkillCategory.FRONTEND, {})
+        assert dict(cleared.labels) == {}
+        entries = {e.group: e for e in service.list_group_labels()}
+        assert dict(entries[SkillCategory.FRONTEND].labels) == {}
+
 
 class TestDeriveForApplication:
     def _seed_resume(self, resumes: FakeResumeRepository, application_id: int) -> None:

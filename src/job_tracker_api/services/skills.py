@@ -2,11 +2,14 @@
 
 from __future__ import annotations
 
+from collections.abc import Mapping
+
 from job_tracker_api.domain.portfolio import SkillCategory
 from job_tracker_api.domain.resumes import ResumeNotFoundError, ResumeRepository
 from job_tracker_api.domain.skills import (
     DuplicateSkillError,
     SkillDraft,
+    SkillGroupLabels,
     SkillNotFoundError,
     SkillPatch,
     SkillRepository,
@@ -59,6 +62,18 @@ class SkillService:
     def delete_skill(self, skill_id: SkillId) -> None:
         if not self._skills.delete(skill_id):
             raise SkillNotFoundError(f"skill {skill_id} not found")
+
+    def list_group_labels(self) -> list[SkillGroupLabels]:
+        """Every ``SkillCategory`` with its stored labels (empty when unset)."""
+        stored = {entry.group: entry for entry in self._skills.list_group_labels()}
+        return [
+            stored.get(category, SkillGroupLabels(group=category)) for category in SkillCategory
+        ]
+
+    def replace_group_labels(
+        self, group: SkillCategory, labels: Mapping[str, str]
+    ) -> SkillGroupLabels:
+        return self._skills.replace_group_labels(SkillGroupLabels(group=group, labels=labels))
 
     def derive_for_application(self, application_id: ApplicationId) -> SkillsDerivation:
         """Derive the grouped technical-skills section from the app's resume."""

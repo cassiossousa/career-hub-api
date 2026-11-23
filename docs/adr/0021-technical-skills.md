@@ -42,3 +42,14 @@ evidence that backs each skill.
   than being silently dropped or guessed into a group.
 - The catalog is global (not per-locale/per-application), matching the
   singleton-portfolio model.
+
+## Amendment (2026-12): per-locale labels
+
+The catalog UI needs to localize display names without forking the
+canonical `name`/`group` keys. Decision: `technical_skills.labels` JSONB
+(locale -> label, blank locales dropped, max 20 locales / 100 chars per
+label, keys validated as BCP-47-style tags) plus a `skill_group_labels`
+table holding the same map per `SkillCategory`. Exposed as `labels` on
+skill payloads (create/PATCH replace semantics) and
+`GET|PUT /api/skill-group-labels[/{group}]`. Derivation still keys on
+`name`, so labels never affect matching.
