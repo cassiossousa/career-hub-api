@@ -25,6 +25,7 @@ from job_tracker_api.domain.portfolio import (
     MAX_FILTER_LOCATIONS,
     MAX_ITEMS_PER_GROUP,
     MAX_LINKS,
+    MAX_PORTFOLIO_LANGUAGES,
     MAX_PROJECTS,
     MAX_SKILL_GROUPS,
     NAME_MAX_LENGTH,
@@ -34,9 +35,12 @@ from job_tracker_api.domain.portfolio import (
     TOPIC_MAX_LENGTH,
     URL_MAX_LENGTH,
     USERNAME_MAX_LENGTH,
+    LanguageName,
+    LanguageProficiency,
     PortfolioLinkKind,
     SkillCategory,
 )
+from job_tracker_api.domain.portfolio_languages import LANGUAGE_LABEL_MAX_LENGTH
 from job_tracker_api.domain.validation import LOCALE_MAX_LENGTH, LOCALE_PATTERN, TEXT_MAX_LENGTH
 
 _MONTH = r"^\d{4}-(0[1-9]|1[0-2])$"
@@ -125,6 +129,19 @@ class PortfolioFiltersSchema(ApiModel):
     remote_only: bool = False
 
 
+class LanguageLabelsSchema(ApiModel):
+    """Per-locale display overrides for one language entry's fields."""
+
+    name: str | None = Field(default=None, max_length=LANGUAGE_LABEL_MAX_LENGTH)
+    proficiency: str | None = Field(default=None, max_length=LANGUAGE_LABEL_MAX_LENGTH)
+
+
+class PortfolioLanguageSchema(ApiModel):
+    language: Annotated[LanguageName, BeforeValidator(str_enum(LanguageName))]
+    proficiency: Annotated[LanguageProficiency, BeforeValidator(str_enum(LanguageProficiency))]
+    labels: dict[str, LanguageLabelsSchema] = Field(default_factory=dict)
+
+
 class PortfolioContentSchema(ApiModel):
     """One locale's portfolio content (no locale tag, no shared filters)."""
 
@@ -134,6 +151,9 @@ class PortfolioContentSchema(ApiModel):
     )
     skill_groups: list[SkillGroupSchema] = Field(default_factory=list, max_length=MAX_SKILL_GROUPS)
     projects: list[ProjectEntrySchema] = Field(default_factory=list, max_length=MAX_PROJECTS)
+    languages: list[PortfolioLanguageSchema] = Field(
+        default_factory=list, max_length=MAX_PORTFOLIO_LANGUAGES
+    )
 
 
 class PortfolioDocument(PortfolioContentSchema):
@@ -153,3 +173,16 @@ class PortfolioResponse(ApiModel):
     documents: dict[str, PortfolioContentSchema]
     created_at: datetime
     updated_at: datetime
+
+
+class PortfolioLanguagePublicResponse(ApiModel):
+    """Display-resolved language entry for the public read endpoint."""
+
+    language: LanguageName
+    proficiency: LanguageProficiency
+    name: str
+    proficiency_label: str
+
+
+class PortfolioLanguagesResponse(ApiModel):
+    languages: list[PortfolioLanguagePublicResponse]

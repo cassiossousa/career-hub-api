@@ -69,6 +69,8 @@ from job_tracker_api.api.schemas.offers import (
 )
 from job_tracker_api.api.schemas.portfolio import (
     PortfolioDocument,
+    PortfolioLanguagePublicResponse,
+    PortfolioLanguagesResponse,
     PortfolioResponse,
 )
 from job_tracker_api.api.schemas.resumes import (
@@ -138,6 +140,8 @@ __all__ = [
     "OfferPatch",
     "OfferResponse",
     "PortfolioDocument",
+    "PortfolioLanguagePublicResponse",
+    "PortfolioLanguagesResponse",
     "PortfolioResponse",
     "RequirementSchema",
     "ResumeCreate",

@@ -2165,6 +2165,78 @@
         "title": "LanguageEntrySchema",
         "type": "object"
       },
+      "LanguageLabelsSchema-Input": {
+        "additionalProperties": false,
+        "description": "Per-locale display overrides for one language entry's fields.",
+        "properties": {
+          "name": {
+            "anyOf": [
+              {
+                "maxLength": 100,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "proficiency": {
+            "anyOf": [
+              {
+                "maxLength": 100,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Proficiency"
+          }
+        },
+        "title": "LanguageLabelsSchema",
+        "type": "object"
+      },
+      "LanguageLabelsSchema-Output": {
+        "additionalProperties": false,
+        "description": "Per-locale display overrides for one language entry's fields.",
+        "properties": {
+          "name": {
+            "title": "Name"
+          },
+          "proficiency": {
+            "title": "Proficiency"
+          }
+        },
+        "title": "LanguageLabelsSchema",
+        "type": "object"
+      },
+      "LanguageName": {
+        "description": "Canonical spoken-language identifiers.",
+        "enum": [
+          "english",
+          "portuguese",
+          "spanish",
+          "french",
+          "german"
+        ],
+        "title": "LanguageName",
+        "type": "string"
+      },
+      "LanguageProficiency": {
+        "description": "Canonical proficiency levels (CEFR plus native).",
+        "enum": [
+          "native",
+          "c2",
+          "c1",
+          "b2",
+          "b1",
+          "a2",
+          "a1"
+        ],
+        "title": "LanguageProficiency",
+        "type": "string"
+      },
       "MatchAlgorithm": {
         "description": "Selectable scoring algorithm (Taleo-style modes).",
         "enum": [
@@ -2648,6 +2720,9 @@
           "experience": {
             "title": "Experience"
           },
+          "languages": {
+            "title": "Languages"
+          },
           "projects": {
             "title": "Projects"
           },
@@ -2685,6 +2760,14 @@
                 "type": "null"
               }
             ]
+          },
+          "languages": {
+            "items": {
+              "$ref": "#/components/schemas/PortfolioLanguageSchema-Input"
+            },
+            "maxItems": 20,
+            "title": "Languages",
+            "type": "array"
           },
           "locale": {
             "maxLength": 16,
@@ -2770,6 +2853,81 @@
           }
         },
         "title": "PortfolioFiltersSchema",
+        "type": "object"
+      },
+      "PortfolioLanguagePublicResponse": {
+        "additionalProperties": false,
+        "description": "Display-resolved language entry for the public read endpoint.",
+        "properties": {
+          "language": {},
+          "name": {
+            "title": "Name"
+          },
+          "proficiency": {},
+          "proficiencyLabel": {
+            "title": "Proficiencylabel"
+          }
+        },
+        "required": [
+          "language",
+          "proficiency",
+          "name",
+          "proficiencyLabel"
+        ],
+        "title": "PortfolioLanguagePublicResponse",
+        "type": "object"
+      },
+      "PortfolioLanguageSchema-Input": {
+        "additionalProperties": false,
+        "properties": {
+          "labels": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/LanguageLabelsSchema-Input"
+            },
+            "title": "Labels",
+            "type": "object"
+          },
+          "language": {
+            "$ref": "#/components/schemas/LanguageName"
+          },
+          "proficiency": {
+            "$ref": "#/components/schemas/LanguageProficiency"
+          }
+        },
+        "required": [
+          "language",
+          "proficiency"
+        ],
+        "title": "PortfolioLanguageSchema",
+        "type": "object"
+      },
+      "PortfolioLanguageSchema-Output": {
+        "additionalProperties": false,
+        "properties": {
+          "labels": {
+            "title": "Labels"
+          },
+          "language": {},
+          "proficiency": {}
+        },
+        "required": [
+          "language",
+          "proficiency"
+        ],
+        "title": "PortfolioLanguageSchema",
+        "type": "object"
+      },
+      "PortfolioLanguagesResponse": {
+        "additionalProperties": false,
+        "properties": {
+          "languages": {
+            "title": "Languages"
+          }
+        },
+        "required": [
+          "languages"
+        ],
+        "title": "PortfolioLanguagesResponse",
         "type": "object"
       },
       "PortfolioLinkKind": {
@@ -8400,6 +8558,60 @@
           }
         ],
         "summary": "Put Portfolio"
+      }
+    },
+    "/api/portfolio/languages": {
+      "get": {
+        "description": "Public read: display-resolved languages across all locale documents.\n\nLanguages are collected from every stored document (deduplicated by\ncanonical language+proficiency) and resolved for ``locale``. Returns an\nempty list \u2014 never 404 \u2014 when no portfolio exists yet.",
+        "operationId": "get_portfolio_languages_api_portfolio_languages_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "locale",
+            "required": false,
+            "schema": {
+              "default": "en",
+              "maxLength": 16,
+              "minLength": 2,
+              "pattern": "^[a-z]{2}(-[A-Za-z]{2})?$",
+              "title": "Locale",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PortfolioLanguagesResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Request validation failed"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Internal server error"
+          }
+        },
+        "summary": "Get Portfolio Languages"
       }
     },
     "/api/readyz": {

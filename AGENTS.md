@@ -143,7 +143,11 @@ domain`. Cycles are forbidden.
 - `GET|PUT /api/portfolio` — Bearer auth; singleton JSONB holding
   `documents` (one content doc per locale) + shared `filters`. PUT body is
   `{locale, ...content, filters?}` — merges that locale's document;
-  `filters` absent preserves stored rules.
+  `filters` absent preserves stored rules. Documents may carry `languages`
+  (canonical `language`/`proficiency` enums + per-locale `labels` overrides).
+- `GET /api/portfolio/languages?locale=` — PUBLIC (no auth); display-resolved
+  union of languages across all documents for the public portfolio site;
+  `200 {languages: []}` when empty (ADR 0026).
 - `GET|POST /api/skills`, `GET|PATCH|DELETE /api/skills/{id}` — Bearer
   auth; canonical technical-skill -> `SkillCategory` group catalog
   (`?group=` filter, 409 on duplicate normalized name). Skills carry a

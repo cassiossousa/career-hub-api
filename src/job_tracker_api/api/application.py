@@ -78,6 +78,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(jobs.router)
     app.include_router(applications.router)
     app.include_router(portfolio.router)
+    app.include_router(portfolio.public_router)
     app.include_router(resumes.router)
     app.include_router(matching.router)
     app.include_router(interviews.router)

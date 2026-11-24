@@ -42,6 +42,13 @@ from job_tracker_api.domain.portfolio_filters import (
     MAX_FILTER_LOCATIONS,
     PortfolioFilters,
 )
+from job_tracker_api.domain.portfolio_languages import (
+    MAX_PORTFOLIO_LANGUAGES,
+    LanguageLabels,
+    LanguageName,
+    LanguageProficiency,
+    PortfolioLanguage,
+)
 from job_tracker_api.domain.validation import (
     TEXT_MAX_LENGTH,
     DomainValidationError,
@@ -75,6 +82,7 @@ __all__ = [
     "MAX_FILTER_LOCATION_LENGTH",
     "MAX_ITEMS_PER_GROUP",
     "MAX_LINKS",
+    "MAX_PORTFOLIO_LANGUAGES",
     "MAX_PROJECTS",
     "MAX_SKILL_GROUPS",
     "NAME_MAX_LENGTH",
@@ -86,10 +94,14 @@ __all__ = [
     "USERNAME_MAX_LENGTH",
     "ExperienceBullet",
     "ExperienceEntry",
+    "LanguageLabels",
+    "LanguageName",
+    "LanguageProficiency",
     "Portfolio",
     "PortfolioBasics",
     "PortfolioContent",
     "PortfolioFilters",
+    "PortfolioLanguage",
     "PortfolioLink",
     "PortfolioLinkKind",
     "PortfolioRepository",
@@ -203,6 +215,7 @@ class PortfolioContent:
     experience: tuple[ExperienceEntry, ...] = ()
     skill_groups: tuple[SkillGroup, ...] = ()
     projects: tuple[ProjectEntry, ...] = ()
+    languages: tuple[PortfolioLanguage, ...] = ()
 
     def __post_init__(self) -> None:
         if len(self.experience) > MAX_EXPERIENCE_ENTRIES:
@@ -213,6 +226,10 @@ class PortfolioContent:
             raise DomainValidationError(f"skill_groups must have at most {MAX_SKILL_GROUPS} groups")
         if len(self.projects) > MAX_PROJECTS:
             raise DomainValidationError(f"projects must have at most {MAX_PROJECTS} entries")
+        if len(self.languages) > MAX_PORTFOLIO_LANGUAGES:
+            raise DomainValidationError(
+                f"languages must have at most {MAX_PORTFOLIO_LANGUAGES} entries"
+            )
 
     def to_dict(self) -> dict[str, object]:
         return {
@@ -220,6 +237,7 @@ class PortfolioContent:
             "experience": [entry.to_dict() for entry in self.experience],
             "skill_groups": [group.to_dict() for group in self.skill_groups],
             "projects": [project.to_dict() for project in self.projects],
+            "languages": [language.to_dict() for language in self.languages],
         }
 
     @classmethod
@@ -229,6 +247,7 @@ class PortfolioContent:
             experience=entries_from(data.get("experience"), ExperienceEntry.from_dict),
             skill_groups=entries_from(data.get("skill_groups"), SkillGroup.from_dict),
             projects=entries_from(data.get("projects"), ProjectEntry.from_dict),
+            languages=entries_from(data.get("languages"), PortfolioLanguage.from_dict),
         )
 
 

@@ -57,3 +57,73 @@ class TestPortfolio:
             "/api/portfolio", json={**PORTFOLIO_PAYLOAD, "nope": 1}, headers=auth_headers
         )
         assert response.status_code == 422
+
+    def test_portfolio_languages_roundtrip(
+        self, api_client: TestClient, auth_headers: dict[str, str]
+    ) -> None:
+        payload = {
+            **PORTFOLIO_PAYLOAD,
+            "languages": [
+                {
+                    "language": "portuguese",
+                    "proficiency": "native",
+                    "labels": {
+                        "pt-BR": {"name": "Português", "proficiency": "Nativo"},
+                        "en": {"name": "Portuguese"},
+                    },
+                },
+                {"language": "english", "proficiency": "c1"},
+            ],
+        }
+        updated = api_client.put("/api/portfolio", json=payload, headers=auth_headers)
+        assert updated.status_code == 200, updated.text
+        languages = updated.json()["documents"]["en"]["languages"]
+        assert [item["language"] for item in languages] == ["portuguese", "english"]
+        assert languages[0]["labels"]["pt-BR"]["proficiency"] == "Nativo"
+
+        fetched = api_client.get("/api/portfolio", headers=auth_headers)
+        assert fetched.status_code == 200
+        assert len(fetched.json()["documents"]["en"]["languages"]) == 2
+
+    def test_public_languages_requires_no_auth_and_resolves_locale(
+        self, api_client: TestClient, auth_headers: dict[str, str]
+    ) -> None:
+        # Seed has no languages -> empty list, not 404.
+        empty = api_client.get("/api/portfolio/languages")
+        assert empty.status_code == 200
+        assert empty.json() == {"languages": []}
+
+        api_client.put(
+            "/api/portfolio",
+            json={
+                **PORTFOLIO_PAYLOAD,
+                "languages": [
+                    {
+                        "language": "portuguese",
+                        "proficiency": "native",
+                        "labels": {
+                            "pt-BR": {"name": "Português", "proficiency": "Nativo"},
+                            "en": {"name": "Portuguese", "proficiency": "Native"},
+                        },
+                    }
+                ],
+            },
+            headers=auth_headers,
+        )
+
+        pt = api_client.get("/api/portfolio/languages", params={"locale": "pt-BR"})
+        assert pt.status_code == 200, pt.text
+        (entry,) = pt.json()["languages"]
+        assert entry["language"] == "portuguese"
+        assert entry["proficiency"] == "native"
+        assert entry["name"] == "Português"
+        assert entry["proficiencyLabel"] == "Nativo"
+
+        en = api_client.get("/api/portfolio/languages", params={"locale": "en"})
+        (entry,) = en.json()["languages"]
+        assert entry["name"] == "Portuguese"
+        assert entry["proficiencyLabel"] == "Native"
+
+    def test_public_languages_rejects_bad_locale(self, api_client: TestClient) -> None:
+        response = api_client.get("/api/portfolio/languages", params={"locale": "not a locale!"})
+        assert response.status_code == 422

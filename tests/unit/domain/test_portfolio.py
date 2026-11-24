@@ -206,3 +206,25 @@ class TestPortfolioDomain:
         assert len(content.experience) == 1
         assert content.skill_groups == ()
         assert content.projects == ()
+
+    def test_languages_roundtrip_and_bound(self) -> None:
+        language = port_domain.PortfolioLanguage(
+            language=port_domain.LanguageName.ENGLISH,
+            proficiency=port_domain.LanguageProficiency.C1,
+            labels={"pt-BR": port_domain.LanguageLabels(name="Inglês", proficiency="Avançado")},
+        )
+        content = port_domain.PortfolioContent(basics=_base_basics(), languages=(language,))
+        restored = port_domain.PortfolioContent.from_dict(content.to_dict())
+        assert restored.languages == (language,)
+        assert restored.languages[0].display_name("pt-BR") == "Inglês"
+        with pytest.raises(val.DomainValidationError):
+            port_domain.PortfolioContent(
+                basics=_base_basics(),
+                languages=tuple(
+                    port_domain.PortfolioLanguage(
+                        language=port_domain.LanguageName.ENGLISH,
+                        proficiency=port_domain.LanguageProficiency.A1,
+                    )
+                    for _ in range(port_domain.MAX_PORTFOLIO_LANGUAGES + 1)
+                ),
+            )
