@@ -34,7 +34,6 @@ from job_tracker_api.domain.portfolio import (
     TITLE_MAX_LENGTH,
     TOPIC_MAX_LENGTH,
     URL_MAX_LENGTH,
-    USERNAME_MAX_LENGTH,
     LanguageName,
     LanguageProficiency,
     PortfolioLinkKind,
@@ -65,7 +64,6 @@ class PortfolioLinkSchema(ApiModel):
 
 class PortfolioBasicsSchema(ApiModel):
     full_name: str = Field(min_length=1, max_length=NAME_MAX_LENGTH)
-    username: str = Field(min_length=1, max_length=USERNAME_MAX_LENGTH)
     headline: str | None = Field(default=None, max_length=TEXT_MAX_LENGTH)
     subtitle: str | None = Field(default=None, max_length=TEXT_MAX_LENGTH)
     location: str | None = Field(default=None, max_length=TEXT_MAX_LENGTH)

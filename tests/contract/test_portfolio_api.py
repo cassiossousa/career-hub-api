@@ -36,7 +36,6 @@ class TestPortfolio:
             "fullName": "Cássio",
             "headline": "Desenvolvedor backend",
             "subtitle": "Constrói APIs",
-            "username": "cassi",
             "location": "Brasil",
         }
         pt = api_client.put(
@@ -57,14 +56,13 @@ class TestPortfolio:
             "/api/portfolio",
             json={
                 "locale": "en",
-                "basics": {"fullName": "Cassio", "username": "cassi"},
+                "basics": {"fullName": "Cassio"},
             },
             headers=auth_headers,
         )
         assert response.status_code == 200, response.text
         basics = response.json()["documents"]["en"]["basics"]
         assert basics["fullName"] == "Cassio"
-        assert basics["username"] == "cassi"
         assert basics["headline"] is None
         assert basics["subtitle"] is None
         assert basics["location"] is None

@@ -11,7 +11,6 @@ RESUME_PAYLOAD: dict[str, object] = {
         "fullName": "Cassio",
         "headline": "Backend developer",
         "subtitle": "Builds APIs",
-        "username": "cassi",
         "location": "Brazil",
         "links": [{"kind": "email", "url": "mailto:c@x.com"}],
     },

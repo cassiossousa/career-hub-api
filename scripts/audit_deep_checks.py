@@ -26,7 +26,6 @@ def resume_smoke(json_headers: dict[str, str], auth: dict[str, str], job_id: int
                 "fullName": "Audit User",
                 "headline": "Engineer",
                 "subtitle": "Builds things",
-                "username": "audit",
                 "location": "BR",
             },
         }
@@ -50,7 +49,6 @@ def resume_smoke(json_headers: dict[str, str], auth: dict[str, str], job_id: int
             "fullName": "Audit User",
             "headline": "Engineer",
             "subtitle": "Builds things",
-            "username": "audit",
             "location": "BR",
         },
     }

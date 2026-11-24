@@ -17,7 +17,6 @@ def _base_basics() -> port_domain.PortfolioBasics:
         full_name="Cassio Sousa",
         headline="Backend Engineer",
         subtitle="Open to work",
-        username="cassi",
         location="Salvador, BR",
     )
 
@@ -29,8 +28,6 @@ class TestPortfolioDomain:
         assert basics.links == ()
         with pytest.raises(val.DomainValidationError):
             replace(basics, full_name="  ")
-        with pytest.raises(val.DomainValidationError):
-            replace(basics, username="x" * 101)
         link = port_domain.PortfolioLink(
             kind=port_domain.PortfolioLinkKind.GITHUB, url="https://github.com/x"
         )
@@ -163,7 +160,7 @@ class TestPortfolioDomain:
         assert docs["en"].basics.full_name == "Cassio Sousa"
 
     def test_basics_optional_fields(self) -> None:
-        minimal = port_domain.PortfolioBasics(full_name="Cassio", username="cassi")
+        minimal = port_domain.PortfolioBasics(full_name="Cassio")
         assert minimal.headline is None
         assert minimal.subtitle is None
         assert minimal.location is None
@@ -176,9 +173,9 @@ class TestPortfolioDomain:
         with pytest.raises(val.DomainValidationError):
             replace(minimal, headline="x" * 2001)
         with pytest.raises(val.DomainValidationError):
-            port_domain.PortfolioBasics(full_name=" ", username="cassi")
+            port_domain.PortfolioBasics(full_name=" ")
         with pytest.raises(val.DomainValidationError):
-            port_domain.PortfolioBasics(full_name="Cassio", username=" ")
+            port_domain.PortfolioBasics(full_name="x" * 201)
 
     def test_basics_from_dict_roundtrip(self) -> None:
         basics = replace(

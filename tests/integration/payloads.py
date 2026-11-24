@@ -27,7 +27,6 @@ PORTFOLIO_PAYLOAD: dict[str, object] = {
         "fullName": "Cassio",
         "headline": "Backend developer",
         "subtitle": "Builds APIs",
-        "username": "cassi",
         "location": "Brazil",
     },
     "experience": [
@@ -49,7 +48,6 @@ RESUME_PAYLOAD: dict[str, object] = {
         "fullName": "Cassio",
         "headline": "Backend developer",
         "subtitle": "Builds APIs",
-        "username": "cassi",
         "location": "Brazil",
     },
     "experience": [

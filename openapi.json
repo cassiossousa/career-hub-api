@@ -2677,17 +2677,10 @@
               }
             ],
             "title": "Subtitle"
-          },
-          "username": {
-            "maxLength": 100,
-            "minLength": 1,
-            "title": "Username",
-            "type": "string"
           }
         },
         "required": [
-          "fullName",
-          "username"
+          "fullName"
         ],
         "title": "PortfolioBasicsSchema",
         "type": "object"
@@ -2712,14 +2705,10 @@
           },
           "subtitle": {
             "title": "Subtitle"
-          },
-          "username": {
-            "title": "Username"
           }
         },
         "required": [
-          "fullName",
-          "username"
+          "fullName"
         ],
         "title": "PortfolioBasicsSchema",
         "type": "object"

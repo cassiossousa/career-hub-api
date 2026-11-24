@@ -35,7 +35,6 @@ def _basics() -> PortfolioBasics:
         full_name="Cassio",
         headline="Backend developer",
         subtitle="Builds APIs",
-        username="cassi",
         location="Brazil",
     )
 
@@ -258,7 +257,6 @@ class TestEdgeCases:
                 full_name="Cassio",
                 headline="Pastry chef",
                 subtitle="Bakes bread",
-                username="cassi",
                 location="Brazil",
             ),
         )

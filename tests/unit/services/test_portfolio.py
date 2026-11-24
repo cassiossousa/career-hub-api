@@ -47,7 +47,6 @@ class TestPortfolioService:
                 full_name="Cassio R.",
                 headline="Dev",
                 subtitle="Sub",
-                username="cassi",
                 location="BR",
             )
         )

@@ -22,7 +22,6 @@ from job_tracker_api.domain.validation import (
 )
 
 NAME_MAX_LENGTH = 200
-USERNAME_MAX_LENGTH = 100
 AVATAR_URL_MAX_LENGTH = 2000
 LINK_URL_MAX_LENGTH = 2000
 LINK_LABEL_MAX_LENGTH = 100
@@ -107,7 +106,6 @@ class PortfolioBasics:
     """Profile header: identity plus optional presentation fields."""
 
     full_name: str
-    username: str
     headline: str | None = None
     subtitle: str | None = None
     location: str | None = None
@@ -119,11 +117,6 @@ class PortfolioBasics:
             self,
             "full_name",
             clean_text(self.full_name, field="full_name", max_length=NAME_MAX_LENGTH),
-        )
-        object.__setattr__(
-            self,
-            "username",
-            clean_text(self.username, field="username", max_length=USERNAME_MAX_LENGTH),
         )
         object.__setattr__(
             self,
@@ -154,7 +147,6 @@ class PortfolioBasics:
     def to_dict(self) -> dict[str, object]:
         return {
             "full_name": self.full_name,
-            "username": self.username,
             "headline": self.headline,
             "subtitle": self.subtitle,
             "location": self.location,
@@ -170,7 +162,6 @@ class PortfolioBasics:
         raw_avatar = data.get("avatar_url")
         return cls(
             full_name=str(data["full_name"]),
-            username=str(data["username"]),
             headline=str(raw_headline) if raw_headline is not None else None,
             subtitle=str(raw_subtitle) if raw_subtitle is not None else None,
             location=str(raw_location) if raw_location is not None else None,

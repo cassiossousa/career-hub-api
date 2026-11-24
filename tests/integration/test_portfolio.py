@@ -33,7 +33,6 @@ class TestPortfolio:
             "fullName": "Cassio R.",
             "headline": "Dev backend",
             "subtitle": "Faz APIs",
-            "username": "cassi",
             "location": "Brasil",
         }
         updated: dict[str, object] = {

@@ -27,7 +27,6 @@ def _basics() -> PortfolioBasics:
         full_name="Cassio",
         headline="Dev",
         subtitle="Sub",
-        username="cassi",
         location="BR",
     )
 

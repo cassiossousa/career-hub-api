@@ -73,7 +73,6 @@ PORTFOLIO_PAYLOAD = {
         "fullName": "Cassio",
         "headline": "Backend developer",
         "subtitle": "Builds APIs",
-        "username": "cassi",
         "location": "Brazil",
     },
 }
