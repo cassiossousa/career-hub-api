@@ -7,7 +7,7 @@ description: Complete CI-equivalent verification for job-tracker-api — run eve
 
 CI (`.github/workflows/ci.yml`) runs these jobs on every push/PR. Run the local
 equivalents before finishing; `verify_all.py` is the backbone but does NOT cover
-mutation testing, deep Docker audit, or API fuzzing.
+mutation testing, deep Docker audit, migration round-trip, or API fuzzing.
 
 ## Guardrail effectiveness log
 
@@ -70,7 +70,8 @@ check ADR 0009 + ADR 0025 — covered and N/A items are already dispositioned.
   (`check_single_migration.py` enforces it).
 - ORM models must mirror the migration for the `alembic check` drift gate inside
   `audit_deep.py` — including `server_default` for JSONB/`'{}'` columns.
-- Every migration needs a working `downgrade()`.
+- Every migration needs a working `downgrade()`; CI's `migration-roundtrip` job
+  runs `uv run python scripts/check_migration_roundtrip.py` (Docker required).
 
 ## Coverage
 

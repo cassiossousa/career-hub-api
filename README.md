@@ -127,6 +127,7 @@ uv run alembic upgrade head
 uv run python scripts/verify_all.py        # 18-step gate: lint, types, arch, dead code, deptry, semgrep (via uvx), black,
                                            # migration lint, single-migration gate, tests+coverage, security scans, openapi snapshot
 uv run python scripts/audit_deep.py        # compose smoke + API round-trip + deploy config + alembic drift + restore drill
+uv run python scripts/check_migration_roundtrip.py  # CI-only: upgrade -> downgrade base -> replay -> drift check (needs Docker)
 uv run python scripts/fuzz_api.py          # bounded schemathesis fuzzing (needs Docker)
 uv run python scripts/check_mutation_diff.py  # mutmut on changed files (WSL/Linux/CI)
 

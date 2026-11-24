@@ -283,7 +283,8 @@ re-adopt covered or N/A items.
 ## 7. CI, Hooks, and Platform Notes
 
 - **CI** (`.github/workflows/ci.yml`): `verify` (the same steps as
-  `verify_all.py`), `docker-smoke` (`audit_deep.py`), `mutation`
+  `verify_all.py`), `docker-smoke` (`audit_deep.py`),
+  `migration-roundtrip` (`check_migration_roundtrip.py`), `mutation`
   (`check_mutation_diff.py`, Linux), `api-fuzz` (bounded Schemathesis),
   `workflow-security` (zizmor), `secrets-scan` (gitleaks), `image-scan`
   (Trivy CRITICAL/HIGH + Syft CycloneDX SBOM artifact).
@@ -332,6 +333,9 @@ suite:
   the request-scoped session teardown).
 - `scripts/check_migration_drift.py` — testcontainers Postgres →
   `alembic upgrade head` → `alembic check`.
+- `scripts/check_migration_roundtrip.py` — CI-only testcontainers Postgres →
+  `upgrade head` → `downgrade base` → `upgrade head` → schema-dump compare →
+  `alembic check`.
 - `scripts/fuzz_api.py` — bounded schemathesis run (60 examples) against a
   real Postgres + live uvicorn; CI `api-fuzz` job.
   `schemathesis.toml` (repo root) extends ST201's expected statuses with 413 —
