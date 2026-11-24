@@ -15,6 +15,7 @@ from job_tracker_api.api.schemas import (
     IngestionRunResponse,
     error_response_docs,
 )
+from job_tracker_api.api.session_route import SessionCommitRoute
 from job_tracker_api.domain.job_types import JobSource
 from job_tracker_api.domain.validation import (
     BIGINT_MAX,
@@ -25,7 +26,7 @@ from job_tracker_api.domain.validation import (
 )
 from job_tracker_api.services.ingestion import IngestionService
 
-router = APIRouter(dependencies=[Depends(require_api_key)])
+router = APIRouter(dependencies=[Depends(require_api_key)], route_class=SessionCommitRoute)
 
 IngestionServiceDep = Annotated[IngestionService, Depends(get_ingestion_service)]
 RunIdPath = Annotated[int, Path(ge=1, le=BIGINT_MAX)]

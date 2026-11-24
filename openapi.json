@@ -4,12 +4,16 @@
       "ApplicationContactResponse": {
         "additionalProperties": false,
         "properties": {
+          "applicationId": {
+            "title": "Applicationid"
+          },
           "contact": {},
           "isPrimary": {
             "title": "Isprimary"
           }
         },
         "required": [
+          "applicationId",
           "contact",
           "isPrimary"
         ],
@@ -654,6 +658,7 @@
         "properties": {
           "bodyText": {
             "maxLength": 50000,
+            "pattern": "\\S",
             "title": "Bodytext",
             "type": "string"
           },
@@ -2267,6 +2272,7 @@
           "currency": {
             "maxLength": 3,
             "minLength": 3,
+            "pattern": "^[A-Za-z]{3}$",
             "title": "Currency",
             "type": "string"
           },
@@ -2380,6 +2386,7 @@
               {
                 "maxLength": 3,
                 "minLength": 3,
+                "pattern": "^[A-Za-z]{3}$",
                 "type": "string"
               },
               {
@@ -3756,7 +3763,21 @@
                 }
               }
             },
-            "description": "Successful Response"
+            "description": "Successful Response",
+            "links": {
+              "AttachContact": {
+                "operationId": "attach_contact_api_applications__application_id__contacts__contact_id__post",
+                "parameters": {
+                  "application_id": "$response.body#/id"
+                }
+              },
+              "CreateOffer": {
+                "operationId": "create_offer_api_applications__application_id__offers_post",
+                "parameters": {
+                  "application_id": "$response.body#/id"
+                }
+              }
+            }
           },
           "400": {
             "content": {
@@ -4046,7 +4067,23 @@
                 }
               }
             },
-            "description": "Successful Response"
+            "description": "Successful Response",
+            "links": {
+              "AttachContact": {
+                "operationId": "attach_contact_api_applications__application_id__contacts__contact_id__post",
+                "parameters": {
+                  "application_id": "$response.body#/0/applicationId",
+                  "contact_id": "$response.body#/0/contact/id"
+                }
+              },
+              "DetachContact": {
+                "operationId": "detach_contact_api_applications__application_id__contacts__contact_id__delete",
+                "parameters": {
+                  "application_id": "$response.body#/0/applicationId",
+                  "contact_id": "$response.body#/0/contact/id"
+                }
+              }
+            }
           },
           "401": {
             "content": {
@@ -4221,7 +4258,16 @@
                 }
               }
             },
-            "description": "Successful Response"
+            "description": "Successful Response",
+            "links": {
+              "DetachContact": {
+                "operationId": "detach_contact_api_applications__application_id__contacts__contact_id__delete",
+                "parameters": {
+                  "application_id": "$response.body#/applicationId",
+                  "contact_id": "$response.body#/contact/id"
+                }
+              }
+            }
           },
           "400": {
             "content": {
@@ -5087,7 +5133,33 @@
                 }
               }
             },
-            "description": "Successful Response"
+            "description": "Successful Response",
+            "links": {
+              "DeleteOffer": {
+                "operationId": "delete_offer_api_offers__offer_id__delete",
+                "parameters": {
+                  "offer_id": "$response.body#/id"
+                }
+              },
+              "GetOffer": {
+                "operationId": "get_offer_api_offers__offer_id__get",
+                "parameters": {
+                  "offer_id": "$response.body#/id"
+                }
+              },
+              "ListApplicationOffers": {
+                "operationId": "list_application_offers_api_applications__application_id__offers_get",
+                "parameters": {
+                  "application_id": "$response.body#/applicationId"
+                }
+              },
+              "UpdateOffer": {
+                "operationId": "update_offer_api_offers__offer_id__patch",
+                "parameters": {
+                  "offer_id": "$response.body#/id"
+                }
+              }
+            }
           },
           "400": {
             "content": {
@@ -5615,7 +5687,33 @@
                 }
               }
             },
-            "description": "Successful Response"
+            "description": "Successful Response",
+            "links": {
+              "AttachContact": {
+                "operationId": "attach_contact_api_applications__application_id__contacts__contact_id__post",
+                "parameters": {
+                  "contact_id": "$response.body#/id"
+                }
+              },
+              "DeleteContact": {
+                "operationId": "delete_contact_api_contacts__contact_id__delete",
+                "parameters": {
+                  "contact_id": "$response.body#/id"
+                }
+              },
+              "GetContact": {
+                "operationId": "get_contact_api_contacts__contact_id__get",
+                "parameters": {
+                  "contact_id": "$response.body#/id"
+                }
+              },
+              "UpdateContact": {
+                "operationId": "update_contact_api_contacts__contact_id__patch",
+                "parameters": {
+                  "contact_id": "$response.body#/id"
+                }
+              }
+            }
           },
           "400": {
             "content": {

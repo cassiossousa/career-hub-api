@@ -54,6 +54,9 @@ def get_app_settings(request: Request) -> Settings:
 def get_db_session(request: Request) -> Iterator[db_infra.DbSession]:
     factory: db_infra.SessionFactory = request.app.state.session_factory
     with factory() as session:
+        # SessionCommitRoute commits this before the response is sent;
+        # teardown only handles the failure path.
+        request.state.db_session = session
         try:
             yield session
         except Exception:
@@ -61,7 +64,7 @@ def get_db_session(request: Request) -> Iterator[db_infra.DbSession]:
             raise
         else:
             # Single transaction boundary per request: repositories flush,
-            # the dependency commits once the endpoint succeeds.
+            # SessionCommitRoute commits once the endpoint succeeds.
             session.commit()
 
 

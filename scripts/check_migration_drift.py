@@ -32,7 +32,7 @@ def main() -> int:
         print("Docker is required for the migration drift check.", file=sys.stderr)
         return 2
 
-    with PostgresContainer("postgres:16-alpine") as postgres:
+    with PostgresContainer("postgres:16.16-alpine") as postgres:
         url = plain_postgres_url(postgres.get_connection_url())
         env = os.environ.copy()
         previous = env.get("DATABASE_URL")

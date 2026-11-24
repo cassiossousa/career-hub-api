@@ -118,7 +118,7 @@ def main() -> int:
         print("Docker is required for API fuzzing.", file=sys.stderr)
         return 2
     port = _free_port()
-    with PostgresContainer("postgres:16-alpine") as postgres:
+    with PostgresContainer("postgres:16.16-alpine") as postgres:
         db_url = plain_postgres_url(postgres.get_connection_url())
         env = os.environ.copy()
         env["DATABASE_URL"] = db_url

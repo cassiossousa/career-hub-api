@@ -21,6 +21,7 @@ from job_tracker_api.infrastructure.models import (
     SkillGroupLabelModel,
     TechnicalSkillModel,
 )
+from job_tracker_api.infrastructure.repositories._common import flush_translating_errors
 from job_tracker_api.infrastructure.resilience import retry_read
 
 
@@ -85,7 +86,7 @@ class SqlAlchemySkillRepository:
             labels=dict(draft.labels),
         )
         self._session.add(model)
-        self._session.flush()
+        flush_translating_errors(self._session, duplicate_message="skill already exists")
         return self._to_domain(model)
 
     def update(self, skill_id: SkillId, patch: SkillPatch) -> TechnicalSkill | None:
@@ -100,7 +101,7 @@ class SqlAlchemySkillRepository:
         if patch.labels is not None:
             model.labels = dict(patch.labels)
         model.updated_at = datetime.now(UTC)
-        self._session.flush()
+        flush_translating_errors(self._session, duplicate_message="skill already exists")
         return self._to_domain(model)
 
     def delete(self, skill_id: SkillId) -> bool:
@@ -133,7 +134,7 @@ class SqlAlchemySkillRepository:
             self._session.add(model)
         model.labels = dict(entry.labels)
         model.updated_at = datetime.now(UTC)
-        self._session.flush()
+        flush_translating_errors(self._session, duplicate_message="skill group already exists")
         return entry
 
     @staticmethod

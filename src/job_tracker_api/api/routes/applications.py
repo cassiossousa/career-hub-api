@@ -23,6 +23,7 @@ from job_tracker_api.api.schemas import (
     ResumeResponse,
     error_response_docs,
 )
+from job_tracker_api.api.session_route import SessionCommitRoute
 from job_tracker_api.domain.applications import (
     ApplicationDraft,
     ApplicationFilter,
@@ -43,7 +44,7 @@ from job_tracker_api.domain.validation import (
 from job_tracker_api.services.applications import ApplicationService
 from job_tracker_api.services.resumes import ResumeService
 
-router = APIRouter(dependencies=[Depends(require_api_key)])
+router = APIRouter(dependencies=[Depends(require_api_key)], route_class=SessionCommitRoute)
 
 ApplicationServiceDep = Annotated[ApplicationService, Depends(get_application_service)]
 ResumeServiceDep = Annotated[ResumeService, Depends(get_resume_service)]
@@ -81,11 +82,34 @@ def list_applications(
     )
 
 
+# OpenAPI links let contract fuzzers (Schemathesis stateful phase) chain
+# created resources into path-param operations instead of guessing IDs.
+_APPLICATION_CREATE_LINKS = {
+    "responses": {
+        "201": {
+            "links": {
+                "AttachContact": {
+                    "operationId": (
+                        "attach_contact_api_applications__application_id__contacts__contact_id__post"
+                    ),
+                    "parameters": {"application_id": "$response.body#/id"},
+                },
+                "CreateOffer": {
+                    "operationId": "create_offer_api_applications__application_id__offers_post",
+                    "parameters": {"application_id": "$response.body#/id"},
+                },
+            }
+        }
+    }
+}
+
+
 @router.post(
     "/api/applications",
     status_code=status.HTTP_201_CREATED,
     response_model=ApplicationResponse,
     responses=error_response_docs(400, 401, 404, 409, 413, 422, 500),
+    openapi_extra=_APPLICATION_CREATE_LINKS,
 )
 def create_application(
     body: ApplicationCreate, service: ApplicationServiceDep

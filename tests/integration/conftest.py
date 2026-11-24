@@ -38,7 +38,7 @@ TEST_API_KEY = "integration-api-key-0123456789abcdef012345"
 def postgres_url() -> Iterator[str]:
     if shutil.which("docker") is None:
         pytest.fail("Docker is required for integration tests but was not found on PATH")
-    with PostgresContainer("postgres:16-alpine") as postgres:
+    with PostgresContainer("postgres:16.16-alpine") as postgres:
         url = _plain_postgres_url(postgres.get_connection_url())
         previous = os.environ.get("DATABASE_URL")
         os.environ["DATABASE_URL"] = url

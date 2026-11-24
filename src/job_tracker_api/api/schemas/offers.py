@@ -18,7 +18,9 @@ _DECIDED_AT_FIELD = BeforeValidator(iso_datetime)
 
 
 class OfferCreate(ApiModel):
-    currency: str = Field(min_length=3, max_length=3)
+    # Domain uppercases then enforces ^[A-Z]{3}$ (ISO 4217 alpha-3);
+    # declare the accepted letter set so generated fuzz data matches.
+    currency: str = Field(min_length=3, max_length=3, pattern=r"^[A-Za-z]{3}$")
     salary_min: int | None = _SALARY_FIELD
     salary_max: int | None = _SALARY_FIELD
     equity_notes: str | None = _NOTES_FIELD
@@ -29,7 +31,7 @@ class OfferCreate(ApiModel):
 
 
 class OfferPatch(ApiModel):
-    currency: str | None = Field(default=None, min_length=3, max_length=3)
+    currency: str | None = Field(default=None, min_length=3, max_length=3, pattern=r"^[A-Za-z]{3}$")
     salary_min: int | None = _SALARY_FIELD
     salary_max: int | None = _SALARY_FIELD
     equity_notes: str | None = _NOTES_FIELD

@@ -8,9 +8,14 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   verify:
     runs-on: ubuntu-latest
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
@@ -23,6 +28,7 @@ jobs:
 
   docker-smoke:
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
@@ -36,6 +42,7 @@ jobs:
   mutation:
     if: github.event_name == 'pull_request'
     runs-on: ubuntu-latest
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
@@ -49,6 +56,7 @@ jobs:
 
   api-fuzz:
     runs-on: ubuntu-latest
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
@@ -61,6 +69,7 @@ jobs:
 
   workflow-security:
     runs-on: ubuntu-latest
+    timeout-minutes: 5
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
@@ -70,6 +79,7 @@ jobs:
 
   secrets-scan:
     runs-on: ubuntu-latest
+    timeout-minutes: 5
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
@@ -81,6 +91,7 @@ jobs:
 
   image-scan:
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
@@ -108,3 +119,63 @@ jobs:
           name: sbom
           path: sbom.cyclonedx.json
           retention-days: 30
+
+  dockerfile-lint:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - name: hadolint
+        uses: hadolint/hadolint-action@06be81baf89a55ffd0e24b8f04a4185738dd3387 # v3.5.0
+        with:
+          dockerfile: Dockerfile
+          failure-threshold: warning
+
+  patch-coverage:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@37802adc94f370d6bfd71619e3f0bf239e1f3b78 # v7
+        with:
+          enable-cache: true
+      - run: uv sync --locked
+      - name: Coverage XML (all suites)
+        run: >
+          uv run pytest tests/unit tests/contract tests/integration
+          --cov=src/job_tracker_api --cov-branch --cov-report=xml -q
+      # Informational baseline: report-only until patch coverage is baselined,
+      # then raise --fail-under (target ~80 on changed lines).
+      - name: diff-cover vs main
+        run: >
+          uvx diff-cover coverage.xml
+          --compare-branch=origin/main --fail-under=0
+
+  openapi-diff:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Install oasdiff v1.37.0 (checksum-verified)
+        run: |
+          curl -fsSL -o oasdiff.tar.gz \
+            https://github.com/oasdiff/oasdiff/releases/download/v1.37.0/oasdiff_1.37.0_linux_amd64.tar.gz
+          curl -fsSL -o checksums.txt \
+            https://github.com/oasdiff/oasdiff/releases/download/v1.37.0/checksums.txt
+          grep 'oasdiff_1.37.0_linux_amd64.tar.gz' checksums.txt | sha256sum -c -
+          tar -xzf oasdiff.tar.gz oasdiff
+          sudo install -m 0755 oasdiff /usr/local/bin/oasdiff
+      - name: Breaking-change check vs main
+        run: |
+          git show origin/main:openapi.json > /tmp/openapi-base.json
+          oasdiff breaking /tmp/openapi-base.json openapi.json --fail-on ERR

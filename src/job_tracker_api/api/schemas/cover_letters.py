@@ -17,7 +17,9 @@ from job_tracker_api.domain.cover_letters import (
 class CoverLetterUpsert(ApiModel):
     locale: LocaleSchema
     subject: str | None = Field(default=None, max_length=COVER_LETTER_SUBJECT_MAX_LENGTH)
-    body_text: str = Field(max_length=COVER_LETTER_BODY_MAX_LENGTH)
+    # Domain requires non-blank text; \S declares "contains a non-space char"
+    # so schema-valid payloads don't 422 on whitespace-only bodies.
+    body_text: str = Field(max_length=COVER_LETTER_BODY_MAX_LENGTH, pattern=r"\S")
 
 
 class CoverLetterResponse(ApiModel):

@@ -16,6 +16,7 @@ from job_tracker_api.api.schemas import (
     RequirementSchema,
     error_response_docs,
 )
+from job_tracker_api.api.session_route import SessionCommitRoute
 from job_tracker_api.domain.jobs import (
     MAX_AGE_DAYS,
     JobArea,
@@ -38,7 +39,7 @@ from job_tracker_api.domain.validation import (
 )
 from job_tracker_api.services.jobs import JobService
 
-router = APIRouter(dependencies=[Depends(require_api_key)])
+router = APIRouter(dependencies=[Depends(require_api_key)], route_class=SessionCommitRoute)
 
 JobServiceDep = Annotated[JobService, Depends(get_job_service)]
 

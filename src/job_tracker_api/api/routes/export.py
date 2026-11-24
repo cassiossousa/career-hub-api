@@ -9,6 +9,7 @@ from fastapi import APIRouter, Depends, Query, Response
 
 from job_tracker_api.api.dependencies import get_export_service, require_api_key
 from job_tracker_api.api.schemas import error_response_docs
+from job_tracker_api.api.session_route import SessionCommitRoute
 from job_tracker_api.domain.applications import (
     ApplicationFilter,
     ApplicationFollowUpFilter,
@@ -24,7 +25,7 @@ from job_tracker_api.domain.validation import (
 )
 from job_tracker_api.services.export import ExportService
 
-router = APIRouter(dependencies=[Depends(require_api_key)])
+router = APIRouter(dependencies=[Depends(require_api_key)], route_class=SessionCommitRoute)
 
 ExportServiceDep = Annotated[ExportService, Depends(get_export_service)]
 ExportFormat = Literal["csv", "json"]

@@ -16,6 +16,7 @@ from job_tracker_api.api.schemas import (
     InterviewResponse,
     error_response_docs,
 )
+from job_tracker_api.api.session_route import SessionCommitRoute
 from job_tracker_api.domain.interviews import (
     InterviewDraft,
 )
@@ -33,7 +34,7 @@ from job_tracker_api.domain.validation import (
 )
 from job_tracker_api.services.interviews import InterviewService
 
-router = APIRouter(dependencies=[Depends(require_api_key)])
+router = APIRouter(dependencies=[Depends(require_api_key)], route_class=SessionCommitRoute)
 
 InterviewServiceDep = Annotated[InterviewService, Depends(get_interview_service)]
 

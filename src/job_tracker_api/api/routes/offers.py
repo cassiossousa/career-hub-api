@@ -15,6 +15,7 @@ from job_tracker_api.api.schemas import (
     OfferResponse,
     error_response_docs,
 )
+from job_tracker_api.api.session_route import SessionCommitRoute
 from job_tracker_api.domain.offers import (
     OfferDraft,
     OfferStatus,
@@ -33,7 +34,7 @@ from job_tracker_api.domain.validation import (
 )
 from job_tracker_api.services.offers import OfferService
 
-router = APIRouter(dependencies=[Depends(require_api_key)])
+router = APIRouter(dependencies=[Depends(require_api_key)], route_class=SessionCommitRoute)
 
 OfferServiceDep = Annotated[OfferService, Depends(get_offer_service)]
 
@@ -104,11 +105,42 @@ def list_application_offers(
     )
 
 
+# OpenAPI links let contract fuzzers (Schemathesis stateful phase) chain
+# created resources into path-param operations instead of guessing IDs.
+_OFFER_CREATE_LINKS = {
+    "responses": {
+        "201": {
+            "links": {
+                "GetOffer": {
+                    "operationId": "get_offer_api_offers__offer_id__get",
+                    "parameters": {"offer_id": "$response.body#/id"},
+                },
+                "UpdateOffer": {
+                    "operationId": "update_offer_api_offers__offer_id__patch",
+                    "parameters": {"offer_id": "$response.body#/id"},
+                },
+                "DeleteOffer": {
+                    "operationId": "delete_offer_api_offers__offer_id__delete",
+                    "parameters": {"offer_id": "$response.body#/id"},
+                },
+                "ListApplicationOffers": {
+                    "operationId": (
+                        "list_application_offers_api_applications__application_id__offers_get"
+                    ),
+                    "parameters": {"application_id": "$response.body#/applicationId"},
+                },
+            }
+        }
+    }
+}
+
+
 @router.post(
     "/api/applications/{application_id:int}/offers",
     status_code=status.HTTP_201_CREATED,
     response_model=OfferResponse,
     responses=error_response_docs(400, 401, 404, 409, 413, 422, 500),
+    openapi_extra=_OFFER_CREATE_LINKS,
 )
 def create_offer(
     application_id: ApplicationIdPath, body: OfferCreate, service: OfferServiceDep

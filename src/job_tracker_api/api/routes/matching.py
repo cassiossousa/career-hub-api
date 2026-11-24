@@ -14,6 +14,7 @@ from job_tracker_api.api.schemas import (
     MatchResponse,
     error_response_docs,
 )
+from job_tracker_api.api.session_route import SessionCommitRoute
 from job_tracker_api.domain.matching import DEFAULT_MATCH_ALGORITHM, MatchAlgorithm
 from job_tracker_api.domain.validation import (
     BIGINT_MAX,
@@ -22,7 +23,7 @@ from job_tracker_api.domain.validation import (
 )
 from job_tracker_api.services.matching import MatchService
 
-router = APIRouter(dependencies=[Depends(require_api_key)])
+router = APIRouter(dependencies=[Depends(require_api_key)], route_class=SessionCommitRoute)
 
 MatchServiceDep = Annotated[MatchService, Depends(get_match_service)]
 JobIdPath = Annotated[int, Path(ge=1, le=BIGINT_MAX)]

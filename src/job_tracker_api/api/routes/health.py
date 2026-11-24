@@ -9,11 +9,12 @@ from fastapi import APIRouter, Request, status
 from fastapi.responses import JSONResponse
 
 from job_tracker_api.api.schemas import ErrorResponse, HealthResponse
+from job_tracker_api.api.session_route import SessionCommitRoute
 from job_tracker_api.infrastructure import database as db_infra
 
 logger = logging.getLogger(__name__)
 
-router = APIRouter()
+router = APIRouter(route_class=SessionCommitRoute)
 
 
 @router.get("/api/health", response_model=HealthResponse)

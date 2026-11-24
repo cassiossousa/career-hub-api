@@ -58,5 +58,6 @@ class ContactListResponse(ApiModel):
 
 
 class ApplicationContactResponse(ApiModel):
+    application_id: int
     contact: ContactResponse
     is_primary: bool

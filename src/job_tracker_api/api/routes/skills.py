@@ -21,6 +21,7 @@ from job_tracker_api.api.schemas import (
     SkillsDerivationResponse,
     error_response_docs,
 )
+from job_tracker_api.api.session_route import SessionCommitRoute
 from job_tracker_api.domain.portfolio import SkillCategory
 from job_tracker_api.domain.skills import (
     SkillDraft,
@@ -39,7 +40,7 @@ from job_tracker_api.domain.validation import (
 )
 from job_tracker_api.services.skills import SkillService
 
-router = APIRouter(dependencies=[Depends(require_api_key)])
+router = APIRouter(dependencies=[Depends(require_api_key)], route_class=SessionCommitRoute)
 
 SkillServiceDep = Annotated[SkillService, Depends(get_skill_service)]
 SkillIdPath = Annotated[int, Path(ge=1, le=BIGINT_MAX)]

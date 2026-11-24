@@ -15,6 +15,7 @@ from job_tracker_api.api.schemas import (
     error_response_docs,
 )
 from job_tracker_api.api.schemas.filter_presets import PayloadDict
+from job_tracker_api.api.session_route import SessionCommitRoute
 from job_tracker_api.domain.filter_presets import (
     FilterPresetDraft,
 )
@@ -30,7 +31,7 @@ from job_tracker_api.domain.validation import (
 )
 from job_tracker_api.services.filter_presets import FilterPresetService
 
-router = APIRouter(dependencies=[Depends(require_api_key)])
+router = APIRouter(dependencies=[Depends(require_api_key)], route_class=SessionCommitRoute)
 
 FilterPresetServiceDep = Annotated[FilterPresetService, Depends(get_filter_preset_service)]
 FilterPresetIdPath = Annotated[int, Path(ge=1, le=BIGINT_MAX)]

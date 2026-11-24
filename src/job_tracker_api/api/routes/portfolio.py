@@ -12,6 +12,7 @@ from job_tracker_api.api.schemas import (
     PortfolioResponse,
     error_response_docs,
 )
+from job_tracker_api.api.session_route import SessionCommitRoute
 from job_tracker_api.domain.portfolio import (
     Portfolio,
     PortfolioContent,
@@ -19,7 +20,7 @@ from job_tracker_api.domain.portfolio import (
 )
 from job_tracker_api.services.portfolio import PortfolioService
 
-router = APIRouter(dependencies=[Depends(require_api_key)])
+router = APIRouter(dependencies=[Depends(require_api_key)], route_class=SessionCommitRoute)
 
 PortfolioServiceDep = Annotated[PortfolioService, Depends(get_portfolio_service)]
 

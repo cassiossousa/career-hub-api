@@ -18,7 +18,9 @@ FROM python:3.12-slim
 # (e.g. zlib1g CVE-2026-85091) so the Trivy image-scan gate stays green.
 RUN apt-get update \
     && apt-get upgrade -y \
-    && rm -rf /var/lib/apt/lists/*
+    && rm -rf /var/lib/apt/lists/* \
+    && groupadd --system app \
+    && useradd --system --gid app --no-create-home app
 
 ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
@@ -29,6 +31,8 @@ WORKDIR /app
 COPY --from=deps /app/.venv /app/.venv
 COPY alembic ./alembic
 COPY alembic.ini ./
+
+USER app
 
 EXPOSE 8000
 

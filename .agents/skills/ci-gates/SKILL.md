@@ -9,6 +9,13 @@ CI (`.github/workflows/ci.yml`) runs these jobs on every push/PR. Run the local
 equivalents before finishing; `verify_all.py` is the backbone but does NOT cover
 mutation testing, deep Docker audit, or API fuzzing.
 
+## Guardrail effectiveness log
+
+`docs/guardrail-effectiveness.md` tracks what each gate actually caught.
+When one of these gates catches a real defect, update/add its row in the
+same PR and bump `last-reviewed`. Before proposing any new tool or gate,
+check ADR 0009 + ADR 0025 — covered and N/A items are already dispositioned.
+
 ## Ordered checklist
 
 1. **Format first** (verify_all step 2 will fail otherwise):

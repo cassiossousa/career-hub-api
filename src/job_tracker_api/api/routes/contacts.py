@@ -15,6 +15,7 @@ from job_tracker_api.api.schemas import (
     ContactResponse,
     error_response_docs,
 )
+from job_tracker_api.api.session_route import SessionCommitRoute
 from job_tracker_api.domain.contacts import (
     ContactDraft,
 )
@@ -31,7 +32,7 @@ from job_tracker_api.domain.validation import (
 )
 from job_tracker_api.services.contacts import ContactService
 
-router = APIRouter(dependencies=[Depends(require_api_key)])
+router = APIRouter(dependencies=[Depends(require_api_key)], route_class=SessionCommitRoute)
 
 ContactServiceDep = Annotated[ContactService, Depends(get_contact_service)]
 
@@ -61,11 +62,42 @@ def list_contacts(
     )
 
 
+# OpenAPI links let contract fuzzers (Schemathesis stateful phase) chain
+# created resources into path-param operations instead of guessing IDs.
+_CONTACT_CREATE_LINKS = {
+    "responses": {
+        "201": {
+            "links": {
+                "GetContact": {
+                    "operationId": "get_contact_api_contacts__contact_id__get",
+                    "parameters": {"contact_id": "$response.body#/id"},
+                },
+                "UpdateContact": {
+                    "operationId": "update_contact_api_contacts__contact_id__patch",
+                    "parameters": {"contact_id": "$response.body#/id"},
+                },
+                "DeleteContact": {
+                    "operationId": "delete_contact_api_contacts__contact_id__delete",
+                    "parameters": {"contact_id": "$response.body#/id"},
+                },
+                "AttachContact": {
+                    "operationId": (
+                        "attach_contact_api_applications__application_id__contacts__contact_id__post"
+                    ),
+                    "parameters": {"contact_id": "$response.body#/id"},
+                },
+            }
+        }
+    }
+}
+
+
 @router.post(
     "/api/contacts",
     status_code=status.HTTP_201_CREATED,
     response_model=ContactResponse,
     responses=error_response_docs(400, 401, 413, 422, 500),
+    openapi_extra=_CONTACT_CREATE_LINKS,
 )
 def create_contact(body: ContactCreate, service: ContactServiceDep) -> ContactResponse:
     draft = ContactDraft(
@@ -132,10 +164,41 @@ def delete_contact(contact_id: ContactIdPath, service: ContactServiceDep) -> Res
     return Response(status_code=status.HTTP_204_NO_CONTENT)
 
 
+# The list response is a bare array of {applicationId, contact:{id}, ...};
+# element 0 supplies BOTH ids the attach/detach path params need.
+_LIST_CONTACTS_LINKS = {
+    "responses": {
+        "200": {
+            "links": {
+                "AttachContact": {
+                    "operationId": (
+                        "attach_contact_api_applications__application_id__contacts__contact_id__post"
+                    ),
+                    "parameters": {
+                        "application_id": "$response.body#/0/applicationId",
+                        "contact_id": "$response.body#/0/contact/id",
+                    },
+                },
+                "DetachContact": {
+                    "operationId": (
+                        "detach_contact_api_applications__application_id__contacts__contact_id__delete"
+                    ),
+                    "parameters": {
+                        "application_id": "$response.body#/0/applicationId",
+                        "contact_id": "$response.body#/0/contact/id",
+                    },
+                },
+            }
+        }
+    }
+}
+
+
 @router.get(
     "/api/applications/{application_id:int}/contacts",
     response_model=list[ApplicationContactResponse],
     responses=error_response_docs(401, 404, 422, 500),
+    openapi_extra=_LIST_CONTACTS_LINKS,
 )
 def list_application_contacts(
     application_id: ApplicationIdPath, service: ContactServiceDep
@@ -143,6 +206,7 @@ def list_application_contacts(
     pairs = service.list_for_application(ApplicationId(application_id))
     return [
         ApplicationContactResponse(
+            application_id=application_id,
             contact=ContactResponse.model_validate(contact),
             is_primary=is_primary,
         )
@@ -150,11 +214,31 @@ def list_application_contacts(
     ]
 
 
+_ATTACH_RESPONSE_LINKS = {
+    "responses": {
+        "201": {
+            "links": {
+                "DetachContact": {
+                    "operationId": (
+                        "detach_contact_api_applications__application_id__contacts__contact_id__delete"
+                    ),
+                    "parameters": {
+                        "application_id": "$response.body#/applicationId",
+                        "contact_id": "$response.body#/contact/id",
+                    },
+                },
+            }
+        }
+    }
+}
+
+
 @router.post(
     "/api/applications/{application_id:int}/contacts/{contact_id:int}",
     status_code=status.HTTP_201_CREATED,
     response_model=ApplicationContactResponse,
     responses=error_response_docs(400, 401, 404, 409, 413, 422, 500),
+    openapi_extra=_ATTACH_RESPONSE_LINKS,
 )
 def attach_contact(
     application_id: ApplicationIdPath,
@@ -169,6 +253,7 @@ def attach_contact(
     for contact, is_primary in pairs:
         if contact.id == cid:
             return ApplicationContactResponse(
+                application_id=application_id,
                 contact=ContactResponse.model_validate(contact),
                 is_primary=is_primary,
             )

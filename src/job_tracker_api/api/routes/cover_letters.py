@@ -12,11 +12,12 @@ from job_tracker_api.api.schemas import (
     CoverLetterUpsert,
     error_response_docs,
 )
+from job_tracker_api.api.session_route import SessionCommitRoute
 from job_tracker_api.domain.cover_letters import CoverLetterDraft
 from job_tracker_api.domain.validation import BIGINT_MAX, ApplicationId
 from job_tracker_api.services.cover_letters import CoverLetterService
 
-router = APIRouter(dependencies=[Depends(require_api_key)])
+router = APIRouter(dependencies=[Depends(require_api_key)], route_class=SessionCommitRoute)
 
 CoverLetterServiceDep = Annotated[CoverLetterService, Depends(get_cover_letter_service)]
 ApplicationIdPath = Annotated[int, Path(ge=1, le=BIGINT_MAX)]

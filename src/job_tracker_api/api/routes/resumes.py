@@ -14,6 +14,7 @@ from job_tracker_api.api.schemas import (
     ResumeResponse,
     error_response_docs,
 )
+from job_tracker_api.api.session_route import SessionCommitRoute
 from job_tracker_api.domain.resumes import Resume, ResumeContent, ResumeDraft
 from job_tracker_api.domain.validation import (
     BIGINT_MAX,
@@ -25,7 +26,7 @@ from job_tracker_api.domain.validation import (
 )
 from job_tracker_api.services.resumes import ResumeService
 
-router = APIRouter(dependencies=[Depends(require_api_key)])
+router = APIRouter(dependencies=[Depends(require_api_key)], route_class=SessionCommitRoute)
 
 ResumeServiceDep = Annotated[ResumeService, Depends(get_resume_service)]
 ResumeIdPath = Annotated[int, Path(ge=1, le=BIGINT_MAX)]

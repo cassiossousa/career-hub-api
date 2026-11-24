@@ -223,6 +223,15 @@ POSIX-only** — on native Windows it prints a skip notice and exits 0; the
 authoritative run happens in CI (Linux) and WSL. `mutmut run` always exits 0,
 so the gate parses `mutmut export-cicd-stats` and enforces a kill-rate floor.
 
+### Guardrail effectiveness log
+
+`docs/guardrail-effectiveness.md` is the living scorecard of what each gate
+actually caught. When a gate catches a real defect (CI failure needing a
+code fix, a fuzz finding, a mutation survivor exposing a weak test), update
+or add its row in the same PR and bump `last-reviewed`. New tool/gate
+suggestions must be checked against ADR 0009 and ADR 0025 first — do not
+re-adopt covered or N/A items.
+
 ## 5. Database & Migration Discipline
 
 - Alembic is the only schema authority. `alembic/env.py` reads `DATABASE_URL`
@@ -263,7 +272,7 @@ so the gate parses `mutmut export-cicd-stats` and enforces a kill-rate floor.
   (domain imports only) and are shared by unit and contract suites.
 - `tests/contract` — HTTP surface via `TestClient`: auth, validation,
   error envelope, security headers, body limit, docs gating, OpenAPI.
-- `tests/integration` — real `postgres:16-alpine` via Testcontainers +
+- `tests/integration` — real `postgres:16.16-alpine` via Testcontainers +
   `alembic upgrade head`. **Fails hard if Docker is missing** — no silent
   skips. Marked `integration`. Runs inside the same coverage-measured pytest
   invocation as unit/contract (see `verify_all.py`), so persistence-layer
