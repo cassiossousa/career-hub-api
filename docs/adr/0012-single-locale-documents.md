@@ -76,3 +76,13 @@ company requests multiple locale variants for a single application.
   single-entry maps. Restore from backup for a faithful rollback.
 - Future work: `?locale=` selector on GETs once a client needs it; a
   `defaultLocale` marker if "which locale is canonical" ever matters.
+
+## Amendment (2026-11-24): relaxed `basics` optionality
+
+`PortfolioBasics.headline`, `subtitle`, and `location` are now optional
+(`str | None`, blank cleans to `None`). Only `full_name` and `username`
+remain required — the portfolio document still must carry a `basics`
+object, but marketing/presentation fields no longer block a minimal
+profile. `avatar_url`/`links` were already optional. Resume documents
+share `PortfolioBasics`, so the same relaxation applies there. Match
+scoring already tolerates absent text (empty section is skipped).

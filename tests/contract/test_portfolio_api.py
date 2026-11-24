@@ -50,6 +50,25 @@ class TestPortfolio:
         assert body["documents"]["pt-BR"]["basics"]["fullName"] == "Cássio"
         assert body["filters"]["remoteOnly"] is True
 
+    def test_portfolio_basics_requires_only_identity(
+        self, api_client: TestClient, auth_headers: dict[str, str]
+    ) -> None:
+        response = api_client.put(
+            "/api/portfolio",
+            json={
+                "locale": "en",
+                "basics": {"fullName": "Cassio", "username": "cassi"},
+            },
+            headers=auth_headers,
+        )
+        assert response.status_code == 200, response.text
+        basics = response.json()["documents"]["en"]["basics"]
+        assert basics["fullName"] == "Cassio"
+        assert basics["username"] == "cassi"
+        assert basics["headline"] is None
+        assert basics["subtitle"] is None
+        assert basics["location"] is None
+
     def test_portfolio_rejects_extra(
         self, api_client: TestClient, auth_headers: dict[str, str]
     ) -> None:

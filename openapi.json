@@ -2635,10 +2635,16 @@
             "type": "string"
           },
           "headline": {
-            "maxLength": 2000,
-            "minLength": 1,
-            "title": "Headline",
-            "type": "string"
+            "anyOf": [
+              {
+                "maxLength": 2000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Headline"
           },
           "links": {
             "items": {
@@ -2649,16 +2655,28 @@
             "type": "array"
           },
           "location": {
-            "maxLength": 2000,
-            "minLength": 1,
-            "title": "Location",
-            "type": "string"
+            "anyOf": [
+              {
+                "maxLength": 2000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Location"
           },
           "subtitle": {
-            "maxLength": 2000,
-            "minLength": 1,
-            "title": "Subtitle",
-            "type": "string"
+            "anyOf": [
+              {
+                "maxLength": 2000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Subtitle"
           },
           "username": {
             "maxLength": 100,
@@ -2669,10 +2687,7 @@
         },
         "required": [
           "fullName",
-          "headline",
-          "subtitle",
-          "username",
-          "location"
+          "username"
         ],
         "title": "PortfolioBasicsSchema",
         "type": "object"
@@ -2704,10 +2719,7 @@
         },
         "required": [
           "fullName",
-          "headline",
-          "subtitle",
-          "username",
-          "location"
+          "username"
         ],
         "title": "PortfolioBasicsSchema",
         "type": "object"

@@ -65,10 +65,10 @@ class PortfolioLinkSchema(ApiModel):
 
 class PortfolioBasicsSchema(ApiModel):
     full_name: str = Field(min_length=1, max_length=NAME_MAX_LENGTH)
-    headline: TextSchema
-    subtitle: TextSchema
     username: str = Field(min_length=1, max_length=USERNAME_MAX_LENGTH)
-    location: TextSchema
+    headline: str | None = Field(default=None, max_length=TEXT_MAX_LENGTH)
+    subtitle: str | None = Field(default=None, max_length=TEXT_MAX_LENGTH)
+    location: str | None = Field(default=None, max_length=TEXT_MAX_LENGTH)
     avatar_url: str | None = Field(default=None, max_length=AVATAR_URL_MAX_LENGTH)
     links: list[PortfolioLinkSchema] = Field(default_factory=list, max_length=MAX_LINKS)
 

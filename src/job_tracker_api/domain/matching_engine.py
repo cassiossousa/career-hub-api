@@ -11,7 +11,7 @@ from __future__ import annotations
 
 import math
 from collections import Counter
-from collections.abc import Mapping
+from collections.abc import Iterable, Mapping
 
 from job_tracker_api.domain.job_documents import JobDraft
 from job_tracker_api.domain.job_types import MATCH_SCORE_MAX, MATCH_SCORE_MIN
@@ -29,7 +29,7 @@ from job_tracker_api.domain.resumes import ResumeContent
 # --- Candidate (resume / portfolio document) extraction ----------------------
 
 
-def _join(parts: list[str]) -> str:
+def _join(parts: Iterable[str | None]) -> str:
     return " ".join(part for part in parts if part)
 
 

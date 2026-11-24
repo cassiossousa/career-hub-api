@@ -162,6 +162,24 @@ class TestPortfolioDomain:
         assert set(docs) == {"en", "pt-BR"}
         assert docs["en"].basics.full_name == "Cassio Sousa"
 
+    def test_basics_optional_fields(self) -> None:
+        minimal = port_domain.PortfolioBasics(full_name="Cassio", username="cassi")
+        assert minimal.headline is None
+        assert minimal.subtitle is None
+        assert minimal.location is None
+        data = minimal.to_dict()
+        del data["headline"], data["subtitle"], data["location"]
+        assert port_domain.PortfolioBasics.from_dict(data) == minimal
+        blanked = replace(minimal, headline="  ", subtitle="", location=None)
+        assert blanked.headline is None
+        assert blanked.subtitle is None
+        with pytest.raises(val.DomainValidationError):
+            replace(minimal, headline="x" * 2001)
+        with pytest.raises(val.DomainValidationError):
+            port_domain.PortfolioBasics(full_name=" ", username="cassi")
+        with pytest.raises(val.DomainValidationError):
+            port_domain.PortfolioBasics(full_name="Cassio", username=" ")
+
     def test_basics_from_dict_roundtrip(self) -> None:
         basics = replace(
             _base_basics(),

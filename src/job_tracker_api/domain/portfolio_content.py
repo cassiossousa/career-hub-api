@@ -104,13 +104,13 @@ class PortfolioLink:
 
 @dataclass(frozen=True, slots=True)
 class PortfolioBasics:
-    """Profile header: name, headline, links."""
+    """Profile header: identity plus optional presentation fields."""
 
     full_name: str
-    headline: str
-    subtitle: str
     username: str
-    location: str
+    headline: str | None = None
+    subtitle: str | None = None
+    location: str | None = None
     avatar_url: str | None = None
     links: tuple[PortfolioLink, ...] = ()
 
@@ -122,23 +122,23 @@ class PortfolioBasics:
         )
         object.__setattr__(
             self,
-            "headline",
-            clean_text(self.headline, field="headline", max_length=TEXT_MAX_LENGTH),
-        )
-        object.__setattr__(
-            self,
-            "subtitle",
-            clean_text(self.subtitle, field="subtitle", max_length=TEXT_MAX_LENGTH),
-        )
-        object.__setattr__(
-            self,
             "username",
             clean_text(self.username, field="username", max_length=USERNAME_MAX_LENGTH),
         )
         object.__setattr__(
             self,
+            "headline",
+            clean_optional_text(self.headline, field="headline", max_length=TEXT_MAX_LENGTH),
+        )
+        object.__setattr__(
+            self,
+            "subtitle",
+            clean_optional_text(self.subtitle, field="subtitle", max_length=TEXT_MAX_LENGTH),
+        )
+        object.__setattr__(
+            self,
             "location",
-            clean_text(self.location, field="location", max_length=TEXT_MAX_LENGTH),
+            clean_optional_text(self.location, field="location", max_length=TEXT_MAX_LENGTH),
         )
         object.__setattr__(
             self,
@@ -154,9 +154,9 @@ class PortfolioBasics:
     def to_dict(self) -> dict[str, object]:
         return {
             "full_name": self.full_name,
+            "username": self.username,
             "headline": self.headline,
             "subtitle": self.subtitle,
-            "username": self.username,
             "location": self.location,
             "avatar_url": self.avatar_url,
             "links": [link.to_dict() for link in self.links],
@@ -164,13 +164,16 @@ class PortfolioBasics:
 
     @classmethod
     def from_dict(cls, data: Mapping[str, object]) -> PortfolioBasics:
+        raw_headline = data.get("headline")
+        raw_subtitle = data.get("subtitle")
+        raw_location = data.get("location")
         raw_avatar = data.get("avatar_url")
         return cls(
             full_name=str(data["full_name"]),
-            headline=str(data["headline"]),
-            subtitle=str(data["subtitle"]),
             username=str(data["username"]),
-            location=str(data["location"]),
+            headline=str(raw_headline) if raw_headline is not None else None,
+            subtitle=str(raw_subtitle) if raw_subtitle is not None else None,
+            location=str(raw_location) if raw_location is not None else None,
             avatar_url=str(raw_avatar) if raw_avatar is not None else None,
             links=entries_from(data.get("links"), PortfolioLink.from_dict),
         )
