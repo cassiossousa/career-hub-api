@@ -28,14 +28,20 @@ class _Fetcher:
         source: JobSource,
         items: tuple[IngestedJob, ...] = (),
         error: Exception | None = None,
+        full_enumeration: bool = False,
     ) -> None:
         self._source = source
         self._items = items
         self._error = error
+        self._full_enumeration = full_enumeration
 
     @property
     def source(self) -> JobSource:
         return self._source
+
+    @property
+    def full_enumeration(self) -> bool:
+        return self._full_enumeration
 
     def fetch(self) -> tuple[IngestedJob, ...]:
         if self._error is not None:
@@ -157,6 +163,80 @@ def test_ingested_jobs_get_filter_result_from_portfolio() -> None:
     assert jobs.jobs[0].filter_result is JobFilterResult.FILTERED_LEVEL
 
 
+def test_full_enumeration_closes_jobs_missing_from_listing() -> None:
+    fetcher = _Fetcher(
+        JobSource.REMOTE,
+        (_item(), _item("https://remoteok.com/j/2", external_id="ext-2")),
+        full_enumeration=True,
+    )
+    service, _, jobs = _service({JobSource.REMOTE: fetcher})
+    service.run_source(JobSource.REMOTE)
+    assert all(j.closed_at is None for j in jobs.jobs)
+
+    fetcher._items = (_item(),)
+    service.run_source(JobSource.REMOTE)
+    by_url = {j.url: j for j in jobs.jobs}
+    assert by_url["https://remoteok.com/j/1"].closed_at is None
+    assert by_url["https://remoteok.com/j/2"].closed_at is not None
+
+
+def test_partial_enumeration_never_closes() -> None:
+    fetcher = _Fetcher(
+        JobSource.REMOTE,
+        (_item(), _item("https://remoteok.com/j/2", external_id="ext-2")),
+    )
+    service, _, jobs = _service({JobSource.REMOTE: fetcher})
+    service.run_source(JobSource.REMOTE)
+    fetcher._items = ()
+    service.run_source(JobSource.REMOTE)
+    assert all(j.closed_at is None for j in jobs.jobs)
+
+
+def test_reappearing_job_reopens() -> None:
+    fetcher = _Fetcher(
+        JobSource.REMOTE,
+        (_item(), _item("https://remoteok.com/j/2", external_id="ext-2")),
+        full_enumeration=True,
+    )
+    service, _, jobs = _service({JobSource.REMOTE: fetcher})
+    service.run_source(JobSource.REMOTE)
+    fetcher._items = ()
+    service.run_source(JobSource.REMOTE)
+    assert jobs.jobs[1].closed_at is not None
+
+    fetcher._items = (_item("https://remoteok.com/j/2", external_id="ext-2"),)
+    service.run_source(JobSource.REMOTE)
+    by_url = {j.url: j for j in jobs.jobs}
+    assert by_url["https://remoteok.com/j/1"].closed_at is not None
+    assert by_url["https://remoteok.com/j/2"].closed_at is None
+
+
+def test_invalid_item_still_counts_as_listed() -> None:
+    # A posting that was persisted while valid can later fail validation
+    # (e.g. salary fields regress). It is still listed, so it must not
+    # be marked closed — seen_urls/seen_external_ids shield it.
+    good = _item("https://remoteok.com/j/1", external_id="ext-1")
+    fetcher = _Fetcher(JobSource.REMOTE, (good,), full_enumeration=True)
+    service, _, jobs = _service({JobSource.REMOTE: fetcher})
+    service.run_source(JobSource.REMOTE)
+
+    bad = _item("https://remoteok.com/j/1", external_id="ext-1", salary_min=500, salary_max=100)
+    fetcher._items = (bad,)
+    service.run_source(JobSource.REMOTE)
+    assert jobs.jobs[0].closed_at is None
+    assert jobs.jobs[0].last_seen_at is not None
+
+
+def test_failed_run_never_closes() -> None:
+    fetcher = _Fetcher(JobSource.REMOTE, (_item(),), full_enumeration=True)
+    service, _, jobs = _service({JobSource.REMOTE: fetcher})
+    service.run_source(JobSource.REMOTE)
+    fetcher._error = RuntimeError("boom")
+    fetcher._items = ()
+    service.run_source(JobSource.REMOTE)
+    assert jobs.jobs[0].closed_at is None
+
+
 def test_run_all_skips_manual_and_other() -> None:
     service, _, _ = _service({JobSource.REMOTE: _Fetcher(JobSource.REMOTE, (_item(),))})
     runs_out = service.run_all()
@@ -170,6 +250,15 @@ def test_run_all_skips_manual_and_other() -> None:
     assert all(
         r.status is IngestionRunStatus.FAILED for r in runs_out if r.source is not JobSource.REMOTE
     )
+
+
+def test_run_all_invokes_on_run_after_each_source() -> None:
+    service, _, _ = _service({JobSource.REMOTE: _Fetcher(JobSource.REMOTE, (_item(),))})
+    checkpoints: list[JobSource] = []
+    runs_out = service.run_all(on_run=lambda run: checkpoints.append(run.source))
+    assert checkpoints == [run.source for run in runs_out]
+    assert JobSource.MANUAL not in checkpoints
+    assert JobSource.OTHER not in checkpoints
 
 
 def test_list_and_get_runs() -> None:

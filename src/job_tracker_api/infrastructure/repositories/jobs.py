@@ -6,6 +6,7 @@ from datetime import UTC, datetime, timedelta
 
 import sqlalchemy as sa
 from sqlalchemy import func, or_, select
+from sqlalchemy.engine import CursorResult
 from sqlalchemy.orm import Session
 
 from job_tracker_api.domain.jobs import (
@@ -114,10 +115,48 @@ class SqlAlchemyJobRepository:
             return self.upsert_seen(draft, seen_at=seen_at)
         apply_ingested_fields(existing_model, draft)
         existing_model.last_seen_at = seen_at
+        existing_model.closed_at = None
         flush_translating_errors(
             self._session, constraint_message="job update violates a data constraint"
         )
         return self._to_domain(existing_model), False
+
+    def close_unseen(
+        self,
+        *,
+        source: JobSource,
+        closed_at: datetime,
+        refreshed_ids: tuple[JobId, ...],
+        seen_urls: tuple[str, ...],
+        seen_external_ids: tuple[str, ...],
+    ) -> int:
+        still_listed: list[sa.ColumnElement[bool]] = []
+        if seen_urls:
+            still_listed.append(JobModel.url.in_(seen_urls))
+        if seen_external_ids:
+            # ``external_id IN (...)`` is NULL — not false — for NULL
+            # external_ids, which would wrongly shield them from closing.
+            still_listed.append(
+                sa.and_(
+                    JobModel.external_id.is_not(None),
+                    JobModel.external_id.in_(seen_external_ids),
+                )
+            )
+        clauses: list[sa.ColumnElement[bool]] = [
+            JobModel.source == source.value,
+            JobModel.last_seen_at.is_not(None),
+            JobModel.closed_at.is_(None),
+        ]
+        if refreshed_ids:
+            clauses.append(JobModel.id.not_in([int(i) for i in refreshed_ids]))
+        if still_listed:
+            clauses.append(~or_(*still_listed))
+        result = self._session.execute(
+            sa.update(JobModel).where(*clauses).values(closed_at=closed_at)
+        )
+        if not isinstance(result, CursorResult):
+            return 0
+        return int(result.rowcount)
 
     @staticmethod
     def _new_model(draft: JobDraft) -> JobModel:
@@ -194,6 +233,7 @@ class SqlAlchemyJobRepository:
             currency=model.currency,
             posted_at=model.posted_at,
             last_seen_at=model.last_seen_at,
+            closed_at=model.closed_at,
             requirements=requirements_from_json(model.requirements),
             filter_result=JobFilterResult(model.filter_result),
             tags=tuple(model.tags or ()),

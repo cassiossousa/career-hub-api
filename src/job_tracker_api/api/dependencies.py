@@ -3,12 +3,13 @@
 from __future__ import annotations
 
 import secrets
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 from typing import Annotated
 
 from fastapi import Depends, HTTPException, Request, status
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 
+from job_tracker_api.domain.ingestion import IngestionRun
 from job_tracker_api.infrastructure import database as db_infra
 from job_tracker_api.infrastructure.config import Settings
 from job_tracker_api.services.applications import ApplicationService
@@ -163,3 +164,21 @@ def get_ingestion_service(
     session: Annotated[db_infra.DbSession, Depends(get_db_session)],
 ) -> IngestionService:
     return build_ingestion_service(session)
+
+
+def get_commit_checkpoint(
+    session: Annotated[db_infra.DbSession, Depends(get_db_session)],
+) -> Callable[[IngestionRun], None]:
+    """Per-source commit hook for batch ingestion.
+
+    ``run_all`` fires slow network fetches between sources; committing after
+    each one keeps the transaction from sitting idle past
+    ``idle_in_transaction_session_timeout``. The commit itself stays inside
+    this module — the only sanctioned transaction boundary (semgrep
+    ``no-commit-outside-api-dependencies``).
+    """
+
+    def checkpoint(_run: IngestionRun) -> None:
+        session.commit()
+
+    return checkpoint

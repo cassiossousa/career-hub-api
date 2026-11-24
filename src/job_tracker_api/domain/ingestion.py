@@ -194,6 +194,16 @@ class JobFetcher(Protocol):
         """The JobSource this fetcher covers."""
         ...
 
+    @property
+    def full_enumeration(self) -> bool:
+        """True when ``fetch()`` returns every posting the source lists.
+
+        Only full enumerations may drive closure detection: a job absent
+        from a partial page window proves nothing. Fetchers that cap
+        pages or query subsets must return False.
+        """
+        ...
+
     def fetch(self) -> tuple[IngestedJob, ...]:
         """Return scraped postings; raise IngestionUnsupportedError when unavailable."""
         ...

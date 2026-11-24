@@ -1,0 +1,99 @@
+"""Parser tests for Sólides MCP ``buscar_vagas`` payloads (no network)."""
+
+from __future__ import annotations
+
+import pytest
+
+from job_tracker_api.domain.job_types import JobLevel
+from job_tracker_api.infrastructure.ingestion_parsers_solides import parse_solides_vagas
+
+
+def _vaga(**overrides: object) -> dict[str, object]:
+    base: dict[str, object] = {
+        "id": 987,
+        "titulo": "Engenheiro de Software",
+        "empresa": "Solides Corp",
+        "local": "São Paulo, SP",
+        "modalidade": "Remoto",
+        "senioridade": "Pleno",
+        "contrato": "CLT",
+        "salario": "R$ 7.000",
+        "publicado_em": "2025-11-20",
+        "link_candidatura": "https://vagas.solides.com.br/vaga/987",
+        "descricao": "<p>Descrição <b>da vaga</b></p>",
+    }
+    base.update(overrides)
+    return base
+
+
+def test_parse_solides_maps_fields() -> None:
+    jobs = parse_solides_vagas({"vagas": [_vaga()]})
+    assert len(jobs) == 1
+    job = jobs[0]
+    assert job.url == "https://vagas.solides.com.br/vaga/987"
+    assert job.title == "Engenheiro de Software"
+    assert job.company == "Solides Corp"
+    assert job.location == "São Paulo, SP"
+    assert job.external_id == "solides-987"
+    assert job.remote is True
+    assert job.level is JobLevel.MID
+    assert job.salary_min == 7000
+    assert job.salary_max == 7000
+    assert job.posted_at is not None
+    assert job.posted_at.year == 2025
+    assert "da vaga" in job.description
+
+
+def test_parse_solides_rejects_malformed_payloads() -> None:
+    with pytest.raises(ValueError, match="not an object"):
+        parse_solides_vagas("nope")
+    with pytest.raises(ValueError, match="vagas"):
+        parse_solides_vagas({"total": 0})
+
+
+def test_parse_solides_skips_items_missing_required_fields() -> None:
+    jobs = parse_solides_vagas(
+        {
+            "vagas": [
+                _vaga(id=None),
+                _vaga(titulo=""),
+                _vaga(empresa=""),
+                _vaga(link_candidatura=""),
+                "not-a-dict",
+            ]
+        }
+    )
+    assert jobs == ()
+
+
+def test_parse_solides_salary_ranges_and_labels() -> None:
+    cases = (
+        ("R$ 5.000 a R$ 8.000", (5000, 8000)),
+        ("R$ 1.234.567,89", (1234567, 1234567)),
+        ("Não informado", (None, None)),
+        ("", (None, None)),
+        ("A combinar", (None, None)),
+    )
+    for label, expected in cases:
+        jobs = parse_solides_vagas({"vagas": [_vaga(salario=label)]})
+        assert (jobs[0].salary_min, jobs[0].salary_max) == expected, label
+
+
+def test_parse_solides_level_and_modality() -> None:
+    jobs = parse_solides_vagas(
+        {
+            "vagas": [
+                _vaga(senioridade="Estágio", modalidade="Presencial"),
+                _vaga(senioridade="Senior", modalidade="Híbrido"),
+            ]
+        }
+    )
+    assert jobs[0].level is JobLevel.INTERN
+    assert jobs[0].remote is False
+    assert jobs[1].level is JobLevel.SENIOR
+    assert jobs[1].remote is False
+
+
+def test_parse_solides_deterministic() -> None:
+    payload = {"vagas": [_vaga()]}
+    assert parse_solides_vagas(payload) == parse_solides_vagas(payload)

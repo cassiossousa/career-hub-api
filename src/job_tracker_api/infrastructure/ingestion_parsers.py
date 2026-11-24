@@ -7,6 +7,7 @@ from the source payload). HTML text extraction uses BeautifulSoup.
 from __future__ import annotations
 
 import hashlib
+import unicodedata
 from datetime import UTC, datetime
 from email.utils import parsedate_to_datetime
 from xml.etree.ElementTree import Element
@@ -35,6 +36,12 @@ def html_to_text(html: str) -> str:
 
 def _as_str(value: object) -> str:
     return value if isinstance(value, str) else ""
+
+
+def _fold(text: str) -> str:
+    """Lowercase and strip accents so 'Júnior'/'junior'/'ESTÁGIO' match."""
+    decomposed = unicodedata.normalize("NFKD", text)
+    return "".join(ch for ch in decomposed if not unicodedata.combining(ch)).lower()
 
 
 def _as_int(value: object) -> int | None:

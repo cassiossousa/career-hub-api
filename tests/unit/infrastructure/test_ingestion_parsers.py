@@ -7,7 +7,7 @@ import json
 import pytest
 
 from job_tracker_api.domain.ingestion import IngestedJob
-from job_tracker_api.infrastructure.ingestion.parsers import (
+from job_tracker_api.infrastructure.ingestion_parsers import (
     html_to_text,
     parse_remoteok,
     parse_rfc822_date,

@@ -90,6 +90,10 @@ class StubFetcher:
     def source(self) -> JobSource:
         return self._source
 
+    @property
+    def full_enumeration(self) -> bool:
+        return False
+
     def fetch(self) -> tuple[IngestedJob, ...]:
         return self._items
 

@@ -1,0 +1,113 @@
+"""Parser for Sólides MCP ``buscar_vagas`` tool payloads.
+
+The official public MCP server (``mcp.solides.com.br/ats/candidate``)
+returns a JSON object with a ``vagas`` list; each item carries ``id``,
+``titulo``, ``empresa``, ``local``, ``modalidade``, ``senioridade``,
+``contrato``, ``salario``, ``publicado_em`` (ISO date), ``beneficios``,
+``habilidades``, ``areas``, ``link_candidatura`` and ``descricao``
+(HTML). Pure function — no I/O.
+"""
+
+from __future__ import annotations
+
+import re
+from datetime import UTC, date, datetime
+
+from job_tracker_api.domain.ingestion import IngestedJob
+from job_tracker_api.domain.job_types import JobLevel
+from job_tracker_api.infrastructure.ingestion_parsers import (
+    _as_str,
+    _fold,
+    html_to_text,
+)
+
+_SALARY_RE = re.compile(r"R\$\s*([0-9.]+)")
+
+
+def _posted_at(value: object) -> datetime | None:
+    if not isinstance(value, str) or not value:
+        return None
+    try:
+        day = date.fromisoformat(value)
+    except ValueError:
+        return None
+    return datetime(day.year, day.month, day.day, tzinfo=UTC)
+
+
+def _level(value: object) -> JobLevel | None:
+    label = _fold(_as_str(value))
+    if not label:
+        return None
+    if "estagio" in label:
+        return JobLevel.INTERN
+    if "junior" in label:
+        return JobLevel.JUNIOR
+    if "pleno" in label:
+        return JobLevel.MID
+    if "senior" in label:
+        return JobLevel.SENIOR
+    if "especialista" in label or "principal" in label:
+        return JobLevel.LEAD
+    return None
+
+
+def _salary(value: object) -> tuple[int | None, int | None]:
+    """Parse a Brazilian salary string like 'R$ 7.000' or a range.
+
+    Returns ``(None, None)`` for 'Não informado' and other non-numeric
+    labels — salary stays honest rather than guessed.
+    """
+    label = _as_str(value)
+    if not label or "informado" in label.lower():
+        return None, None
+    # Brazilian format: "R$ 1.234.567,89" — keep only integer parts.
+    amounts = []
+    for match in _SALARY_RE.finditer(label):
+        digits = "".join(ch for ch in match.group(1) if ch.isdigit())
+        if digits:
+            amounts.append(int(digits))
+    if not amounts:
+        return None, None
+    if len(amounts) == 1:
+        amount = amounts[0]
+        return (amount, amount) if amount > 0 else (None, None)
+    low, high = min(amounts), max(amounts)
+    return (low or None, high or None)
+
+
+def parse_solides_vagas(payload: object) -> tuple[IngestedJob, ...]:
+    """Parse the decoded JSON payload of a ``buscar_vagas`` tool call."""
+    if not isinstance(payload, dict):
+        raise ValueError("solides payload is not an object")
+    vagas = payload.get("vagas")
+    if not isinstance(vagas, list):
+        raise ValueError("solides payload has no vagas list")
+    jobs: list[IngestedJob] = []
+    for item in vagas:
+        if not isinstance(item, dict):
+            continue
+        job_id = item.get("id")
+        title = _as_str(item.get("titulo"))
+        company = _as_str(item.get("empresa"))
+        url = _as_str(item.get("link_candidatura"))
+        if job_id is None or not title or not company or not url:
+            continue
+        external_id = f"solides-{job_id}"
+        salary_min, salary_max = _salary(item.get("salario"))
+        modalidade = _as_str(item.get("modalidade")).lower()
+        jobs.append(
+            IngestedJob(
+                url=url,
+                title=title,
+                company=company,
+                location=_as_str(item.get("local")) or "Brasil",
+                external_id=external_id,
+                description=html_to_text(_as_str(item.get("descricao"))),
+                remote="remoto" in modalidade,
+                posted_at=_posted_at(item.get("publicado_em")),
+                level=_level(item.get("senioridade")),
+                salary_min=salary_min,
+                salary_max=salary_max,
+            )
+        )
+    return tuple(jobs)

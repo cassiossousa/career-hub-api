@@ -106,11 +106,15 @@ class JobResponse(ApiModel):
     tags: tuple[str, ...]
     filter_result: JobFilterResult
     created_at: datetime
+    # JobResponse intentionally mirrors the Job entity fields; the API
+    # boundary forbids sharing the domain type.
+    # pylint: disable=duplicate-code
     salary_min: int | None
     salary_max: int | None
     currency: str
     posted_at: datetime | None
     last_seen_at: datetime | None
+    closed_at: datetime | None
 
 
 class JobListResponse(ApiModel):

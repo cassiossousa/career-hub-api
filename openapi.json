@@ -1977,6 +1977,9 @@
         "additionalProperties": false,
         "properties": {
           "area": {},
+          "closedAt": {
+            "title": "Closedat"
+          },
           "company": {
             "title": "Company"
           },
@@ -2053,7 +2056,8 @@
           "salaryMax",
           "currency",
           "postedAt",
-          "lastSeenAt"
+          "lastSeenAt",
+          "closedAt"
         ],
         "title": "JobResponse",
         "type": "object"

@@ -1,0 +1,91 @@
+"""Parser tests for the Cate SP vacancies listing HTML (no network)."""
+
+from __future__ import annotations
+
+from job_tracker_api.domain.job_types import JobLevel
+from job_tracker_api.infrastructure.ingestion_parsers_cate import (
+    CATE_JOB_URL,
+    parse_cate_vagas,
+)
+
+
+def _card(
+    job_id: str = "43153",
+    *,
+    company: str = "SO BATERIAS",
+    title: str = "Ajudante de motorista",
+    address: str = "Rua Hipócrates, Jardim da Saúde",
+    tags: str = "<span>R$1.925,37 por Mês</span><span>Presencial</span><span>CLT</span>",
+    published: str = "Publicada em: 23/11/2026",
+) -> str:
+    return (
+        f'<div class="card-vaga col-12" data-id="{job_id}">'
+        '<div class="card-vaga-inner"><div class="descricao">'
+        f'<h4 class="empresa-vaga mb-2">{company}</h4>'
+        f'<h5 class="titulo-vaga">{title}</h5>'
+        f'<p class="endereco-vaga">{address}</p>'
+        "</div><div>"
+        f'<div class="tags mt-2">{tags}</div>'
+        f'<div class="data-publicacao mb-0"><span>{published}</span></div>'
+        "</div></div></div>"
+    )
+
+
+def test_parse_cate_maps_fields() -> None:
+    jobs = parse_cate_vagas(_card())
+    assert len(jobs) == 1
+    job = jobs[0]
+    assert job.url == CATE_JOB_URL.format(job_id="43153")
+    assert job.title == "Ajudante de motorista"
+    assert job.company == "SO BATERIAS"
+    assert job.location == "São Paulo, SP"
+    assert job.external_id == "cate-43153"
+    assert job.remote is False
+    assert job.salary_min == 1925
+    assert job.salary_max == 1925
+    assert job.posted_at is not None
+    assert job.posted_at.year == 2026
+    assert job.posted_at.month == 11
+    assert "Rua Hipócrates" in job.description
+    assert "CLT" in job.description
+
+
+def test_parse_cate_remote_modality() -> None:
+    jobs = parse_cate_vagas(_card(tags="<span>Remoto</span><span>CLT</span>"))
+    assert jobs[0].remote is True
+
+
+def test_parse_cate_skips_incomplete_cards() -> None:
+    html = (
+        '<div class="card-vaga" data-id="1"><h4 class="empresa-vaga">E</h4></div>'
+        '<div class="card-vaga" data-id="2"><h5 class="titulo-vaga">T</h5></div>'
+        '<div class="card-vaga"><h4 class="empresa-vaga">E</h4><h5 class="titulo-vaga">T</h5></div>'
+    )
+    assert parse_cate_vagas(html) == ()
+
+
+def test_parse_cate_salary_and_level_edges() -> None:
+    jobs = parse_cate_vagas(
+        _card(
+            title="Estagiário de TI",
+            tags="<span>Não informado</span><span>Híbrido</span>",
+            published="",
+        )
+    )
+    job = jobs[0]
+    assert job.level is JobLevel.INTERN
+    assert job.salary_min is None
+    assert job.posted_at is None
+    assert job.remote is False  # híbrido is not remote-only
+
+
+def test_parse_cate_multiple_cards() -> None:
+    html = _card("1") + _card("2", company="Other", title="Vendedor")
+    jobs = parse_cate_vagas(html)
+    assert [j.external_id for j in jobs] == ["cate-1", "cate-2"]
+
+
+def test_parse_cate_empty_and_deterministic() -> None:
+    assert parse_cate_vagas("") == ()
+    html = _card()
+    assert parse_cate_vagas(html) == parse_cate_vagas(html)

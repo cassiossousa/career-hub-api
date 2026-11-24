@@ -1,0 +1,94 @@
+"""Parser tests for the Empregos.com.br search API payloads (no network)."""
+
+from __future__ import annotations
+
+import pytest
+
+from job_tracker_api.domain.job_types import JobLevel
+from job_tracker_api.infrastructure.ingestion_parsers_empregos import (
+    parse_empregos_search,
+)
+
+
+def _item(**overrides: object) -> dict[str, object]:
+    base: dict[str, object] = {
+        "referenceId": 12345,
+        "title": "Desenvolvedor Backend",
+        "company": {"name": "Acme"},
+        "location": [{"city": "São Paulo", "stateAbbreviation": "SP"}],
+        "workplaceTypes": "Remoto",
+        "role": {"hierarchicalLevel": "Pleno"},
+        "description": "<p>Trabalhe <b>com Python</b></p>",
+        "createdAt": "2025-11-20T10:00:00.000Z",
+    }
+    base.update(overrides)
+    return base
+
+
+def test_parse_empregos_maps_fields() -> None:
+    jobs = parse_empregos_search({"jobPostingCollection": [_item()]})
+    assert len(jobs) == 1
+    job = jobs[0]
+    assert job.url == "https://www.empregos.com.br/vaga/12345"
+    assert job.title == "Desenvolvedor Backend"
+    assert job.company == "Acme"
+    assert job.location == "São Paulo, SP"
+    assert job.external_id == "empregos-12345"
+    assert job.remote is True
+    assert job.level is JobLevel.MID
+    assert job.posted_at is not None
+    assert job.posted_at.year == 2025
+    assert "Python" in job.description
+    assert "<" not in job.description
+
+
+def test_parse_empregos_rejects_malformed_payloads() -> None:
+    with pytest.raises(ValueError, match="not an object"):
+        parse_empregos_search([1, 2])
+    with pytest.raises(ValueError, match="jobPostingCollection"):
+        parse_empregos_search({"other": []})
+
+
+def test_parse_empregos_skips_items_missing_required_fields() -> None:
+    jobs = parse_empregos_search(
+        {
+            "jobPostingCollection": [
+                _item(referenceId=None),
+                _item(title=""),
+                _item(company={}),
+                "not-a-dict",
+            ]
+        }
+    )
+    assert jobs == ()
+
+
+def test_parse_empregos_level_mapping() -> None:
+    for label, expected in (
+        ("Estágio", JobLevel.INTERN),
+        ("Júnior", JobLevel.JUNIOR),
+        ("Pleno", JobLevel.MID),
+        ("Senior", JobLevel.SENIOR),
+        ("Gerente", JobLevel.LEAD),
+    ):
+        jobs = parse_empregos_search(
+            {"jobPostingCollection": [_item(role={"hierarchicalLevel": label})]}
+        )
+        assert jobs[0].level is expected, label
+
+
+def test_parse_empregos_presencial_and_missing_location() -> None:
+    jobs = parse_empregos_search(
+        {
+            "jobPostingCollection": [
+                _item(workplaceTypes="Presencial", location=[]),
+            ]
+        }
+    )
+    assert jobs[0].remote is False
+    assert jobs[0].location == "Brasil"
+
+
+def test_parse_empregos_deterministic() -> None:
+    payload = {"jobPostingCollection": [_item()]}
+    assert parse_empregos_search(payload) == parse_empregos_search(payload)

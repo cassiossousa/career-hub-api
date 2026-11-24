@@ -91,6 +91,7 @@ class FakeJobRepository:
             currency=patch.currency if patch.currency is not None else job.currency,
             posted_at=patch.posted_at if patch.posted_at is not None else job.posted_at,
             last_seen_at=job.last_seen_at,
+            closed_at=job.closed_at,
             requirements=(
                 patch.requirements if patch.requirements is not None else job.requirements
             ),
@@ -131,9 +132,41 @@ class FakeJobRepository:
         )
         patched = self.update(existing.id, patch)
         assert patched is not None
-        refreshed = replace(patched, last_seen_at=seen_at)
+        refreshed = replace(patched, last_seen_at=seen_at, closed_at=None)
         self.jobs = [refreshed if j.id == existing.id else j for j in self.jobs]
         return refreshed, False
+
+    def close_unseen(
+        self,
+        *,
+        source: JobSource,
+        closed_at: datetime,
+        refreshed_ids: tuple[JobId, ...],
+        seen_urls: tuple[str, ...],
+        seen_external_ids: tuple[str, ...],
+    ) -> int:
+        urls = set(seen_urls)
+        ext_ids = set(seen_external_ids)
+        refreshed = set(refreshed_ids)
+        closed = 0
+        updated_jobs: list[Job] = []
+        for j in self.jobs:
+            still_listed = j.url in urls or (
+                j.external_id is not None and j.source == source and j.external_id in ext_ids
+            )
+            if (
+                j.source == source
+                and j.last_seen_at is not None
+                and j.id not in refreshed
+                and j.closed_at is None
+                and not still_listed
+            ):
+                updated_jobs.append(replace(j, closed_at=closed_at))
+                closed += 1
+            else:
+                updated_jobs.append(j)
+        self.jobs = updated_jobs
+        return closed
 
     def find_by_dedup(self, *, source: JobSource, external_id: str | None, url: str) -> Job | None:
         for j in self.jobs:

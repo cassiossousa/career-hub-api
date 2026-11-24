@@ -10,10 +10,8 @@ if TYPE_CHECKING:
 from job_tracker_api.domain.applications import ApplicationRepository
 from job_tracker_api.domain.portfolio import PortfolioRepository
 from job_tracker_api.domain.resumes import ResumeRepository
-from job_tracker_api.infrastructure.ingestion import (
-    PoliteHttpClient,
-    build_fetchers,
-)
+from job_tracker_api.infrastructure.ingestion_fetchers import build_fetchers
+from job_tracker_api.infrastructure.ingestion_http import PoliteHttpClient
 from job_tracker_api.infrastructure.repositories import (
     SqlAlchemyApplicationEventRepository,
     SqlAlchemyApplicationRepository,

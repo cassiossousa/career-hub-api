@@ -26,12 +26,17 @@ pytestmark = pytest.mark.integration
 
 
 class _StubFetcher:
-    def __init__(self, items: tuple[IngestedJob, ...]) -> None:
+    def __init__(self, items: tuple[IngestedJob, ...], *, full_enumeration: bool = False) -> None:
         self._items = items
+        self._full_enumeration = full_enumeration
 
     @property
     def source(self) -> JobSource:
         return JobSource.REMOTE
+
+    @property
+    def full_enumeration(self) -> bool:
+        return self._full_enumeration
 
     def fetch(self) -> tuple[IngestedJob, ...]:
         return self._items

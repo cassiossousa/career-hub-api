@@ -2,11 +2,16 @@
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, Path, Query, status
 
-from job_tracker_api.api.dependencies import get_ingestion_service, require_api_key
+from job_tracker_api.api.dependencies import (
+    get_commit_checkpoint,
+    get_ingestion_service,
+    require_api_key,
+)
 from job_tracker_api.api.schemas import (
     FilterReevaluationRequest,
     FilterReevaluationResponse,
@@ -16,6 +21,7 @@ from job_tracker_api.api.schemas import (
     error_response_docs,
 )
 from job_tracker_api.api.session_route import SessionCommitRoute
+from job_tracker_api.domain.ingestion import IngestionRun
 from job_tracker_api.domain.job_types import JobSource
 from job_tracker_api.domain.validation import (
     BIGINT_MAX,
@@ -29,6 +35,7 @@ from job_tracker_api.services.ingestion import IngestionService
 router = APIRouter(dependencies=[Depends(require_api_key)], route_class=SessionCommitRoute)
 
 IngestionServiceDep = Annotated[IngestionService, Depends(get_ingestion_service)]
+CommitCheckpoint = Annotated[Callable[[IngestionRun], None], Depends(get_commit_checkpoint)]
 RunIdPath = Annotated[int, Path(ge=1, le=BIGINT_MAX)]
 
 
@@ -39,10 +46,16 @@ RunIdPath = Annotated[int, Path(ge=1, le=BIGINT_MAX)]
     responses=error_response_docs(400, 401, 413, 422, 500),
 )
 def trigger_ingestion_runs(
-    body: IngestionRunCreate, service: IngestionServiceDep
+    body: IngestionRunCreate,
+    service: IngestionServiceDep,
+    checkpoint: CommitCheckpoint,
 ) -> IngestionRunListResponse:
     """Run one source (``source``) or all ingestible sources (omitted)."""
-    runs = [service.run_source(body.source)] if body.source is not None else service.run_all()
+    runs = (
+        [service.run_source(body.source)]
+        if body.source is not None
+        else service.run_all(on_run=checkpoint)
+    )
     return IngestionRunListResponse(
         runs=[IngestionRunResponse.model_validate(run) for run in runs],
         total=len(runs),

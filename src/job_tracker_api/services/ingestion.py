@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
 from datetime import UTC, datetime
 
 from job_tracker_api.domain.ingestion import (
@@ -23,6 +23,7 @@ from job_tracker_api.domain.portfolio import PortfolioFilters, PortfolioReposito
 from job_tracker_api.domain.validation import (
     DomainValidationError,
     IngestionRunId,
+    JobId,
 )
 
 # Reevaluation is an explicit admin operation; bound it like exports.
@@ -59,15 +60,28 @@ class IngestionService:
             return self._record_failure(source, started, str(exc))
         except Exception as exc:
             return self._record_failure(source, started, str(exc)[:500])
-        return self._ingest_items(source, items, started)
+        return self._ingest_items(source, items, started, complete=fetcher.full_enumeration)
 
-    def run_all(self) -> list[IngestionRun]:
+    def run_all(
+        self, *, on_run: Callable[[IngestionRun], None] | None = None
+    ) -> list[IngestionRun]:
         """Run every ingestible source; used by the worker/cron path.
 
-        ``manual`` and ``other`` are not feeds and are skipped.
+        ``manual`` and ``other`` are not feeds and are skipped. ``on_run``
+        fires after each source so callers can end the DB transaction before
+        the next (potentially slow) network fetch — a single transaction held
+        across all fetches trips ``idle_in_transaction_session_timeout``.
         """
         skipped = {JobSource.MANUAL, JobSource.OTHER}
-        return [self.run_source(source) for source in JobSource if source not in skipped]
+        runs: list[IngestionRun] = []
+        for source in JobSource:
+            if source in skipped:
+                continue
+            run = self.run_source(source)
+            runs.append(run)
+            if on_run is not None:
+                on_run(run)
+        return runs
 
     def list_runs(self, *, limit: int, offset: int) -> tuple[list[IngestionRun], int]:
         return self._runs.list_all(limit=limit, offset=offset)
@@ -114,21 +128,35 @@ class IngestionService:
         source: JobSource,
         items: tuple[IngestedJob, ...],
         started: datetime,
+        *,
+        complete: bool,
     ) -> IngestionRun:
         filters = self._portfolio_filters()
         seen_at = datetime.now(UTC)
         inserted = updated = failed = 0
+        refreshed_ids: list[JobId] = []
         for item in items:
             try:
                 draft = self._to_draft(source, item, filters)
             except DomainValidationError:
                 failed += 1
                 continue
-            _, created = self._jobs.upsert_seen(draft, seen_at=seen_at)
+            job, created = self._jobs.upsert_seen(draft, seen_at=seen_at)
+            refreshed_ids.append(job.id)
             if created:
                 inserted += 1
             else:
                 updated += 1
+        if complete:
+            self._jobs.close_unseen(
+                source=source,
+                closed_at=datetime.now(UTC),
+                refreshed_ids=tuple(refreshed_ids),
+                seen_urls=tuple(item.url for item in items),
+                seen_external_ids=tuple(
+                    item.external_id for item in items if item.external_id is not None
+                ),
+            )
         status = IngestionRunStatus.PARTIAL if failed else IngestionRunStatus.SUCCEEDED
         return self._record(
             source,

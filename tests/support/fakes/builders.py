@@ -67,6 +67,7 @@ def job(job_id: int = 1) -> Job:
         currency="BRL",
         posted_at=NOW,
         last_seen_at=None,
+        closed_at=None,
         requirements=(),
         filter_result=JobFilterResult.UNEVALUATED,
         tags=(),

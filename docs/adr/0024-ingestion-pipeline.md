@@ -36,14 +36,35 @@ JSON APIs (RemoteOK) or RSS feeds (WeWorkRemotely).
   caching (fetched via httpx + `robotparser.parse`, never
   `robotparser.read` which has no timeout), and `FetchError` on
   network/HTTP/robots failures.
-- **Parsers are pure functions** (`parsers.py`): RemoteOK JSON API and
-  WeWorkRemotely RSS (programming category) are the only deterministic
-  public feeds implemented for real, surfaced under
-  `JobSource.REMOTE`. Brazilian boards (Gupy, Sólides,
-  Empregos.com.br, SINE Bahia, Casa do Trabalhador), config-gated
-  Google Jobs, and `other` return `IngestionUnsupportedError` — runs
-  are recorded `failed` with the reason rather than fabricating data.
-  `manual` maps to `EmptyFetcher` (nothing to scrape).
+- **Parsers are pure functions** (`parsers*.py`): RemoteOK JSON API and
+  WeWorkRemotely RSS (programming category) are implemented for real,
+  surfaced under `JobSource.REMOTE`. Additionally implemented: Sólides
+  via its official public MCP server (`mcp.solides.com.br`, JSON-RPC
+  over streamable HTTP — `infrastructure/ingestion/mcp.py`, no auth),
+  Empregos.com.br via its public elasticsearch-backed search API
+  (`gatewayb2c.empregos.com.br`), and Cate SP — the Prefeitura de São
+  Paulo board backing `JobSource.CASA_DO_TRABALHADOR` — via its
+  WordPress `admin-ajax.php` listing endpoint. Gupy (per-company
+  tokens), SINE Bahia, config-gated Google Jobs, and `other` return
+  `IngestionUnsupportedError` — runs are recorded `failed` with the
+  reason rather than fabricating data. `manual` maps to `EmptyFetcher`
+  (nothing to scrape).
+- **Politeness**: `PoliteHttpClient` enforces a per-host minimum
+  interval (`_throttle`) in addition to timeout/UA/robots.txt, since
+  HTML scrapers issue many sequential requests per run.
+- **Closure detection**: postings disappear when they close, so
+  `JobFetcher.full_enumeration` declares whether `fetch()` returns the
+  source's complete current listing (RemoteOK+WWR aggregate — strict,
+  any feed failure fails the run; Cate — all listing pages). After a
+  successful full-enumeration run, `JobRepository.close_unseen` stamps
+  `jobs.closed_at` on previously-seen jobs that were neither refreshed
+  nor matched by any fetched item's `url`/`(source, external_id)` —
+  the exclusion list keeps postings that failed validation from being
+  wrongly closed. Page-capped fetchers (Sólides, Empregos.com.br)
+  declare `False`: absence inside a bounded window proves nothing.
+  `upsert_seen` clears `closed_at` when a posting reappears. Manual
+  jobs (`last_seen_at IS NULL`) are never auto-closed. `closedAt` is
+  exposed on `JobResponse` (migration `0007_job_closed_at`).
 - **Dedup/upsert**: `JobRepository.upsert_seen(draft, seen_at=...)`
   matches on `url` or `(source, external_id)`, overwrites
   scraper-owned fields deterministically, and stamps `last_seen_at`.
@@ -72,5 +93,9 @@ JSON APIs (RemoteOK) or RSS feeds (WeWorkRemotely).
   can distinguish "source down" from "no jobs found".
 - `run_all` skips `manual`/`other` (not feeds); per-source endpoint
   still accepts them (`manual` succeeds empty, `other` fails).
-- Adding a real Brazilian scraper later = one fetcher + parser +
-  tests; the service/audit/dedup path is unchanged.
+- Adding a real scraper later = one fetcher + parser + tests; the
+  service/audit/dedup path is unchanged. Declare
+  `full_enumeration=True` only when the fetch truly lists everything —
+  it opts the source into automatic closure detection.
+- `closed_at` is system-managed only: not settable via `JobCreate`/
+  `JobPatch`, cleared automatically on re-ingestion.

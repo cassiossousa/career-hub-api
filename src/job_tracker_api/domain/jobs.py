@@ -102,6 +102,7 @@ class Job:
     currency: str
     posted_at: datetime | None
     last_seen_at: datetime | None
+    closed_at: datetime | None
     requirements: tuple[Requirement, ...]
     filter_result: JobFilterResult
     tags: tuple[str, ...]
@@ -201,8 +202,31 @@ class JobRepository(Protocol):
     def upsert_seen(self, draft: JobDraft, *, seen_at: datetime) -> tuple[Job, bool]:
         """Insert or refresh an ingested job; returns ``(job, created)``.
 
-        On dedup hit the mutable fields are overwritten from ``draft`` and
-        ``last_seen_at`` is stamped with ``seen_at``.
+        On dedup hit the mutable fields are overwritten from ``draft``,
+        ``last_seen_at`` is stamped with ``seen_at``, and ``closed_at``
+        is cleared — a reappearing posting reopens.
+        """
+        ...
+
+    def close_unseen(
+        self,
+        *,
+        source: JobSource,
+        closed_at: datetime,
+        refreshed_ids: tuple[JobId, ...],
+        seen_urls: tuple[str, ...],
+        seen_external_ids: tuple[str, ...],
+    ) -> int:
+        """Mark jobs absent from a complete source enumeration as closed.
+
+        Only call after a fetcher that declares ``full_enumeration``
+        returned successfully. A job is closed when it was previously
+        seen by ingestion (``last_seen_at`` set — manual jobs are never
+        closed), is not already closed, was not refreshed in this run
+        (``refreshed_ids``), and matches no fetched item's ``url`` or
+        ``(source, external_id)`` — the last clause keeps postings that
+        failed draft validation from being wrongly closed. Returns the
+        number of jobs marked.
         """
         ...
 

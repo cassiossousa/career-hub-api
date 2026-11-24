@@ -50,6 +50,7 @@ class JobModel(Base):
         sa.Index("ix_jobs_filter_result", "filter_result"),
         sa.Index("ix_jobs_posted_at", "posted_at"),
         sa.Index("ix_jobs_last_seen_at", "last_seen_at"),
+        sa.Index("ix_jobs_closed_at", "closed_at"),
         sa.CheckConstraint("salary_min IS NULL OR salary_min >= 0", name="ck_jobs_salary_min"),
         sa.CheckConstraint("salary_max IS NULL OR salary_max >= 0", name="ck_jobs_salary_max"),
         sa.CheckConstraint(
@@ -77,6 +78,7 @@ class JobModel(Base):
     currency: Mapped[str] = mapped_column(sa.String(3), nullable=False, default="BRL")
     posted_at: Mapped[datetime | None] = mapped_column(UtcDateTime)
     last_seen_at: Mapped[datetime | None] = mapped_column(UtcDateTime)
+    closed_at: Mapped[datetime | None] = mapped_column(UtcDateTime)
     requirements: Mapped[list[dict[str, object]]] = mapped_column(
         JSONB, nullable=False, default=list
     )
