@@ -48,7 +48,8 @@ class JobLevel(StrEnum):
     SENIOR = "senior"
     LEAD = "lead"
     # Scraped postings rarely state seniority; UNKNOWN keeps ingestion
-    # honest instead of guessing. Filter evaluation skips this level.
+    # honest instead of guessing. Filter evaluation treats it like any
+    # other level: filtered whenever a level whitelist excludes it.
     UNKNOWN = "unknown"
 
 

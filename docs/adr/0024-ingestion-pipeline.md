@@ -72,8 +72,11 @@ JSON APIs (RemoteOK) or RSS feeds (WeWorkRemotely).
 - **`filter_result` stamping**: new pure `domain/job_filters.py::
   evaluate_filter_result` maps level/area/location/remote against
   `PortfolioFilters` to an explicit `JobFilterResult`
-  (`passed`/`filtered_*`), first failing rule wins, `UNKNOWN` level
-  never filters on level. `POST /api/ingestion/reevaluate` recomputes
+  (`passed`/`filtered_*`), first failing rule wins. `UNKNOWN` level
+  fails closed: it is filtered whenever the level whitelist excludes
+  it (amended 2026-11 — previously it never filtered on level, which
+  let undetermined-seniority postings, including non-tech roles,
+  pass as `passed`). `POST /api/ingestion/reevaluate` recomputes
   stored jobs (bounded at 10k).
 - **Deployment**: `docker-compose.yml` gains an opt-in `worker`
   service (compose profile `ingestion`, 6h default interval);

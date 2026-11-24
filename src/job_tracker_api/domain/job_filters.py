@@ -12,10 +12,6 @@ from __future__ import annotations
 from job_tracker_api.domain.job_types import JobArea, JobFilterResult, JobLevel
 from job_tracker_api.domain.portfolio_filters import PortfolioFilters
 
-# A job whose scraper could not determine its level is not cut on that
-# dimension — unevaluable fields never filter.
-_UNEVALUATED_LEVEL = JobLevel.UNKNOWN
-
 
 def evaluate_filter_result(
     *,
@@ -29,10 +25,11 @@ def evaluate_filter_result(
 
     Evaluation order matches ``PortfolioFilters`` field order:
     levels → areas → locations → remote_only. Empty whitelists mean "no
-    constraint". ``JobLevel.UNKNOWN`` skips the level check because the
-    scraper could not determine seniority.
+    constraint". ``JobLevel.UNKNOWN`` fails closed: when a level
+    whitelist is set, undetermined seniority is filtered like any other
+    non-matching level unless ``unknown`` is explicitly whitelisted.
     """
-    if filters.levels and level is not _UNEVALUATED_LEVEL and level not in filters.levels:
+    if filters.levels and level not in filters.levels:
         return JobFilterResult.FILTERED_LEVEL
     if filters.areas and area not in filters.areas:
         return JobFilterResult.FILTERED_AREA

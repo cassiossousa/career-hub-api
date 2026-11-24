@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import time
 import urllib.robotparser
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
 from urllib.parse import urlparse
 
 import httpx
@@ -12,6 +12,11 @@ import httpx
 USER_AGENT = "job-tracker-api/0.1 (+https://github.com/cassi/job-tracker-api)"
 DEFAULT_TIMEOUT_SECONDS = 15.0
 DEFAULT_MIN_INTERVAL_SECONDS = 1.5
+# Bounded 429 retries: backoff base doubles per attempt, capped, and any
+# Retry-After hint wins. Keeps a rate-limited run from dying on page 1.
+MAX_RATE_LIMIT_RETRIES = 3
+RATE_LIMIT_BACKOFF_SECONDS = 5.0
+MAX_RATE_LIMIT_SLEEP_SECONDS = 60.0
 
 
 class FetchError(RuntimeError):
@@ -26,39 +31,70 @@ class PoliteHttpClient:
         *,
         timeout: float = DEFAULT_TIMEOUT_SECONDS,
         min_interval_seconds: float = DEFAULT_MIN_INTERVAL_SECONDS,
+        sleep: Callable[[float], None] = time.sleep,
+        transport: httpx.BaseTransport | None = None,
     ) -> None:
         self._client = httpx.Client(
             timeout=timeout,
             follow_redirects=True,
             headers={"User-Agent": USER_AGENT, "Accept": "text/html,application/json"},
+            transport=transport,
         )
         self._robots: dict[str, urllib.robotparser.RobotFileParser | None] = {}
         self._min_interval = min_interval_seconds
         self._last_hit: dict[str, float] = {}
+        self._sleep = sleep
 
     def close(self) -> None:
         self._client.close()
+
+    def _send(
+        self,
+        method: str,
+        url: str,
+        *,
+        headers: Mapping[str, str],
+        json_body: object | None = None,
+    ) -> httpx.Response:
+        """Send one request, retrying 429s with backoff / Retry-After."""
+        for attempt in range(MAX_RATE_LIMIT_RETRIES + 1):
+            try:
+                if json_body is None:
+                    response = self._client.request(method, url, headers=dict(headers))
+                else:
+                    response = self._client.request(
+                        method, url, headers=dict(headers), json=json_body
+                    )
+            except httpx.HTTPError as exc:
+                raise FetchError(f"{method} {url} failed: {exc}") from exc
+            if response.status_code != 429 or attempt == MAX_RATE_LIMIT_RETRIES:
+                try:
+                    response.raise_for_status()
+                except httpx.HTTPError as exc:
+                    raise FetchError(f"{method} {url} failed: {exc}") from exc
+                return response
+            self._sleep(_rate_limit_delay(response, attempt))
+        raise AssertionError("unreachable")
 
     def get_text(self, url: str, *, headers: Mapping[str, str] | None = None) -> str:
         """GET ``url`` and return the body as text, honoring robots.txt."""
         self._check_robots(url)
         self._throttle(url)
-        try:
-            response = self._client.get(url, headers=headers or {})
-            response.raise_for_status()
-        except httpx.HTTPError as exc:
-            raise FetchError(f"GET {url} failed: {exc}") from exc
+        response = self._send(
+            "GET",
+            url,
+            headers={"Accept": "text/html,application/json", **(headers or {})},
+        )
         return response.text
 
     def get_json(self, url: str) -> object:
         """GET ``url`` and return the decoded JSON body."""
         self._check_robots(url)
         self._throttle(url)
+        response = self._send("GET", url, headers={"Accept": "application/json"})
         try:
-            response = self._client.get(url, headers={"Accept": "application/json"})
-            response.raise_for_status()
             return response.json()
-        except (httpx.HTTPError, ValueError) as exc:
+        except ValueError as exc:
             raise FetchError(f"GET {url} failed: {exc}") from exc
 
     def post(
@@ -76,16 +112,12 @@ class PoliteHttpClient:
         """
         self._check_robots(url)
         self._throttle(url)
-        try:
-            response = self._client.post(
-                url,
-                json=payload,
-                headers={"Accept": "application/json, text/event-stream", **(headers or {})},
-            )
-            response.raise_for_status()
-        except httpx.HTTPError as exc:
-            raise FetchError(f"POST {url} failed: {exc}") from exc
-        return response
+        return self._send(
+            "POST",
+            url,
+            headers={"Accept": "application/json, text/event-stream", **(headers or {})},
+            json_body=payload,
+        )
 
     def _throttle(self, url: str) -> None:
         if self._min_interval <= 0:
@@ -95,7 +127,7 @@ class PoliteHttpClient:
         now = time.monotonic()
         elapsed = now - self._last_hit.get(host, 0.0)
         if elapsed < self._min_interval:
-            time.sleep(self._min_interval - elapsed)
+            self._sleep(self._min_interval - elapsed)
         self._last_hit[host] = time.monotonic()
 
     def _check_robots(self, url: str) -> None:
@@ -117,3 +149,17 @@ class PoliteHttpClient:
             return None
         parser.parse(response.text.splitlines())
         return parser
+
+
+def _rate_limit_delay(response: httpx.Response, attempt: int) -> float:
+    """Sleep hint for a 429: Retry-After seconds wins, else capped backoff."""
+    retry_after = response.headers.get("Retry-After")
+    if retry_after is not None:
+        try:
+            hinted = float(retry_after)
+        except ValueError:
+            hinted = -1.0
+        if hinted >= 0:
+            return min(hinted, MAX_RATE_LIMIT_SLEEP_SECONDS)
+    backoff: float = RATE_LIMIT_BACKOFF_SECONDS * (2**attempt)
+    return min(backoff, MAX_RATE_LIMIT_SLEEP_SECONDS)

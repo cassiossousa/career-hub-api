@@ -15,9 +15,10 @@ from job_tracker_api.domain.ingestion import (
     IngestionUnsupportedError,
     JobFetcher,
 )
+from job_tracker_api.domain.job_classification import classify_area
 from job_tracker_api.domain.job_documents import JobDraft, JobPatch
 from job_tracker_api.domain.job_filters import evaluate_filter_result
-from job_tracker_api.domain.job_types import JobArea, JobLevel, JobSource
+from job_tracker_api.domain.job_types import JobLevel, JobSource
 from job_tracker_api.domain.jobs import JobFilter, JobRepository
 from job_tracker_api.domain.portfolio import PortfolioFilters, PortfolioRepository
 from job_tracker_api.domain.validation import (
@@ -214,7 +215,9 @@ class IngestionService:
     @staticmethod
     def _to_draft(source: JobSource, item: IngestedJob, filters: PortfolioFilters) -> JobDraft:
         level = item.level or JobLevel.UNKNOWN
-        area = item.area or JobArea.OTHER
+        # Scrapers rarely emit area; classify from text so tech postings do
+        # not all collapse into OTHER and fail area whitelists.
+        area = item.area or classify_area(item.title, item.description)
         result = evaluate_filter_result(
             level=level,
             area=area,

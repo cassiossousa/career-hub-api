@@ -45,13 +45,35 @@ def test_level_filtered() -> None:
     assert result is JobFilterResult.FILTERED_LEVEL
 
 
-def test_unknown_level_is_never_filtered_on_level() -> None:
+def test_unknown_level_filtered_when_whitelist_excludes_it() -> None:
     result = evaluate_filter_result(
         level=JobLevel.UNKNOWN,
         area=JobArea.BACKEND,
         location="Berlin",
         remote=True,
         filters=_filters(levels=(JobLevel.JUNIOR,)),
+    )
+    assert result is JobFilterResult.FILTERED_LEVEL
+
+
+def test_unknown_level_passes_when_explicitly_whitelisted() -> None:
+    result = evaluate_filter_result(
+        level=JobLevel.UNKNOWN,
+        area=JobArea.BACKEND,
+        location="Berlin",
+        remote=True,
+        filters=_filters(levels=(JobLevel.JUNIOR, JobLevel.UNKNOWN)),
+    )
+    assert result is JobFilterResult.PASSED
+
+
+def test_unknown_level_passes_without_level_constraint() -> None:
+    result = evaluate_filter_result(
+        level=JobLevel.UNKNOWN,
+        area=JobArea.BACKEND,
+        location="Berlin",
+        remote=True,
+        filters=_filters(),
     )
     assert result is JobFilterResult.PASSED
 

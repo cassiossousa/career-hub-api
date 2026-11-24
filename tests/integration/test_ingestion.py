@@ -12,7 +12,7 @@ from sqlalchemy.orm import Session
 
 from job_tracker_api.api.dependencies import get_db_session, get_ingestion_service
 from job_tracker_api.domain.ingestion import IngestedJob
-from job_tracker_api.domain.job_types import JobSource
+from job_tracker_api.domain.job_types import JobLevel, JobSource
 from job_tracker_api.infrastructure.repositories import (
     SqlAlchemyIngestionRunRepository,
     SqlAlchemyJobRepository,
@@ -42,7 +42,13 @@ class _StubFetcher:
         return self._items
 
 
-def _item(url: str, external_id: str, *, remote: bool = True) -> IngestedJob:
+def _item(
+    url: str,
+    external_id: str,
+    *,
+    remote: bool = True,
+    level: JobLevel | None = None,
+) -> IngestedJob:
     return IngestedJob(
         url=url,
         title="Backend Dev",
@@ -50,6 +56,7 @@ def _item(url: str, external_id: str, *, remote: bool = True) -> IngestedJob:
         location="Remote",
         external_id=external_id,
         remote=remote,
+        level=level,
     )
 
 
@@ -57,8 +64,9 @@ def _item(url: str, external_id: str, *, remote: bool = True) -> IngestedJob:
 def stub_ingestion(integration_app: FastAPI) -> Iterator[None]:
     """Swap the real fetchers for a stub; persistence stays real."""
     items = (
-        _item("https://remoteok.com/j/1", "ext-1"),
-        _item("https://remoteok.com/j/2", "ext-2", remote=False),
+        _item("https://remoteok.com/j/1", "ext-1", level=JobLevel.MID),
+        _item("https://remoteok.com/j/2", "ext-2", remote=False, level=JobLevel.MID),
+        _item("https://remoteok.com/j/3", "ext-3"),
     )
 
     def override(
@@ -91,7 +99,7 @@ class TestIngestionPipeline:
         assert first.status_code == 201, first.text
         run = first.json()["runs"][0]
         assert run["status"] == "succeeded"
-        assert run["inserted"] == 2
+        assert run["inserted"] == 3
 
         second = integration_client.post(
             "/api/ingestion/runs", json={"source": "remote"}, headers=auth_headers
@@ -99,10 +107,10 @@ class TestIngestionPipeline:
         assert second.status_code == 201
         rerun = second.json()["runs"][0]
         assert rerun["inserted"] == 0
-        assert rerun["updated"] == 2
+        assert rerun["updated"] == 3
 
         jobs = integration_client.get("/api/jobs", headers=auth_headers).json()
-        assert jobs["total"] == 2
+        assert jobs["total"] == 3
         remote_job = next(j for j in jobs["jobs"] if j["url"].endswith("/1"))
         assert remote_job["source"] == "remote"
         assert remote_job["lastSeenAt"] is not None
@@ -138,12 +146,14 @@ class TestIngestionPipeline:
             "/api/ingestion/runs", json={"source": "remote"}, headers=auth_headers
         )
         # PORTFOLIO_PAYLOAD filters: levels mid/senior, remoteOnly=true.
-        # Item /1 is remote with unknown level -> remote check passes -> passed.
-        # Item /2 is remote=False -> filtered_remote.
+        # Item /1 is mid + remote -> passed. Item /2 is mid but not remote
+        # -> filtered_remote. Item /3 has unknown level -> fails closed on
+        # the level whitelist -> filtered_level.
         jobs = integration_client.get("/api/jobs", headers=auth_headers).json()["jobs"]
         by_url = {j["url"]: j for j in jobs}
         assert by_url["https://remoteok.com/j/1"]["filterResult"] == "passed"
         assert by_url["https://remoteok.com/j/2"]["filterResult"] == "filtered_remote"
+        assert by_url["https://remoteok.com/j/3"]["filterResult"] == "filtered_level"
 
     @pytest.mark.usefixtures("stub_ingestion")
     def test_reevaluate_endpoint_recomputes(
@@ -159,4 +169,4 @@ class TestIngestionPipeline:
             "/api/ingestion/reevaluate", json={}, headers=auth_headers
         )
         assert response.status_code == 200, response.text
-        assert response.json()["evaluated"] == 2
+        assert response.json()["evaluated"] == 3
