@@ -55,6 +55,10 @@ class FakeApplicationRepository:
     def get_by_job(self, job_id: JobId) -> Application | None:
         return next((a for a in self.apps if a.job_id == job_id), None)
 
+    def list_by_job_ids(self, job_ids: tuple[JobId, ...]) -> dict[JobId, Application]:
+        wanted = set(job_ids)
+        return {a.job_id: a for a in self.apps if a.job_id in wanted}
+
     def list_by_ids(self, ids: tuple[ApplicationId, ...]) -> list[Application]:
         wanted = set(ids)
         return [a for a in self.apps if a.id in wanted]

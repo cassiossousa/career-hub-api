@@ -11,6 +11,7 @@ from dataclasses import dataclass
 from datetime import datetime
 from typing import Protocol
 
+from job_tracker_api.domain.applications import ApplicationId, ApplicationStatus
 from job_tracker_api.domain.job_documents import (
     JobDraft,
     JobPatch,
@@ -107,6 +108,10 @@ class Job:
     filter_result: JobFilterResult
     tags: tuple[str, ...]
     created_at: datetime
+    # Read-model enrichment populated by JobService when a tracking
+    # application exists; repositories always leave these None.
+    application_id: ApplicationId | None = None
+    application_status: ApplicationStatus | None = None
 
 
 @dataclass(frozen=True, slots=True)

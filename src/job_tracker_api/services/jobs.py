@@ -2,6 +2,9 @@
 
 from __future__ import annotations
 
+from dataclasses import replace
+
+from job_tracker_api.domain.applications import Application, ApplicationRepository
 from job_tracker_api.domain.jobs import (
     Job,
     JobDraft,
@@ -23,9 +26,15 @@ PRESET_PROFILE = "profile"
 class JobService:
     """Application service for job postings."""
 
-    def __init__(self, jobs: JobRepository, portfolio: PortfolioRepository) -> None:
+    def __init__(
+        self,
+        jobs: JobRepository,
+        portfolio: PortfolioRepository,
+        applications: ApplicationRepository,
+    ) -> None:
         self._jobs = jobs
         self._portfolio = portfolio
+        self._applications = applications
 
     def list_jobs(
         self,
@@ -37,13 +46,14 @@ class JobService:
     ) -> tuple[list[Job], int]:
         if preset == PRESET_PROFILE:
             filters = self._merge_profile_filters(filters)
-        return self._jobs.list_filtered(filters=filters, limit=limit, offset=offset)
+        jobs, total = self._jobs.list_filtered(filters=filters, limit=limit, offset=offset)
+        return self._with_applications(jobs), total
 
     def get_job(self, job_id: JobId) -> Job:
         job = self._jobs.get(job_id)
         if job is None:
             raise JobNotFoundError(f"job {job_id} not found")
-        return job
+        return self._with_application(job)
 
     def create_job(self, draft: JobDraft) -> Job:
         existing = self._jobs.find_by_dedup(
@@ -57,7 +67,26 @@ class JobService:
         updated = self._jobs.update(job_id, patch)
         if updated is None:
             raise JobNotFoundError(f"job {job_id} not found")
-        return updated
+        return self._with_application(updated)
+
+    def _with_applications(self, jobs: list[Job]) -> list[Job]:
+        refs = self._applications.list_by_job_ids(tuple(job.id for job in jobs))
+        if not refs:
+            return jobs
+        return [self._apply_ref(job, refs.get(job.id)) for job in jobs]
+
+    def _with_application(self, job: Job) -> Job:
+        return self._apply_ref(job, self._applications.get_by_job(job.id))
+
+    @staticmethod
+    def _apply_ref(job: Job, application: Application | None) -> Job:
+        if application is None:
+            return job
+        return replace(
+            job,
+            application_id=application.id,
+            application_status=application.status,
+        )
 
     def stats(self) -> JobStats:
         return self._jobs.stats()

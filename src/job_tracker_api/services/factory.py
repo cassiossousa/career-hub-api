@@ -57,6 +57,7 @@ def build_job_service(session: Session) -> JobService:
     return JobService(
         SqlAlchemyJobRepository(session),
         _portfolio_repo(session),
+        _application_repo(session),
     )
 
 

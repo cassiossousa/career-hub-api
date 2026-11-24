@@ -69,6 +69,16 @@ class SqlAlchemyApplicationRepository:
         return self._to_domain(row) if row is not None else None
 
     @retry_read
+    def list_by_job_ids(self, job_ids: tuple[JobId, ...]) -> dict[JobId, Application]:
+        if not job_ids:
+            return {}
+        stmt = select(ApplicationModel).where(
+            ApplicationModel.job_id.in_([int(j) for j in job_ids])
+        )
+        rows = self._session.scalars(stmt).all()
+        return {JobId(row.job_id): self._to_domain(row) for row in rows}
+
+    @retry_read
     def list_by_ids(self, ids: tuple[ApplicationId, ...]) -> list[Application]:
         if not ids:
             return []

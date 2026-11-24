@@ -110,6 +110,23 @@ class TestJobs:
         assert response.status_code == 200
         assert response.json()["total"] == 1
 
+    def test_job_responses_include_application_link(
+        self, api_client: TestClient, auth_headers: dict[str, str]
+    ) -> None:
+        created = api_client.post(
+            "/api/applications", json={"jobId": 1, "status": "applied"}, headers=auth_headers
+        )
+        assert created.status_code == 201
+        application_id = created.json()["id"]
+
+        listing = api_client.get("/api/jobs", headers=auth_headers).json()["jobs"][0]
+        assert listing["applicationId"] == application_id
+        assert listing["applicationStatus"] == "applied"
+
+        detail = api_client.get("/api/jobs/1", headers=auth_headers).json()
+        assert detail["applicationId"] == application_id
+        assert detail["applicationStatus"] == "applied"
+
     def test_extra_field_rejected(
         self, api_client: TestClient, auth_headers: dict[str, str]
     ) -> None:

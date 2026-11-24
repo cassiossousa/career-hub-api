@@ -32,6 +32,7 @@ class ApplicationStatus(StrEnum):
     OFFER = "offer"
     REJECTED = "rejected"
     WITHDRAWN = "withdrawn"
+    NO_RESPONSE = "no_response"
 
 
 class ApplicationFollowUpFilter(StrEnum):
@@ -163,6 +164,10 @@ class ApplicationRepository(Protocol):
 
     def get_by_job(self, job_id: JobId) -> Application | None:
         """Return the application tracking a job, or None."""
+        ...
+
+    def list_by_job_ids(self, job_ids: tuple[JobId, ...]) -> dict[JobId, Application]:
+        """Return applications keyed by job id (batch lookup)."""
         ...
 
     def list_by_ids(self, ids: tuple[ApplicationId, ...]) -> list[Application]:

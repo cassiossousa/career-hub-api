@@ -14,6 +14,7 @@ from job_tracker_api.api.schemas.common import (
     iso_datetime,
     str_enum,
 )
+from job_tracker_api.domain.applications import ApplicationStatus
 from job_tracker_api.domain.jobs import (
     COMPANY_MAX_LENGTH,
     CONTRACT_TYPE_MAX_LENGTH,
@@ -115,6 +116,9 @@ class JobResponse(ApiModel):
     posted_at: datetime | None
     last_seen_at: datetime | None
     closed_at: datetime | None
+    # Populated by JobService when a tracking application exists.
+    application_id: int | None = None
+    application_status: Annotated[ApplicationStatus | None, BeforeValidator(str_enum(ApplicationStatus))] = None
 
 
 class JobListResponse(ApiModel):

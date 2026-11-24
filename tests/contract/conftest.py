@@ -122,7 +122,9 @@ def api_client(settings: Settings) -> Iterator[TestClient]:
     skills = FakeSkillRepository()
     presets = FakeFilterPresetRepository()
     ingestion_runs = FakeIngestionRunRepository()
-    app.dependency_overrides[get_job_service] = lambda: JobService(jobs, portfolio_repo)
+    app.dependency_overrides[get_job_service] = lambda: JobService(
+        jobs, portfolio_repo, apps
+    )
     app.dependency_overrides[get_application_service] = lambda: ApplicationService(
         apps, jobs, portfolio_repo, resumes, events
     )
