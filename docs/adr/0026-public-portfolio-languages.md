@@ -17,15 +17,17 @@ public by nature: portfolio content is meant to be displayed on the open web.
 ## Decision
 
 - Portfolio documents gain an optional `languages` list per locale:
-  `{language, proficiency, labels}` where `language`/`proficiency` are closed
-  enums (`LanguageName`, `LanguageProficiency` — CEFR + native) and `labels`
-  maps locale -> `{name?, proficiency?}` display overrides, mirroring the
-  technical-skill `labels` mechanism (ADR 0021 amendment). Stored inside the
-  existing portfolio JSONB — no schema migration.
+  `{language, proficiency, labels}` where `language` is a closed enum
+  (`LanguageName`) and `proficiency` is free text bounded to 100 chars
+  (canonical CEFR/native values are recognized for display humanization,
+  anything else renders verbatim). `labels` maps locale -> `{name?,
+  proficiency?}` display overrides, mirroring the technical-skill `labels`
+  mechanism (ADR 0021 amendment). Stored inside the existing portfolio
+  JSONB — no schema migration.
 - New unauthenticated read endpoint `GET /api/portfolio/languages?locale=`:
   returns the union of languages across all stored documents (deduplicated by
   canonical language+proficiency), each display-resolved for the requested
-  locale via `labels[locale] -> labels["en"] -> humanized enum`. `locale`
+  locale via `labels[locale] -> labels["en"] -> humanized value`. `locale`
   defaults to `en` and is pattern-validated (422 on garbage). No portfolio
   row yet -> `200 {"languages": []}`, never 404, so the site can fall back
   silently.
@@ -40,8 +42,9 @@ public by nature: portfolio content is meant to be displayed on the open web.
 - The public site needs `CORS_ALLOWED_ORIGINS` to include its origin; the
   endpoint is read-only and reveals nothing beyond what the portfolio
   already publishes.
-- Language/proficiency vocabularies are closed enums: adding a language or
-  level is an API change (enum + contract), not free text — deliberate, to
-  keep labels resolvable.
+- Language names are a closed enum while proficiency is free text: adding a
+  language is an API change (enum + contract); adding a proficiency level is
+  not — it is just document content, matching the resume `LanguageEntry`
+  contract.
 - If more portfolio sections go public later, they get their own scoped
   public endpoints rather than opening `/api/portfolio` itself.

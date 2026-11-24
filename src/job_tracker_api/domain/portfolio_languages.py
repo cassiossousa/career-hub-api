@@ -1,10 +1,10 @@
-"""Portfolio spoken-language entries: canonical enums + per-locale labels.
+"""Portfolio spoken-language entries: canonical language + free-text level.
 
-Each :class:`PortfolioLanguage` pairs a canonical language and proficiency
-level with a ``labels`` map of per-locale display overrides (``name`` and/or
-``proficiency``), mirroring the technical-skill ``labels`` mechanism in
-``domain.skills``. See ``docs/adr/0012-single-locale-documents.md`` and the
-upcoming public-languages ADR.
+Each :class:`PortfolioLanguage` pairs a canonical language with a free-text
+proficiency level and a ``labels`` map of per-locale display overrides
+(``name`` and/or ``proficiency``), mirroring the technical-skill ``labels``
+mechanism in ``domain.skills``. See ``docs/adr/0012-single-locale-documents.md``
+and ``docs/adr/0026-public-portfolio-languages.md``.
 """
 
 from __future__ import annotations
@@ -19,9 +19,11 @@ from job_tracker_api.domain.validation import (
     as_mapping,
     clean_locale,
     clean_optional_text,
+    clean_text,
 )
 
 LANGUAGE_LABEL_MAX_LENGTH = 100
+PROFICIENCY_MAX_LENGTH = 100
 MAX_LANGUAGE_LABEL_LOCALES = 20
 MAX_PORTFOLIO_LANGUAGES = 20
 
@@ -39,7 +41,12 @@ class LanguageName(StrEnum):
 
 
 class LanguageProficiency(StrEnum):
-    """Canonical proficiency levels (CEFR plus native)."""
+    """Well-known proficiency levels (CEFR plus native).
+
+    Stored proficiency is free text; this enum only recognizes canonical
+    values so display resolution can humanize them (``c1`` -> ``C1``).
+    Anything else renders verbatim.
+    """
 
     NATIVE = "native"
     C2 = "c2"
@@ -130,12 +137,16 @@ class PortfolioLanguage:
     """A spoken language with proficiency and per-locale display labels."""
 
     language: LanguageName
-    proficiency: LanguageProficiency
+    proficiency: str
     labels: Mapping[str, LanguageLabels] = field(default_factory=dict)
 
     def __post_init__(self) -> None:
         object.__setattr__(self, "language", _clean_enum(self.language, LanguageName))
-        object.__setattr__(self, "proficiency", _clean_enum(self.proficiency, LanguageProficiency))
+        object.__setattr__(
+            self,
+            "proficiency",
+            clean_text(self.proficiency, field="proficiency", max_length=PROFICIENCY_MAX_LENGTH),
+        )
         object.__setattr__(self, "labels", clean_language_labels(self.labels))
 
     def _label(self, locale: str, attr: str) -> str | None:
@@ -154,12 +165,18 @@ class PortfolioLanguage:
 
     def display_proficiency(self, locale: str) -> str:
         """Resolved proficiency label with the same fallback chain."""
-        return self._label(locale, "proficiency") or _humanize(self.proficiency.value)
+        override = self._label(locale, "proficiency")
+        if override:
+            return override
+        try:
+            return _humanize(LanguageProficiency(self.proficiency.lower()).value)
+        except ValueError:
+            return self.proficiency
 
     def to_dict(self) -> dict[str, object]:
         return {
             "language": self.language.value,
-            "proficiency": self.proficiency.value,
+            "proficiency": self.proficiency,
             "labels": {locale: labels.to_dict() for locale, labels in self.labels.items()},
         }
 
@@ -174,6 +191,6 @@ class PortfolioLanguage:
                 labels[str(raw_locale)] = LanguageLabels.from_mapping(as_mapping(raw_entry))
         return cls(
             language=LanguageName(str(data["language"])),
-            proficiency=LanguageProficiency(str(data["proficiency"])),
+            proficiency=str(data["proficiency"]),
             labels=labels,
         )

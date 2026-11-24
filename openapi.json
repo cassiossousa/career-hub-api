@@ -2223,20 +2223,6 @@
         "title": "LanguageName",
         "type": "string"
       },
-      "LanguageProficiency": {
-        "description": "Canonical proficiency levels (CEFR plus native).",
-        "enum": [
-          "native",
-          "c2",
-          "c1",
-          "b2",
-          "b1",
-          "a2",
-          "a1"
-        ],
-        "title": "LanguageProficiency",
-        "type": "string"
-      },
       "MatchAlgorithm": {
         "description": "Selectable scoring algorithm (Taleo-style modes).",
         "enum": [
@@ -2864,7 +2850,9 @@
           "name": {
             "title": "Name"
           },
-          "proficiency": {},
+          "proficiency": {
+            "title": "Proficiency"
+          },
           "proficiencyLabel": {
             "title": "Proficiencylabel"
           }
@@ -2892,7 +2880,10 @@
             "$ref": "#/components/schemas/LanguageName"
           },
           "proficiency": {
-            "$ref": "#/components/schemas/LanguageProficiency"
+            "maxLength": 100,
+            "minLength": 1,
+            "title": "Proficiency",
+            "type": "string"
           }
         },
         "required": [
@@ -2909,7 +2900,9 @@
             "title": "Labels"
           },
           "language": {},
-          "proficiency": {}
+          "proficiency": {
+            "title": "Proficiency"
+          }
         },
         "required": [
           "language",
@@ -8563,7 +8556,7 @@
     },
     "/api/portfolio/languages": {
       "get": {
-        "description": "Public read: display-resolved languages across all locale documents.\n\nLanguages are collected from every stored document (deduplicated by\ncanonical language+proficiency) and resolved for ``locale``. Returns an\nempty list \u2014 never 404 \u2014 when no portfolio exists yet.",
+        "description": "Public read: display-resolved languages across all locale documents.\n\nLanguages are collected from every stored document (deduplicated by\nlanguage+proficiency) and resolved for ``locale``. Returns an\nempty list \u2014 never 404 \u2014 when no portfolio exists yet.",
         "operationId": "get_portfolio_languages_api_portfolio_languages_get",
         "parameters": [
           {

@@ -239,5 +239,6 @@ class IngestionService:
             level=level,
             salary_min=item.salary_min,
             salary_max=item.salary_max,
+            tags=item.tags,
             filter_result=result,
         )

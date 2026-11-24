@@ -51,7 +51,10 @@ JSON APIs (RemoteOK) or RSS feeds (WeWorkRemotely).
   (nothing to scrape).
 - **Politeness**: `PoliteHttpClient` enforces a per-host minimum
   interval (`_throttle`) in addition to timeout/UA/robots.txt, since
-  HTML scrapers issue many sequential requests per run.
+  HTML scrapers issue many sequential requests per run. HTTP 429
+  responses retry up to 3 times with capped exponential backoff,
+  honoring `Retry-After` when present (added 2026-11 after the
+  Empregos.com.br gateway rate-limited whole runs on page 1).
 - **Closure detection**: postings disappear when they close, so
   `JobFetcher.full_enumeration` declares whether `fetch()` returns the
   source's complete current listing (RemoteOK+WWR aggregate — strict,
@@ -78,6 +81,16 @@ JSON APIs (RemoteOK) or RSS feeds (WeWorkRemotely).
   let undetermined-seniority postings, including non-tech roles,
   pass as `passed`). `POST /api/ingestion/reevaluate` recomputes
   stored jobs (bounded at 10k).
+- **Area classification**: scrapers never emit `area`, so every
+  ingested job collapsed to `JobArea.OTHER` and failed any area
+  whitelist (amended 2026-11). `IngestionService._to_draft` now falls
+  back to `domain/job_classification.py::classify_area`, a pure
+  keyword classifier over the folded title (broad rules, generic
+  "developer" → `FULLSTACK`) then the description (narrow distinctive
+  needles only — generic terms like "api"/"sql" would misclassify
+  almost every body). Parser-supplied `area` always wins; no match
+  stays `OTHER`. `upsert_seen` overwrites `area` on refresh, so the
+  next run reclassifies stored rows without a migration.
 - **Deployment**: `docker-compose.yml` gains an opt-in `worker`
   service (compose profile `ingestion`, 6h default interval);
   `render.yaml` gains a `cron` service running the same worker

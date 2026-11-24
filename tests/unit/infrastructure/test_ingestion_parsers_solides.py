@@ -94,6 +94,43 @@ def test_parse_solides_level_and_modality() -> None:
     assert jobs[1].remote is False
 
 
+def test_parse_solides_tags_slugify_habilidades_and_areas() -> None:
+    jobs = parse_solides_vagas(
+        {
+            "vagas": [
+                _vaga(
+                    habilidades="Python, Django REST Framework, Análise de dados, .NET",
+                    areas="Tecnologia",
+                )
+            ]
+        }
+    )
+    assert jobs[0].tags == (
+        "analise-de-dados",
+        "django-rest-framework",
+        "net",
+        "python",
+        "tecnologia",
+    )
+
+
+def test_parse_solides_tags_truncate_long_labels() -> None:
+    label = "Inteligência Artificial Generativa aplicada ao desenvolvimento"
+    jobs = parse_solides_vagas({"vagas": [_vaga(habilidades=label)]})
+    (tag,) = jobs[0].tags
+    assert 0 < len(tag) <= 40
+    assert not tag.startswith("-")
+    assert not tag.endswith("-")
+
+
+def test_parse_solides_tags_dedupe_and_cap() -> None:
+    many = ", ".join(f"Skill {i}" for i in range(30))
+    jobs = parse_solides_vagas({"vagas": [_vaga(habilidades=f"Python, python, {many}")]})
+    tags = jobs[0].tags
+    assert len(tags) == 20
+    assert len(set(tags)) == len(tags)
+
+
 def test_parse_solides_deterministic() -> None:
     payload = {"vagas": [_vaga()]}
     assert parse_solides_vagas(payload) == parse_solides_vagas(payload)

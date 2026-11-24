@@ -75,6 +75,28 @@ def test_ingested_job_rejects_empty_required_text() -> None:
         IngestedJob(url="https://example.com/j/1", title="", company="C", location="L")
 
 
+def test_ingested_job_rejects_non_slug_tags() -> None:
+    with pytest.raises(DomainValidationError):
+        IngestedJob(
+            url="https://example.com/j/1",
+            title="T",
+            company="C",
+            location="L",
+            tags=("Not A Slug",),
+        )
+
+
+def test_ingested_job_normalizes_tags() -> None:
+    job = IngestedJob(
+        url="https://example.com/j/1",
+        title="T",
+        company="C",
+        location="L",
+        tags=("Python", "django", "python"),
+    )
+    assert job.tags == ("django", "python")
+
+
 def test_run_draft_rejects_negative_counts() -> None:
     with pytest.raises(DomainValidationError):
         replace(_draft(), fetched=-1)

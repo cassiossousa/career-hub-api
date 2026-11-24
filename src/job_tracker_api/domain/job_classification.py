@@ -221,7 +221,9 @@ _DESCRIPTION_PATTERNS = tuple(
 )
 
 
-def _first_match(text: str, rules: tuple[tuple[JobArea, tuple[re.Pattern[str], ...]], ...]) -> JobArea | None:
+def _first_match(
+    text: str, rules: tuple[tuple[JobArea, tuple[re.Pattern[str], ...]], ...]
+) -> JobArea | None:
     for area, patterns in rules:
         if any(pattern.search(text) for pattern in patterns):
             return area

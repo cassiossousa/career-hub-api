@@ -141,6 +141,41 @@ class TestPortfolio:
         assert entry["name"] == "Portuguese"
         assert entry["proficiencyLabel"] == "Native"
 
+    def test_languages_accept_free_text_proficiency(
+        self, api_client: TestClient, auth_headers: dict[str, str]
+    ) -> None:
+        response = api_client.put(
+            "/api/portfolio",
+            json={
+                **PORTFOLIO_PAYLOAD,
+                "languages": [
+                    {"language": "spanish", "proficiency": "DELE B2"},
+                    {"language": "french", "proficiency": "   "},
+                ],
+            },
+            headers=auth_headers,
+        )
+        # Blank proficiency is rejected by the domain (422), so use a valid set.
+        assert response.status_code == 422
+
+        response = api_client.put(
+            "/api/portfolio",
+            json={
+                **PORTFOLIO_PAYLOAD,
+                "languages": [{"language": "spanish", "proficiency": "DELE B2"}],
+            },
+            headers=auth_headers,
+        )
+        assert response.status_code == 200, response.text
+        (entry,) = response.json()["documents"]["en"]["languages"]
+        assert entry["proficiency"] == "DELE B2"
+
+        public = api_client.get("/api/portfolio/languages")
+        (resolved,) = public.json()["languages"]
+        assert resolved["proficiency"] == "DELE B2"
+        # Non-canonical text renders verbatim rather than humanized.
+        assert resolved["proficiencyLabel"] == "DELE B2"
+
     def test_public_languages_rejects_bad_locale(self, api_client: TestClient) -> None:
         response = api_client.get("/api/portfolio/languages", params={"locale": "not a locale!"})
         assert response.status_code == 422

@@ -19,6 +19,7 @@ from job_tracker_api.domain.validation import (
     DomainValidationError,
     IngestionRunId,
     clean_optional_text,
+    clean_tags,
     clean_text,
 )
 
@@ -48,7 +49,8 @@ class IngestedJob:
 
     ``area``/``level`` are optional — scrapers that cannot determine them
     leave ``None`` and the service applies ``JobArea.OTHER`` /
-    ``JobLevel.UNKNOWN``.
+    ``JobLevel.UNKNOWN``. ``tags`` must already be lowercase slugs
+    (``clean_tags`` rejects anything else); parsers slugify source labels.
     """
 
     url: str
@@ -63,6 +65,7 @@ class IngestedJob:
     level: JobLevel | None = None
     salary_min: int | None = None
     salary_max: int | None = None
+    tags: tuple[str, ...] = ()
 
     def __post_init__(self) -> None:
         object.__setattr__(
@@ -96,6 +99,7 @@ class IngestedJob:
         )
         object.__setattr__(self, "area", _as_area(self.area))
         object.__setattr__(self, "level", _as_level(self.level))
+        object.__setattr__(self, "tags", clean_tags(self.tags))
         for value, field_name in (
             (self.salary_min, "salary_min"),
             (self.salary_max, "salary_max"),

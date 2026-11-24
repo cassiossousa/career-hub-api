@@ -35,11 +35,13 @@ from job_tracker_api.domain.portfolio import (
     TOPIC_MAX_LENGTH,
     URL_MAX_LENGTH,
     LanguageName,
-    LanguageProficiency,
     PortfolioLinkKind,
     SkillCategory,
 )
-from job_tracker_api.domain.portfolio_languages import LANGUAGE_LABEL_MAX_LENGTH
+from job_tracker_api.domain.portfolio_languages import (
+    LANGUAGE_LABEL_MAX_LENGTH,
+    PROFICIENCY_MAX_LENGTH,
+)
 from job_tracker_api.domain.validation import LOCALE_MAX_LENGTH, LOCALE_PATTERN, TEXT_MAX_LENGTH
 
 _MONTH = r"^\d{4}-(0[1-9]|1[0-2])$"
@@ -136,7 +138,7 @@ class LanguageLabelsSchema(ApiModel):
 
 class PortfolioLanguageSchema(ApiModel):
     language: Annotated[LanguageName, BeforeValidator(str_enum(LanguageName))]
-    proficiency: Annotated[LanguageProficiency, BeforeValidator(str_enum(LanguageProficiency))]
+    proficiency: str = Field(min_length=1, max_length=PROFICIENCY_MAX_LENGTH)
     labels: dict[str, LanguageLabelsSchema] = Field(default_factory=dict)
 
 
@@ -177,7 +179,7 @@ class PortfolioLanguagePublicResponse(ApiModel):
     """Display-resolved language entry for the public read endpoint."""
 
     language: LanguageName
-    proficiency: LanguageProficiency
+    proficiency: str
     name: str
     proficiency_label: str
 

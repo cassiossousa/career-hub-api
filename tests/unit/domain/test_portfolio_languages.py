@@ -11,13 +11,13 @@ from job_tracker_api.domain import validation as val
 
 PT = lang_domain.LanguageName.PORTUGUESE
 EN = lang_domain.LanguageName.ENGLISH
-NATIVE = lang_domain.LanguageProficiency.NATIVE
-C1 = lang_domain.LanguageProficiency.C1
+NATIVE = "native"
+C1 = "c1"
 
 
 def _language(
     language: lang_domain.LanguageName = PT,
-    proficiency: lang_domain.LanguageProficiency = NATIVE,
+    proficiency: str = NATIVE,
     labels: Mapping[str, lang_domain.LanguageLabels] | None = None,
 ) -> lang_domain.PortfolioLanguage:
     return lang_domain.PortfolioLanguage(
@@ -33,15 +33,21 @@ class TestPortfolioLanguage:
     def test_enum_coercion_and_roundtrip(self) -> None:
         language = _language()
         assert language.language is PT
-        assert language.proficiency is NATIVE
+        assert language.proficiency == NATIVE
         assert lang_domain.PortfolioLanguage.from_dict(language.to_dict()) == language
         with pytest.raises(ValueError, match="not a valid"):
             lang_domain.LanguageName("klingon")
-        with pytest.raises(ValueError, match="not a valid"):
-            lang_domain.LanguageProficiency("fluent-ish")
         coerced = _from_dict({"language": "english", "proficiency": "c1"})
         assert coerced.language is EN
-        assert coerced.proficiency is C1
+        assert coerced.proficiency == "c1"
+
+    def test_proficiency_is_free_text_with_bounds(self) -> None:
+        language = _from_dict({"language": "english", "proficiency": "fluent-ish"})
+        assert language.proficiency == "fluent-ish"
+        with pytest.raises(val.DomainValidationError, match="proficiency is required"):
+            _language(proficiency="   ")
+        with pytest.raises(val.DomainValidationError, match="at most"):
+            _language(proficiency="x" * (lang_domain.PROFICIENCY_MAX_LENGTH + 1))
 
     def test_display_falls_back_to_en_then_humanized(self) -> None:
         language = _language(
@@ -57,10 +63,23 @@ class TestPortfolioLanguage:
         # unknown locale -> 'en' fallback
         assert language.display_name("es") == "Portuguese"
 
-    def test_display_humanizes_enum_without_labels(self) -> None:
+    def test_display_humanizes_known_levels_without_labels(self) -> None:
         language = _language(language=lang_domain.LanguageName.SPANISH, proficiency=C1)
         assert language.display_name("pt-BR") == "Spanish"
         assert language.display_proficiency("en") == "C1"
+        native = _language(proficiency="native")
+        assert native.display_proficiency("en") == "Native"
+
+    def test_display_returns_custom_proficiency_verbatim(self) -> None:
+        language = _language(proficiency="DELE B2")
+        assert language.display_proficiency("en") == "DELE B2"
+        # per-locale override still wins over the raw value
+        overridden = _language(
+            proficiency="DELE B2",
+            labels={"pt-BR": lang_domain.LanguageLabels(proficiency="Avançado")},
+        )
+        assert overridden.display_proficiency("pt-BR") == "Avançado"
+        assert overridden.display_proficiency("en") == "DELE B2"
 
     def test_blank_labels_drop_and_empty_locale_drops(self) -> None:
         language = _from_dict(

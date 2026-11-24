@@ -15,6 +15,7 @@ from datetime import UTC, date, datetime
 
 from job_tracker_api.domain.ingestion import IngestedJob
 from job_tracker_api.domain.job_types import JobLevel
+from job_tracker_api.domain.validation import TAG_MAX_COUNT, TAG_MAX_LENGTH
 from job_tracker_api.infrastructure.ingestion_parsers import (
     _as_str,
     _fold,
@@ -22,6 +23,7 @@ from job_tracker_api.infrastructure.ingestion_parsers import (
 )
 
 _SALARY_RE = re.compile(r"R\$\s*([0-9.]+)")
+_NON_SLUG_RE = re.compile(r"[^a-z0-9]+")
 
 
 def _posted_at(value: object) -> datetime | None:
@@ -75,6 +77,28 @@ def _salary(value: object) -> tuple[int | None, int | None]:
     return (low or None, high or None)
 
 
+def _slugify(label: str) -> str:
+    """Fold accents/case and reduce a label to a bounded slug tag."""
+    slug = _NON_SLUG_RE.sub("-", _fold(label)).strip("-")
+    return slug[:TAG_MAX_LENGTH].rstrip("-")
+
+
+def _tags(*values: object) -> tuple[str, ...]:
+    """Comma-separated Sólides label fields -> slug tags (deduped, capped)."""
+    tags: list[str] = []
+    seen: set[str] = set()
+    for value in values:
+        for part in _as_str(value).split(","):
+            slug = _slugify(part)
+            if not slug or slug in seen:
+                continue
+            seen.add(slug)
+            tags.append(slug)
+            if len(tags) >= TAG_MAX_COUNT:
+                return tuple(tags)
+    return tuple(tags)
+
+
 def parse_solides_vagas(payload: object) -> tuple[IngestedJob, ...]:
     """Parse the decoded JSON payload of a ``buscar_vagas`` tool call."""
     if not isinstance(payload, dict):
@@ -108,6 +132,7 @@ def parse_solides_vagas(payload: object) -> tuple[IngestedJob, ...]:
                 level=_level(item.get("senioridade")),
                 salary_min=salary_min,
                 salary_max=salary_max,
+                tags=_tags(item.get("habilidades"), item.get("areas")),
             )
         )
     return tuple(jobs)

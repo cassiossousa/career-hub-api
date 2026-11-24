@@ -81,7 +81,7 @@ def get_portfolio_languages(
     """Public read: display-resolved languages across all locale documents.
 
     Languages are collected from every stored document (deduplicated by
-    canonical language+proficiency) and resolved for ``locale``. Returns an
+    language+proficiency) and resolved for ``locale``. Returns an
     empty list — never 404 — when no portfolio exists yet.
     """
     try:
@@ -93,7 +93,7 @@ def get_portfolio_languages(
     resolved: list[PortfolioLanguagePublicResponse] = []
     for content in portfolio.documents.values():
         for language in content.languages:
-            key = (language.language.value, language.proficiency.value)
+            key = (language.language.value, language.proficiency)
             if key in seen:
                 continue
             seen.add(key)

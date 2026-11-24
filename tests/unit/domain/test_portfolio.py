@@ -225,7 +225,7 @@ class TestPortfolioDomain:
     def test_languages_roundtrip_and_bound(self) -> None:
         language = port_domain.PortfolioLanguage(
             language=port_domain.LanguageName.ENGLISH,
-            proficiency=port_domain.LanguageProficiency.C1,
+            proficiency="c1",
             labels={"pt-BR": port_domain.LanguageLabels(name="Inglês", proficiency="Avançado")},
         )
         content = port_domain.PortfolioContent(basics=_base_basics(), languages=(language,))
@@ -238,7 +238,7 @@ class TestPortfolioDomain:
                 languages=tuple(
                     port_domain.PortfolioLanguage(
                         language=port_domain.LanguageName.ENGLISH,
-                        proficiency=port_domain.LanguageProficiency.A1,
+                        proficiency="a1",
                     )
                     for _ in range(port_domain.MAX_PORTFOLIO_LANGUAGES + 1)
                 ),
