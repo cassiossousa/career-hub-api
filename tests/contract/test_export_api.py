@@ -102,3 +102,10 @@ def test_export_requires_auth(api_client: TestClient) -> None:
 def test_export_rejects_bad_format(api_client: TestClient) -> None:
     response = api_client.get("/api/export/applications", params={"format": "xml"}, headers=AUTH)
     assert response.status_code == 422
+
+
+def test_export_documents_csv_and_json_content_types(api_client: TestClient) -> None:
+    spec = api_client.get("/openapi.json").json()
+    content = spec["paths"]["/api/export/applications"]["get"]["responses"]["200"]["content"]
+    assert "text/csv" in content
+    assert "application/json" in content

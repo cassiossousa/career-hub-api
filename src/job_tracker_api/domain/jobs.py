@@ -150,7 +150,8 @@ class JobFilter:
             ),
         )
         if self.tag is not None:
-            object.__setattr__(self, "tag", clean_tags((self.tag,))[0])
+            tags = clean_tags((self.tag,))
+            object.__setattr__(self, "tag", tags[0] if tags else None)
         if self.max_age_days is not None and not 1 <= self.max_age_days <= MAX_AGE_DAYS:
             raise DomainValidationError(f"max_age_days must be between 1 and {MAX_AGE_DAYS}")
 

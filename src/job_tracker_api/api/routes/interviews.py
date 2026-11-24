@@ -6,6 +6,7 @@ from datetime import UTC, datetime
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, Path, Query, Response, status
+from pydantic import BeforeValidator
 
 from job_tracker_api.api.dependencies import get_interview_service, require_api_key
 from job_tracker_api.api.schemas import (
@@ -49,6 +50,19 @@ def _require_aware(value: datetime | None, *, field: str) -> datetime | None:
     if value is not None and (value.tzinfo is None or value.utcoffset() is None):
         raise DomainValidationError(f"{field} must be timezone-aware")
     return value
+
+
+def _iso_datetime_string(value: object) -> object:
+    """Reject non-ISO-8601 input before pydantic coerces unix timestamps."""
+    if isinstance(value, str):
+        try:
+            datetime.fromisoformat(value)
+        except ValueError:
+            raise ValueError("must be an ISO-8601 datetime") from None
+    return value
+
+
+_IsoDateTime = Annotated[datetime, BeforeValidator(_iso_datetime_string)]
 
 
 @router.get(
@@ -157,8 +171,8 @@ def delete_interview(interview_id: InterviewIdPath, service: InterviewServiceDep
 )
 def calendar_feed(
     service: InterviewServiceDep,
-    start: Annotated[datetime | None, Query(alias="from")] = None,
-    end: Annotated[datetime | None, Query(alias="to")] = None,
+    start: Annotated[_IsoDateTime | None, Query(alias="from")] = None,
+    end: Annotated[_IsoDateTime | None, Query(alias="to")] = None,
 ) -> Response:
     range_start = _require_aware(start, field="from") or datetime.min.replace(tzinfo=UTC)
     range_end = _require_aware(end, field="to") or datetime.max.replace(tzinfo=UTC)

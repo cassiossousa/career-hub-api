@@ -8,6 +8,7 @@ from typing import Annotated, Literal
 from fastapi import APIRouter, Depends, Query, Response
 
 from job_tracker_api.api.dependencies import get_export_service, require_api_key
+from job_tracker_api.api.schemas import error_response_docs
 from job_tracker_api.domain.applications import (
     ApplicationFilter,
     ApplicationFollowUpFilter,
@@ -39,7 +40,20 @@ def _filename(suffix: str) -> str:
     return f"applications-{datetime.now(UTC).date().isoformat()}.{suffix}"
 
 
-@router.get("/api/export/applications")
+@router.get(
+    "/api/export/applications",
+    responses={
+        200: {
+            "description": "Export payload; `text/csv` for format=csv, "
+            "`application/json` for format=json",
+            "content": {
+                "text/csv": {"schema": {"type": "string"}},
+                "application/json": {"schema": {"type": "array", "items": {"type": "object"}}},
+            },
+        },
+        **error_response_docs(401, 422, 500),
+    },
+)
 def export_applications(
     service: ExportServiceDep,
     format: Annotated[ExportFormat, Query()] = "csv",

@@ -63,6 +63,12 @@ class TestJobs:
         assert api_client.get("/api/jobs?offset=1000001", headers=auth_headers).status_code == 422
         assert api_client.get("/api/jobs?limit=200", headers=auth_headers).status_code == 200
 
+    def test_list_jobs_blank_tag_is_ignored(
+        self, api_client: TestClient, auth_headers: dict[str, str]
+    ) -> None:
+        assert api_client.get("/api/jobs?tag=", headers=auth_headers).status_code == 200
+        assert api_client.get("/api/jobs?tag=Not%20ASlug", headers=auth_headers).status_code == 422
+
     def test_create_get_patch_job(
         self, api_client: TestClient, auth_headers: dict[str, str]
     ) -> None:

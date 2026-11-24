@@ -131,3 +131,10 @@ class TestJobDomain:
         )
         assert f2.levels == (job_domain.JobLevel.JUNIOR, job_domain.JobLevel.MID)
         assert f2.areas == (job_domain.JobArea.BACKEND,)
+
+    def test_filter_blank_tag_is_unset(self) -> None:
+        assert job_domain.JobFilter(tag="").tag is None
+        assert job_domain.JobFilter(tag="   ").tag is None
+        assert job_domain.JobFilter(tag=" Backend ").tag == "backend"
+        with pytest.raises(val.DomainValidationError):
+            job_domain.JobFilter(tag="Not A Slug")

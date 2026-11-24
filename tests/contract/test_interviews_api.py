@@ -107,3 +107,10 @@ class TestInterviews:
             headers=auth_headers,
         )
         assert response.status_code == 422
+
+    def test_calendar_rejects_non_iso_datetimes(
+        self, api_client: TestClient, auth_headers: dict[str, str]
+    ) -> None:
+        for params in ({"to": "0.5"}, {"from": "1700000000"}, {"to": "not a date"}):
+            response = api_client.get("/api/calendar.ics", params=params, headers=auth_headers)
+            assert response.status_code == 422, params
