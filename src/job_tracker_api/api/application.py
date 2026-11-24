@@ -50,6 +50,12 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         redoc_url="/redoc" if resolved.docs_enabled else None,
         openapi_url="/openapi.json" if resolved.docs_enabled else None,
         lifespan=_lifespan,
+        # ApiModel's wildcard field_serializer has an ``-> object`` return
+        # annotation, which pydantic uses as the serialization JSON schema for
+        # every field — every response property degrades to ``{}``.
+        # Validation-mode schemas are identical on the wire, so share one
+        # schema per model — keeps openapi.json fully typed for codegen.
+        separate_input_output_schemas=False,
     )
     app.state.settings = resolved
     app.state.engine = engine

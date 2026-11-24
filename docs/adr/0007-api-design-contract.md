@@ -39,6 +39,14 @@ auth is future work.
   disabled when unset.
 - **Docs:** `/docs`, `/redoc`, `/openapi.json` enabled outside production;
   disabled in production unless `ENABLE_DOCS=true`.
+- **OpenAPI fidelity:** the app runs with `separate_input_output_schemas=False`
+  so request and response share one validation-mode schema per model.
+  `ApiModel`'s wildcard `field_serializer` returns `object`, which pydantic
+  would otherwise use as the serialization JSON schema for every field —
+  degrading all response properties to `{}` in `openapi.json` and making the
+  spec unusable for client codegen. Do not re-enable separate schemas without
+  first removing the serializer's return-type poisoning (see
+  `tests/contract/test_openapi.py::test_openapi_properties_are_typed`).
 - **No rate limiting yet** — documented as future work (Redis/Postgres
   backed) if abuse appears.
 

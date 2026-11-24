@@ -21,3 +21,40 @@ def test_openapi_documents_health_and_readyz(client: TestClient) -> None:
 def test_docs_enabled_outside_production(client: TestClient) -> None:
     assert client.get("/docs").status_code == 200
     assert client.get("/redoc").status_code == 200
+
+
+def test_openapi_properties_are_typed(client: TestClient) -> None:
+    """Every component property must declare a JSON type.
+
+    Regression guard: ApiModel's wildcard ``field_serializer`` once had an
+    ``-> object`` return annotation, which pydantic used as the serialization
+    schema for every field — FastAPI then emitted ``{}``/title-only property
+    schemas and the spec became useless for client codegen. ``{}`` or a
+    title-only schema means "any type" and silently hides contract drift.
+    """
+    spec = client.get("/openapi.json").json()
+    offenders: list[str] = []
+    for schema_name, schema in spec["components"]["schemas"].items():
+        properties = schema.get("properties")
+        if not isinstance(properties, dict):
+            continue
+        for prop_name, prop_schema in properties.items():
+            if not isinstance(prop_schema, dict):
+                continue
+            if prop_schema == {} or set(prop_schema) <= {"title"}:
+                offenders.append(f"{schema_name}.{prop_name}")
+    assert offenders == []
+
+
+def test_openapi_job_response_enum_refs(client: TestClient) -> None:
+    """Spot-check that enum/object fields resolve to component $refs."""
+    spec = client.get("/openapi.json").json()
+    props = spec["components"]["schemas"]["JobResponse"]["properties"]
+    assert props["area"] == {"$ref": "#/components/schemas/JobArea"}
+    assert props["source"] == {"$ref": "#/components/schemas/JobSource"}
+    assert props["level"] == {"$ref": "#/components/schemas/JobLevel"}
+    closed_at = props["closedAt"]
+    assert closed_at["anyOf"] == [
+        {"format": "date-time", "type": "string"},
+        {"type": "null"},
+    ]

@@ -5,11 +5,15 @@
         "additionalProperties": false,
         "properties": {
           "applicationId": {
-            "title": "Applicationid"
+            "title": "Applicationid",
+            "type": "integer"
           },
-          "contact": {},
+          "contact": {
+            "$ref": "#/components/schemas/ContactResponse"
+          },
           "isPrimary": {
-            "title": "Isprimary"
+            "title": "Isprimary",
+            "type": "boolean"
           }
         },
         "required": [
@@ -107,10 +111,15 @@
         "additionalProperties": false,
         "properties": {
           "events": {
-            "title": "Events"
+            "items": {
+              "$ref": "#/components/schemas/ApplicationEventResponse"
+            },
+            "title": "Events",
+            "type": "array"
           },
           "total": {
-            "title": "Total"
+            "title": "Total",
+            "type": "integer"
           }
         },
         "required": [
@@ -124,14 +133,21 @@
         "additionalProperties": false,
         "properties": {
           "createdAt": {
-            "title": "Createdat"
+            "format": "date-time",
+            "title": "Createdat",
+            "type": "string"
           },
           "id": {
-            "title": "Id"
+            "title": "Id",
+            "type": "integer"
           },
-          "kind": {},
+          "kind": {
+            "$ref": "#/components/schemas/ApplicationEventKind"
+          },
           "payload": {
-            "title": "Payload"
+            "additionalProperties": true,
+            "title": "Payload",
+            "type": "object"
           }
         },
         "required": [
@@ -156,10 +172,15 @@
         "additionalProperties": false,
         "properties": {
           "applications": {
-            "title": "Applications"
+            "items": {
+              "$ref": "#/components/schemas/ApplicationResponse"
+            },
+            "title": "Applications",
+            "type": "array"
           },
           "total": {
-            "title": "Total"
+            "title": "Total",
+            "type": "integer"
           }
         },
         "required": [
@@ -241,32 +262,71 @@
         "additionalProperties": false,
         "properties": {
           "appliedAt": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
             "title": "Appliedat"
           },
           "createdAt": {
-            "title": "Createdat"
+            "format": "date-time",
+            "title": "Createdat",
+            "type": "string"
           },
           "followUpAt": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
             "title": "Followupat"
           },
           "id": {
-            "title": "Id"
+            "title": "Id",
+            "type": "integer"
           },
           "jobId": {
-            "title": "Jobid"
+            "title": "Jobid",
+            "type": "integer"
           },
           "notes": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
             "title": "Notes"
           },
           "portfolioId": {
-            "title": "Portfolioid"
+            "title": "Portfolioid",
+            "type": "integer"
           },
-          "status": {},
+          "status": {
+            "$ref": "#/components/schemas/ApplicationStatus"
+          },
           "statusChangedAt": {
-            "title": "Statuschangedat"
+            "format": "date-time",
+            "title": "Statuschangedat",
+            "type": "string"
           },
           "tags": {
-            "title": "Tags"
+            "items": {
+              "type": "string"
+            },
+            "title": "Tags",
+            "type": "array"
           }
         },
         "required": [
@@ -297,7 +357,7 @@
         "title": "ApplicationStatus",
         "type": "string"
       },
-      "CertificationEntrySchema-Input": {
+      "CertificationEntrySchema": {
         "additionalProperties": false,
         "properties": {
           "issuer": {
@@ -341,28 +401,6 @@
                 "type": "null"
               }
             ],
-            "title": "Year"
-          }
-        },
-        "required": [
-          "name"
-        ],
-        "title": "CertificationEntrySchema",
-        "type": "object"
-      },
-      "CertificationEntrySchema-Output": {
-        "additionalProperties": false,
-        "properties": {
-          "issuer": {
-            "title": "Issuer"
-          },
-          "name": {
-            "title": "Name"
-          },
-          "url": {
-            "title": "Url"
-          },
-          "year": {
             "title": "Year"
           }
         },
@@ -463,10 +501,15 @@
         "additionalProperties": false,
         "properties": {
           "contacts": {
-            "title": "Contacts"
+            "items": {
+              "$ref": "#/components/schemas/ContactResponse"
+            },
+            "title": "Contacts",
+            "type": "array"
           },
           "total": {
-            "title": "Total"
+            "title": "Total",
+            "type": "integer"
           }
         },
         "required": [
@@ -571,34 +614,88 @@
         "additionalProperties": false,
         "properties": {
           "company": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
             "title": "Company"
           },
           "createdAt": {
-            "title": "Createdat"
+            "format": "date-time",
+            "title": "Createdat",
+            "type": "string"
           },
           "email": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
             "title": "Email"
           },
           "id": {
-            "title": "Id"
+            "title": "Id",
+            "type": "integer"
           },
           "linkedinUrl": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
             "title": "Linkedinurl"
           },
           "name": {
-            "title": "Name"
+            "title": "Name",
+            "type": "string"
           },
           "notes": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
             "title": "Notes"
           },
           "phone": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
             "title": "Phone"
           },
           "role": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
             "title": "Role"
           },
           "updatedAt": {
-            "title": "Updatedat"
+            "format": "date-time",
+            "title": "Updatedat",
+            "type": "string"
           }
         },
         "required": [
@@ -620,25 +717,41 @@
         "additionalProperties": false,
         "properties": {
           "applicationId": {
-            "title": "Applicationid"
+            "title": "Applicationid",
+            "type": "integer"
           },
           "bodyText": {
-            "title": "Bodytext"
+            "title": "Bodytext",
+            "type": "string"
           },
           "createdAt": {
-            "title": "Createdat"
+            "format": "date-time",
+            "title": "Createdat",
+            "type": "string"
           },
           "id": {
-            "title": "Id"
+            "title": "Id",
+            "type": "integer"
           },
           "locale": {
-            "title": "Locale"
+            "title": "Locale",
+            "type": "string"
           },
           "subject": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
             "title": "Subject"
           },
           "updatedAt": {
-            "title": "Updatedat"
+            "format": "date-time",
+            "title": "Updatedat",
+            "type": "string"
           }
         },
         "required": [
@@ -692,9 +805,15 @@
       "DerivedSkillGroupResponse": {
         "additionalProperties": false,
         "properties": {
-          "category": {},
+          "category": {
+            "$ref": "#/components/schemas/SkillCategory"
+          },
           "items": {
-            "title": "Items"
+            "items": {
+              "$ref": "#/components/schemas/DerivedSkillResponse"
+            },
+            "title": "Items",
+            "type": "array"
           }
         },
         "required": [
@@ -708,10 +827,15 @@
         "additionalProperties": false,
         "properties": {
           "evidence": {
-            "title": "Evidence"
+            "items": {
+              "$ref": "#/components/schemas/SkillEvidenceResponse"
+            },
+            "title": "Evidence",
+            "type": "array"
           },
           "name": {
-            "title": "Name"
+            "title": "Name",
+            "type": "string"
           }
         },
         "required": [
@@ -721,7 +845,7 @@
         "title": "DerivedSkillResponse",
         "type": "object"
       },
-      "EducationEntrySchema-Input": {
+      "EducationEntrySchema": {
         "additionalProperties": false,
         "properties": {
           "degree": {
@@ -797,46 +921,30 @@
         "title": "EducationEntrySchema",
         "type": "object"
       },
-      "EducationEntrySchema-Output": {
-        "additionalProperties": false,
-        "properties": {
-          "degree": {
-            "title": "Degree"
-          },
-          "details": {
-            "title": "Details"
-          },
-          "end": {
-            "title": "End"
-          },
-          "fieldOfStudy": {
-            "title": "Fieldofstudy"
-          },
-          "institution": {
-            "title": "Institution"
-          },
-          "start": {
-            "title": "Start"
-          }
-        },
-        "required": [
-          "institution",
-          "degree"
-        ],
-        "title": "EducationEntrySchema",
-        "type": "object"
-      },
       "ErrorBody": {
         "additionalProperties": false,
         "properties": {
           "code": {
-            "title": "Code"
+            "title": "Code",
+            "type": "string"
           },
           "details": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/ErrorDetail"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
             "title": "Details"
           },
           "message": {
-            "title": "Message"
+            "title": "Message",
+            "type": "string"
           }
         },
         "required": [
@@ -850,13 +958,26 @@
         "additionalProperties": false,
         "properties": {
           "location": {
-            "title": "Location"
+            "items": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "integer"
+                }
+              ]
+            },
+            "title": "Location",
+            "type": "array"
           },
           "message": {
-            "title": "Message"
+            "title": "Message",
+            "type": "string"
           },
           "type": {
-            "title": "Type"
+            "title": "Type",
+            "type": "string"
           }
         },
         "required": [
@@ -870,7 +991,9 @@
       "ErrorResponse": {
         "additionalProperties": false,
         "properties": {
-          "error": {}
+          "error": {
+            "$ref": "#/components/schemas/ErrorBody"
+          }
         },
         "required": [
           "error"
@@ -878,7 +1001,7 @@
         "title": "ErrorResponse",
         "type": "object"
       },
-      "ExperienceBulletSchema-Input": {
+      "ExperienceBulletSchema": {
         "additionalProperties": false,
         "properties": {
           "skills": {
@@ -903,28 +1026,12 @@
         "title": "ExperienceBulletSchema",
         "type": "object"
       },
-      "ExperienceBulletSchema-Output": {
-        "additionalProperties": false,
-        "properties": {
-          "skills": {
-            "title": "Skills"
-          },
-          "text": {
-            "title": "Text"
-          }
-        },
-        "required": [
-          "text"
-        ],
-        "title": "ExperienceBulletSchema",
-        "type": "object"
-      },
-      "ExperienceEntrySchema-Input": {
+      "ExperienceEntrySchema": {
         "additionalProperties": false,
         "properties": {
           "bullets": {
             "items": {
-              "$ref": "#/components/schemas/ExperienceBulletSchema-Input"
+              "$ref": "#/components/schemas/ExperienceBulletSchema"
             },
             "maxItems": 50,
             "title": "Bullets",
@@ -975,36 +1082,6 @@
             "pattern": "^\\d{4}-(0[1-9]|1[0-2])$",
             "title": "Start",
             "type": "string"
-          }
-        },
-        "required": [
-          "company",
-          "role",
-          "start"
-        ],
-        "title": "ExperienceEntrySchema",
-        "type": "object"
-      },
-      "ExperienceEntrySchema-Output": {
-        "additionalProperties": false,
-        "properties": {
-          "bullets": {
-            "title": "Bullets"
-          },
-          "company": {
-            "title": "Company"
-          },
-          "end": {
-            "title": "End"
-          },
-          "location": {
-            "title": "Location"
-          },
-          "role": {
-            "title": "Role"
-          },
-          "start": {
-            "title": "Start"
           }
         },
         "required": [
@@ -1066,10 +1143,15 @@
         "additionalProperties": false,
         "properties": {
           "presets": {
-            "title": "Presets"
+            "items": {
+              "$ref": "#/components/schemas/FilterPresetResponse"
+            },
+            "title": "Presets",
+            "type": "array"
           },
           "total": {
-            "title": "Total"
+            "title": "Total",
+            "type": "integer"
           }
         },
         "required": [
@@ -1147,20 +1229,51 @@
         "additionalProperties": false,
         "properties": {
           "createdAt": {
-            "title": "Createdat"
+            "format": "date-time",
+            "title": "Createdat",
+            "type": "string"
           },
           "id": {
-            "title": "Id"
+            "title": "Id",
+            "type": "integer"
           },
           "name": {
-            "title": "Name"
+            "title": "Name",
+            "type": "string"
           },
           "payload": {
-            "title": "Payload"
+            "additionalProperties": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "boolean"
+                },
+                {
+                  "items": {
+                    "type": "string"
+                  },
+                  "type": "array"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "title": "Payload",
+            "type": "object"
           },
-          "scope": {},
+          "scope": {
+            "$ref": "#/components/schemas/FilterPresetScope"
+          },
           "updatedAt": {
-            "title": "Updatedat"
+            "format": "date-time",
+            "title": "Updatedat",
+            "type": "string"
           }
         },
         "required": [
@@ -1205,10 +1318,13 @@
         "additionalProperties": false,
         "properties": {
           "evaluated": {
-            "title": "Evaluated"
+            "minimum": 0.0,
+            "title": "Evaluated",
+            "type": "integer"
           },
           "truncated": {
-            "title": "Truncated"
+            "title": "Truncated",
+            "type": "boolean"
           }
         },
         "required": [
@@ -1222,10 +1338,14 @@
         "additionalProperties": false,
         "properties": {
           "status": {
-            "title": "Status"
+            "const": "ok",
+            "title": "Status",
+            "type": "string"
           },
           "timestamp": {
-            "title": "Timestamp"
+            "format": "date-time",
+            "title": "Timestamp",
+            "type": "string"
           }
         },
         "required": [
@@ -1257,10 +1377,15 @@
         "additionalProperties": false,
         "properties": {
           "runs": {
-            "title": "Runs"
+            "items": {
+              "$ref": "#/components/schemas/IngestionRunResponse"
+            },
+            "title": "Runs",
+            "type": "array"
           },
           "total": {
-            "title": "Total"
+            "title": "Total",
+            "type": "integer"
           }
         },
         "required": [
@@ -1274,33 +1399,56 @@
         "additionalProperties": false,
         "properties": {
           "createdAt": {
-            "title": "Createdat"
+            "format": "date-time",
+            "title": "Createdat",
+            "type": "string"
           },
           "error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
             "title": "Error"
           },
           "failed": {
-            "title": "Failed"
+            "title": "Failed",
+            "type": "integer"
           },
           "fetched": {
-            "title": "Fetched"
+            "title": "Fetched",
+            "type": "integer"
           },
           "finishedAt": {
-            "title": "Finishedat"
+            "format": "date-time",
+            "title": "Finishedat",
+            "type": "string"
           },
           "id": {
-            "title": "Id"
+            "title": "Id",
+            "type": "integer"
           },
           "inserted": {
-            "title": "Inserted"
+            "title": "Inserted",
+            "type": "integer"
           },
-          "source": {},
+          "source": {
+            "$ref": "#/components/schemas/JobSource"
+          },
           "startedAt": {
-            "title": "Startedat"
+            "format": "date-time",
+            "title": "Startedat",
+            "type": "string"
           },
-          "status": {},
+          "status": {
+            "$ref": "#/components/schemas/IngestionRunStatus"
+          },
           "updated": {
-            "title": "Updated"
+            "title": "Updated",
+            "type": "integer"
           }
         },
         "required": [
@@ -1405,10 +1553,15 @@
         "additionalProperties": false,
         "properties": {
           "interviews": {
-            "title": "Interviews"
+            "items": {
+              "$ref": "#/components/schemas/InterviewResponse"
+            },
+            "title": "Interviews",
+            "type": "array"
           },
           "total": {
-            "title": "Total"
+            "title": "Total",
+            "type": "integer"
           }
         },
         "required": [
@@ -1532,33 +1685,77 @@
         "additionalProperties": false,
         "properties": {
           "applicationId": {
-            "title": "Applicationid"
+            "title": "Applicationid",
+            "type": "integer"
           },
           "createdAt": {
-            "title": "Createdat"
+            "format": "date-time",
+            "title": "Createdat",
+            "type": "string"
           },
           "durationMinutes": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
             "title": "Durationminutes"
           },
           "id": {
-            "title": "Id"
+            "title": "Id",
+            "type": "integer"
           },
           "location": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
             "title": "Location"
           },
-          "mode": {},
+          "mode": {
+            "$ref": "#/components/schemas/InterviewMode"
+          },
           "notes": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
             "title": "Notes"
           },
-          "outcome": {},
+          "outcome": {
+            "$ref": "#/components/schemas/InterviewOutcome"
+          },
           "roundLabel": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
             "title": "Roundlabel"
           },
           "scheduledAt": {
-            "title": "Scheduledat"
+            "format": "date-time",
+            "title": "Scheduledat",
+            "type": "string"
           },
           "updatedAt": {
-            "title": "Updatedat"
+            "format": "date-time",
+            "title": "Updatedat",
+            "type": "string"
           }
         },
         "required": [
@@ -1672,7 +1869,7 @@
           },
           "requirements": {
             "items": {
-              "$ref": "#/components/schemas/RequirementSchema-Input"
+              "$ref": "#/components/schemas/RequirementSchema"
             },
             "maxItems": 100,
             "title": "Requirements",
@@ -1769,10 +1966,15 @@
         "additionalProperties": false,
         "properties": {
           "jobs": {
-            "title": "Jobs"
+            "items": {
+              "$ref": "#/components/schemas/JobResponse"
+            },
+            "title": "Jobs",
+            "type": "array"
           },
           "total": {
-            "title": "Total"
+            "title": "Total",
+            "type": "integer"
           }
         },
         "required": [
@@ -1904,7 +2106,7 @@
             "anyOf": [
               {
                 "items": {
-                  "$ref": "#/components/schemas/RequirementSchema-Input"
+                  "$ref": "#/components/schemas/RequirementSchema"
                 },
                 "maxItems": 100,
                 "type": "array"
@@ -1976,63 +2178,148 @@
       "JobResponse": {
         "additionalProperties": false,
         "properties": {
-          "area": {},
+          "area": {
+            "$ref": "#/components/schemas/JobArea"
+          },
           "closedAt": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
             "title": "Closedat"
           },
           "company": {
-            "title": "Company"
+            "title": "Company",
+            "type": "string"
           },
           "contractType": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
             "title": "Contracttype"
           },
           "createdAt": {
-            "title": "Createdat"
+            "format": "date-time",
+            "title": "Createdat",
+            "type": "string"
           },
           "currency": {
-            "title": "Currency"
+            "title": "Currency",
+            "type": "string"
           },
           "description": {
-            "title": "Description"
+            "title": "Description",
+            "type": "string"
           },
           "externalId": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
             "title": "Externalid"
           },
-          "filterResult": {},
+          "filterResult": {
+            "$ref": "#/components/schemas/JobFilterResult"
+          },
           "id": {
-            "title": "Id"
+            "title": "Id",
+            "type": "integer"
           },
           "lastSeenAt": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
             "title": "Lastseenat"
           },
-          "level": {},
+          "level": {
+            "$ref": "#/components/schemas/JobLevel"
+          },
           "location": {
-            "title": "Location"
+            "title": "Location",
+            "type": "string"
           },
           "postedAt": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
             "title": "Postedat"
           },
           "remote": {
-            "title": "Remote"
+            "title": "Remote",
+            "type": "boolean"
           },
           "requirements": {
-            "title": "Requirements"
+            "items": {
+              "$ref": "#/components/schemas/RequirementSchema"
+            },
+            "title": "Requirements",
+            "type": "array"
           },
           "salaryMax": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
             "title": "Salarymax"
           },
           "salaryMin": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
             "title": "Salarymin"
           },
-          "source": {},
+          "source": {
+            "$ref": "#/components/schemas/JobSource"
+          },
           "tags": {
-            "title": "Tags"
+            "items": {
+              "type": "string"
+            },
+            "title": "Tags",
+            "type": "array"
           },
           "title": {
-            "title": "Title"
+            "title": "Title",
+            "type": "string"
           },
           "url": {
-            "title": "Url"
+            "title": "Url",
+            "type": "string"
           }
         },
         "required": [
@@ -2088,25 +2375,50 @@
         "additionalProperties": false,
         "properties": {
           "applicationsByStatus": {
-            "title": "Applicationsbystatus"
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "title": "Applicationsbystatus",
+            "type": "object"
           },
           "byArea": {
-            "title": "Byarea"
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "title": "Byarea",
+            "type": "object"
           },
           "byLevel": {
-            "title": "Bylevel"
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "title": "Bylevel",
+            "type": "object"
           },
           "bySource": {
-            "title": "Bysource"
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "title": "Bysource",
+            "type": "object"
           },
           "filtered": {
-            "title": "Filtered"
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "title": "Filtered",
+            "type": "object"
           },
           "jobsByAge": {
-            "title": "Jobsbyage"
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "title": "Jobsbyage",
+            "type": "object"
           },
           "total": {
-            "title": "Total"
+            "title": "Total",
+            "type": "integer"
           }
         },
         "required": [
@@ -2121,7 +2433,7 @@
         "title": "JobStatsResponse",
         "type": "object"
       },
-      "LanguageEntrySchema-Input": {
+      "LanguageEntrySchema": {
         "additionalProperties": false,
         "properties": {
           "name": {
@@ -2149,23 +2461,7 @@
         "title": "LanguageEntrySchema",
         "type": "object"
       },
-      "LanguageEntrySchema-Output": {
-        "additionalProperties": false,
-        "properties": {
-          "name": {
-            "title": "Name"
-          },
-          "proficiency": {
-            "title": "Proficiency"
-          }
-        },
-        "required": [
-          "name"
-        ],
-        "title": "LanguageEntrySchema",
-        "type": "object"
-      },
-      "LanguageLabelsSchema-Input": {
+      "LanguageLabelsSchema": {
         "additionalProperties": false,
         "description": "Per-locale display overrides for one language entry's fields.",
         "properties": {
@@ -2191,20 +2487,6 @@
                 "type": "null"
               }
             ],
-            "title": "Proficiency"
-          }
-        },
-        "title": "LanguageLabelsSchema",
-        "type": "object"
-      },
-      "LanguageLabelsSchema-Output": {
-        "additionalProperties": false,
-        "description": "Per-locale display overrides for one language entry's fields.",
-        "properties": {
-          "name": {
-            "title": "Name"
-          },
-          "proficiency": {
             "title": "Proficiency"
           }
         },
@@ -2246,10 +2528,28 @@
         "additionalProperties": false,
         "properties": {
           "applicationId": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
             "title": "Applicationid"
           },
-          "kind": {},
+          "kind": {
+            "$ref": "#/components/schemas/MatchBaselineKind"
+          },
           "locale": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
             "title": "Locale"
           }
         },
@@ -2286,22 +2586,45 @@
       "MatchResponse": {
         "additionalProperties": false,
         "properties": {
-          "algorithm": {},
-          "baseline": {},
+          "algorithm": {
+            "$ref": "#/components/schemas/MatchAlgorithm"
+          },
+          "baseline": {
+            "$ref": "#/components/schemas/MatchBaselineSchema"
+          },
           "components": {
-            "title": "Components"
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "title": "Components",
+            "type": "object"
           },
           "matchedTerms": {
-            "title": "Matchedterms"
+            "items": {
+              "type": "string"
+            },
+            "title": "Matchedterms",
+            "type": "array"
           },
           "missingTerms": {
-            "title": "Missingterms"
+            "items": {
+              "type": "string"
+            },
+            "title": "Missingterms",
+            "type": "array"
           },
           "requirements": {
-            "title": "Requirements"
+            "items": {
+              "$ref": "#/components/schemas/RequirementMatchSchema"
+            },
+            "title": "Requirements",
+            "type": "array"
           },
           "score": {
-            "title": "Score"
+            "maximum": 100.0,
+            "minimum": 0.0,
+            "title": "Score",
+            "type": "integer"
           }
         },
         "required": [
@@ -2415,10 +2738,15 @@
         "additionalProperties": false,
         "properties": {
           "offers": {
-            "title": "Offers"
+            "items": {
+              "$ref": "#/components/schemas/OfferResponse"
+            },
+            "title": "Offers",
+            "type": "array"
           },
           "total": {
-            "title": "Total"
+            "title": "Total",
+            "type": "integer"
           }
         },
         "required": [
@@ -2537,38 +2865,96 @@
         "additionalProperties": false,
         "properties": {
           "applicationId": {
-            "title": "Applicationid"
+            "title": "Applicationid",
+            "type": "integer"
           },
           "benefitsNotes": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
             "title": "Benefitsnotes"
           },
           "createdAt": {
-            "title": "Createdat"
+            "format": "date-time",
+            "title": "Createdat",
+            "type": "string"
           },
           "currency": {
-            "title": "Currency"
+            "title": "Currency",
+            "type": "string"
           },
           "decidedAt": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
             "title": "Decidedat"
           },
           "equityNotes": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
             "title": "Equitynotes"
           },
           "id": {
-            "title": "Id"
+            "title": "Id",
+            "type": "integer"
           },
           "notes": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
             "title": "Notes"
           },
           "salaryMax": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
             "title": "Salarymax"
           },
           "salaryMin": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
             "title": "Salarymin"
           },
-          "status": {},
+          "status": {
+            "$ref": "#/components/schemas/OfferStatus"
+          },
           "updatedAt": {
-            "title": "Updatedat"
+            "format": "date-time",
+            "title": "Updatedat",
+            "type": "string"
           }
         },
         "required": [
@@ -2599,7 +2985,7 @@
         "title": "OfferStatus",
         "type": "string"
       },
-      "PortfolioBasicsSchema-Input": {
+      "PortfolioBasicsSchema": {
         "additionalProperties": false,
         "properties": {
           "avatarUrl": {
@@ -2634,7 +3020,7 @@
           },
           "links": {
             "items": {
-              "$ref": "#/components/schemas/PortfolioLinkSchema-Input"
+              "$ref": "#/components/schemas/PortfolioLinkSchema"
             },
             "maxItems": 20,
             "title": "Links",
@@ -2671,50 +3057,44 @@
         "title": "PortfolioBasicsSchema",
         "type": "object"
       },
-      "PortfolioBasicsSchema-Output": {
-        "additionalProperties": false,
-        "properties": {
-          "avatarUrl": {
-            "title": "Avatarurl"
-          },
-          "fullName": {
-            "title": "Fullname"
-          },
-          "headline": {
-            "title": "Headline"
-          },
-          "links": {
-            "title": "Links"
-          },
-          "location": {
-            "title": "Location"
-          },
-          "subtitle": {
-            "title": "Subtitle"
-          }
-        },
-        "required": [
-          "fullName"
-        ],
-        "title": "PortfolioBasicsSchema",
-        "type": "object"
-      },
       "PortfolioContentSchema": {
         "additionalProperties": false,
         "description": "One locale's portfolio content (no locale tag, no shared filters).",
         "properties": {
-          "basics": {},
+          "basics": {
+            "$ref": "#/components/schemas/PortfolioBasicsSchema"
+          },
           "experience": {
-            "title": "Experience"
+            "items": {
+              "$ref": "#/components/schemas/ExperienceEntrySchema"
+            },
+            "maxItems": 100,
+            "title": "Experience",
+            "type": "array"
           },
           "languages": {
-            "title": "Languages"
+            "items": {
+              "$ref": "#/components/schemas/PortfolioLanguageSchema"
+            },
+            "maxItems": 20,
+            "title": "Languages",
+            "type": "array"
           },
           "projects": {
-            "title": "Projects"
+            "items": {
+              "$ref": "#/components/schemas/ProjectEntrySchema"
+            },
+            "maxItems": 200,
+            "title": "Projects",
+            "type": "array"
           },
           "skillGroups": {
-            "title": "Skillgroups"
+            "items": {
+              "$ref": "#/components/schemas/SkillGroupSchema"
+            },
+            "maxItems": 50,
+            "title": "Skillgroups",
+            "type": "array"
           }
         },
         "required": [
@@ -2728,11 +3108,11 @@
         "description": "PUT /api/portfolio body: one locale's document + optional shared filters.\n\n``filters`` is entity-level, not per-locale: when present it replaces the\nportfolio's stored filter rules; when absent the existing rules are kept.",
         "properties": {
           "basics": {
-            "$ref": "#/components/schemas/PortfolioBasicsSchema-Input"
+            "$ref": "#/components/schemas/PortfolioBasicsSchema"
           },
           "experience": {
             "items": {
-              "$ref": "#/components/schemas/ExperienceEntrySchema-Input"
+              "$ref": "#/components/schemas/ExperienceEntrySchema"
             },
             "maxItems": 100,
             "title": "Experience",
@@ -2741,7 +3121,7 @@
           "filters": {
             "anyOf": [
               {
-                "$ref": "#/components/schemas/PortfolioFiltersSchema-Input"
+                "$ref": "#/components/schemas/PortfolioFiltersSchema"
               },
               {
                 "type": "null"
@@ -2750,7 +3130,7 @@
           },
           "languages": {
             "items": {
-              "$ref": "#/components/schemas/PortfolioLanguageSchema-Input"
+              "$ref": "#/components/schemas/PortfolioLanguageSchema"
             },
             "maxItems": 20,
             "title": "Languages",
@@ -2765,7 +3145,7 @@
           },
           "projects": {
             "items": {
-              "$ref": "#/components/schemas/ProjectEntrySchema-Input"
+              "$ref": "#/components/schemas/ProjectEntrySchema"
             },
             "maxItems": 200,
             "title": "Projects",
@@ -2773,7 +3153,7 @@
           },
           "skillGroups": {
             "items": {
-              "$ref": "#/components/schemas/SkillGroupSchema-Input"
+              "$ref": "#/components/schemas/SkillGroupSchema"
             },
             "maxItems": 50,
             "title": "Skillgroups",
@@ -2787,7 +3167,7 @@
         "title": "PortfolioDocument",
         "type": "object"
       },
-      "PortfolioFiltersSchema-Input": {
+      "PortfolioFiltersSchema": {
         "additionalProperties": false,
         "properties": {
           "areas": {
@@ -2823,38 +3203,24 @@
         "title": "PortfolioFiltersSchema",
         "type": "object"
       },
-      "PortfolioFiltersSchema-Output": {
-        "additionalProperties": false,
-        "properties": {
-          "areas": {
-            "title": "Areas"
-          },
-          "levels": {
-            "title": "Levels"
-          },
-          "locations": {
-            "title": "Locations"
-          },
-          "remoteOnly": {
-            "title": "Remoteonly"
-          }
-        },
-        "title": "PortfolioFiltersSchema",
-        "type": "object"
-      },
       "PortfolioLanguagePublicResponse": {
         "additionalProperties": false,
         "description": "Display-resolved language entry for the public read endpoint.",
         "properties": {
-          "language": {},
+          "language": {
+            "$ref": "#/components/schemas/LanguageName"
+          },
           "name": {
-            "title": "Name"
+            "title": "Name",
+            "type": "string"
           },
           "proficiency": {
-            "title": "Proficiency"
+            "title": "Proficiency",
+            "type": "string"
           },
           "proficiencyLabel": {
-            "title": "Proficiencylabel"
+            "title": "Proficiencylabel",
+            "type": "string"
           }
         },
         "required": [
@@ -2866,12 +3232,12 @@
         "title": "PortfolioLanguagePublicResponse",
         "type": "object"
       },
-      "PortfolioLanguageSchema-Input": {
+      "PortfolioLanguageSchema": {
         "additionalProperties": false,
         "properties": {
           "labels": {
             "additionalProperties": {
-              "$ref": "#/components/schemas/LanguageLabelsSchema-Input"
+              "$ref": "#/components/schemas/LanguageLabelsSchema"
             },
             "title": "Labels",
             "type": "object"
@@ -2893,29 +3259,15 @@
         "title": "PortfolioLanguageSchema",
         "type": "object"
       },
-      "PortfolioLanguageSchema-Output": {
-        "additionalProperties": false,
-        "properties": {
-          "labels": {
-            "title": "Labels"
-          },
-          "language": {},
-          "proficiency": {
-            "title": "Proficiency"
-          }
-        },
-        "required": [
-          "language",
-          "proficiency"
-        ],
-        "title": "PortfolioLanguageSchema",
-        "type": "object"
-      },
       "PortfolioLanguagesResponse": {
         "additionalProperties": false,
         "properties": {
           "languages": {
-            "title": "Languages"
+            "items": {
+              "$ref": "#/components/schemas/PortfolioLanguagePublicResponse"
+            },
+            "title": "Languages",
+            "type": "array"
           }
         },
         "required": [
@@ -2935,7 +3287,7 @@
         "title": "PortfolioLinkKind",
         "type": "string"
       },
-      "PortfolioLinkSchema-Input": {
+      "PortfolioLinkSchema": {
         "additionalProperties": false,
         "properties": {
           "kind": {
@@ -2967,39 +3319,32 @@
         "title": "PortfolioLinkSchema",
         "type": "object"
       },
-      "PortfolioLinkSchema-Output": {
-        "additionalProperties": false,
-        "properties": {
-          "kind": {},
-          "label": {
-            "title": "Label"
-          },
-          "url": {
-            "title": "Url"
-          }
-        },
-        "required": [
-          "kind",
-          "url"
-        ],
-        "title": "PortfolioLinkSchema",
-        "type": "object"
-      },
       "PortfolioResponse": {
         "additionalProperties": false,
         "properties": {
           "createdAt": {
-            "title": "Createdat"
+            "format": "date-time",
+            "title": "Createdat",
+            "type": "string"
           },
           "documents": {
-            "title": "Documents"
+            "additionalProperties": {
+              "$ref": "#/components/schemas/PortfolioContentSchema"
+            },
+            "title": "Documents",
+            "type": "object"
           },
-          "filters": {},
+          "filters": {
+            "$ref": "#/components/schemas/PortfolioFiltersSchema"
+          },
           "id": {
-            "title": "Id"
+            "title": "Id",
+            "type": "integer"
           },
           "updatedAt": {
-            "title": "Updatedat"
+            "format": "date-time",
+            "title": "Updatedat",
+            "type": "string"
           }
         },
         "required": [
@@ -3012,7 +3357,7 @@
         "title": "PortfolioResponse",
         "type": "object"
       },
-      "ProjectEntrySchema-Input": {
+      "ProjectEntrySchema": {
         "additionalProperties": false,
         "properties": {
           "category": {
@@ -3123,51 +3468,6 @@
         "title": "ProjectEntrySchema",
         "type": "object"
       },
-      "ProjectEntrySchema-Output": {
-        "additionalProperties": false,
-        "properties": {
-          "category": {
-            "title": "Category"
-          },
-          "demoUrl": {
-            "title": "Demourl"
-          },
-          "featured": {
-            "title": "Featured"
-          },
-          "highlights": {
-            "title": "Highlights"
-          },
-          "repoUrl": {
-            "title": "Repourl"
-          },
-          "slug": {
-            "title": "Slug"
-          },
-          "stars": {
-            "title": "Stars"
-          },
-          "summary": {
-            "title": "Summary"
-          },
-          "technologies": {
-            "title": "Technologies"
-          },
-          "title": {
-            "title": "Title"
-          },
-          "topics": {
-            "title": "Topics"
-          }
-        },
-        "required": [
-          "slug",
-          "title",
-          "summary"
-        ],
-        "title": "ProjectEntrySchema",
-        "type": "object"
-      },
       "RequirementClassification": {
         "description": "Wilson's 4-tier adherence classification.",
         "enum": [
@@ -3183,16 +3483,20 @@
         "additionalProperties": false,
         "properties": {
           "matched": {
-            "title": "Matched"
+            "title": "Matched",
+            "type": "boolean"
           },
           "score": {
-            "title": "Score"
+            "title": "Score",
+            "type": "integer"
           },
           "text": {
-            "title": "Text"
+            "title": "Text",
+            "type": "string"
           },
           "weight": {
-            "title": "Weight"
+            "title": "Weight",
+            "type": "integer"
           }
         },
         "required": [
@@ -3204,7 +3508,7 @@
         "title": "RequirementMatchSchema",
         "type": "object"
       },
-      "RequirementSchema-Input": {
+      "RequirementSchema": {
         "additionalProperties": false,
         "properties": {
           "classification": {
@@ -3231,24 +3535,6 @@
         "title": "RequirementSchema",
         "type": "object"
       },
-      "RequirementSchema-Output": {
-        "additionalProperties": false,
-        "properties": {
-          "classification": {},
-          "text": {
-            "title": "Text"
-          },
-          "weight": {
-            "title": "Weight"
-          }
-        },
-        "required": [
-          "text",
-          "classification"
-        ],
-        "title": "RequirementSchema",
-        "type": "object"
-      },
       "ResumeCreate": {
         "additionalProperties": false,
         "description": "POST /api/resumes body: target application + document.",
@@ -3260,11 +3546,11 @@
             "type": "integer"
           },
           "basics": {
-            "$ref": "#/components/schemas/PortfolioBasicsSchema-Input"
+            "$ref": "#/components/schemas/PortfolioBasicsSchema"
           },
           "certifications": {
             "items": {
-              "$ref": "#/components/schemas/CertificationEntrySchema-Input"
+              "$ref": "#/components/schemas/CertificationEntrySchema"
             },
             "maxItems": 50,
             "title": "Certifications",
@@ -3272,7 +3558,7 @@
           },
           "education": {
             "items": {
-              "$ref": "#/components/schemas/EducationEntrySchema-Input"
+              "$ref": "#/components/schemas/EducationEntrySchema"
             },
             "maxItems": 50,
             "title": "Education",
@@ -3280,7 +3566,7 @@
           },
           "experience": {
             "items": {
-              "$ref": "#/components/schemas/ExperienceEntrySchema-Input"
+              "$ref": "#/components/schemas/ExperienceEntrySchema"
             },
             "maxItems": 100,
             "title": "Experience",
@@ -3288,7 +3574,7 @@
           },
           "languages": {
             "items": {
-              "$ref": "#/components/schemas/LanguageEntrySchema-Input"
+              "$ref": "#/components/schemas/LanguageEntrySchema"
             },
             "maxItems": 50,
             "title": "Languages",
@@ -3303,7 +3589,7 @@
           },
           "projects": {
             "items": {
-              "$ref": "#/components/schemas/ProjectEntrySchema-Input"
+              "$ref": "#/components/schemas/ProjectEntrySchema"
             },
             "maxItems": 200,
             "title": "Projects",
@@ -3311,7 +3597,7 @@
           },
           "skillGroups": {
             "items": {
-              "$ref": "#/components/schemas/SkillGroupSchema-Input"
+              "$ref": "#/components/schemas/SkillGroupSchema"
             },
             "maxItems": 50,
             "title": "Skillgroups",
@@ -3338,11 +3624,11 @@
         "description": "Resume content body: one locale's full JSONB document (no Markdown).",
         "properties": {
           "basics": {
-            "$ref": "#/components/schemas/PortfolioBasicsSchema-Input"
+            "$ref": "#/components/schemas/PortfolioBasicsSchema"
           },
           "certifications": {
             "items": {
-              "$ref": "#/components/schemas/CertificationEntrySchema-Input"
+              "$ref": "#/components/schemas/CertificationEntrySchema"
             },
             "maxItems": 50,
             "title": "Certifications",
@@ -3350,7 +3636,7 @@
           },
           "education": {
             "items": {
-              "$ref": "#/components/schemas/EducationEntrySchema-Input"
+              "$ref": "#/components/schemas/EducationEntrySchema"
             },
             "maxItems": 50,
             "title": "Education",
@@ -3358,7 +3644,7 @@
           },
           "experience": {
             "items": {
-              "$ref": "#/components/schemas/ExperienceEntrySchema-Input"
+              "$ref": "#/components/schemas/ExperienceEntrySchema"
             },
             "maxItems": 100,
             "title": "Experience",
@@ -3366,7 +3652,7 @@
           },
           "languages": {
             "items": {
-              "$ref": "#/components/schemas/LanguageEntrySchema-Input"
+              "$ref": "#/components/schemas/LanguageEntrySchema"
             },
             "maxItems": 50,
             "title": "Languages",
@@ -3381,7 +3667,7 @@
           },
           "projects": {
             "items": {
-              "$ref": "#/components/schemas/ProjectEntrySchema-Input"
+              "$ref": "#/components/schemas/ProjectEntrySchema"
             },
             "maxItems": 200,
             "title": "Projects",
@@ -3389,7 +3675,7 @@
           },
           "skillGroups": {
             "items": {
-              "$ref": "#/components/schemas/SkillGroupSchema-Input"
+              "$ref": "#/components/schemas/SkillGroupSchema"
             },
             "maxItems": 50,
             "title": "Skillgroups",
@@ -3414,10 +3700,15 @@
         "additionalProperties": false,
         "properties": {
           "resumes": {
-            "title": "Resumes"
+            "items": {
+              "$ref": "#/components/schemas/ResumeResponse"
+            },
+            "title": "Resumes",
+            "type": "array"
           },
           "total": {
-            "title": "Total"
+            "title": "Total",
+            "type": "integer"
           }
         },
         "required": [
@@ -3431,44 +3722,98 @@
         "additionalProperties": false,
         "properties": {
           "applicationId": {
-            "title": "Applicationid"
+            "title": "Applicationid",
+            "type": "integer"
           },
-          "basics": {},
+          "basics": {
+            "$ref": "#/components/schemas/PortfolioBasicsSchema"
+          },
           "certifications": {
-            "title": "Certifications"
+            "items": {
+              "$ref": "#/components/schemas/CertificationEntrySchema"
+            },
+            "maxItems": 50,
+            "title": "Certifications",
+            "type": "array"
           },
           "createdAt": {
-            "title": "Createdat"
+            "format": "date-time",
+            "title": "Createdat",
+            "type": "string"
           },
           "education": {
-            "title": "Education"
+            "items": {
+              "$ref": "#/components/schemas/EducationEntrySchema"
+            },
+            "maxItems": 50,
+            "title": "Education",
+            "type": "array"
           },
           "experience": {
-            "title": "Experience"
+            "items": {
+              "$ref": "#/components/schemas/ExperienceEntrySchema"
+            },
+            "maxItems": 100,
+            "title": "Experience",
+            "type": "array"
           },
           "id": {
-            "title": "Id"
+            "title": "Id",
+            "type": "integer"
           },
           "languages": {
-            "title": "Languages"
+            "items": {
+              "$ref": "#/components/schemas/LanguageEntrySchema"
+            },
+            "maxItems": 50,
+            "title": "Languages",
+            "type": "array"
           },
           "locale": {
-            "title": "Locale"
+            "maxLength": 16,
+            "minLength": 2,
+            "pattern": "^[a-z]{2}(-[A-Za-z]{2})?$",
+            "title": "Locale",
+            "type": "string"
           },
           "projects": {
-            "title": "Projects"
+            "items": {
+              "$ref": "#/components/schemas/ProjectEntrySchema"
+            },
+            "maxItems": 200,
+            "title": "Projects",
+            "type": "array"
           },
           "skillGroups": {
-            "title": "Skillgroups"
+            "items": {
+              "$ref": "#/components/schemas/SkillGroupSchema"
+            },
+            "maxItems": 50,
+            "title": "Skillgroups",
+            "type": "array"
           },
           "submittedAt": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
             "title": "Submittedat"
           },
           "summary": {
-            "title": "Summary"
+            "maxLength": 2000,
+            "minLength": 1,
+            "title": "Summary",
+            "type": "string"
           },
           "updatedAt": {
-            "title": "Updatedat"
+            "format": "date-time",
+            "title": "Updatedat",
+            "type": "string"
           }
         },
         "required": [
@@ -3528,11 +3873,15 @@
         "additionalProperties": false,
         "properties": {
           "label": {
-            "title": "Label"
+            "title": "Label",
+            "type": "string"
           },
-          "source": {},
+          "source": {
+            "$ref": "#/components/schemas/SkillEvidenceSource"
+          },
           "text": {
-            "title": "Text"
+            "title": "Text",
+            "type": "string"
           }
         },
         "required": [
@@ -3556,7 +3905,11 @@
         "additionalProperties": false,
         "properties": {
           "groups": {
-            "title": "Groups"
+            "items": {
+              "$ref": "#/components/schemas/SkillGroupLabelsResponse"
+            },
+            "title": "Groups",
+            "type": "array"
           }
         },
         "required": [
@@ -3568,9 +3921,15 @@
       "SkillGroupLabelsResponse": {
         "additionalProperties": false,
         "properties": {
-          "group": {},
+          "group": {
+            "$ref": "#/components/schemas/SkillCategory"
+          },
           "labels": {
-            "title": "Labels"
+            "additionalProperties": {
+              "type": "string"
+            },
+            "title": "Labels",
+            "type": "object"
           }
         },
         "required": [
@@ -3594,7 +3953,7 @@
         "title": "SkillGroupLabelsUpdate",
         "type": "object"
       },
-      "SkillGroupSchema-Input": {
+      "SkillGroupSchema": {
         "additionalProperties": false,
         "properties": {
           "category": {
@@ -3617,28 +3976,19 @@
         "title": "SkillGroupSchema",
         "type": "object"
       },
-      "SkillGroupSchema-Output": {
-        "additionalProperties": false,
-        "properties": {
-          "category": {},
-          "items": {
-            "title": "Items"
-          }
-        },
-        "required": [
-          "category"
-        ],
-        "title": "SkillGroupSchema",
-        "type": "object"
-      },
       "SkillListResponse": {
         "additionalProperties": false,
         "properties": {
           "skills": {
-            "title": "Skills"
+            "items": {
+              "$ref": "#/components/schemas/SkillResponse"
+            },
+            "title": "Skills",
+            "type": "array"
           },
           "total": {
-            "title": "Total"
+            "title": "Total",
+            "type": "integer"
           }
         },
         "required": [
@@ -3696,20 +4046,32 @@
         "additionalProperties": false,
         "properties": {
           "createdAt": {
-            "title": "Createdat"
+            "format": "date-time",
+            "title": "Createdat",
+            "type": "string"
           },
-          "group": {},
+          "group": {
+            "$ref": "#/components/schemas/SkillCategory"
+          },
           "id": {
-            "title": "Id"
+            "title": "Id",
+            "type": "integer"
           },
           "labels": {
-            "title": "Labels"
+            "additionalProperties": {
+              "type": "string"
+            },
+            "title": "Labels",
+            "type": "object"
           },
           "name": {
-            "title": "Name"
+            "title": "Name",
+            "type": "string"
           },
           "updatedAt": {
-            "title": "Updatedat"
+            "format": "date-time",
+            "title": "Updatedat",
+            "type": "string"
           }
         },
         "required": [
@@ -3727,10 +4089,18 @@
         "additionalProperties": false,
         "properties": {
           "groups": {
-            "title": "Groups"
+            "items": {
+              "$ref": "#/components/schemas/DerivedSkillGroupResponse"
+            },
+            "title": "Groups",
+            "type": "array"
           },
           "unmatched": {
-            "title": "Unmatched"
+            "items": {
+              "type": "string"
+            },
+            "title": "Unmatched",
+            "type": "array"
           }
         },
         "required": [
