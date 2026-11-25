@@ -162,8 +162,9 @@ def get_export_service(
 
 def get_ingestion_service(
     session: Annotated[db_infra.DbSession, Depends(get_db_session)],
+    settings: Annotated[Settings, Depends(get_app_settings)],
 ) -> IngestionService:
-    return build_ingestion_service(session)
+    return build_ingestion_service(session, live_fetch=settings.ingestion_live_fetch)
 
 
 def get_commit_checkpoint(

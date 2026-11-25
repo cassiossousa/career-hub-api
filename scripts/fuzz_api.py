@@ -125,6 +125,11 @@ def main() -> int:
         env["API_KEY"] = API_KEY
         env["ENVIRONMENT"] = "test"
         env["ENABLE_DOCS"] = "true"
+        # Fetchers must not hit live third-party boards: a single
+        # POST /api/ingestion/runs can scrape for minutes, far beyond the
+        # schemathesis request timeout. Disabled fetchers record honest
+        # failed runs, so the endpoint contract is still fully exercised.
+        env["INGESTION_LIVE_FETCH"] = "false"
 
         upgrade = subprocess.run(
             [sys.executable, "-m", "alembic", "upgrade", "head"],

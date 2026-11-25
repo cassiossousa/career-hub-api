@@ -118,7 +118,9 @@ class JobResponse(ApiModel):
     closed_at: datetime | None
     # Populated by JobService when a tracking application exists.
     application_id: int | None = None
-    application_status: Annotated[ApplicationStatus | None, BeforeValidator(str_enum(ApplicationStatus))] = None
+    application_status: Annotated[
+        ApplicationStatus | None, BeforeValidator(str_enum(ApplicationStatus))
+    ] = None
 
 
 class JobListResponse(ApiModel):

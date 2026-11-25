@@ -8,10 +8,14 @@ from collections.abc import Callable, Mapping
 import httpx
 import pytest
 
+from job_tracker_api.domain.ingestion import IngestionUnsupportedError
+from job_tracker_api.domain.job_types import JobSource
 from job_tracker_api.infrastructure.ingestion_fetchers import (
     CateFetcher,
     EmpregosComBrFetcher,
+    RemoteBoardsFetcher,
     SolidesFetcher,
+    build_fetchers,
 )
 from job_tracker_api.infrastructure.ingestion_http import (
     FetchError,
@@ -163,3 +167,24 @@ def test_solides_fetcher_dedups_across_queries() -> None:
     # initialize + initialized + one tools/call per query (2 queries).
     methods = [p[1].get("method") if isinstance(p[1], dict) else None for p in http.posts]
     assert methods.count("tools/call") == 2
+
+
+def test_build_fetchers_live_mode_registers_real_fetchers() -> None:
+    fetchers = build_fetchers(_FakeHttp())
+    assert isinstance(fetchers[JobSource.REMOTE], RemoteBoardsFetcher)
+    assert isinstance(fetchers[JobSource.SOLIDES], SolidesFetcher)
+    assert fetchers[JobSource.MANUAL].fetch() == ()
+
+
+def test_build_fetchers_disabled_marks_live_sources_unsupported() -> None:
+    fetchers = build_fetchers(_FakeHttp(), live=False)
+    for source in (
+        JobSource.REMOTE,
+        JobSource.SOLIDES,
+        JobSource.EMPREGOS_COM_BR,
+        JobSource.CASA_DO_TRABALHADOR,
+    ):
+        with pytest.raises(IngestionUnsupportedError, match="live fetching disabled"):
+            fetchers[source].fetch()
+    # Non-feed sources keep their honest behavior: manual stays empty.
+    assert fetchers[JobSource.MANUAL].fetch() == ()

@@ -97,6 +97,14 @@ JSON APIs (RemoteOK) or RSS feeds (WeWorkRemotely).
   module every 6h. The worker owns its transaction boundary
   (`session.commit()`), exempted in `.semgrep.yml` alongside
   `api/dependencies.py`.
+- **`INGESTION_LIVE_FETCH`** (default `true`): when `false`,
+  `build_fetchers` swaps every network-backed fetcher for an
+  `UnsupportedFetcher`, so runs record honest `failed` rows without
+  third-party I/O. `scripts/fuzz_api.py` sets it for its ephemeral
+  server — `POST /api/ingestion/runs` executes fetchers synchronously,
+  and live scraping can exceed the Schemathesis request timeout
+  (added 2026-11 after the `api-fuzz` CI job began failing on
+  `Read timed out` for `POST /api/ingestion/runs`).
 - **Dependency**: `beautifulsoup4` for HTML→text extraction
   (user-approved "industry standard" choice); `soupsieve` arrives as
   its transitive dep. No other new dependencies.

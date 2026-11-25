@@ -247,8 +247,21 @@ _UNSUPPORTED_REASONS = {
 }
 
 
-def build_fetchers(http: PoliteHttpClient) -> dict[JobSource, JobFetcher]:
-    """Registry of fetchers keyed by JobSource."""
+_LIVE_FETCH_SOURCES = (
+    JobSource.REMOTE,
+    JobSource.SOLIDES,
+    JobSource.EMPREGOS_COM_BR,
+    JobSource.CASA_DO_TRABALHADOR,
+)
+
+
+def build_fetchers(http: PoliteHttpClient, *, live: bool = True) -> dict[JobSource, JobFetcher]:
+    """Registry of fetchers keyed by JobSource.
+
+    ``live=False`` swaps every network-backed fetcher for an
+    ``UnsupportedFetcher`` so callers like the API fuzz harness get fast,
+    honest failed runs instead of unbounded third-party scraping.
+    """
     fetchers: dict[JobSource, JobFetcher] = {
         JobSource.REMOTE: RemoteBoardsFetcher(http),
         JobSource.SOLIDES: SolidesFetcher(http),
@@ -258,4 +271,7 @@ def build_fetchers(http: PoliteHttpClient) -> dict[JobSource, JobFetcher]:
     }
     for source, reason in _UNSUPPORTED_REASONS.items():
         fetchers[source] = UnsupportedFetcher(source, reason)
+    if not live:
+        for source in _LIVE_FETCH_SOURCES:
+            fetchers[source] = UnsupportedFetcher(source, "live fetching disabled")
     return fetchers

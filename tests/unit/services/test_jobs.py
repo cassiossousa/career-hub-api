@@ -50,7 +50,9 @@ class TestJobService:
             )
         )
         repo = FakeJobRepository([job(1)])
-        service = JobService(repo, FakePortfolioRepository(portfolio_filters), FakeApplicationRepository())
+        service = JobService(
+            repo, FakePortfolioRepository(portfolio_filters), FakeApplicationRepository()
+        )
         service.list_jobs(filters=JobFilter(), limit=50, offset=0, preset="profile")
         merged = repo.list_calls[0]
         assert merged.levels == (JobLevel.SENIOR,)
@@ -61,7 +63,9 @@ class TestJobService:
     def test_preset_does_not_override_explicit_params(self) -> None:
         portfolio_filters = portfolio(PortfolioFilters(levels=(JobLevel.SENIOR,)))
         repo = FakeJobRepository([job(1)])
-        service = JobService(repo, FakePortfolioRepository(portfolio_filters), FakeApplicationRepository())
+        service = JobService(
+            repo, FakePortfolioRepository(portfolio_filters), FakeApplicationRepository()
+        )
         service.list_jobs(
             filters=JobFilter(level=JobLevel.JUNIOR),
             limit=50,
@@ -79,7 +83,9 @@ class TestJobService:
 
     def test_preset_unknown_value_ignored(self) -> None:
         repo = FakeJobRepository([job(1)])
-        service = JobService(repo, FakePortfolioRepository(portfolio()), FakeApplicationRepository())
+        service = JobService(
+            repo, FakePortfolioRepository(portfolio()), FakeApplicationRepository()
+        )
         jobs, _ = service.list_jobs(filters=JobFilter(), limit=50, offset=0, preset="other")
         assert len(jobs) == 1
         assert repo.list_calls[0].levels == ()
@@ -122,13 +128,18 @@ class TestJobService:
             service.update_job(JobId(42), JobPatch(title="x"))
 
     def test_stats_delegates(self) -> None:
-        service = JobService(FakeJobRepository([job(1)]), FakePortfolioRepository(), FakeApplicationRepository())
+        service = JobService(
+            FakeJobRepository([job(1)]), FakePortfolioRepository(), FakeApplicationRepository()
+        )
         stats = service.stats()
         assert stats.total == 1
 
     def test_list_jobs_enriches_tracked_jobs(self) -> None:
         apps = FakeApplicationRepository()
-        apps.add(ApplicationDraft(job_id=JobId(1), status=ApplicationStatus.APPLIED), PortfolioId(1))
+        apps.add(
+            ApplicationDraft(job_id=JobId(1), status=ApplicationStatus.APPLIED),
+            PortfolioId(1),
+        )
         service = JobService(
             FakeJobRepository([job(1), job(2)]),
             FakePortfolioRepository(),

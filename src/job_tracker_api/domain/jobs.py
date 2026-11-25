@@ -11,7 +11,7 @@ from dataclasses import dataclass
 from datetime import datetime
 from typing import Protocol
 
-from job_tracker_api.domain.applications import ApplicationId, ApplicationStatus
+from job_tracker_api.domain.applications import ApplicationStatus
 from job_tracker_api.domain.job_documents import (
     JobDraft,
     JobPatch,
@@ -42,6 +42,7 @@ from job_tracker_api.domain.job_types import (
     _as_enum,
 )
 from job_tracker_api.domain.validation import (
+    ApplicationId,
     DomainValidationError,
     JobId,
     as_enum_tuple,

@@ -54,6 +54,10 @@ class Settings(BaseSettings):
     # TCP connect timeout: a paused/unreachable Postgres must fail fast,
     # not hang workers (see scripts/chaos_db.py).
     db_connect_timeout_seconds: int = 3
+    # When false, ingestion fetchers become honest "unsupported" failures
+    # instead of live third-party scraping — scripts/fuzz_api.py sets this
+    # so contract fuzzing never performs unbounded network fetches.
+    ingestion_live_fetch: bool = True
     otel_exporter_otlp_endpoint: str = ""
     otel_service_name: str = "job-tracker-api"
 

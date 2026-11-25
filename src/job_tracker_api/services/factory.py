@@ -124,11 +124,11 @@ def build_export_service(session: Session) -> ExportService:
     return ExportService(_application_repo(session), SqlAlchemyJobRepository(session))
 
 
-def build_ingestion_service(session: Session) -> IngestionService:
+def build_ingestion_service(session: Session, *, live_fetch: bool = True) -> IngestionService:
     http = PoliteHttpClient()
     return IngestionService(
         SqlAlchemyJobRepository(session),
         SqlAlchemyIngestionRunRepository(session),
         _portfolio_repo(session),
-        build_fetchers(http),
+        build_fetchers(http, live=live_fetch),
     )
