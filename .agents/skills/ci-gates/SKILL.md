@@ -9,6 +9,10 @@ CI (`.github/workflows/ci.yml`) runs these jobs on every push/PR. Run the local
 equivalents before finishing; `verify_all.py` is the backbone but does NOT cover
 mutation testing, deep Docker audit, migration round-trip, or API fuzzing.
 
+Pre-push runs the narrower `scripts/verify_pre_push.py` (static/type/migration/
+openapi/lock checks plus unit+contract tests). It does not replace the ordered
+checklist below — `verify_all.py` is still mandatory before claiming done.
+
 ## Guardrail effectiveness log
 
 `docs/guardrail-effectiveness.md` tracks what each gate actually caught.

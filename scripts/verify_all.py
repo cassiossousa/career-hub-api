@@ -6,22 +6,16 @@ Mirrors the CI `verify` job. Run: uv run python scripts/verify_all.py
 
 from __future__ import annotations
 
-import subprocess
 import sys
-import time
-from dataclasses import dataclass
 from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+
+from scripts.verify_steps import Step, run_steps
 
 # `alembic/` is not a package (no __init__.py — adding one would shadow the
 # alembic library), so pylint gets its files enumerated explicitly.
 ALEMBIC_FILES = sorted(str(path) for path in Path("alembic").rglob("*.py") if path.is_file())
-
-
-@dataclass(frozen=True)
-class Step:
-    name: str
-    argv: list[str]
-
 
 STEPS: list[Step] = [
     Step("ruff lint", ["ruff", "check", "src", "alembic", "tests", "scripts"]),
@@ -95,18 +89,7 @@ STEPS: list[Step] = [
 
 
 def main() -> int:
-    total_start = time.monotonic()
-    for index, step in enumerate(STEPS, start=1):
-        print(f"\n=== [{index}/{len(STEPS)}] {step.name} ===", flush=True)
-        start = time.monotonic()
-        result = subprocess.run(step.argv)
-        elapsed = time.monotonic() - start
-        if result.returncode != 0:
-            print(f"\nFAILED: {step.name} (exit {result.returncode})", file=sys.stderr)
-            return result.returncode
-        print(f"--- {step.name} passed in {elapsed:.1f}s")
-    print(f"\nverify_all PASSED in {time.monotonic() - total_start:.1f}s")
-    return 0
+    return run_steps(STEPS, "verify_all")
 
 
 if __name__ == "__main__":

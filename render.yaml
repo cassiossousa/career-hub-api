@@ -1,7 +1,12 @@
 services:
   - type: web
     name: job-tracker-api
-    runtime: docker
+    runtime: image
+    image:
+      url: ghcr.io/cassiossousa/job-tracker-api:latest
+      creds:
+        fromRegistryCreds:
+          name: ghcr
     plan: free
     healthCheckPath: /api/readyz  # deep check: 503 until Postgres serves queries
     preDeployCommand: alembic upgrade head
@@ -23,7 +28,12 @@ services:
 
   - type: cron
     name: job-tracker-ingestion
-    runtime: docker
+    runtime: image
+    image:
+      url: ghcr.io/cassiossousa/job-tracker-api:latest
+      creds:
+        fromRegistryCreds:
+          name: ghcr
     schedule: "0 */6 * * *"  # every 6h UTC; runs the shared IngestionService
     dockerCommand: python -m job_tracker_api.ingestion_worker
     envVars:

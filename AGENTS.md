@@ -292,10 +292,18 @@ re-adopt covered or N/A items.
   `migration-roundtrip` (`check_migration_roundtrip.py`), `mutation`
   (`check_mutation_diff.py`, Linux), `api-fuzz` (bounded Schemathesis),
   `workflow-security` (zizmor), `secrets-scan` (gitleaks), `image-scan`
-  (Trivy CRITICAL/HIGH + Syft CycloneDX SBOM artifact).
+  (Buildx build once → Trivy CRITICAL/HIGH + Syft CycloneDX SBOM artifact →
+  GHCR push of `sha-<commit>`/`latest` only on green `main`),
+  `dockerfile-lint`, plus PR-only `patch-coverage`/`openapi-diff`.
+- **Deploy** (`.github/workflows/deploy-render.yml`): `workflow_run` on green
+  `main` CI curls the Render deploy hooks with the immutable
+  `ghcr.io/cassiossousa/job-tracker-api:sha-<commit>` image. `render.yaml`
+  services are image-backed (`runtime: image`); Git pushes do not deploy.
 - **Pre-commit** (`.pre-commit-config.yaml`): Ruff lint --fix + Black on
-  staged files, gitleaks secret scan, and `verify_all.py` at pre-push.
-- **Pre-push**: `verify_all.py`.
+  staged files, gitleaks secret scan.
+- **Pre-push**: `scripts/verify_pre_push.py` — a balanced subset (static/type/
+  migration/openapi/lock checks plus unit+contract tests, no coverage
+  integration suite). `verify_all.py` remains the mandatory DoD and CI gate.
 - **Windows limitations:** mutmut is POSIX-only (skips on win32); Testcontainers
   and `audit_deep.py` need Docker Desktop; everything else runs natively.
   Case-sensitivity is enforced by `scripts/check_case_sensitivity.py` because
