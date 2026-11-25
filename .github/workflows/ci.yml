@@ -181,12 +181,12 @@ jobs:
           persist-credentials: false
       - name: Install oasdiff v1.37.0 (checksum-verified)
         run: |
-          curl -fsSL -o oasdiff.tar.gz \
+          curl -fsSL -o oasdiff_1.37.0_linux_amd64.tar.gz \
             https://github.com/oasdiff/oasdiff/releases/download/v1.37.0/oasdiff_1.37.0_linux_amd64.tar.gz
           curl -fsSL -o checksums.txt \
             https://github.com/oasdiff/oasdiff/releases/download/v1.37.0/checksums.txt
           grep 'oasdiff_1.37.0_linux_amd64.tar.gz' checksums.txt | sha256sum -c -
-          tar -xzf oasdiff.tar.gz oasdiff
+          tar -xzf oasdiff_1.37.0_linux_amd64.tar.gz oasdiff
           sudo install -m 0755 oasdiff /usr/local/bin/oasdiff
       - name: Breaking-change check vs main
         run: |
