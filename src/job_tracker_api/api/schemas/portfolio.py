@@ -14,7 +14,6 @@ from job_tracker_api.api.schemas.common import (
 )
 from job_tracker_api.domain.jobs import JobArea, JobLevel
 from job_tracker_api.domain.portfolio import (
-    AVATAR_URL_MAX_LENGTH,
     COMPANY_MAX_LENGTH,
     ITEM_MAX_LENGTH,
     LINK_LABEL_MAX_LENGTH,
@@ -69,7 +68,6 @@ class PortfolioBasicsSchema(ApiModel):
     headline: str | None = Field(default=None, max_length=TEXT_MAX_LENGTH)
     subtitle: str | None = Field(default=None, max_length=TEXT_MAX_LENGTH)
     location: str | None = Field(default=None, max_length=TEXT_MAX_LENGTH)
-    avatar_url: str | None = Field(default=None, max_length=AVATAR_URL_MAX_LENGTH)
     links: list[PortfolioLinkSchema] = Field(default_factory=list, max_length=MAX_LINKS)
 
 

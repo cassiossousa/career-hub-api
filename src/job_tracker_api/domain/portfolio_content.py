@@ -22,7 +22,6 @@ from job_tracker_api.domain.validation import (
 )
 
 NAME_MAX_LENGTH = 200
-AVATAR_URL_MAX_LENGTH = 2000
 LINK_URL_MAX_LENGTH = 2000
 LINK_LABEL_MAX_LENGTH = 100
 COMPANY_MAX_LENGTH = 200
@@ -109,7 +108,6 @@ class PortfolioBasics:
     headline: str | None = None
     subtitle: str | None = None
     location: str | None = None
-    avatar_url: str | None = None
     links: tuple[PortfolioLink, ...] = ()
 
     def __post_init__(self) -> None:
@@ -133,13 +131,6 @@ class PortfolioBasics:
             "location",
             clean_optional_text(self.location, field="location", max_length=TEXT_MAX_LENGTH),
         )
-        object.__setattr__(
-            self,
-            "avatar_url",
-            clean_optional_text(
-                self.avatar_url, field="avatar_url", max_length=AVATAR_URL_MAX_LENGTH
-            ),
-        )
         if len(self.links) > MAX_LINKS:
             raise DomainValidationError(f"links must have at most {MAX_LINKS} items")
         object.__setattr__(self, "links", tuple(self.links))
@@ -150,7 +141,6 @@ class PortfolioBasics:
             "headline": self.headline,
             "subtitle": self.subtitle,
             "location": self.location,
-            "avatar_url": self.avatar_url,
             "links": [link.to_dict() for link in self.links],
         }
 
@@ -159,13 +149,11 @@ class PortfolioBasics:
         raw_headline = data.get("headline")
         raw_subtitle = data.get("subtitle")
         raw_location = data.get("location")
-        raw_avatar = data.get("avatar_url")
         return cls(
             full_name=str(data["full_name"]),
             headline=str(raw_headline) if raw_headline is not None else None,
             subtitle=str(raw_subtitle) if raw_subtitle is not None else None,
             location=str(raw_location) if raw_location is not None else None,
-            avatar_url=str(raw_avatar) if raw_avatar is not None else None,
             links=entries_from(data.get("links"), PortfolioLink.from_dict),
         )
 

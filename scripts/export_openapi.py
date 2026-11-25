@@ -67,7 +67,9 @@ def main() -> int:
         print("openapi.json is up to date.")
         return 0
 
-    OUTPUT.write_text(rendered, encoding="utf-8")
+    # newline="" disables Windows \n -> \r\n translation: the committed
+    # snapshot is LF on every platform (byte-compared downstream).
+    OUTPUT.write_text(rendered, encoding="utf-8", newline="")
     print(f"Wrote {OUTPUT.relative_to(ROOT)}")
     return 0
 

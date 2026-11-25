@@ -87,3 +87,13 @@ marketing/presentation fields no longer block a minimal profile.
 `PortfolioBasics`, so the same relaxation applies there. Match scoring
 already tolerates absent text (empty section is skipped). `username` was
 removed entirely — identity links live in `basics.links` instead.
+
+## Amendment (2026-11-25): `avatar_url` removed
+
+`PortfolioBasics.avatar_url` (and `AVATAR_URL_MAX_LENGTH`) is removed from
+the domain, API schemas, and OpenAPI contract — presentation imagery is
+not part of the stored document. Stored JSONB documents that still carry
+an `avatar_url` key are tolerated on read (`from_dict` ignores unknown
+keys); clients must stop sending it (`extra="forbid"` rejects it with
+422). Resume documents share `PortfolioBasics`, so the field is gone
+there too.

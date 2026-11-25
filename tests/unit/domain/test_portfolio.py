@@ -24,7 +24,6 @@ def _base_basics() -> port_domain.PortfolioBasics:
 class TestPortfolioDomain:
     def test_basics_validation(self) -> None:
         basics = _base_basics()
-        assert basics.avatar_url is None
         assert basics.links == ()
         with pytest.raises(val.DomainValidationError):
             replace(basics, full_name="  ")
@@ -35,8 +34,7 @@ class TestPortfolioDomain:
         assert port_domain.PortfolioLink.from_dict(link.to_dict()) == link
         with pytest.raises(val.DomainValidationError):
             port_domain.PortfolioLink(kind=port_domain.PortfolioLinkKind.GITHUB, url="  ")
-        basics2 = replace(basics, avatar_url=" https://x.dev/a.png ", links=(link,))
-        assert basics2.avatar_url == "https://x.dev/a.png"
+        basics2 = replace(basics, links=(link,))
         assert basics2.links == (link,)
         with pytest.raises(val.DomainValidationError):
             replace(

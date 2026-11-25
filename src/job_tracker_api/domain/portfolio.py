@@ -16,7 +16,6 @@ from datetime import datetime
 from typing import Protocol
 
 from job_tracker_api.domain.portfolio_content import (
-    AVATAR_URL_MAX_LENGTH,
     COMPANY_MAX_LENGTH,
     ITEM_MAX_LENGTH,
     LINK_LABEL_MAX_LENGTH,
@@ -70,7 +69,6 @@ MAX_SKILL_GROUPS = 50
 MAX_PROJECTS = 200
 
 __all__ = [
-    "AVATAR_URL_MAX_LENGTH",
     "COMPANY_MAX_LENGTH",
     "ITEM_MAX_LENGTH",
     "LINK_LABEL_MAX_LENGTH",
