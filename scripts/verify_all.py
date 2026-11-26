@@ -55,6 +55,10 @@ STEPS: list[Step] = [
         "tests (coverage, all suites)",
         [
             "pytest",
+            # pytest-randomly is installed for the CI `test-shuffle` job; the
+            # deterministic gates must keep a fixed order (ADR 0028).
+            "-p",
+            "no:randomly",
             "tests/unit",
             "tests/contract",
             "tests/integration",
@@ -76,7 +80,16 @@ STEPS: list[Step] = [
         [
             "pylint",
             "--disable=all",
-            "--enable=too-many-lines",
+            # Design checkers adopted in the catalog-delta-2 pass (ADR 0028):
+            # signature-consistency and return-path rules that run clean today.
+            # too-many-arguments/locals/return-statements deferred — current
+            # FastAPI filter handlers and parser functions exceed pylint's
+            # defaults; recorded in ADR 0028.
+            (
+                "--enable=too-many-lines,arguments-differ,arguments-renamed,"
+                "signature-differs,inconsistent-return-statements,unnecessary-pass,"
+                "too-many-branches,too-many-statements"
+            ),
             "src",
             "tests",
             "scripts",

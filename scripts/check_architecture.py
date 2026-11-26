@@ -218,7 +218,7 @@ def main() -> int:
         for violation in violations:
             print(f"  - {violation}")
         return 1
-    print(f"Architecture checks passed ({len(files)} src files, " f"{len(test_files)} test files).")
+    print(f"Architecture checks passed ({len(files)} src files, {len(test_files)} test files).")
     return 0
 
 

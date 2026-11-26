@@ -180,7 +180,7 @@ async def resume_locked_handler(request: Request, exc: Exception) -> JSONRespons
 
 
 async def unhandled_exception_handler(request: Request, exc: Exception) -> JSONResponse:
-    logger.exception("Unhandled exception")
+    logger.error("Unhandled exception", exc_info=exc)
     return _error_response(
         status.HTTP_500_INTERNAL_SERVER_ERROR,
         "internal_error",

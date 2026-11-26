@@ -5,7 +5,7 @@ Decisions about *which* tools to adopt live in `docs/adr/` (0009 evaluated
 the original stack, 0025 dispositions the 200-item catalog delta); this file
 records *what they caught*.
 
-- `last-reviewed: 2026-11-23`
+- `last-reviewed: 2026-11-25`
 - Gate locations: `verify_all.py` step numbers, CI job names in
   `.github/workflows/`, or script paths under `scripts/`.
 
@@ -67,6 +67,9 @@ their cost is low and their failure mode is silent:
 | hadolint Dockerfile lint | CI `dockerfile-lint` | Adopted (ADR 0025); immediately caught DL3002 (container ran as root) — fixed with non-root `app` user in the same change. |
 | Dependabot (`uv`, `github-actions`, `docker`) | `.github/dependabot.yml` | Adopted (ADR 0025); weekly grouped minor/patch PRs. First catch pending. |
 | Weekly full mutmut | `.github/workflows/mutation-full.yml` | Adopted (ADR 0025): absolute score over all `src/`, non-blocking, score reported to job summary. First run pending. |
+| FK-index invariant | `tests/unit/infrastructure/test_model_indexes.py` | Adopted (ADR 0028): first run caught a real gap — `applications.portfolio_id` FK had no index; fixed via `ix_applications_portfolio_id` in model + migration `0008_profile_facts`. |
+| pytest-randomly (`test-shuffle` CI job) | `.github/workflows/ci.yml` | Adopted (ADR 0028): randomizes unit+contract order to expose shared-state coupling; deterministic gates pin `-p no:randomly`. First run pending. |
+| Extended ruff families + pylint design checkers | `pyproject.toml` `select`, `verify_all.py` module-length step | Adopted (ADR 0028): 18 new zero-violation ruff families; pylint signature/return consistency checkers. Six real violations fixed in the same change (incl. `format` query-param shadowing → `export_format` alias, dead `baseline` param removal). |
 | OpenAPI `links` + `SessionCommitRoute` | `api/routes/*`, `api/session_route.py` | Fixed the Schemathesis ST302 "created resource not found" class: FastAPI ≥0.118 yield-dep teardown raced immediate reads; commit now happens inside the route handler before the response leaves. 9,941 fuzz cases clean post-fix. |
 
 ## N/A — catalog items ruled out

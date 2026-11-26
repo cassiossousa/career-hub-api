@@ -41,7 +41,14 @@ PRE_PUSH_ORDER = [
 # hook fast while still exercising unit + contract behavior.
 UNIT_CONTRACT_TESTS = Step(
     "tests (unit+contract, no coverage)",
-    ["pytest", "tests/unit", "tests/contract", "-q"],
+    [
+        "pytest",
+        "-p",
+        "no:randomly",
+        "tests/unit",
+        "tests/contract",
+        "-q",
+    ],
 )
 
 

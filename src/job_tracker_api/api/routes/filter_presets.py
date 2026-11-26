@@ -38,7 +38,7 @@ FilterPresetIdPath = Annotated[int, Path(ge=1, le=BIGINT_MAX)]
 
 
 def _payload_to_domain(payload: PayloadDict) -> dict[str, object]:
-    return {key: value for key, value in payload.items()}
+    return dict(payload)
 
 
 @router.get(

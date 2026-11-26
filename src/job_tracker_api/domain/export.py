@@ -118,7 +118,7 @@ def applications_to_csv(rows: tuple[ApplicationExportRow, ...]) -> str:
 def row_to_json(row: ApplicationExportRow) -> dict[str, object]:
     """Serialize one row to a JSON-friendly dict keyed by ``CSV_COLUMNS``."""
     values = row_to_csv_values(row)
-    return {column: value for column, value in zip(CSV_COLUMNS, values, strict=True)}
+    return dict(zip(CSV_COLUMNS, values, strict=True))
 
 
 def applications_to_json(rows: tuple[ApplicationExportRow, ...]) -> str:

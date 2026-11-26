@@ -143,6 +143,9 @@ def main() -> int:
             print(upgrade.stdout + upgrade.stderr, file=sys.stderr)
             return upgrade.returncode
 
+        # pylint: disable-next=consider-using-with
+        # `with Popen()` only closes pipes — it does not terminate the child;
+        # the try/finally below owns the server lifecycle.
         server = subprocess.Popen(
             [
                 sys.executable,

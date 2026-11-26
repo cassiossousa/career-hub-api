@@ -1,0 +1,68 @@
+"""Property tests for match-scoring tokenization (matching_text).
+
+``_tokens``/``_content_tokens`` are the deterministic normalization core of
+runtime match scoring; these assert the invariants example tests can't:
+subset relation, minimum token length, ASCII case-insensitivity, and
+stopword exclusion (ADR 0025 / ADR 0028).
+"""
+
+from __future__ import annotations
+
+from hypothesis import HealthCheck, given, settings
+from hypothesis import strategies as st
+
+from job_tracker_api.domain.matching_text import (
+    _STOPWORDS,
+    _content_tokens,
+    _tokens,
+)
+
+MAX_EXAMPLES = 50
+
+# Letters (any script), digits, whitespace, and common punctuation — enough
+# entropy to exercise folding, stemming, aliases, and stopword filtering.
+_TEXT = st.text(
+    alphabet=st.characters(whitelist_categories=("L", "N", "P", "Z", "S")), max_size=200
+)
+# ASCII-only alphabet: upper() is a safe casefold inverse here.
+_ASCII_TEXT = st.text(
+    alphabet=st.sampled_from(
+        "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789 .,-_/()"
+    ),
+    max_size=200,
+)
+
+
+@settings(max_examples=MAX_EXAMPLES, deadline=None, suppress_health_check=[HealthCheck.too_slow])
+@given(_TEXT)
+def test_tokens_is_deterministic(text: str) -> None:
+    assert _tokens(text) == _tokens(text)
+    assert _content_tokens(text) == _content_tokens(text)
+
+
+@settings(max_examples=MAX_EXAMPLES, deadline=None)
+@given(_TEXT)
+def test_content_tokens_are_a_subset_of_tokens(text: str) -> None:
+    assert _content_tokens(text) <= frozenset(_tokens(text))
+
+
+@settings(max_examples=MAX_EXAMPLES, deadline=None)
+@given(_TEXT)
+def test_tokens_have_minimum_length(text: str) -> None:
+    # _MIN_TOKEN_LENGTH=2 is enforced pre-canonicalization; aliases and the
+    # single-trailing-s stem can never shrink a token below 2 chars.
+    assert all(len(token) >= 2 for token in _tokens(text))
+
+
+@settings(max_examples=MAX_EXAMPLES, deadline=None)
+@given(_TEXT)
+def test_content_tokens_exclude_stopwords(text: str) -> None:
+    assert _content_tokens(text).isdisjoint(_STOPWORDS)
+
+
+@settings(max_examples=MAX_EXAMPLES, deadline=None)
+@given(_ASCII_TEXT)
+def test_ascii_case_does_not_change_tokens(text: str) -> None:
+    # _normalize casefolds; for ASCII input upper() must not change output.
+    assert _tokens(text.upper()) == _tokens(text)
+    assert _content_tokens(text.upper()) == _content_tokens(text)

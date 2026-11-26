@@ -76,7 +76,7 @@ def main() -> int:
         elapsed, status = _timed_get("/api/readyz")
         if elapsed >= HARD_TIMEOUT:
             print(
-                f"FAIL: readyz hung {elapsed:.1f}s during outage — " "workers can be exhausted.",
+                f"FAIL: readyz hung {elapsed:.1f}s during outage — workers can be exhausted.",
                 file=sys.stderr,
             )
             return 1

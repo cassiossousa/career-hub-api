@@ -112,7 +112,7 @@ class MatchService:
                     f"portfolio has no document for locale {resolved.info.locale}"
                 )
             return score_match(job, document, algorithm, resolved.info)
-        return self._best_portfolio_locale(job, portfolio, algorithm, resolved.info)
+        return self._best_portfolio_locale(job, portfolio, algorithm)
 
     def _resolve_baseline(
         self, application_id: ApplicationId | None, locale: str | None
@@ -148,7 +148,6 @@ class MatchService:
         job: Job,
         portfolio: Portfolio,
         algorithm: MatchAlgorithm,
-        baseline: MatchBaseline,
     ) -> MatchResult:
         """Score every locale document; keep the max (first wins ties)."""
         best: MatchResult | None = None

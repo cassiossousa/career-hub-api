@@ -57,7 +57,7 @@ def _filename(suffix: str) -> str:
 )
 def export_applications(
     service: ExportServiceDep,
-    format: Annotated[ExportFormat, Query()] = "csv",
+    export_format: Annotated[ExportFormat, Query(alias="format")] = "csv",
     status_filter: Annotated[ApplicationStatus | None, Query(alias="status")] = None,
     job_id: JobIdQuery = None,
     tag: TagQuery = None,
@@ -71,7 +71,7 @@ def export_applications(
     )
     result = service.export_applications(filters=filters)
     headers = {"X-Export-Truncated": "true"} if result.truncated else {}
-    if format == "json":
+    if export_format == "json":
         return Response(
             content=applications_to_json(result.rows),
             media_type="application/json",

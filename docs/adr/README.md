@@ -33,3 +33,5 @@ justified it. When a decision changes, add a new ADR and mark the old one
 | [0024](0024-ingestion-pipeline.md) | Job ingestion pipeline + scrapers |
 | [0025](0025-guardrail-catalog-delta.md) | Guardrail catalog delta + effectiveness scorecard pointer |
 | [0026](0026-public-portfolio-languages.md) | Public read-only portfolio languages endpoint |
+| [0027](0027-profile-facts.md) | Profile facts store (recurring application answers) |
+| [0028](0028-guardrail-catalog-delta-2.md) | Guardrail catalog delta 2 (105-item audit) |

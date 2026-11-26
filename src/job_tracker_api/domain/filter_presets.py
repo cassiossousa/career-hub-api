@@ -91,11 +91,10 @@ def _clean_payload_value(value: object, *, field: str) -> object:
             raise DomainValidationError(f"payload[{field}] lists must contain only strings")
         if len(value) > MAX_PRESET_PAYLOAD_KEYS:
             raise DomainValidationError(f"payload[{field}] list is too long")
-        cleaned_items = [
+        return [
             clean_text(str(item), field=field, max_length=PRESET_PAYLOAD_MAX_STRING)
             for item in value
         ]
-        return cleaned_items
     raise DomainValidationError(
         f"payload[{field}] must be a string, number, boolean, or string list"
     )

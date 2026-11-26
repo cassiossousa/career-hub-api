@@ -48,12 +48,12 @@ dev = [
     "vulture>=2.14,<3",
     "deptry>=0.23,<1",
     "schemathesis>=4.0,<5",
-    "polyfactory>=2.16,<4",
     "hypothesis>=6.100,<7",
     "pytest-xdist>=3.6,<4",
     "locust>=2.32,<3",
     "black>=26.3.1",
     "types-defusedxml>=0.7.0.20260504",
+    "pytest-randomly>=5.1.0",
 ]
 
 [tool.hatch.build.targets.wheel]
@@ -66,7 +66,17 @@ src = [".", "src"]
 extend-exclude = [".venv", "mutants", ".mutmut"]
 
 [tool.ruff.lint]
-select = ["E", "F", "W", "I", "UP", "B", "SIM", "RUF", "S", "C90", "PT", "T20", "DTZ", "FAST", "FURB"]
+# Deferred families (evaluated, too noisy for current codebase — ADR 0028):
+# ARG (framework-mandated handler/fixture params), TRY/EM (192/185 style
+# rewrites), COM (569 trailing-comma churn), TCH (237 import-style churn),
+# PERF (11 append->extend suggestions, marginal value).
+select = [
+    "E", "F", "W", "I", "UP", "B", "SIM", "RUF", "S", "C90", "PT", "T20", "DTZ",
+    "FAST", "FURB",
+    # Zero-violation families adopted in the catalog-delta-2 pass (ADR 0028).
+    "A", "C4", "ERA", "FLY", "G", "ICN", "INT", "ISC", "LOG", "PIE", "Q", "RET",
+    "RSE", "SLF", "SLOT", "TD", "TID", "YTT",
+]
 
 [tool.ruff.lint.mccabe]
 max-complexity = 10

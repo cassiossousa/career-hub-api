@@ -64,12 +64,10 @@ def main() -> int:
 
     migrations = sorted(_unmerged_migrations(base))
     if len(migrations) > MAX_UNMERGED_MIGRATIONS:
-        print(
-            f"FAIL: {len(migrations)} unmerged migration files " f"(max {MAX_UNMERGED_MIGRATIONS}):"
-        )
+        print(f"FAIL: {len(migrations)} unmerged migration files (max {MAX_UNMERGED_MIGRATIONS}):")
         for path in migrations:
             print(f"  - {path}")
-        print("Land the pending migration(s) before authoring the next — " "see ADR 0014.")
+        print("Land the pending migration(s) before authoring the next — see ADR 0014.")
         return 1
     print(f"Single-migration check passed ({len(migrations)} unmerged revision file(s)).")
     return 0
