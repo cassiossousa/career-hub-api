@@ -294,11 +294,13 @@ re-adopt covered or N/A items.
   `workflow-security` (zizmor), `secrets-scan` (gitleaks), `image-scan`
   (Buildx build once → Trivy CRITICAL/HIGH + Syft CycloneDX SBOM artifact →
   GHCR push of `sha-<commit>`/`latest` only on green `main`),
-  `dockerfile-lint`, plus PR-only `patch-coverage`/`openapi-diff`.
-- **Deploy** (`.github/workflows/deploy-render.yml`): `workflow_run` on green
-  `main` CI curls the Render deploy hooks with the immutable
-  `ghcr.io/cassiossousa/job-tracker-api:sha-<commit>` image. `render.yaml`
-  services are image-backed (`runtime: image`); Git pushes do not deploy.
+  `dockerfile-lint`, plus PR-only `patch-coverage`/`openapi-diff` and a
+  `main`-push-only `deploy-render` job (see Deploy below).
+- **Deploy** (`deploy-render` job in `.github/workflows/ci.yml`): runs only
+  after every push job succeeds on `main` and curls the Render deploy hooks
+  with the immutable `ghcr.io/cassiossousa/job-tracker-api:sha-<commit>`
+  image. `render.yaml` services are image-backed (`runtime: image`); Git
+  pushes do not deploy.
 - **Pre-commit** (`.pre-commit-config.yaml`): Ruff lint --fix + Black on
   staged files, gitleaks secret scan.
 - **Pre-push**: `scripts/verify_pre_push.py` — a balanced subset (static/type/
