@@ -179,31 +179,6 @@ jobs:
           docker push "${image}:sha-${{ github.sha }}"
           docker push "${image}:latest"
 
-  deploy-render:
-    name: Deploy verified image to Render
-    needs:
-      - verify
-      - docker-smoke
-      - migration-roundtrip
-      - api-fuzz
-      - workflow-security
-      - secrets-scan
-      - image-scan
-      - dockerfile-lint
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    env:
-      IMAGE_URL: ghcr.io/${{ github.repository_owner }}/job-tracker-api:sha-${{ github.sha }}
-      RENDER_WEB_DEPLOY_HOOK_URL: ${{ secrets.RENDER_WEB_DEPLOY_HOOK_URL }}
-    steps:
-      - name: Deploy web service
-        run: |
-          curl --fail-with-body --silent --show-error \
-            --get \
-            --data-urlencode "imgURL=${IMAGE_URL}" \
-            "${RENDER_WEB_DEPLOY_HOOK_URL}"
-
   dockerfile-lint:
     runs-on: ubuntu-latest
     timeout-minutes: 5
