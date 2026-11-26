@@ -34,6 +34,9 @@ from job_tracker_api.infrastructure.repositories.offers import (
 from job_tracker_api.infrastructure.repositories.portfolio import (
     SqlAlchemyPortfolioRepository,
 )
+from job_tracker_api.infrastructure.repositories.profile_facts import (
+    SqlAlchemyProfileFactRepository,
+)
 from job_tracker_api.infrastructure.repositories.resumes import SqlAlchemyResumeRepository
 from job_tracker_api.infrastructure.repositories.skills import (
     SqlAlchemySkillRepository,
@@ -50,6 +53,7 @@ __all__ = [
     "SqlAlchemyJobRepository",
     "SqlAlchemyOfferRepository",
     "SqlAlchemyPortfolioRepository",
+    "SqlAlchemyProfileFactRepository",
     "SqlAlchemyResumeRepository",
     "SqlAlchemySkillRepository",
 ]

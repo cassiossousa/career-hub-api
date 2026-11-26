@@ -27,6 +27,7 @@ from tests.support.fakes.interview_repository import FakeInterviewRepository
 from tests.support.fakes.job_repository import FakeJobRepository
 from tests.support.fakes.offer_repository import FakeOfferRepository
 from tests.support.fakes.portfolio_repository import FakePortfolioRepository
+from tests.support.fakes.profile_fact_repository import FakeProfileFactRepository
 from tests.support.fakes.resume_repository import FakeResumeRepository
 from tests.support.fakes.skill_repository import FakeSkillRepository
 
@@ -42,6 +43,7 @@ __all__ = [
     "FakeJobRepository",
     "FakeOfferRepository",
     "FakePortfolioRepository",
+    "FakeProfileFactRepository",
     "FakeResumeRepository",
     "FakeSkillRepository",
     "job",

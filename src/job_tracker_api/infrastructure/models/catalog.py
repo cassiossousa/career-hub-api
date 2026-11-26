@@ -160,6 +160,25 @@ class TechnicalSkillModel(Base):
     )
 
 
+class ProfileFactModel(Base):
+    """One canonical fact (``work_authorization``, ``salary_expectation``, …)."""
+
+    __tablename__ = "profile_facts"
+    __table_args__ = (sa.Index("ix_profile_facts_category", "category"),)
+
+    id: Mapped[int] = mapped_column(sa.BigInteger, sa.Identity(), primary_key=True)
+    key: Mapped[str] = mapped_column(sa.Text, nullable=False, unique=True)
+    category: Mapped[str] = mapped_column(sa.Text, nullable=False)
+    value: Mapped[str] = mapped_column(sa.Text, nullable=False)
+    sensitivity: Mapped[str] = mapped_column(sa.Text, nullable=False, server_default="normal")
+    created_at: Mapped[datetime] = mapped_column(
+        UtcDateTime, nullable=False, server_default=sa.func.now()
+    )
+    updated_at: Mapped[datetime] = mapped_column(
+        UtcDateTime, nullable=False, server_default=sa.func.now(), onupdate=sa.func.now()
+    )
+
+
 class SkillGroupLabelModel(Base):
     """Per-locale display labels for one ``SkillCategory`` group."""
 

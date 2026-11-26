@@ -28,6 +28,7 @@ from job_tracker_api.services.factory import (
     build_match_service,
     build_offer_service,
     build_portfolio_service,
+    build_profile_fact_service,
     build_resume_service,
     build_skill_service,
 )
@@ -38,6 +39,7 @@ from job_tracker_api.services.jobs import JobService
 from job_tracker_api.services.matching import MatchService
 from job_tracker_api.services.offers import OfferService
 from job_tracker_api.services.portfolio import PortfolioService
+from job_tracker_api.services.profile_facts import ProfileFactService
 from job_tracker_api.services.resumes import ResumeService
 from job_tracker_api.services.skills import SkillService
 
@@ -152,6 +154,12 @@ def get_filter_preset_service(
     session: Annotated[db_infra.DbSession, Depends(get_db_session)],
 ) -> FilterPresetService:
     return build_filter_preset_service(session)
+
+
+def get_profile_fact_service(
+    session: Annotated[db_infra.DbSession, Depends(get_db_session)],
+) -> ProfileFactService:
+    return build_profile_fact_service(session)
 
 
 def get_export_service(

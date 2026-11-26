@@ -21,6 +21,7 @@ from job_tracker_api.api.dependencies import (
     get_match_service,
     get_offer_service,
     get_portfolio_service,
+    get_profile_fact_service,
     get_resume_service,
     get_skill_service,
 )
@@ -38,6 +39,7 @@ from job_tracker_api.services.jobs import JobService
 from job_tracker_api.services.matching import MatchService
 from job_tracker_api.services.offers import OfferService
 from job_tracker_api.services.portfolio import PortfolioService
+from job_tracker_api.services.profile_facts import ProfileFactService
 from job_tracker_api.services.resumes import ResumeService
 from job_tracker_api.services.skills import SkillService
 from tests.support.fakes import (
@@ -51,6 +53,7 @@ from tests.support.fakes import (
     FakeJobRepository,
     FakeOfferRepository,
     FakePortfolioRepository,
+    FakeProfileFactRepository,
     FakeResumeRepository,
     FakeSkillRepository,
     job,
@@ -121,6 +124,7 @@ def api_client(settings: Settings) -> Iterator[TestClient]:
     cover_letters = FakeCoverLetterRepository()
     skills = FakeSkillRepository()
     presets = FakeFilterPresetRepository()
+    facts = FakeProfileFactRepository()
     ingestion_runs = FakeIngestionRunRepository()
     app.dependency_overrides[get_job_service] = lambda: JobService(jobs, portfolio_repo, apps)
     app.dependency_overrides[get_application_service] = lambda: ApplicationService(
@@ -142,6 +146,7 @@ def api_client(settings: Settings) -> Iterator[TestClient]:
     app.dependency_overrides[get_skill_service] = lambda: SkillService(skills, resumes)
     app.dependency_overrides[get_filter_preset_service] = lambda: FilterPresetService(presets)
     app.dependency_overrides[get_export_service] = lambda: ExportService(apps, jobs)
+    app.dependency_overrides[get_profile_fact_service] = lambda: ProfileFactService(facts)
     app.dependency_overrides[get_ingestion_service] = lambda: IngestionService(
         jobs,
         ingestion_runs,

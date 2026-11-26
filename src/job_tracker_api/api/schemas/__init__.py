@@ -73,6 +73,11 @@ from job_tracker_api.api.schemas.portfolio import (
     PortfolioLanguagesResponse,
     PortfolioResponse,
 )
+from job_tracker_api.api.schemas.profile_facts import (
+    ProfileFactListResponse,
+    ProfileFactResponse,
+    ProfileFactUpsert,
+)
 from job_tracker_api.api.schemas.resumes import (
     ResumeCreate,
     ResumeDocument,
@@ -143,6 +148,9 @@ __all__ = [
     "PortfolioLanguagePublicResponse",
     "PortfolioLanguagesResponse",
     "PortfolioResponse",
+    "ProfileFactListResponse",
+    "ProfileFactResponse",
+    "ProfileFactUpsert",
     "RequirementSchema",
     "ResumeCreate",
     "ResumeDocument",

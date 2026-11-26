@@ -18,6 +18,7 @@ from job_tracker_api.domain.filter_presets import FilterPresetNotFoundError
 from job_tracker_api.domain.ingestion import IngestionRunNotFoundError
 from job_tracker_api.domain.interviews import InterviewNotFoundError
 from job_tracker_api.domain.offers import OfferNotFoundError
+from job_tracker_api.domain.profile_facts import ProfileFactNotFoundError
 from job_tracker_api.domain.resumes import ResumeLockedError, ResumeNotFoundError
 from job_tracker_api.domain.skills import SkillNotFoundError
 from job_tracker_api.domain.validation import (
@@ -154,6 +155,7 @@ _NOT_FOUND_ERRORS = (
     FilterPresetNotFoundError,
     IngestionRunNotFoundError,
     OfferNotFoundError,
+    ProfileFactNotFoundError,
     ResumeNotFoundError,
     SkillNotFoundError,
 )

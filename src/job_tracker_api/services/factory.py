@@ -23,6 +23,7 @@ from job_tracker_api.infrastructure.repositories import (
     SqlAlchemyJobRepository,
     SqlAlchemyOfferRepository,
     SqlAlchemyPortfolioRepository,
+    SqlAlchemyProfileFactRepository,
     SqlAlchemyResumeRepository,
     SqlAlchemySkillRepository,
 )
@@ -37,6 +38,7 @@ from job_tracker_api.services.jobs import JobService
 from job_tracker_api.services.matching import MatchService
 from job_tracker_api.services.offers import OfferService
 from job_tracker_api.services.portfolio import PortfolioService
+from job_tracker_api.services.profile_facts import ProfileFactService
 from job_tracker_api.services.resumes import ResumeService
 from job_tracker_api.services.skills import SkillService
 
@@ -122,6 +124,10 @@ def build_filter_preset_service(session: Session) -> FilterPresetService:
 
 def build_export_service(session: Session) -> ExportService:
     return ExportService(_application_repo(session), SqlAlchemyJobRepository(session))
+
+
+def build_profile_fact_service(session: Session) -> ProfileFactService:
+    return ProfileFactService(SqlAlchemyProfileFactRepository(session))
 
 
 def build_ingestion_service(session: Session, *, live_fetch: bool = True) -> IngestionService:
