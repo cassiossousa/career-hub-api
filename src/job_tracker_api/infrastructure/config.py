@@ -58,6 +58,12 @@ class Settings(BaseSettings):
     # instead of live third-party scraping — scripts/fuzz_api.py sets this
     # so contract fuzzing never performs unbounded network fetches.
     ingestion_live_fetch: bool = True
+    # LLM answer drafting (apply runs): all three must be set and the
+    # monthly token budget must be positive, otherwise drafting is off.
+    llm_base_url: str = ""
+    llm_api_key: SecretStr = SecretStr("")
+    llm_model: str = ""
+    llm_monthly_token_budget: int = 0
     otel_exporter_otlp_endpoint: str = ""
     otel_service_name: str = "job-tracker-api"
 

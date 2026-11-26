@@ -9,6 +9,7 @@ if TYPE_CHECKING:
 
 from job_tracker_api.domain.applications import ApplicationRepository
 from job_tracker_api.domain.apply_forms import AtsGateway
+from job_tracker_api.domain.llm import LlmGateway
 from job_tracker_api.domain.portfolio import PortfolioRepository
 from job_tracker_api.domain.resumes import ResumeRepository
 from job_tracker_api.infrastructure.ingestion_fetchers import build_fetchers
@@ -30,6 +31,7 @@ from job_tracker_api.infrastructure.repositories import (
     SqlAlchemySkillRepository,
 )
 from job_tracker_api.services.applications import ApplicationService
+from job_tracker_api.services.apply_llm import ApplyAnswerDrafter
 from job_tracker_api.services.apply_processor import ApplyRunProcessor
 from job_tracker_api.services.apply_runs import ApplyRunService
 from job_tracker_api.services.contacts import ContactService
@@ -143,7 +145,23 @@ def build_apply_run_service(session: Session) -> ApplyRunService:
     )
 
 
-def build_apply_run_processor(session: Session, *, ats: AtsGateway) -> ApplyRunProcessor:
+def build_apply_answer_drafter(
+    session: Session, *, llm: LlmGateway, model: str, monthly_token_budget: int
+) -> ApplyAnswerDrafter:
+    return ApplyAnswerDrafter(
+        llm,
+        SqlAlchemyApplicationEventRepository(session),
+        model=model,
+        monthly_token_budget=monthly_token_budget,
+    )
+
+
+def build_apply_run_processor(
+    session: Session,
+    *,
+    ats: AtsGateway,
+    answer_drafter: ApplyAnswerDrafter | None = None,
+) -> ApplyRunProcessor:
     return ApplyRunProcessor(
         SqlAlchemyApplyRunRepository(session),
         _application_repo(session),
@@ -154,6 +172,7 @@ def build_apply_run_processor(session: Session, *, ats: AtsGateway) -> ApplyRunP
         _portfolio_repo(session),
         SqlAlchemyApplicationEventRepository(session),
         ats,
+        answer_drafter=answer_drafter,
     )
 
 

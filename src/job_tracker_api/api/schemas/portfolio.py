@@ -84,6 +84,9 @@ class ExperienceEntrySchema(ApiModel):
     location: TextSchema | None = None
     start: str = Field(min_length=1, max_length=7, pattern=_MONTH)
     end: str | None = Field(default=None, min_length=1, max_length=7, pattern=_MONTH)
+    # None means "unset": the domain infers ``end is None`` so documents
+    # written before the flag existed keep their "Present" rendering.
+    present: bool | None = None
     bullets: list[ExperienceBulletSchema] = Field(
         default_factory=list, max_length=MAX_BULLETS_PER_ENTRY
     )

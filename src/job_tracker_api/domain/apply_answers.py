@@ -2,15 +2,17 @@
 
 Maps extracted ATS form fields to proposed answers using, in order:
 profile facts (canonical keys), resume basics (name/location/links), and
-generated file attachments (resume.txt / cover_letter.txt). Free-text and
-ambiguous fields stay unanswered for the human reviewer — LLM fallback is
-Phase 3. See ``docs/adr/0029-apply-runs.md``.
+generated file attachments (resume.txt / cover_letter.txt). Fields the
+deterministic pass cannot answer are surfaced to the LLM drafter — but
+only free-text ones; canonical questions (work auth, salary, …) must
+come from facts or stay blank for a human. See
+``docs/adr/0029-apply-runs.md`` and ``docs/adr/0031-llm-answer-drafts.md``.
 """
 
 from __future__ import annotations
 
 import re
-from collections.abc import Sequence
+from collections.abc import Container, Sequence
 
 from job_tracker_api.domain.apply_artifacts import (
     COVER_LETTER_FILENAME,
@@ -71,6 +73,11 @@ _FIELD_SLOTS: tuple[tuple[str, str], ...] = (
 _FACT_SUBSTRING_CONFIDENCE = 0.8
 _SLOT_FACT_CONFIDENCE = 0.9
 _BUILTIN_CONFIDENCE = 0.9
+
+# LLM drafting bounds: only free-text controls, capped per run so a
+# pathological form cannot produce an unbounded prompt.
+_LLM_FIELD_KINDS = frozenset({ApplyFormFieldKind.TEXT, ApplyFormFieldKind.TEXTAREA})
+LLM_MAX_FIELDS_PER_RUN = 20
 
 
 def _norm(value: str) -> str:
@@ -230,3 +237,26 @@ def _answer_for_field(
             return ProposedAnswer(fact.value, ApplyAnswerSource.FACT, _SLOT_FACT_CONFIDENCE)
         return _builtin_answer(slot, basics=basics)
     return None
+
+
+def llm_candidate_fields(
+    fields: Sequence[ApplyFormField], answered_keys: Container[str]
+) -> tuple[ApplyFormField, ...]:
+    """Unanswered free-text fields eligible for LLM drafting.
+
+    Fields matching a canonical slot (work authorization, salary,
+    demographics, …) are excluded even when unanswered: a guessed answer
+    to a legal or certification question is never acceptable, so those
+    stay blank for the human reviewer. Selects, files, booleans, dates,
+    and unknown controls are likewise out of scope for v1.
+    """
+    candidates: list[ApplyFormField] = []
+    for field in fields:
+        if field.key in answered_keys or field.kind not in _LLM_FIELD_KINDS:
+            continue
+        if _match_slot(_field_text(field)) is not None:
+            continue
+        candidates.append(field)
+        if len(candidates) >= LLM_MAX_FIELDS_PER_RUN:
+            break
+    return tuple(candidates)

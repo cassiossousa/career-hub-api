@@ -21,6 +21,19 @@ def _base_basics() -> port_domain.PortfolioBasics:
     )
 
 
+def _experience_dict(**overrides: object) -> dict[str, object]:
+    base: dict[str, object] = {
+        "company": "Acme",
+        "role": "Dev",
+        "location": None,
+        "start": "2021-03",
+        "end": None,
+        "bullets": [],
+    }
+    base.update(overrides)
+    return base
+
+
 class TestPortfolioDomain:
     def test_basics_validation(self) -> None:
         basics = _base_basics()
@@ -67,6 +80,46 @@ class TestPortfolioDomain:
                 )
         with pytest.raises(val.DomainValidationError):
             port_domain.ExperienceBullet(text="x", skills=("x" * 101,))
+
+    def test_experience_present_flag(self) -> None:
+        ongoing = port_domain.ExperienceEntry(
+            company="Acme",
+            role="Dev",
+            location=None,
+            start="2021-03",
+            end=None,
+            present=True,
+        )
+        assert port_domain.ExperienceEntry.from_dict(ongoing.to_dict()) == ongoing
+        finished = port_domain.ExperienceEntry(
+            company="Acme",
+            role="Dev",
+            location=None,
+            start="2019-01",
+            end="2021-02",
+        )
+        assert port_domain.ExperienceEntry.from_dict(finished.to_dict()) == finished
+        with pytest.raises(val.DomainValidationError):
+            port_domain.ExperienceEntry(
+                company="Acme",
+                role="Dev",
+                location=None,
+                start="2019-01",
+                end="2021-02",
+                present=True,
+            )
+
+    def test_experience_present_inferred_for_legacy_documents(self) -> None:
+        # Documents written before the flag existed carry no ``present`` key;
+        # ``end: null`` meant "ongoing" and must keep rendering as such.
+        ongoing = port_domain.ExperienceEntry.from_dict(_experience_dict())
+        assert ongoing.present is True
+        finished = port_domain.ExperienceEntry.from_dict(
+            _experience_dict(start="2019-01", end="2021-02")
+        )
+        assert finished.present is False
+        explicit_unset = port_domain.ExperienceEntry.from_dict(_experience_dict(present=False))
+        assert explicit_unset.present is False
 
     def test_skill_group_and_project(self) -> None:
         group = port_domain.SkillGroup(

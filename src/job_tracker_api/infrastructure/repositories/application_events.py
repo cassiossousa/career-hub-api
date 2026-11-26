@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from datetime import datetime
+
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
@@ -55,6 +57,18 @@ class SqlAlchemyApplicationEventRepository:
         self._session.add(model)
         self._session.flush()
         return self._to_domain(model)
+
+    @retry_read
+    def llm_tokens_since(self, since: datetime) -> int:
+        tokens_in = func.coalesce(ApplicationEventModel.payload["tokens_in"].as_integer(), 0)
+        tokens_out = func.coalesce(ApplicationEventModel.payload["tokens_out"].as_integer(), 0)
+        total = self._session.scalar(
+            select(func.coalesce(func.sum(tokens_in + tokens_out), 0)).where(
+                ApplicationEventModel.kind == ApplicationEventKind.APPLY_LLM_DRAFT.value,
+                ApplicationEventModel.created_at >= since,
+            )
+        )
+        return int(total or 0)
 
     @staticmethod
     def _to_domain(model: ApplicationEventModel) -> ApplicationEvent:

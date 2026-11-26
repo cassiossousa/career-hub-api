@@ -52,6 +52,7 @@ from job_tracker_api.domain.validation import (
     MAX_PAGE_SIZE,
     JobNotFoundError,
 )
+from job_tracker_api.services.apply_llm import ApplyAnswerDrafter
 
 
 class PortfolioBasicsRequiredError(RuntimeError):
@@ -72,6 +73,8 @@ class ApplyRunProcessor:
         portfolio: PortfolioRepository,
         events: ApplicationEventRepository,
         ats: AtsGateway,
+        *,
+        answer_drafter: ApplyAnswerDrafter | None = None,
     ) -> None:
         self._runs = runs
         self._applications = applications
@@ -82,6 +85,7 @@ class ApplyRunProcessor:
         self._portfolio = portfolio
         self._events = events
         self._ats = ats
+        self._answer_drafter = answer_drafter
 
     def inspect_next(self) -> ApplyRun | None:
         """Worker step: claim a queued run, inspect its form, propose answers."""
@@ -157,6 +161,16 @@ class ApplyRunProcessor:
             has_resume=resume is not None,
             has_cover_letter=cover_letter is not None,
         )
+        if self._answer_drafter is not None:
+            job = self._jobs.get(run.job_id)
+            if job is not None:
+                answers = self._answer_drafter.draft(
+                    run=run,
+                    job=job,
+                    fields=inspection.fields,
+                    answers=answers,
+                    facts=facts,
+                )
         return answers, self._artifact_previews(resume.content if resume else None, cover_letter)
 
     @staticmethod

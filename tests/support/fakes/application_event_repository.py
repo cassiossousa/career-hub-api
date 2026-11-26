@@ -2,9 +2,13 @@
 
 from __future__ import annotations
 
+from collections.abc import Mapping
+from datetime import datetime
+
 from job_tracker_api.domain.application_events import (
     ApplicationEvent,
     ApplicationEventDraft,
+    ApplicationEventKind,
 )
 from job_tracker_api.domain.validation import ApplicationEventId, ApplicationId
 from tests.support.fakes.builders import NOW
@@ -37,3 +41,20 @@ class FakeApplicationEventRepository:
         )
         self.events.append(event)
         return event
+
+    @staticmethod
+    def _payload_int(payload: Mapping[str, object], key: str) -> int:
+        value = payload.get(key, 0)
+        return value if isinstance(value, int) and not isinstance(value, bool) else 0
+
+    def llm_tokens_since(self, since: datetime) -> int:
+        total = 0
+        for event in self.events:
+            if event.kind is not ApplicationEventKind.APPLY_LLM_DRAFT:
+                continue
+            if event.created_at < since:
+                continue
+            total += self._payload_int(event.payload, "tokens_in") + self._payload_int(
+                event.payload, "tokens_out"
+            )
+        return total

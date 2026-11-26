@@ -16,15 +16,49 @@ from __future__ import annotations
 
 import argparse
 import time
+from typing import TYPE_CHECKING
 
 from job_tracker_api.infrastructure.ats import HttpAtsGateway
-from job_tracker_api.infrastructure.config import get_settings
+from job_tracker_api.infrastructure.config import Settings, get_settings
 from job_tracker_api.infrastructure.database import build_session_factory
 from job_tracker_api.infrastructure.ingestion_http import PoliteHttpClient
+from job_tracker_api.infrastructure.llm import OpenAiCompatibleLlmGateway
 from job_tracker_api.infrastructure.logging import configure_logging, get_logger
-from job_tracker_api.services.factory import build_apply_run_processor
+from job_tracker_api.services.apply_llm import ApplyAnswerDrafter
+from job_tracker_api.services.factory import (
+    build_apply_answer_drafter,
+    build_apply_run_processor,
+)
+
+if TYPE_CHECKING:
+    from sqlalchemy.orm import Session
 
 logger = get_logger(__name__)
+
+
+def _llm_drafter(
+    session: Session, settings: Settings, http: PoliteHttpClient
+) -> ApplyAnswerDrafter | None:
+    """Build the answer drafter only when LLM is fully configured."""
+    if not (
+        settings.llm_base_url
+        and settings.llm_api_key.get_secret_value()
+        and settings.llm_model
+        and settings.llm_monthly_token_budget > 0
+    ):
+        return None
+    gateway = OpenAiCompatibleLlmGateway(
+        http,
+        base_url=settings.llm_base_url,
+        api_key=settings.llm_api_key.get_secret_value(),
+        model=settings.llm_model,
+    )
+    return build_apply_answer_drafter(
+        session,
+        llm=gateway,
+        model=settings.llm_model,
+        monthly_token_budget=settings.llm_monthly_token_budget,
+    )
 
 
 def drain_queue() -> int:
@@ -35,7 +69,11 @@ def drain_queue() -> int:
     handled = 0
     try:
         with factory() as session:
-            processor = build_apply_run_processor(session, ats=HttpAtsGateway(http))
+            processor = build_apply_run_processor(
+                session,
+                ats=HttpAtsGateway(http),
+                answer_drafter=_llm_drafter(session, settings, http),
+            )
             while True:
                 run = processor.inspect_next()
                 if run is None:

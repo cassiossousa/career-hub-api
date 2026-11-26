@@ -34,6 +34,7 @@ class ApplicationEventKind(StrEnum):
     APPLY_REJECTED = "apply_rejected"
     APPLY_SUBMITTED = "apply_submitted"
     APPLY_FAILED = "apply_failed"
+    APPLY_LLM_DRAFT = "apply_llm_draft"
 
 
 @dataclass(frozen=True, slots=True)
@@ -81,4 +82,12 @@ class ApplicationEventRepository(Protocol):
 
     def add(self, draft: ApplicationEventDraft) -> ApplicationEvent:
         """Append an event and return the stored row."""
+        ...
+
+    def llm_tokens_since(self, since: datetime) -> int:
+        """Total LLM tokens (prompt + completion) recorded at/after ``since``.
+
+        Sums ``tokens_in`` + ``tokens_out`` over ``apply_llm_draft`` events;
+        backs the monthly token budget killswitch. ``since`` is UTC.
+        """
         ...

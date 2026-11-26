@@ -89,6 +89,77 @@ class TestResumeLifecycle:
         assert got.json()["submittedAt"] is not None
         assert got.json()["summary"] == "v2"
 
+    def test_present_flag_roundtrip_and_legacy_inference(
+        self, api_client: TestClient, auth_headers: dict[str, str]
+    ) -> None:
+        app = _create_application(api_client, auth_headers)
+
+        # Explicit present=true with no end date is stored and returned.
+        ongoing = api_client.put(
+            f"/api/applications/{app['id']}/resume",
+            json={
+                **RESUME_PAYLOAD,
+                "experience": [
+                    {
+                        "company": "Acme",
+                        "role": "Dev",
+                        "start": "2021-03",
+                        "present": True,
+                    }
+                ],
+            },
+            headers=auth_headers,
+        )
+        assert ongoing.status_code == 200, ongoing.text
+        assert ongoing.json()["experience"][0]["present"] is True
+
+        # present=true together with an end date is contradictory -> 422.
+        contradictory = api_client.put(
+            f"/api/applications/{app['id']}/resume",
+            json={
+                **RESUME_PAYLOAD,
+                "experience": [
+                    {
+                        "company": "Acme",
+                        "role": "Dev",
+                        "start": "2019-01",
+                        "end": "2021-02",
+                        "present": True,
+                    }
+                ],
+            },
+            headers=auth_headers,
+        )
+        assert contradictory.status_code == 422
+
+        # Legacy payloads omit ``present``; end=null still resolves to ongoing.
+        legacy = api_client.put(
+            f"/api/applications/{app['id']}/resume",
+            json=RESUME_PAYLOAD,
+            headers=auth_headers,
+        )
+        assert legacy.status_code == 200, legacy.text
+        assert legacy.json()["experience"][0]["present"] is True
+
+        # Explicit present=false is honored even with end=null.
+        unset = api_client.put(
+            f"/api/applications/{app['id']}/resume",
+            json={
+                **RESUME_PAYLOAD,
+                "experience": [
+                    {
+                        "company": "Acme",
+                        "role": "Dev",
+                        "start": "2021-03",
+                        "present": False,
+                    }
+                ],
+            },
+            headers=auth_headers,
+        )
+        assert unset.status_code == 200, unset.text
+        assert unset.json()["experience"][0]["present"] is False
+
     def test_standalone_endpoints(
         self, api_client: TestClient, auth_headers: dict[str, str]
     ) -> None:

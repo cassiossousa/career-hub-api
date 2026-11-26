@@ -289,6 +289,10 @@ re-adopt covered or N/A items.
   coverage counts toward the floor.
 - Coverage: branch coverage, 90% floor on `src/job_tracker_api` — raise it
   when coverage improves, never lower it to pass.
+- **Bug & regression fixes:** when a bug or regression is provably found,
+  write at least one unit test that proves it (fails on the broken code) and
+  guards the fix, then fix the code — a fix without a failing-first test is
+  incomplete.
 
 ## 7. CI, Hooks, and Platform Notes
 

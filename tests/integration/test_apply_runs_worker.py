@@ -22,6 +22,7 @@ from job_tracker_api.domain.apply_runs import (
     ApplyRunStatus,
     AtsUnsupportedError,
 )
+from job_tracker_api.domain.llm import LlmCompletion
 from job_tracker_api.domain.validation import ApplicationId
 from job_tracker_api.infrastructure.repositories import (
     SqlAlchemyApplicationEventRepository,
@@ -33,6 +34,7 @@ from job_tracker_api.infrastructure.repositories import (
     SqlAlchemyProfileFactRepository,
     SqlAlchemyResumeRepository,
 )
+from job_tracker_api.services.apply_llm import ApplyAnswerDrafter
 from job_tracker_api.services.apply_processor import ApplyRunProcessor
 from job_tracker_api.services.apply_runs import ApplyRunService
 from tests.integration.conftest import QueryCounter
@@ -96,10 +98,28 @@ class _StubAts:
         return self.submit_result
 
 
+class _StubLlm:
+    """Deterministic LLM gateway for the worker integration path."""
+
+    def complete(self, *, system: str, user: str, max_tokens: int) -> LlmCompletion:
+        return LlmCompletion(
+            text='{"answers": {"essay": "Drafted by the stub LLM."}}',
+            tokens_in=50,
+            tokens_out=20,
+            model="stub-llm",
+        )
+
+
 class _WorkerHarness:
     """API service + worker processor sharing one session/transaction."""
 
-    def __init__(self, connection: Connection) -> None:
+    def __init__(
+        self,
+        connection: Connection,
+        *,
+        llm: _StubLlm | None = None,
+        llm_budget: int = 10_000,
+    ) -> None:
         factory = sessionmaker(
             bind=connection,
             join_transaction_mode="create_savepoint",
@@ -113,6 +133,12 @@ class _WorkerHarness:
         jobs = SqlAlchemyJobRepository(session)
         events = SqlAlchemyApplicationEventRepository(session)
         self.service = ApplyRunService(runs, applications, jobs, events)
+        self.events = events
+        drafter = (
+            ApplyAnswerDrafter(llm, events, model="stub-llm", monthly_token_budget=llm_budget)
+            if llm is not None
+            else None
+        )
         self.processor = ApplyRunProcessor(
             runs,
             applications,
@@ -123,6 +149,7 @@ class _WorkerHarness:
             SqlAlchemyPortfolioRepository(session),
             events,
             self.ats,
+            answer_drafter=drafter,
         )
 
 
@@ -221,3 +248,34 @@ class TestApplyWorkerFlow:
         assert run.provider.value == "lever"
         assert run.status is ApplyRunStatus.NEEDS_HUMAN
         assert run.error is not None
+
+    def test_llm_draft_answers_and_token_budget(
+        self,
+        integration_client: TestClient,
+        auth_headers: dict[str, str],
+        db_connection: tuple[Connection, QueryCounter],
+    ) -> None:
+        """Free-text fields get AI drafts; usage feeds llm_tokens_since."""
+        from datetime import UTC, datetime, timedelta
+
+        app_id = _seeded_application(
+            integration_client,
+            auth_headers,
+            "https://boards.greenhouse.io/acme/jobs/88",
+        )
+        h = _WorkerHarness(db_connection[0], llm=_StubLlm(), llm_budget=10_000)
+
+        h.service.enqueue(app_id)
+        run = h.processor.inspect_next()
+        assert run is not None
+        assert run.status is ApplyRunStatus.READY_FOR_REVIEW
+        essay = run.proposed_answers["essay"]
+        assert essay.value == "Drafted by the stub LLM."
+        assert essay.source.value == "ai"
+        # Canonical questions are never LLM-answered.
+        assert "auth" not in run.proposed_answers
+
+        month_start = datetime.now(UTC).replace(day=1, hour=0, minute=0, second=0, microsecond=0)
+        assert h.events.llm_tokens_since(month_start) == 70
+        # Events older than the window do not count.
+        assert h.events.llm_tokens_since(month_start + timedelta(days=40)) == 0

@@ -197,6 +197,7 @@ class ExperienceEntry:
     location: str | None
     start: str
     end: str | None
+    present: bool = False
     bullets: tuple[ExperienceBullet, ...] = ()
 
     def __post_init__(self) -> None:
@@ -205,6 +206,8 @@ class ExperienceEntry:
             object.__setattr__(self, "end", validate_month(self.end, field_name="end"))
             if self.start > self.end:
                 raise DomainValidationError("start must not be after end")
+            if self.present:
+                raise DomainValidationError("present must be false when end is set")
         if len(self.bullets) > MAX_BULLETS_PER_ENTRY:
             raise DomainValidationError(f"bullets must have at most {MAX_BULLETS_PER_ENTRY} items")
         object.__setattr__(self, "bullets", tuple(self.bullets))
@@ -226,18 +229,26 @@ class ExperienceEntry:
             "location": self.location,
             "start": self.start,
             "end": self.end,
+            "present": self.present,
             "bullets": [bullet.to_dict() for bullet in self.bullets],
         }
 
     @classmethod
     def from_dict(cls, data: Mapping[str, object]) -> ExperienceEntry:
         raw_location = data.get("location")
+        raw_end = data.get("end")
+        end = str(raw_end) if raw_end is not None else None
+        raw_present = data.get("present")
+        # Absent/None means "unset" (pre-flag documents): preserve the legacy
+        # "end: null renders as ongoing" semantics by inferring from end.
+        present = raw_present if isinstance(raw_present, bool) else end is None
         return cls(
             company=str(data["company"]),
             role=str(data["role"]),
             location=raw_location if isinstance(raw_location, str) else None,
             start=str(data["start"]),
-            end=str(data["end"]) if data.get("end") is not None else None,
+            end=end,
+            present=present,
             bullets=entries_from(data.get("bullets"), ExperienceBullet.from_dict),
         )
 

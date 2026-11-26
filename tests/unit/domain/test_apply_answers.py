@@ -2,7 +2,10 @@
 
 from __future__ import annotations
 
-from job_tracker_api.domain.apply_answers import resolve_answers
+from job_tracker_api.domain.apply_answers import (
+    llm_candidate_fields,
+    resolve_answers,
+)
 from job_tracker_api.domain.apply_artifacts import (
     COVER_LETTER_FILENAME,
     RESUME_FILENAME,
@@ -121,3 +124,35 @@ class TestResolveAnswers:
             fields, facts=[], basics=_basics(), has_resume=True, has_cover_letter=False
         )
         assert answers == {}
+
+
+class TestLlmCandidates:
+    def test_free_text_unanswered_is_candidate(self) -> None:
+        fields = (
+            ApplyFormField(key="essay", label="Why do you want to work here?"),
+            ApplyFormField(key="email", label="Email"),
+        )
+        candidates = llm_candidate_fields(fields, {"email"})
+        assert [f.key for f in candidates] == ["essay"]
+
+    def test_slot_matched_field_never_candidate(self) -> None:
+        """Canonical questions stay fact-or-blank even when unanswered."""
+        fields = (
+            ApplyFormField(key="salary", label="Salary expectation"),
+            ApplyFormField(key="auth", label="Authorized to work in the US?"),
+        )
+        assert llm_candidate_fields(fields, set()) == ()
+
+    def test_non_text_kinds_excluded(self) -> None:
+        fields = (
+            ApplyFormField(key="s", label="Pick one", kind=ApplyFormFieldKind.SELECT),
+            ApplyFormField(key="b", label="Yes or no", kind=ApplyFormFieldKind.BOOLEAN),
+            ApplyFormField(key="f", label="Upload", kind=ApplyFormFieldKind.FILE),
+            ApplyFormField(key="t", label="Notes"),
+        )
+        candidates = llm_candidate_fields(fields, set())
+        assert [f.key for f in candidates] == ["t"]
+
+    def test_candidate_cap(self) -> None:
+        fields = tuple(ApplyFormField(key=f"q{i}", label=f"Question {i}") for i in range(30))
+        assert len(llm_candidate_fields(fields, set())) == 20
