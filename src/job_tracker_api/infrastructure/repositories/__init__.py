@@ -12,6 +12,9 @@ from job_tracker_api.infrastructure.repositories.application_events import (
 from job_tracker_api.infrastructure.repositories.applications import (
     SqlAlchemyApplicationRepository,
 )
+from job_tracker_api.infrastructure.repositories.apply_runs import (
+    SqlAlchemyApplyRunRepository,
+)
 from job_tracker_api.infrastructure.repositories.contacts import (
     SqlAlchemyContactRepository,
 )
@@ -45,6 +48,7 @@ from job_tracker_api.infrastructure.repositories.skills import (
 __all__ = [
     "SqlAlchemyApplicationEventRepository",
     "SqlAlchemyApplicationRepository",
+    "SqlAlchemyApplyRunRepository",
     "SqlAlchemyContactRepository",
     "SqlAlchemyCoverLetterRepository",
     "SqlAlchemyFilterPresetRepository",

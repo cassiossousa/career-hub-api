@@ -35,6 +35,7 @@ rules:
       exclude:
         - "**/src/job_tracker_api/api/dependencies.py"
         - "**/src/job_tracker_api/ingestion_worker.py"
+        - "**/src/job_tracker_api/apply_worker.py"
         - "**/tests/**"
         - "**/scripts/**"
     pattern: $SESSION.commit(...)

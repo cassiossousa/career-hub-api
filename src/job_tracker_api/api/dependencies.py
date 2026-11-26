@@ -13,11 +13,13 @@ from job_tracker_api.domain.ingestion import IngestionRun
 from job_tracker_api.infrastructure import database as db_infra
 from job_tracker_api.infrastructure.config import Settings
 from job_tracker_api.services.applications import ApplicationService
+from job_tracker_api.services.apply_runs import ApplyRunService
 from job_tracker_api.services.contacts import ContactService
 from job_tracker_api.services.cover_letters import CoverLetterService
 from job_tracker_api.services.export import ExportService
 from job_tracker_api.services.factory import (
     build_application_service,
+    build_apply_run_service,
     build_contact_service,
     build_cover_letter_service,
     build_export_service,
@@ -160,6 +162,12 @@ def get_profile_fact_service(
     session: Annotated[db_infra.DbSession, Depends(get_db_session)],
 ) -> ProfileFactService:
     return build_profile_fact_service(session)
+
+
+def get_apply_run_service(
+    session: Annotated[db_infra.DbSession, Depends(get_db_session)],
+) -> ApplyRunService:
+    return build_apply_run_service(session)
 
 
 def get_export_service(

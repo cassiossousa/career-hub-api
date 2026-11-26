@@ -10,6 +10,7 @@ from tests.support.fakes.application_event_repository import (
     FakeApplicationEventRepository,
 )
 from tests.support.fakes.application_repository import FakeApplicationRepository
+from tests.support.fakes.apply_run_repository import FakeApplyRunRepository
 from tests.support.fakes.builders import (
     NOW,
     job,
@@ -35,6 +36,7 @@ __all__ = [
     "NOW",
     "FakeApplicationEventRepository",
     "FakeApplicationRepository",
+    "FakeApplyRunRepository",
     "FakeContactRepository",
     "FakeCoverLetterRepository",
     "FakeFilterPresetRepository",

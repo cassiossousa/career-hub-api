@@ -12,6 +12,11 @@ from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from job_tracker_api.api.schemas import ErrorBody, ErrorDetail, ErrorResponse
 from job_tracker_api.domain.applications import ApplicationNotFoundError
+from job_tracker_api.domain.apply_runs import (
+    ApplyRunConflictError,
+    ApplyRunNotFoundError,
+    InvalidApplyRunTransitionError,
+)
 from job_tracker_api.domain.contacts import ContactNotFoundError
 from job_tracker_api.domain.cover_letters import CoverLetterNotFoundError
 from job_tracker_api.domain.filter_presets import FilterPresetNotFoundError
@@ -158,6 +163,7 @@ _NOT_FOUND_ERRORS = (
     ProfileFactNotFoundError,
     ResumeNotFoundError,
     SkillNotFoundError,
+    ApplyRunNotFoundError,
 )
 
 
@@ -168,7 +174,9 @@ async def not_found_handler(request: Request, exc: Exception) -> JSONResponse:
 
 
 async def conflict_handler(request: Request, exc: Exception) -> JSONResponse:
-    if not isinstance(exc, DuplicateJobError):
+    if not isinstance(
+        exc, (DuplicateJobError, ApplyRunConflictError, InvalidApplyRunTransitionError)
+    ):
         raise exc
     return _error_response(status.HTTP_409_CONFLICT, "conflict", str(exc))
 
@@ -195,5 +203,7 @@ def register_exception_handlers(app: FastAPI) -> None:
     for not_found_exc in _NOT_FOUND_ERRORS:
         app.add_exception_handler(not_found_exc, not_found_handler)
     app.add_exception_handler(DuplicateJobError, conflict_handler)
+    app.add_exception_handler(ApplyRunConflictError, conflict_handler)
+    app.add_exception_handler(InvalidApplyRunTransitionError, conflict_handler)
     app.add_exception_handler(ResumeLockedError, resume_locked_handler)
     app.add_exception_handler(Exception, unhandled_exception_handler)

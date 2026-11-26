@@ -35,3 +35,5 @@ justified it. When a decision changes, add a new ADR and mark the old one
 | [0026](0026-public-portfolio-languages.md) | Public read-only portfolio languages endpoint |
 | [0027](0027-profile-facts.md) | Profile facts store (recurring application answers) |
 | [0028](0028-guardrail-catalog-delta-2.md) | Guardrail catalog delta 2 (105-item audit) |
+| [0029](0029-apply-runs.md) | Apply-run state machine and worker boundary |
+| [0030](0030-ats-adapters.md) | ATS adapter protocol and provider detection |

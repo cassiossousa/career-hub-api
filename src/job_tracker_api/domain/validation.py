@@ -31,6 +31,7 @@ IngestionRunId = NewType("IngestionRunId", int)
 PortfolioId = NewType("PortfolioId", int)
 ResumeId = NewType("ResumeId", int)
 SkillId = NewType("SkillId", int)
+ApplyRunId = NewType("ApplyRunId", int)
 
 LOCALE_PATTERN = re.compile(r"^[a-z]{2}(-[A-Za-z]{2})?$")
 LOCALE_MAX_LENGTH = 16

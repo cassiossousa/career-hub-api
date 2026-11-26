@@ -20,6 +20,7 @@ from job_tracker_api.infrastructure.models.applications import (
     OfferModel,
     ResumeModel,
 )
+from job_tracker_api.infrastructure.models.apply_runs import ApplyRunModel
 from job_tracker_api.infrastructure.models.catalog import (
     FilterPresetModel,
     IngestionRunModel,
@@ -34,6 +35,7 @@ __all__ = [
     "ApplicationContactModel",
     "ApplicationEventModel",
     "ApplicationModel",
+    "ApplyRunModel",
     "ContactModel",
     "CoverLetterModel",
     "FilterPresetModel",

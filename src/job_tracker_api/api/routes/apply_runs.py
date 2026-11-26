@@ -1,0 +1,147 @@
+"""Apply-run routes: queue, review, and inspect automated applications."""
+
+from __future__ import annotations
+
+from typing import Annotated
+
+from fastapi import APIRouter, Depends, Path, Query, status
+
+from job_tracker_api.api.dependencies import get_apply_run_service, require_api_key
+from job_tracker_api.api.schemas import (
+    ApplyArtifactResponse,
+    ApplyFormFieldResponse,
+    ApplyRunListResponse,
+    ApplyRunResponse,
+    ApplyRunReview,
+    ProposedAnswerResponse,
+    error_response_docs,
+)
+from job_tracker_api.api.session_route import SessionCommitRoute
+from job_tracker_api.domain.apply_forms import ApplyFormField, ProposedAnswer
+from job_tracker_api.domain.apply_runs import (
+    ApplyRun,
+    ApplyRunStatus,
+)
+from job_tracker_api.domain.validation import (
+    BIGINT_MAX,
+    DEFAULT_PAGE_SIZE,
+    MAX_PAGE_OFFSET,
+    MAX_PAGE_SIZE,
+    ApplicationId,
+    ApplyRunId,
+)
+from job_tracker_api.services.apply_runs import ApplyRunService
+
+router = APIRouter(dependencies=[Depends(require_api_key)], route_class=SessionCommitRoute)
+
+ApplyRunServiceDep = Annotated[ApplyRunService, Depends(get_apply_run_service)]
+RunIdPath = Annotated[int, Path(ge=1, le=BIGINT_MAX)]
+ApplicationIdPath = Annotated[int, Path(ge=1, le=BIGINT_MAX)]
+ApplicationIdQuery = Annotated[int | None, Query(ge=1, le=BIGINT_MAX)]
+
+
+def _field_response(field: ApplyFormField) -> ApplyFormFieldResponse:
+    return ApplyFormFieldResponse(
+        key=field.key,
+        label=field.label,
+        kind=field.kind,
+        required=field.required,
+        options=list(field.options),
+        section=field.section,
+    )
+
+
+def _answer_response(answer: ProposedAnswer) -> ProposedAnswerResponse:
+    return ProposedAnswerResponse(
+        value=answer.value, source=answer.source, confidence=answer.confidence
+    )
+
+
+def _to_response(run: ApplyRun) -> ApplyRunResponse:
+    return ApplyRunResponse(
+        id=int(run.id),
+        application_id=int(run.application_id),
+        job_id=int(run.job_id),
+        status=run.status,
+        provider=run.provider,
+        attempt=run.attempt,
+        form_fields=[_field_response(field) for field in run.form_fields],
+        proposed_answers={
+            key: _answer_response(answer) for key, answer in run.proposed_answers.items()
+        },
+        result=dict(run.result) if run.result is not None else None,
+        artifacts=dict(run.artifacts),
+        error=run.error,
+        created_at=run.created_at,
+        updated_at=run.updated_at,
+        submitted_at=run.submitted_at,
+    )
+
+
+@router.post(
+    "/api/applications/{application_id}/apply",
+    response_model=ApplyRunResponse,
+    status_code=status.HTTP_201_CREATED,
+    responses=error_response_docs(400, 401, 404, 409, 413, 422, 500),
+)
+def enqueue_apply(
+    application_id: ApplicationIdPath, service: ApplyRunServiceDep
+) -> ApplyRunResponse:
+    return _to_response(service.enqueue(ApplicationId(application_id)))
+
+
+@router.get(
+    "/api/apply-runs",
+    response_model=ApplyRunListResponse,
+    responses=error_response_docs(401, 422, 500),
+)
+def list_apply_runs(
+    service: ApplyRunServiceDep,
+    status_filter: Annotated[ApplyRunStatus | None, Query(alias="status")] = None,
+    application_id: ApplicationIdQuery = None,
+    limit: Annotated[int, Query(ge=1, le=MAX_PAGE_SIZE)] = DEFAULT_PAGE_SIZE,
+    offset: Annotated[int, Query(ge=0, le=MAX_PAGE_OFFSET)] = 0,
+) -> ApplyRunListResponse:
+    runs, total = service.list_runs(
+        status=status_filter,
+        application_id=ApplicationId(application_id) if application_id is not None else None,
+        limit=limit,
+        offset=offset,
+    )
+    return ApplyRunListResponse(runs=[_to_response(run) for run in runs], total=total)
+
+
+@router.get(
+    "/api/apply-runs/{run_id}",
+    response_model=ApplyRunResponse,
+    responses=error_response_docs(401, 404, 422, 500),
+)
+def get_apply_run(run_id: RunIdPath, service: ApplyRunServiceDep) -> ApplyRunResponse:
+    return _to_response(service.get_run(ApplyRunId(run_id)))
+
+
+@router.patch(
+    "/api/apply-runs/{run_id}",
+    response_model=ApplyRunResponse,
+    responses=error_response_docs(400, 401, 404, 409, 413, 422, 500),
+)
+def review_apply_run(
+    run_id: RunIdPath, body: ApplyRunReview, service: ApplyRunServiceDep
+) -> ApplyRunResponse:
+    return _to_response(
+        service.review(ApplyRunId(run_id), action=body.action, answers=body.answers)
+    )
+
+
+@router.get(
+    "/api/apply-runs/{run_id}/artifacts/{name}",
+    response_model=ApplyArtifactResponse,
+    responses=error_response_docs(401, 404, 422, 500),
+)
+def get_apply_artifact(
+    run_id: RunIdPath,
+    name: Annotated[str, Path(min_length=1, max_length=200, pattern=r"^[A-Za-z0-9_.-]+$")],
+    service: ApplyRunServiceDep,
+) -> ApplyArtifactResponse:
+    artifact = service.get_artifact(ApplyRunId(run_id), name)
+    return ApplyArtifactResponse(content_type=artifact["contentType"], text=artifact["text"])

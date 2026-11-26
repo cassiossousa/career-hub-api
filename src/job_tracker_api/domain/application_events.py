@@ -29,6 +29,11 @@ class ApplicationEventKind(StrEnum):
     NOTE_ADDED = "note_added"
     FOLLOW_UP_SET = "follow_up_set"
     FOLLOW_UP_CLEARED = "follow_up_cleared"
+    APPLY_ENQUEUED = "apply_enqueued"
+    APPLY_APPROVED = "apply_approved"
+    APPLY_REJECTED = "apply_rejected"
+    APPLY_SUBMITTED = "apply_submitted"
+    APPLY_FAILED = "apply_failed"
 
 
 @dataclass(frozen=True, slots=True)

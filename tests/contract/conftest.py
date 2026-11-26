@@ -11,6 +11,7 @@ from fastapi.testclient import TestClient
 from job_tracker_api.api.application import create_app
 from job_tracker_api.api.dependencies import (
     get_application_service,
+    get_apply_run_service,
     get_contact_service,
     get_cover_letter_service,
     get_export_service,
@@ -29,6 +30,7 @@ from job_tracker_api.domain.ingestion import IngestedJob
 from job_tracker_api.domain.job_types import JobSource
 from job_tracker_api.infrastructure.config import Settings
 from job_tracker_api.services.applications import ApplicationService
+from job_tracker_api.services.apply_runs import ApplyRunService
 from job_tracker_api.services.contacts import ContactService
 from job_tracker_api.services.cover_letters import CoverLetterService
 from job_tracker_api.services.export import ExportService
@@ -45,6 +47,7 @@ from job_tracker_api.services.skills import SkillService
 from tests.support.fakes import (
     FakeApplicationEventRepository,
     FakeApplicationRepository,
+    FakeApplyRunRepository,
     FakeContactRepository,
     FakeCoverLetterRepository,
     FakeFilterPresetRepository,
@@ -125,6 +128,7 @@ def api_client(settings: Settings) -> Iterator[TestClient]:
     skills = FakeSkillRepository()
     presets = FakeFilterPresetRepository()
     facts = FakeProfileFactRepository()
+    apply_runs = FakeApplyRunRepository()
     ingestion_runs = FakeIngestionRunRepository()
     app.dependency_overrides[get_job_service] = lambda: JobService(jobs, portfolio_repo, apps)
     app.dependency_overrides[get_application_service] = lambda: ApplicationService(
@@ -147,6 +151,9 @@ def api_client(settings: Settings) -> Iterator[TestClient]:
     app.dependency_overrides[get_filter_preset_service] = lambda: FilterPresetService(presets)
     app.dependency_overrides[get_export_service] = lambda: ExportService(apps, jobs)
     app.dependency_overrides[get_profile_fact_service] = lambda: ProfileFactService(facts)
+    app.dependency_overrides[get_apply_run_service] = lambda: ApplyRunService(
+        apply_runs, apps, jobs, events
+    )
     app.dependency_overrides[get_ingestion_service] = lambda: IngestionService(
         jobs,
         ingestion_runs,

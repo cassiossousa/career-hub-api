@@ -1,0 +1,123 @@
+"""Unit tests for deterministic apply-answer resolution."""
+
+from __future__ import annotations
+
+from job_tracker_api.domain.apply_answers import resolve_answers
+from job_tracker_api.domain.apply_artifacts import (
+    COVER_LETTER_FILENAME,
+    RESUME_FILENAME,
+)
+from job_tracker_api.domain.apply_forms import (
+    ApplyAnswerSource,
+    ApplyFormField,
+    ApplyFormFieldKind,
+)
+from job_tracker_api.domain.portfolio_content import (
+    PortfolioBasics,
+    PortfolioLink,
+    PortfolioLinkKind,
+)
+from job_tracker_api.domain.profile_facts import (
+    FactCategory,
+    FactSensitivity,
+    ProfileFact,
+)
+from tests.support.fakes.builders import NOW
+
+
+def _fact(key: str, value: str = "fact-value") -> ProfileFact:
+    return ProfileFact(
+        id=1,
+        key=key,
+        category=FactCategory.WORK_AUTHORIZATION,
+        value=value,
+        sensitivity=FactSensitivity.NORMAL,
+        created_at=NOW,
+        updated_at=NOW,
+    )
+
+
+def _basics() -> PortfolioBasics:
+    return PortfolioBasics(
+        full_name="Ada Lovelace",
+        location="London",
+        links=(
+            PortfolioLink(kind=PortfolioLinkKind.LINKEDIN, url="https://linkedin.com/in/ada"),
+            PortfolioLink(kind=PortfolioLinkKind.EMAIL, url="mailto:ada@example.com"),
+        ),
+    )
+
+
+class TestResolveAnswers:
+    def test_fact_substring_match(self) -> None:
+        fields = (ApplyFormField(key="q1", label="Are you authorized to work in the US?"),)
+        answers = resolve_answers(
+            fields,
+            facts=[_fact("work_authorization", "Yes")],
+            basics=_basics(),
+            has_resume=True,
+            has_cover_letter=False,
+        )
+        # "workauthorization" is not a substring of the normalized label, so
+        # the slot alias path resolves it instead.
+        assert answers["q1"].value == "Yes"
+        assert answers["q1"].source is ApplyAnswerSource.FACT
+
+    def test_name_fields_from_basics(self) -> None:
+        fields = (
+            ApplyFormField(key="first_name", label="First Name"),
+            ApplyFormField(key="last_name", label="Last Name"),
+        )
+        answers = resolve_answers(
+            fields,
+            facts=[],
+            basics=_basics(),
+            has_resume=True,
+            has_cover_letter=False,
+        )
+        assert answers["first_name"].value == "Ada"
+        assert answers["last_name"].value == "Lovelace"
+        assert answers["first_name"].source is ApplyAnswerSource.RESUME
+
+    def test_email_link_strips_mailto(self) -> None:
+        fields = (ApplyFormField(key="email", label="Email"),)
+        answers = resolve_answers(
+            fields, facts=[], basics=_basics(), has_resume=True, has_cover_letter=False
+        )
+        assert answers["email"].value == "ada@example.com"
+
+    def test_unmatched_field_absent(self) -> None:
+        fields = (ApplyFormField(key="essay", label="Why do you want to work here?"),)
+        answers = resolve_answers(
+            fields, facts=[], basics=_basics(), has_resume=True, has_cover_letter=False
+        )
+        assert answers == {}
+
+    def test_file_fields_map_to_attachments(self) -> None:
+        fields = (
+            ApplyFormField(key="resume", label="Resume", kind=ApplyFormFieldKind.FILE),
+            ApplyFormField(key="cover", label="Cover letter", kind=ApplyFormFieldKind.FILE),
+        )
+        answers = resolve_answers(
+            fields,
+            facts=[],
+            basics=_basics(),
+            has_resume=True,
+            has_cover_letter=True,
+        )
+        assert answers["resume"].value == RESUME_FILENAME
+        assert answers["cover"].value == COVER_LETTER_FILENAME
+
+    def test_file_field_without_document_stays_empty(self) -> None:
+        fields = (ApplyFormField(key="resume", label="Resume", kind=ApplyFormFieldKind.FILE),)
+        answers = resolve_answers(
+            fields, facts=[], basics=_basics(), has_resume=False, has_cover_letter=False
+        )
+        assert answers == {}
+
+    def test_company_name_not_full_name(self) -> None:
+        fields = (ApplyFormField(key="company", label="Company name"),)
+        answers = resolve_answers(
+            fields, facts=[], basics=_basics(), has_resume=True, has_cover_letter=False
+        )
+        assert answers == {}

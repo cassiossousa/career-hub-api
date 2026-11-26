@@ -1,0 +1,71 @@
+"""Apply-run request/response schemas."""
+
+from __future__ import annotations
+
+from datetime import datetime
+from typing import Annotated
+
+from pydantic import BeforeValidator, Field
+
+from job_tracker_api.api.schemas.common import ApiModel, str_enum
+from job_tracker_api.domain.apply_forms import (
+    ApplyAnswerSource,
+    ApplyFormFieldKind,
+    ApplyProvider,
+)
+from job_tracker_api.domain.apply_runs import ApplyReviewAction, ApplyRunStatus
+
+ApplyRunStatusField = Annotated[ApplyRunStatus, BeforeValidator(str_enum(ApplyRunStatus))]
+ApplyProviderField = Annotated[ApplyProvider, BeforeValidator(str_enum(ApplyProvider))]
+ApplyFormFieldKindField = Annotated[
+    ApplyFormFieldKind, BeforeValidator(str_enum(ApplyFormFieldKind))
+]
+ApplyAnswerSourceField = Annotated[ApplyAnswerSource, BeforeValidator(str_enum(ApplyAnswerSource))]
+ApplyReviewActionField = Annotated[ApplyReviewAction, BeforeValidator(str_enum(ApplyReviewAction))]
+
+
+class ApplyFormFieldResponse(ApiModel):
+    key: str
+    label: str
+    kind: ApplyFormFieldKindField
+    required: bool
+    options: list[str]
+    section: str | None
+
+
+class ProposedAnswerResponse(ApiModel):
+    value: str
+    source: ApplyAnswerSourceField
+    confidence: float
+
+
+class ApplyRunResponse(ApiModel):
+    id: int
+    application_id: int
+    job_id: int
+    status: ApplyRunStatusField
+    provider: ApplyProviderField
+    attempt: int
+    form_fields: list[ApplyFormFieldResponse]
+    proposed_answers: dict[str, ProposedAnswerResponse]
+    result: dict[str, object] | None
+    artifacts: dict[str, object]
+    error: str | None
+    created_at: datetime
+    updated_at: datetime
+    submitted_at: datetime | None
+
+
+class ApplyRunListResponse(ApiModel):
+    runs: list[ApplyRunResponse]
+    total: int
+
+
+class ApplyRunReview(ApiModel):
+    action: ApplyReviewActionField
+    answers: dict[str, str] | None = Field(default=None, max_length=200)
+
+
+class ApplyArtifactResponse(ApiModel):
+    content_type: str
+    text: str

@@ -65,5 +65,22 @@ services:
         condition: service_healthy
     restart: unless-stopped
 
+  # Opt-in apply worker: `docker compose --profile apply up apply-worker`.
+  # Claims queued/approved apply_runs (SKIP LOCKED) and submits via ATS
+  # adapters; interval via APPLY_INTERVAL_SECONDS.
+  apply-worker:
+    profiles: ["apply"]
+    build: .
+    environment:
+      DATABASE_URL: postgres://postgres:postgres@db:5432/job_tracker
+      API_KEY: ${API_KEY:?Set API_KEY in .env (see .env.example)}
+      ENVIRONMENT: development
+      APPLY_INTERVAL_SECONDS: ${APPLY_INTERVAL_SECONDS:-60}
+    command: sh -c "python -m job_tracker_api.apply_worker --interval $${APPLY_INTERVAL_SECONDS}"
+    depends_on:
+      api:
+        condition: service_healthy
+    restart: unless-stopped
+
 volumes:
   postgres-data:

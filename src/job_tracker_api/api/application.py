@@ -11,6 +11,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from job_tracker_api.api import errors, middleware
 from job_tracker_api.api.routes import (
     applications,
+    apply_runs,
     contacts,
     cover_letters,
     export,
@@ -96,5 +97,6 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(filter_presets.router)
     app.include_router(export.router)
     app.include_router(facts.router)
+    app.include_router(apply_runs.router)
     app.include_router(ingestion.router)
     return app
