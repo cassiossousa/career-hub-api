@@ -46,9 +46,14 @@ def upgrade() -> None:
     )
     # migration-lint: allow non-concurrent index — new table, no existing rows to lock
     op.create_index("ix_profile_facts_category", "profile_facts", ["category"])
+    # migration-lint: allow non-concurrent index — applications table is small;
+    # brief lock is acceptable (same precedent as 0007_job_closed_at)
+    op.create_index("ix_applications_portfolio_id", "applications", ["portfolio_id"])
 
 
 def downgrade() -> None:
+    # migration-lint: allow downgrade path — only used for local resets/teardowns
+    op.drop_index("ix_applications_portfolio_id", table_name="applications")
     # migration-lint: allow downgrade path — only used for local resets/teardowns
     op.drop_index("ix_profile_facts_category", table_name="profile_facts")
     # migration-lint: allow downgrade path — only used for local resets/teardowns
