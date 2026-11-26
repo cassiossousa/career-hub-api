@@ -23,6 +23,7 @@ class ApplicationModel(Base):
     __table_args__ = (
         sa.Index("ix_applications_status", "status"),
         sa.Index("ix_applications_applied_at", "applied_at"),
+        sa.Index("ix_applications_portfolio_id", "portfolio_id"),
         sa.Index(
             "ix_applications_follow_up_at",
             "follow_up_at",
