@@ -92,9 +92,12 @@ JSON APIs (RemoteOK) or RSS feeds (WeWorkRemotely).
   stays `OTHER`. `upsert_seen` overwrites `area` on refresh, so the
   next run reclassifies stored rows without a migration.
 - **Deployment**: `docker-compose.yml` gains an opt-in `worker`
-  service (compose profile `ingestion`, 6h default interval);
-  `render.yaml` gains a `cron` service running the same worker
-  module every 6h. The worker owns its transaction boundary
+  service (compose profile `ingestion`, 6h default interval).
+  Production scheduling moved off Render cron to a GitHub Actions
+  schedule (`.github/workflows/ingestion.yml`, every 6h) that calls
+  `POST /api/ingestion/runs` on the deployed API — no `DATABASE_URL`
+  secret in CI and no Render cron billing. The worker owns its
+  transaction boundary
   (`session.commit()`), exempted in `.semgrep.yml` alongside
   `api/dependencies.py`.
 - **`INGESTION_LIVE_FETCH`** (default `true`): when `false`,

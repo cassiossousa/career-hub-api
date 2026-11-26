@@ -102,7 +102,7 @@ domain`. Cycles are forbidden.
   `POST /api/ingestion/reevaluate` — Bearer auth; scraper pipeline
   triggers + run audit. The same `IngestionService` backs
   `python -m job_tracker_api.ingestion_worker` (compose profile
-  `ingestion`, Render cron) — see ADR 0024. Fetchers live in
+  `ingestion`, GitHub Actions schedule in `ingestion.yml`) — see ADR 0024. Fetchers live in
   `infrastructure/ingestion/`; unsupported sources record honest
   `failed` runs; dedup via `JobRepository.upsert_seen`.
 - `GET|POST /api/applications`, `GET|PATCH /api/applications/{id}` — Bearer
@@ -192,9 +192,14 @@ Alembic revision lint, the single-migration gate, vulture dead-code, deptry,
 Semgrep (via `uvx` — keeps
 Semgrep's vulnerable transitive deps out of the project env so pip-audit stays
 clean), ALL test suites (unit + contract + integration) in one pytest run with
-branch-coverage ≥ 90%, Bandit, pip-audit, clone detection, the module-length
-cap (pylint `too-many-lines`, 300 physical lines per file — split before
-growing past it), the `openapi.json` snapshot check, and `uv lock --check`.
+branch-coverage ≥ 90% (pytest runs with `-p no:randomly` — order
+randomization lives only in the CI `test-shuffle` job), Bandit, pip-audit,
+clone detection, the module-length
+cap plus pylint design checkers (`too-many-lines` 300 physical lines,
+`arguments-differ`/`arguments-renamed`/`signature-differs`/
+`inconsistent-return-statements`/`unnecessary-pass`/`too-many-branches`/
+`too-many-statements` — see ADR 0028 for deferred threshold checkers), the
+`openapi.json` snapshot check, and `uv lock --check`.
 
 After AI-assisted generation or refactors touching runtime behavior, ALSO run:
 
@@ -360,6 +365,16 @@ suite:
   baselines).
 - `tests/load/locustfile.py` + `.github/workflows/load.yml` — nightly/manual
   load smoke, non-blocking by design.
+- `tests/unit/infrastructure/test_model_indexes.py` — every `ForeignKey`
+  column must be index-covered (PK/unique/leading index column) over
+  `Base.metadata`; the deterministic core of pghero/dexter's
+  missing-index finding (ADR 0028).
+- CI `test-shuffle` job — `pytest-randomly` over unit+contract; the only
+  randomized-order run (deterministic gates pin `-p no:randomly`).
+- Ruff `select` covers 30+ families incl. `A C4 ERA FLY G ICN INT ISC LOG
+  PIE Q RET RSE SLF SLOT TD TID YTT`; deferred families (`ARG TRY EM COM
+  TCH PERF` and pylint `too-many-arguments/locals/return-statements`) are
+  dispositioned in `docs/adr/0028-guardrail-catalog-delta-2.md`.
 
 ### Concurrency & query rules
 

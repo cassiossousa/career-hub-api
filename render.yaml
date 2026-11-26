@@ -26,26 +26,6 @@ services:
       - key: UVICORN_MAX_REQUESTS_JITTER
         value: "100"
 
-  - type: cron
-    name: job-tracker-ingestion
-    runtime: image
-    image:
-      url: ghcr.io/cassiossousa/job-tracker-api:latest
-      creds:
-        fromRegistryCreds:
-          name: ghcr
-    schedule: "0 */6 * * *"  # every 6h UTC; runs the shared IngestionService
-    dockerCommand: python -m job_tracker_api.ingestion_worker
-    envVars:
-      - key: DATABASE_URL
-        fromDatabase:
-          name: job-tracker-db
-          property: connectionString
-      - key: API_KEY
-        sync: false
-      - key: ENVIRONMENT
-        value: production
-
 databases:
   - name: job-tracker-db
     databaseName: job_tracker
