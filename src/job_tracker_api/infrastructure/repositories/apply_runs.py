@@ -106,17 +106,6 @@ class SqlAlchemyApplyRunRepository:
         )
         return self._claim(row, ApplyRunStatus.INSPECTING)
 
-    def claim_approved(self) -> ApplyRun | None:
-        """Claim the oldest approved run for submission."""
-        row = self._session.scalar(
-            select(ApplyRunModel)
-            .where(ApplyRunModel.status == ApplyRunStatus.APPROVED.value)
-            .order_by(ApplyRunModel.created_at.asc(), ApplyRunModel.id.asc())
-            .limit(1)
-            .with_for_update(skip_locked=True)
-        )
-        return self._claim(row, ApplyRunStatus.SUBMITTING)
-
     def _claim(self, row: ApplyRunModel | None, target: ApplyRunStatus) -> ApplyRun | None:
         if row is None:
             return None

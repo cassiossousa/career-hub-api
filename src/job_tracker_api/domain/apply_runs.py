@@ -3,10 +3,12 @@
 An ``ApplyRun`` tracks one automated application attempt against a job's
 employer ATS. The worker claims ``queued`` runs, inspects the form, and
 parks them at ``ready_for_review``; a human approves via the API, and the
-worker submits. Submission is review-gated — there is no unattended path.
-Form/answer types and the ``AtsGateway`` protocol live in
-``domain/apply_forms.py``. See ``docs/adr/0029-apply-runs.md`` and
-``docs/adr/0030-ats-adapters.md``.
+run waits at ``approved`` until the human submits the application
+themselves on the employer site and records it via ``mark_submitted``.
+Submission is review-gated AND manual — no code path ever posts to an
+ATS. Form/answer types and the ``AtsGateway`` protocol live in
+``domain/apply_forms.py``. See ``docs/adr/0029-apply-runs.md``,
+``docs/adr/0030-ats-adapters.md``, and ``docs/adr/0032-manual-submit.md``.
 """
 
 from __future__ import annotations
@@ -64,6 +66,7 @@ class ApplyReviewAction(StrEnum):
     REJECT = "reject"
     EDIT = "edit"
     RETRY = "retry"
+    MARK_SUBMITTED = "mark_submitted"
 
 
 class ApplyRunStatus(StrEnum):
@@ -73,7 +76,6 @@ class ApplyRunStatus(StrEnum):
     INSPECTING = "inspecting"
     READY_FOR_REVIEW = "ready_for_review"
     APPROVED = "approved"
-    SUBMITTING = "submitting"
     SUBMITTED = "submitted"
     FAILED = "failed"
     SKIPPED = "skipped"
@@ -86,7 +88,6 @@ _ACTIVE_STATUSES = frozenset(
         ApplyRunStatus.INSPECTING,
         ApplyRunStatus.READY_FOR_REVIEW,
         ApplyRunStatus.APPROVED,
-        ApplyRunStatus.SUBMITTING,
         ApplyRunStatus.NEEDS_HUMAN,
     }
 )
@@ -107,14 +108,7 @@ _TRANSITIONS: dict[ApplyRunStatus, frozenset[ApplyRunStatus]] = {
             ApplyRunStatus.NEEDS_HUMAN,
         }
     ),
-    ApplyRunStatus.APPROVED: frozenset({ApplyRunStatus.SUBMITTING, ApplyRunStatus.SKIPPED}),
-    ApplyRunStatus.SUBMITTING: frozenset(
-        {
-            ApplyRunStatus.SUBMITTED,
-            ApplyRunStatus.FAILED,
-            ApplyRunStatus.NEEDS_HUMAN,
-        }
-    ),
+    ApplyRunStatus.APPROVED: frozenset({ApplyRunStatus.SUBMITTED, ApplyRunStatus.SKIPPED}),
     ApplyRunStatus.NEEDS_HUMAN: frozenset(
         {ApplyRunStatus.QUEUED, ApplyRunStatus.READY_FOR_REVIEW, ApplyRunStatus.SKIPPED}
     ),
@@ -279,10 +273,6 @@ class ApplyRunRepository(Protocol):
 
     def claim_queued(self) -> ApplyRun | None:
         """Atomically claim the oldest queued run as ``inspecting``."""
-        ...
-
-    def claim_approved(self) -> ApplyRun | None:
-        """Atomically claim the oldest approved run as ``submitting``."""
         ...
 
     def update(self, run_id: ApplyRunId, patch: ApplyRunPatch) -> ApplyRun | None:

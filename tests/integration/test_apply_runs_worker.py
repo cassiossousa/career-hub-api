@@ -29,7 +29,7 @@ pytestmark = pytest.mark.integration
 class TestApplyWorkerFlow:
     """End-to-end queue drain against real Postgres + scripted ATS."""
 
-    def test_inspect_review_submit_lifecycle(
+    def test_inspect_review_manual_submit_lifecycle(
         self,
         integration_client: TestClient,
         auth_headers: dict[str, str],
@@ -83,15 +83,22 @@ class TestApplyWorkerFlow:
         approved = h.service.review(stored.id, action=ApplyReviewAction.APPROVE, answers=None)
         assert approved.status is ApplyRunStatus.APPROVED
 
-        submitted = h.processor.submit_next()
-        assert submitted is not None
-        assert submitted.status is ApplyRunStatus.SUBMITTED
-        assert submitted.submitted_at is not None
-        assert submitted.result == {"confirmation": "greenhouse-ok"}
-        assert h.ats.submit_answers is not None
-        assert h.ats.submit_answers["email"] == "ada@example.com"
-        assert h.ats.submit_files is not None
-        assert "resume.txt" in h.ats.submit_files
+        # Failsafe: approving parks the run — the worker has no submit
+        # step and nothing was posted to the ATS.
+        assert h.processor.inspect_next() is None
+        parked = h.service.get_run(stored.id)
+        assert parked.status is ApplyRunStatus.APPROVED
+        still_saved = SqlAlchemyApplicationRepository(h.session).get(app_id)
+        assert still_saved is not None
+        assert still_saved.status.value == "saved"
+
+        # The human submits on the employer site, then records it.
+        marked = h.service.review(
+            stored.id, action=ApplyReviewAction.MARK_SUBMITTED, answers=None
+        )
+        assert marked.status is ApplyRunStatus.SUBMITTED
+        assert marked.submitted_at is not None
+        assert marked.result == {"submittedBy": "manual"}
 
         # The application advanced out of `saved`.
         application = SqlAlchemyApplicationRepository(h.session).get(app_id)
@@ -100,7 +107,6 @@ class TestApplyWorkerFlow:
 
         # Queue drained: nothing left to claim.
         assert h.processor.inspect_next() is None
-        assert h.processor.submit_next() is None
 
     def test_inspect_unsupported_provider_parks_needs_human(
         self,

@@ -11,6 +11,7 @@ from job_tracker_api.api.schemas import (
     ApplyArtifactResponse,
     ApplyFormFieldResponse,
     ApplyRunListResponse,
+    ApplyRunRedraft,
     ApplyRunResponse,
     ApplyRunReview,
     ProposedAnswerResponse,
@@ -138,8 +139,13 @@ def review_apply_run(
     response_model=ApplyRunResponse,
     responses=error_response_docs(401, 404, 409, 422, 500),
 )
-def redraft_apply_run(run_id: RunIdPath, service: ApplyRunServiceDep) -> ApplyRunResponse:
-    return _to_response(service.redraft(ApplyRunId(run_id)))
+def redraft_apply_run(
+    run_id: RunIdPath,
+    service: ApplyRunServiceDep,
+    body: ApplyRunRedraft | None = None,
+) -> ApplyRunResponse:
+    field_key = body.field_key if body is not None else None
+    return _to_response(service.redraft(ApplyRunId(run_id), field_key=field_key))
 
 
 @router.get(

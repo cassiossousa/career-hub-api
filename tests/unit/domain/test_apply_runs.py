@@ -43,14 +43,15 @@ class TestTransitions:
         assert can_transition(ApplyRunStatus.QUEUED, ApplyRunStatus.INSPECTING)
         assert can_transition(ApplyRunStatus.INSPECTING, ApplyRunStatus.READY_FOR_REVIEW)
         assert can_transition(ApplyRunStatus.READY_FOR_REVIEW, ApplyRunStatus.APPROVED)
-        assert can_transition(ApplyRunStatus.APPROVED, ApplyRunStatus.SUBMITTING)
-        assert can_transition(ApplyRunStatus.SUBMITTING, ApplyRunStatus.SUBMITTED)
+        assert can_transition(ApplyRunStatus.APPROVED, ApplyRunStatus.SUBMITTED)
+        assert can_transition(ApplyRunStatus.APPROVED, ApplyRunStatus.SKIPPED)
 
     def test_illegal_edges_rejected(self) -> None:
         assert not can_transition(ApplyRunStatus.QUEUED, ApplyRunStatus.APPROVED)
         assert not can_transition(ApplyRunStatus.SUBMITTED, ApplyRunStatus.QUEUED)
         assert not can_transition(ApplyRunStatus.SKIPPED, ApplyRunStatus.QUEUED)
-        assert not can_transition(ApplyRunStatus.SUBMITTING, ApplyRunStatus.APPROVED)
+        assert not can_transition(ApplyRunStatus.APPROVED, ApplyRunStatus.QUEUED)
+        assert not can_transition(ApplyRunStatus.APPROVED, ApplyRunStatus.INSPECTING)
         with pytest.raises(InvalidApplyRunTransitionError):
             require_transition(ApplyRunStatus.SUBMITTED, ApplyRunStatus.QUEUED)
 
@@ -66,7 +67,6 @@ class TestTransitions:
             ApplyRunStatus.INSPECTING,
             ApplyRunStatus.READY_FOR_REVIEW,
             ApplyRunStatus.APPROVED,
-            ApplyRunStatus.SUBMITTING,
             ApplyRunStatus.NEEDS_HUMAN,
         ):
             assert is_active_status(status)

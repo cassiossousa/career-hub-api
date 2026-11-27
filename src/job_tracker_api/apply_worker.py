@@ -1,10 +1,13 @@
 """Apply worker: CLI entrypoint for the automated-apply pipeline.
 
-Claims ``queued`` runs (inspect -> ``ready_for_review``) and ``approved``
-runs (submit -> ``submitted``/``failed``), committing after each run so a
-crash never loses a claimed row's outcome. Shares ``ApplyRunService``
-with the API — workers and endpoints are two triggers over the same
-application logic. See ``docs/adr/0029-apply-runs.md``.
+Claims ``queued`` runs (inspect -> ``ready_for_review``), committing
+after each run so a crash never loses a claimed row's outcome. Approved
+runs are never claimed: submission is a manual human action on the
+employer site, recorded via the ``mark_submitted`` review action — no
+code path ever posts to an ATS. Shares ``ApplyRunService`` with the API
+— workers and endpoints are two triggers over the same application
+logic. See ``docs/adr/0029-apply-runs.md`` and
+``docs/adr/0032-manual-submit.md``.
 
 Usage::
 
@@ -31,7 +34,7 @@ logger = get_logger(__name__)
 
 
 def drain_queue() -> int:
-    """Process queued+approved runs until empty; returns runs handled."""
+    """Process queued runs until empty; returns runs handled."""
     settings = get_settings()
     _engine, factory = build_session_factory(settings)
     http = PoliteHttpClient()
@@ -50,13 +53,6 @@ def drain_queue() -> int:
                 session.commit()
                 handled += 1
                 logger.info("apply.inspect", run_id=run.id, status=run.status.value)
-            while True:
-                run = processor.submit_next()
-                if run is None:
-                    break
-                session.commit()
-                handled += 1
-                logger.info("apply.submit", run_id=run.id, status=run.status.value)
             session.commit()
     finally:
         http.close()

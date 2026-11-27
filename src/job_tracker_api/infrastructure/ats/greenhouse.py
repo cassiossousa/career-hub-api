@@ -1,26 +1,21 @@
-"""Greenhouse job-board API adapter.
+"""Greenhouse job-board API adapter (inspect only).
 
-Public endpoints (no auth):
+Public endpoint (no auth):
 - inspect: ``GET boards-api.greenhouse.io/v1/boards/{board}/jobs/{id}?questions=true``
-- submit:  ``POST boards-api.greenhouse.io/v1/boards/{board}/jobs/{id}`` multipart
 
-Job URLs look like ``https://boards.greenhouse.io/{board}/jobs/{id}`` (also
-``job-boards.greenhouse.io`` and ``boards.eu.greenhouse.io``).
+Submission is always manual on the employer's site — this adapter never
+POSTs. Job URLs look like ``https://boards.greenhouse.io/{board}/jobs/{id}``
+(also ``job-boards.greenhouse.io`` and ``boards.eu.greenhouse.io``).
 """
 
 from __future__ import annotations
 
-from collections.abc import Mapping
 from urllib.parse import urlparse
-
-import httpx
 
 from job_tracker_api.domain.apply_forms import (
     ApplyFormField,
     ApplyFormFieldKind,
-    AtsFile,
     AtsInspection,
-    AtsSubmitResult,
 )
 from job_tracker_api.domain.apply_runs import AtsFetchError, AtsUnsupportedError
 from job_tracker_api.infrastructure.ingestion_http import FetchError, PoliteHttpClient
@@ -127,48 +122,3 @@ def inspect(client: PoliteHttpClient, url: str) -> AtsInspection:
     except FetchError as exc:
         raise AtsFetchError(f"greenhouse inspect failed: {exc}") from exc
     return AtsInspection(fields=_fields_from_questions(payload))
-
-
-def submit(
-    client: PoliteHttpClient,
-    url: str,
-    *,
-    answers: Mapping[str, str],
-    files: Mapping[str, AtsFile],
-) -> AtsSubmitResult:
-    """Submit the application as multipart form data.
-
-    Answer values matching a generated file name become file parts; every
-    other answer is a regular form field.
-    """
-    board, job_id = job_coords(url)
-    form: dict[str, str] = {}
-    multipart_files: dict[str, tuple[str, str, bytes]] = {}
-    for key, value in answers.items():
-        attachment = files.get(value)
-        if attachment is not None:
-            multipart_files[key] = (
-                attachment.filename,
-                attachment.content_type,
-                attachment.data,
-            )
-        else:
-            form[key] = value
-    try:
-        response = client.post_multipart(_api_url(board, job_id), form=form, files=multipart_files)
-    except FetchError as exc:
-        raise AtsFetchError(f"greenhouse submit failed: {exc}") from exc
-    return AtsSubmitResult(submitted=True, confirmation=_confirmation(response))
-
-
-def _confirmation(response: httpx.Response) -> str | None:
-    try:
-        payload = response.json()
-    except ValueError:
-        return f"HTTP {response.status_code}"
-    if isinstance(payload, dict):
-        for key in ("message", "status", "confirmation"):
-            value = payload.get(key)
-            if isinstance(value, str) and value:
-                return value[:200]
-    return f"HTTP {response.status_code}"

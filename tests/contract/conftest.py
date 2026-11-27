@@ -152,7 +152,7 @@ def api_client(settings: Settings) -> Iterator[TestClient]:
     app.dependency_overrides[get_export_service] = lambda: ExportService(apps, jobs)
     app.dependency_overrides[get_profile_fact_service] = lambda: ProfileFactService(facts)
     app.dependency_overrides[get_apply_run_service] = lambda: ApplyRunService(
-        apply_runs, apps, jobs, events
+        apply_runs, apps, jobs, resumes, events, facts=facts
     )
     app.dependency_overrides[get_ingestion_service] = lambda: IngestionService(
         jobs,

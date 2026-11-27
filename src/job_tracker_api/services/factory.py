@@ -146,6 +146,7 @@ def build_apply_run_service(
         SqlAlchemyApplyRunRepository(session),
         _application_repo(session),
         SqlAlchemyJobRepository(session),
+        _resume_repo(session),
         SqlAlchemyApplicationEventRepository(session),
         facts=SqlAlchemyProfileFactRepository(session),
         answer_drafter=answer_drafter,
@@ -202,7 +203,6 @@ def build_apply_run_processor(
 ) -> ApplyRunProcessor:
     return ApplyRunProcessor(
         SqlAlchemyApplyRunRepository(session),
-        _application_repo(session),
         SqlAlchemyJobRepository(session),
         _resume_repo(session),
         SqlAlchemyCoverLetterRepository(session),

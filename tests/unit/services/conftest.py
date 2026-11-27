@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-from collections.abc import Mapping
 from dataclasses import replace
 from datetime import UTC, datetime
 
@@ -21,9 +20,7 @@ from job_tracker_api.domain.apply_forms import (
     ApplyFormField,
     ApplyFormFieldKind,
     ApplyProvider,
-    AtsFile,
     AtsInspection,
-    AtsSubmitResult,
 )
 from job_tracker_api.domain.apply_runs import (
     ApplyReviewAction,
@@ -63,15 +60,16 @@ from tests.support.fakes.llm import FakeLlmGateway
 
 
 class FakeAtsGateway:
-    """Scripted ATS gateway: records calls, replays configured outcomes."""
+    """Scripted ATS gateway: records inspect calls, replays outcomes.
+
+    There is deliberately no ``submit`` — the domain protocol is
+    inspect-only (ADR 0032).
+    """
 
     def __init__(self) -> None:
         self.inspection: AtsInspection | None = None
         self.inspect_error: Exception | None = None
-        self.submit_result: AtsSubmitResult | None = None
-        self.submit_error: Exception | None = None
         self.inspect_calls: list[tuple[ApplyProvider, str]] = []
-        self.submit_calls: list[tuple[ApplyProvider, str, dict[str, str], dict[str, AtsFile]]] = []
 
     def inspect(self, provider: ApplyProvider, url: str) -> AtsInspection:
         self.inspect_calls.append((provider, url))
@@ -79,20 +77,6 @@ class FakeAtsGateway:
             raise self.inspect_error
         assert self.inspection is not None
         return self.inspection
-
-    def submit(
-        self,
-        provider: ApplyProvider,
-        url: str,
-        *,
-        answers: Mapping[str, str],
-        files: Mapping[str, AtsFile],
-    ) -> AtsSubmitResult:
-        self.submit_calls.append((provider, url, dict(answers), dict(files)))
-        if self.submit_error is not None:
-            raise self.submit_error
-        assert self.submit_result is not None
-        return self.submit_result
 
 
 def _greenhouse_job() -> Job:
@@ -127,10 +111,9 @@ class ApplyHarness:
         self.facts = FakeProfileFactRepository()
         self.portfolio = FakePortfolioRepository(portfolio())
         self.events = FakeApplicationEventRepository()
-        self.service = ApplyRunService(self.runs, self.apps, self.jobs, self.events)
+        self.service = ApplyRunService(self.runs, self.apps, self.jobs, self.resumes, self.events)
         self.processor = ApplyRunProcessor(
             self.runs,
-            self.apps,
             self.jobs,
             self.resumes,
             self.letters,
@@ -144,7 +127,6 @@ class ApplyHarness:
         """Rebuild the processor with an LLM answer drafter attached."""
         self.processor = ApplyRunProcessor(
             self.runs,
-            self.apps,
             self.jobs,
             self.resumes,
             self.letters,
@@ -163,6 +145,7 @@ class ApplyHarness:
             self.runs,
             self.apps,
             self.jobs,
+            self.resumes,
             self.events,
             facts=self.facts,
             answer_drafter=ApplyCoverLetterDrafter(
@@ -202,7 +185,6 @@ class ApplyHarness:
         app_id = self.application()
         self.resumes.upsert_for_application(app_id, resume_content(), submitted=False)
         self.ats.inspection = make_inspection()
-        self.ats.submit_result = AtsSubmitResult(submitted=True, confirmation="ok")
         self.service.enqueue(app_id)
         self.processor.inspect_next()
         run = self.runs.runs[-1]

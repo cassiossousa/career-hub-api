@@ -1,24 +1,18 @@
-"""Apply-run processor: worker-facing inspect/submit pipeline steps.
+"""Apply-run processor: worker-facing inspect pipeline step.
 
-Claims ``queued`` runs (inspect -> ``ready_for_review``) and ``approved``
-runs (submit -> ``submitted``/``failed``/``needs_human``). The API never
-calls these — ``apply_worker.py`` drains the queue through this class.
-See ``docs/adr/0029-apply-runs.md``.
+Claims ``queued`` runs (inspect -> ``ready_for_review``). Approved runs
+are never claimed — submission is a manual human action on the employer
+site, recorded via the ``mark_submitted`` review action. The API never
+calls this — ``apply_worker.py`` drains the queue through this class.
+See ``docs/adr/0029-apply-runs.md`` and ``docs/adr/0032-manual-submit.md``.
 """
 
 from __future__ import annotations
-
-from datetime import UTC, datetime
 
 from job_tracker_api.domain.application_events import (
     ApplicationEventDraft,
     ApplicationEventKind,
     ApplicationEventRepository,
-)
-from job_tracker_api.domain.applications import (
-    ApplicationPatch,
-    ApplicationRepository,
-    ApplicationStatus,
 )
 from job_tracker_api.domain.apply_answers import resolve_answers
 from job_tracker_api.domain.apply_artifacts import (
@@ -27,12 +21,8 @@ from job_tracker_api.domain.apply_artifacts import (
     submission_files,
 )
 from job_tracker_api.domain.apply_forms import (
-    ApplyAnswerSource,
-    ApplyFormFieldKind,
-    AtsFile,
     AtsGateway,
     AtsInspection,
-    AtsSubmitResult,
     ProposedAnswer,
 )
 from job_tracker_api.domain.apply_runs import (
@@ -61,12 +51,11 @@ class PortfolioBasicsRequiredError(RuntimeError):
 
 
 class ApplyRunProcessor:
-    """Drives claimed runs through inspect and submit against the ATS."""
+    """Drives claimed runs through inspect; never submits to the ATS."""
 
     def __init__(
         self,
         runs: ApplyRunRepository,
-        applications: ApplicationRepository,
         jobs: JobRepository,
         resumes: ResumeRepository,
         cover_letters: CoverLetterRepository,
@@ -78,7 +67,6 @@ class ApplyRunProcessor:
         answer_drafter: ApplyCoverLetterDrafter | None = None,
     ) -> None:
         self._runs = runs
-        self._applications = applications
         self._jobs = jobs
         self._resumes = resumes
         self._cover_letters = cover_letters
@@ -111,36 +99,6 @@ class ApplyRunProcessor:
             ),
         )
         return updated if updated is not None else run
-
-    def submit_next(self) -> ApplyRun | None:
-        """Worker step: claim an approved run and submit it to the ATS."""
-        run = self._runs.claim_approved()
-        if run is None:
-            return None
-        try:
-            outcome = self._submit_run(run)
-        except AtsUnsupportedError as exc:
-            return self._fail(run, ApplyRunStatus.NEEDS_HUMAN, str(exc))
-        except Exception as exc:
-            return self._fail(run, ApplyRunStatus.FAILED, str(exc))
-        if outcome.submitted:
-            updated = self._runs.update(
-                run.id,
-                ApplyRunPatch(
-                    status=ApplyRunStatus.SUBMITTED,
-                    result={"confirmation": outcome.confirmation} if outcome.confirmation else None,
-                    submitted=True,
-                    clear_error=True,
-                ),
-            )
-            if updated is not None:
-                self._mark_application_submitted(run)
-            return updated if updated is not None else run
-        return self._fail(
-            run,
-            ApplyRunStatus.FAILED,
-            outcome.error or "ATS rejected the submission",
-        )
 
     def _inspect_run(self, run: ApplyRun) -> AtsInspection:
         job = self._jobs.get(run.job_id)
@@ -193,7 +151,7 @@ class ApplyRunProcessor:
     def _artifact_previews(
         resume: ResumeContent | None, cover_letter: CoverLetter | None
     ) -> dict[str, dict[str, str]]:
-        """Snapshot the attachment payloads the reviewer is approving."""
+        """Snapshot the attachment previews the reviewer approves."""
         return {
             name: {"contentType": RESUME_CONTENT_TYPE, "text": data.decode("utf-8")}
             for name, data in submission_files(resume=resume, cover_letter=cover_letter).items()
@@ -206,77 +164,6 @@ class ApplyRunProcessor:
         if portfolio is None or not portfolio.documents:
             raise PortfolioBasicsRequiredError("portfolio document required for auto-apply")
         return next(iter(portfolio.documents.values())).basics
-
-    def _submit_run(self, run: ApplyRun) -> AtsSubmitResult:
-        job = self._jobs.get(run.job_id)
-        if job is None:
-            raise JobNotFoundError(f"job {run.job_id} not found")
-        answers = {
-            key: answer.value
-            for key, answer in run.proposed_answers.items()
-            if answer.source is not ApplyAnswerSource.NONE and answer.value
-        }
-        return self._ats.submit(
-            run.provider, job.url, answers=answers, files=self._submission_files(run)
-        )
-
-    def _submission_files(self, run: ApplyRun) -> dict[str, AtsFile]:
-        """Generate attachments only for file fields the reviewer kept."""
-        wanted = {
-            run.proposed_answers[field.key].value
-            for field in run.form_fields
-            if field.kind is ApplyFormFieldKind.FILE
-            and field.key in run.proposed_answers
-            and run.proposed_answers[field.key].source is not ApplyAnswerSource.NONE
-        }
-        if not wanted:
-            return {}
-        resume = self._resumes.get_by_application(run.application_id)
-        cover_letter = self._cover_letters.get_by_application(run.application_id)
-        raw = submission_files(
-            resume=resume.content if resume else None,
-            cover_letter=cover_letter,
-        )
-        if COVER_LETTER_FILENAME not in raw:
-            # AI-drafted letters live only in the reviewed artifact preview;
-            # a persisted cover letter always wins over the draft.
-            preview = run.artifacts.get(COVER_LETTER_FILENAME)
-            text = preview.get("text") if isinstance(preview, dict) else None
-            if isinstance(text, str) and text:
-                raw[COVER_LETTER_FILENAME] = text.encode("utf-8")
-        return {
-            name: AtsFile(filename=name, content_type=RESUME_CONTENT_TYPE, data=data)
-            for name, data in raw.items()
-            if name in wanted
-        }
-
-    def _mark_application_submitted(self, run: ApplyRun) -> None:
-        """Advance the application to ``applied`` after a successful submit."""
-        application = self._applications.get(run.application_id)
-        if application is None or application.status is not ApplicationStatus.SAVED:
-            return
-        self._applications.update(
-            run.application_id,
-            ApplicationPatch(
-                status=ApplicationStatus.APPLIED,
-                applied_at=datetime.now(UTC).date(),
-            ),
-        )
-        self._resumes.mark_submitted(run.application_id)
-        self._events.add(
-            ApplicationEventDraft(
-                application_id=run.application_id,
-                kind=ApplicationEventKind.STATUS_CHANGED,
-                payload={"from": ApplicationStatus.SAVED.value, "to": "applied"},
-            )
-        )
-        self._events.add(
-            ApplicationEventDraft(
-                application_id=run.application_id,
-                kind=ApplicationEventKind.APPLY_SUBMITTED,
-                payload={"run_id": run.id},
-            )
-        )
 
     def _fail(self, run: ApplyRun, status: ApplyRunStatus, message: str) -> ApplyRun:
         error = message[:APPLY_RUN_ERROR_MAX_LENGTH]

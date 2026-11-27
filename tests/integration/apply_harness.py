@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import json
-from collections.abc import Mapping
 
 from fastapi.testclient import TestClient
 from sqlalchemy.engine import Connection
@@ -13,9 +12,7 @@ from job_tracker_api.domain.apply_forms import (
     ApplyFormField,
     ApplyFormFieldKind,
     ApplyProvider,
-    AtsFile,
     AtsInspection,
-    AtsSubmitResult,
 )
 from job_tracker_api.domain.apply_runs import AtsUnsupportedError
 from job_tracker_api.domain.llm import LlmCompletion
@@ -45,7 +42,7 @@ def seed_apply_application(client: TestClient, headers: dict[str, str], url: str
 
 
 class StubAts:
-    """Scripted ATS gateway: canned inspection + successful submit."""
+    """Scripted ATS gateway: canned inspection; inspect-only by design (ADR 0032)."""
 
     def __init__(self) -> None:
         self.inspection = AtsInspection(
@@ -65,26 +62,11 @@ class StubAts:
                 ApplyFormField(key="essay", label="Why do you want to work here?"),
             )
         )
-        self.submit_result = AtsSubmitResult(submitted=True, confirmation="greenhouse-ok")
-        self.submit_answers: dict[str, str] | None = None
-        self.submit_files: dict[str, AtsFile] | None = None
 
     def inspect(self, provider: ApplyProvider, url: str) -> AtsInspection:
         if provider is not ApplyProvider.GREENHOUSE:
             raise AtsUnsupportedError(f"{provider.value} inspection is not supported")
         return self.inspection
-
-    def submit(
-        self,
-        provider: ApplyProvider,
-        url: str,
-        *,
-        answers: Mapping[str, str],
-        files: Mapping[str, AtsFile],
-    ) -> AtsSubmitResult:
-        self.submit_answers = dict(answers)
-        self.submit_files = dict(files)
-        return self.submit_result
 
 
 class StubLlm:
@@ -134,12 +116,17 @@ class WorkerHarness:
             else None
         )
         self.service = ApplyRunService(
-            runs, applications, jobs, events, facts=facts, answer_drafter=drafter
+            runs,
+            applications,
+            jobs,
+            SqlAlchemyResumeRepository(session),
+            events,
+            facts=facts,
+            answer_drafter=drafter,
         )
         self.events = events
         self.processor = ApplyRunProcessor(
             runs,
-            applications,
             jobs,
             SqlAlchemyResumeRepository(session),
             SqlAlchemyCoverLetterRepository(session),

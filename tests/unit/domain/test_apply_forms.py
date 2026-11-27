@@ -8,7 +8,6 @@ from job_tracker_api.domain.apply_forms import (
     ApplyAnswerSource,
     ApplyFormField,
     ApplyFormFieldKind,
-    AtsFile,
     ProposedAnswer,
 )
 from job_tracker_api.domain.validation import DomainValidationError
@@ -48,9 +47,3 @@ class TestProposedAnswer:
     def test_bad_confidence_rejected(self, confidence: float) -> None:
         with pytest.raises(DomainValidationError):
             ProposedAnswer("v", confidence=confidence)
-
-
-class TestAtsFile:
-    def test_empty_data_rejected(self) -> None:
-        with pytest.raises(DomainValidationError):
-            AtsFile(filename="r.txt", content_type="text/plain", data=b"")

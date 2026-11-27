@@ -3,13 +3,14 @@
 An ATS application form is reduced to ``ApplyFormField`` rows; the answer
 resolver proposes a ``ProposedAnswer`` per field with provenance
 (fact/resume/cover-letter/manual). ``AtsGateway`` is the protocol the
-service uses to inspect and submit — implementations live in
-``infrastructure/ats/``. See ``docs/adr/0029-apply-runs.md``.
+service uses to inspect forms — implementations live in
+``infrastructure/ats/``. Submission is always manual: no gateway method
+posts to an ATS. See ``docs/adr/0029-apply-runs.md`` and
+``docs/adr/0032-manual-submit.md``.
 """
 
 from __future__ import annotations
 
-from collections.abc import Mapping
 from dataclasses import dataclass
 from enum import StrEnum
 from typing import Protocol
@@ -30,8 +31,6 @@ APPLY_MAX_ANSWERS = 200
 ANSWER_VALUE_MAX_LENGTH = 2000
 CONFIDENCE_MIN = 0.0
 CONFIDENCE_MAX = 1.0
-FILE_CONTENT_TYPE_MAX_LENGTH = 100
-FILE_DATA_MAX_BYTES = 20 * 1024 * 1024
 
 
 class ApplyFormFieldKind(StrEnum):
@@ -139,56 +138,6 @@ class AtsInspection:
             )
 
 
-@dataclass(frozen=True, slots=True)
-class AtsFile:
-    """A generated file attachment (resume/cover letter) for submission."""
-
-    filename: str
-    content_type: str
-    data: bytes
-
-    def __post_init__(self) -> None:
-        object.__setattr__(
-            self,
-            "filename",
-            clean_text(self.filename, field="filename", max_length=APPLY_FORM_KEY_MAX_LENGTH),
-        )
-        object.__setattr__(
-            self,
-            "content_type",
-            clean_text(
-                self.content_type, field="content_type", max_length=FILE_CONTENT_TYPE_MAX_LENGTH
-            ),
-        )
-        if not self.data:
-            raise DomainValidationError("file data must not be empty")
-        if len(self.data) > FILE_DATA_MAX_BYTES:
-            raise DomainValidationError("file data exceeds the 20 MiB limit")
-
-
-@dataclass(frozen=True, slots=True)
-class AtsSubmitResult:
-    """Outcome of an ATS submission attempt."""
-
-    submitted: bool
-    confirmation: str | None = None
-    error: str | None = None
-
-    def __post_init__(self) -> None:
-        object.__setattr__(
-            self,
-            "confirmation",
-            clean_optional_text(
-                self.confirmation, field="confirmation", max_length=ANSWER_VALUE_MAX_LENGTH
-            ),
-        )
-        object.__setattr__(
-            self,
-            "error",
-            clean_optional_text(self.error, field="error", max_length=ANSWER_VALUE_MAX_LENGTH),
-        )
-
-
 class ApplyProvider(StrEnum):
     """Detected applicant-tracking system behind a job URL."""
 
@@ -220,23 +169,14 @@ def detect_provider(url: str) -> ApplyProvider:
 
 
 class AtsGateway(Protocol):
-    """Provider adapters: inspect forms and submit applications.
+    """Provider adapters: inspect application forms.
 
     Implementations live in ``infrastructure/ats/`` and are wired by
     ``services/factory.py``; the service only sees this protocol.
+    There is intentionally no ``submit`` — applications are always
+    submitted by the human on the employer's site.
     """
 
     def inspect(self, provider: ApplyProvider, url: str) -> AtsInspection:
         """Fetch the application form fields for ``url``."""
-        ...
-
-    def submit(
-        self,
-        provider: ApplyProvider,
-        url: str,
-        *,
-        answers: Mapping[str, str],
-        files: Mapping[str, AtsFile],
-    ) -> AtsSubmitResult:
-        """Submit the application; raise ``AtsUnsupportedError`` when blocked."""
         ...

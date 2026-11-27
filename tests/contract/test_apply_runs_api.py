@@ -113,6 +113,11 @@ class TestApplyRuns:
         assert bad_status.status_code == 422
         bad_limit = api_client.get("/api/apply-runs", params={"limit": 0}, headers=auth_headers)
         assert bad_limit.status_code == 422
+        # `submitting` was retired — submission is manual (ADR 0032).
+        legacy_status = api_client.get(
+            "/api/apply-runs", params={"status": "submitting"}, headers=auth_headers
+        )
+        assert legacy_status.status_code == 422
 
     def test_get_not_found(self, api_client: TestClient, auth_headers: dict[str, str]) -> None:
         assert api_client.get("/api/apply-runs/9999", headers=auth_headers).status_code == 404
@@ -129,6 +134,19 @@ class TestApplyRuns:
             headers=auth_headers,
         )
         assert approved.status_code == 409
+
+    def test_mark_submitted_requires_approved(
+        self, api_client: TestClient, auth_headers: dict[str, str]
+    ) -> None:
+        """Failsafe: `submitted` is only reachable via approve -> mark_submitted."""
+        app = _create_application(api_client, auth_headers)
+        run = _enqueue(api_client, auth_headers, app["id"])
+        response = api_client.patch(
+            f"/api/apply-runs/{run['id']}",
+            json={"action": "mark_submitted"},
+            headers=auth_headers,
+        )
+        assert response.status_code == 409
 
     def test_review_validation(self, api_client: TestClient, auth_headers: dict[str, str]) -> None:
         app = _create_application(api_client, auth_headers)
@@ -166,6 +184,22 @@ class TestApplyRuns:
         # `queued` is worker-owned — redraft is only for review states.
         response = api_client.post(f"/api/apply-runs/{run['id']}/redraft", headers=auth_headers)
         assert response.status_code == 409
+
+    def test_redraft_field_key_body(
+        self, api_client: TestClient, auth_headers: dict[str, str]
+    ) -> None:
+        ok = api_client.post(
+            "/api/apply-runs/9999/redraft",
+            json={"fieldKey": "essay"},
+            headers=auth_headers,
+        )
+        assert ok.status_code == 404
+        bad_type = api_client.post(
+            "/api/apply-runs/9999/redraft",
+            json={"fieldKey": 123},
+            headers=auth_headers,
+        )
+        assert bad_type.status_code == 422
 
     def test_redraft_path_validation(
         self, api_client: TestClient, auth_headers: dict[str, str]

@@ -11,8 +11,6 @@ import pytest
 from job_tracker_api.domain.apply_forms import (
     ApplyFormFieldKind,
     ApplyProvider,
-    AtsFile,
-    AtsSubmitResult,
 )
 from job_tracker_api.domain.apply_runs import AtsFetchError, AtsUnsupportedError
 from job_tracker_api.infrastructure.ats import greenhouse, workable
@@ -138,66 +136,6 @@ class TestInspect:
             greenhouse.inspect(client, JOB_URL)
 
 
-class TestSubmit:
-    def test_posts_multipart_and_returns_confirmation(self) -> None:
-        with _client_ctx([httpx.Response(200, json={"message": "Application submitted"})]) as (
-            client,
-            calls,
-        ):
-            result = greenhouse.submit(
-                client,
-                JOB_URL,
-                answers={"email": "a@b.c", "resume": "resume.pdf"},
-                files={
-                    "resume.pdf": AtsFile(
-                        filename="resume.pdf",
-                        content_type="application/pdf",
-                        data=b"%PDF-fake",
-                    )
-                },
-            )
-
-        assert isinstance(result, AtsSubmitResult)
-        assert result.submitted is True
-        assert result.confirmation == "Application submitted"
-        post = next(c for c in calls if c.method == "POST")
-        body = post.content
-        assert b'name="email"' in body
-        assert b"a@b.c" in body
-        assert b"%PDF-fake" in body
-
-    def test_file_answer_matching_filename_becomes_file_part(self) -> None:
-        with _client_ctx([httpx.Response(200, json={})]) as (client, calls):
-            greenhouse.submit(
-                client,
-                JOB_URL,
-                answers={"cover": "cover.pdf"},
-                files={
-                    "cover.pdf": AtsFile(
-                        filename="cover.pdf",
-                        content_type="application/pdf",
-                        data=b"cover-bytes",
-                    )
-                },
-            )
-        post = next(c for c in calls if c.method == "POST")
-        assert b"cover-bytes" in post.content
-        # The filename value itself must not appear as a text field.
-        assert b'name="cover"\r\n\r\ncover.pdf' not in post.content
-
-    def test_fetch_error_wraps(self) -> None:
-        with (
-            _client_ctx([httpx.Response(500)]) as (client, _calls),
-            pytest.raises(AtsFetchError, match="greenhouse submit failed"),
-        ):
-            greenhouse.submit(client, JOB_URL, answers={}, files={})
-
-    def test_plain_text_confirmation_fallback(self) -> None:
-        with _client_ctx([httpx.Response(200, text="ok")]) as (client, _calls):
-            result = greenhouse.submit(client, JOB_URL, answers={}, files={})
-        assert result.confirmation == "HTTP 200"
-
-
 WORKABLE_URL = "https://apply.workable.com/acme/j/81B46579FE/apply/"
 WORKABLE_PAYLOAD = [
     {
@@ -254,6 +192,17 @@ class TestWorkable:
 class TestGatewayDispatch:
     """HttpAtsGateway routes providers and refuses unsupported ones."""
 
+    def test_gateway_has_no_submit(self) -> None:
+        """Failsafe: no code path may post an application to an ATS."""
+        gateway = HttpAtsGateway(
+            PoliteHttpClient(
+                min_interval_seconds=0,
+                sleep=lambda _s: None,
+                transport=httpx.MockTransport(lambda _r: httpx.Response(404)),
+            )
+        )
+        assert not hasattr(gateway, "submit")
+
     def test_greenhouse_routes_to_adapter(self) -> None:
         with _client_ctx([httpx.Response(200, json={"questions": []})]) as (client, calls):
             inspection = HttpAtsGateway(client).inspect(ApplyProvider.GREENHOUSE, JOB_URL)
@@ -277,16 +226,8 @@ class TestGatewayDispatch:
         ):
             with pytest.raises(AtsUnsupportedError, match="not supported"):
                 gateway.inspect(provider, "https://example.com/job/1")
-        for provider in (
-            ApplyProvider.LEVER,
-            ApplyProvider.ASHBY,
-            ApplyProvider.WORKABLE,
-            ApplyProvider.SMARTRECRUITERS,
-            ApplyProvider.GENERIC,
-            ApplyProvider.UNKNOWN,
-        ):
-            with pytest.raises(AtsUnsupportedError, match="not supported"):
-                gateway.submit(provider, "https://example.com/job/1", answers={}, files={})
+        # There is deliberately no gateway.submit — applications are
+        # submitted manually (ADR 0032).
 
     def test_workable_inspect_routes_to_adapter(self) -> None:
         with _client_ctx([httpx.Response(200, json=[])]) as (client, calls):

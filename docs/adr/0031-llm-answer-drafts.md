@@ -61,7 +61,10 @@ dependency: `infrastructure/llm.py` (`OpenAiCompatibleLlmGateway`)
   with source `ai`, and `_submission_files` falls back to that reviewed
   text at submit time. A persisted letter always wins.
 - `POST /api/apply-runs/{id}/redraft` lets a reviewer regenerate AI
-  drafts while a run sits in `ready_for_review`/`needs_human`.
+  drafts while a run sits in `ready_for_review`/`needs_human`. The
+  optional `{fieldKey}` body narrows the redraft to a single form
+  field; omitted or ineligible keys are a no-op that returns the run
+  unchanged.
   `ApplyAnswerDrafter.redraft` treats every non-`ai`/`none` answer as
   protected, re-drafts the remaining eligible fields, and drops prior
   AI drafts on candidate fields wholesale — fields the model omits lose
@@ -80,8 +83,6 @@ dependency: `infrastructure/llm.py` (`OpenAiCompatibleLlmGateway`)
   from the audit table itself.
 - Provider lock-in is nil (env-configured OpenAI-compatible endpoint);
   swapping providers is a config change, not a code change.
-- Deferred to later Phase 3 slices: per-field "regenerate" (the
-  run-level redraft endpoint is the v1; field-scoped regeneration can
-  layer on later), deterministic resume-tailoring suggestions, and the
-  Playwright browser fallback (needs its own ADR + dependency
-  approval).
+- Deferred to later Phase 3 slices: deterministic resume-tailoring
+  suggestions and the Playwright browser fallback (needs its own ADR +
+  dependency approval).

@@ -55,8 +55,6 @@ class PoliteHttpClient:
         *,
         headers: Mapping[str, str],
         json_body: object | None = None,
-        form: Mapping[str, str] | None = None,
-        files: Mapping[str, tuple[str, str, bytes]] | None = None,
     ) -> httpx.Response:
         """Send one request, retrying 429s with backoff / Retry-After."""
         for attempt in range(MAX_RATE_LIMIT_RETRIES + 1):
@@ -64,21 +62,6 @@ class PoliteHttpClient:
                 if json_body is not None:
                     response = self._client.request(
                         method, url, headers=dict(headers), json=json_body
-                    )
-                elif files is not None or form is not None:
-                    response = self._client.request(
-                        method,
-                        url,
-                        headers=dict(headers),
-                        data=dict(form) if form is not None else None,
-                        files=(
-                            {
-                                name: (filename, data, content_type)
-                                for name, (filename, content_type, data) in files.items()
-                            }
-                            if files is not None
-                            else None
-                        ),
                     )
                 else:
                     response = self._client.request(method, url, headers=dict(headers))
@@ -134,27 +117,6 @@ class PoliteHttpClient:
             url,
             headers={"Accept": "application/json, text/event-stream", **(headers or {})},
             json_body=payload,
-        )
-
-    def post_multipart(
-        self,
-        url: str,
-        *,
-        form: Mapping[str, str],
-        files: Mapping[str, tuple[str, str, bytes]],
-    ) -> httpx.Response:
-        """POST ``multipart/form-data`` (ATS application submissions).
-
-        ``files`` maps field name -> ``(filename, content_type, bytes)``.
-        """
-        self._check_robots(url)
-        self._throttle(url)
-        return self._send(
-            "POST",
-            url,
-            headers={"Accept": "application/json"},
-            form=form,
-            files=files,
         )
 
     def _throttle(self, url: str) -> None:

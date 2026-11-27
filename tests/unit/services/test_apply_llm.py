@@ -36,6 +36,18 @@ def _fact(key: str, *, sensitivity: FactSensitivity = FactSensitivity.NORMAL) ->
     )
 
 
+def _redraft(
+    drafter: ApplyCoverLetterDrafter,
+    run: ApplyRun,
+    fields: tuple[ApplyFormField, ...],
+    answers: dict[str, ProposedAnswer],
+    field_key: str | None = None,
+) -> dict[str, ProposedAnswer]:
+    return drafter.redraft(
+        run=run, job=job(7), fields=fields, answers=answers, facts=[], field_key=field_key
+    )
+
+
 class TestApplyAnswerDrafter:
     def test_drafts_free_text_and_records_event(
         self,
@@ -174,9 +186,7 @@ class TestRedraft:
             "essay": ProposedAnswer("Stale draft", ApplyAnswerSource.AI, 0.6),
             "email": ProposedAnswer("me@x.com", ApplyAnswerSource.MANUAL, 1.0),
         }
-        result = llm_drafter.redraft(
-            run=llm_run, job=job(7), fields=fields, answers=answers, facts=[]
-        )
+        result = _redraft(llm_drafter, llm_run, fields, answers)
         assert result["essay"].value == "Fresh draft"
         assert result["essay"].source is ApplyAnswerSource.AI
         assert result["notes"].value == "Also fresh"
@@ -198,9 +208,7 @@ class TestRedraft:
             "essay": ProposedAnswer("Old", ApplyAnswerSource.AI, 0.6),
             "notes": ProposedAnswer("Old notes", ApplyAnswerSource.AI, 0.6),
         }
-        result = llm_drafter.redraft(
-            run=llm_run, job=job(7), fields=fields, answers=answers, facts=[]
-        )
+        result = _redraft(llm_drafter, llm_run, fields, answers)
         assert result["essay"].value == "Only this"
         assert "notes" not in result
 
@@ -214,9 +222,7 @@ class TestRedraft:
         fake_llm.error = LlmError("provider down")
         fields = (ApplyFormField(key="essay", label="Why us?"),)
         answers = {"essay": ProposedAnswer("Keep me", ApplyAnswerSource.AI, 0.6)}
-        result = llm_drafter.redraft(
-            run=llm_run, job=job(7), fields=fields, answers=answers, facts=[]
-        )
+        result = _redraft(llm_drafter, llm_run, fields, answers)
         assert result == answers
         assert llm_events.events[-1].payload["error"] == "provider down"
 
@@ -229,9 +235,40 @@ class TestRedraft:
     ) -> None:
         fields = (ApplyFormField(key="email", label="Email"),)
         answers = {"email": ProposedAnswer("me@x.com", ApplyAnswerSource.MANUAL, 1.0)}
-        result = llm_drafter.redraft(
-            run=llm_run, job=job(7), fields=fields, answers=answers, facts=[]
+        result = _redraft(llm_drafter, llm_run, fields, answers)
+        assert result == answers
+        assert fake_llm.calls == []
+        assert llm_events.events == []
+
+    def test_field_key_limits_redraft_to_one_field(
+        self,
+        llm_run: ApplyRun,
+        llm_drafter: ApplyCoverLetterDrafter,
+        fake_llm: FakeLlmGateway,
+    ) -> None:
+        fake_llm.text = json.dumps({"answers": {"essay": "Fresh"}})
+        fields = (
+            ApplyFormField(key="essay", label="Why us?"),
+            ApplyFormField(key="notes", label="Anything else?"),
         )
+        answers = {
+            "essay": ProposedAnswer("Old", ApplyAnswerSource.AI, 0.6),
+            "notes": ProposedAnswer("Old notes", ApplyAnswerSource.AI, 0.6),
+        }
+        result = _redraft(llm_drafter, llm_run, fields, answers, field_key="essay")
+        assert result["essay"].value == "Fresh"
+        assert result["notes"].value == "Old notes"
+
+    def test_unknown_field_key_skips_llm(
+        self,
+        llm_run: ApplyRun,
+        llm_drafter: ApplyCoverLetterDrafter,
+        fake_llm: FakeLlmGateway,
+        llm_events: FakeApplicationEventRepository,
+    ) -> None:
+        fields = (ApplyFormField(key="essay", label="Why us?"),)
+        answers = {"essay": ProposedAnswer("Keep", ApplyAnswerSource.AI, 0.6)}
+        result = _redraft(llm_drafter, llm_run, fields, answers, field_key="missing")
         assert result == answers
         assert fake_llm.calls == []
         assert llm_events.events == []
@@ -251,8 +288,6 @@ class TestRedraft:
             "essay": ProposedAnswer("Old", ApplyAnswerSource.AI, 0.6),
             "cv": ProposedAnswer("resume.txt", ApplyAnswerSource.AI, 0.6),
         }
-        result = llm_drafter.redraft(
-            run=llm_run, job=job(7), fields=fields, answers=answers, facts=[]
-        )
+        result = _redraft(llm_drafter, llm_run, fields, answers)
         assert result["cv"].value == "resume.txt"
         assert result["essay"].value == "Draft"

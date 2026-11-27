@@ -479,7 +479,8 @@
           "approve",
           "reject",
           "edit",
-          "retry"
+          "retry",
+          "mark_submitted"
         ],
         "title": "ApplyReviewAction",
         "type": "string"
@@ -504,6 +505,25 @@
           "total"
         ],
         "title": "ApplyRunListResponse",
+        "type": "object"
+      },
+      "ApplyRunRedraft": {
+        "additionalProperties": false,
+        "properties": {
+          "fieldKey": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Fieldkey"
+          }
+        },
+        "title": "ApplyRunRedraft",
         "type": "object"
       },
       "ApplyRunResponse": {
@@ -650,7 +670,6 @@
           "inspecting",
           "ready_for_review",
           "approved",
-          "submitting",
           "submitted",
           "failed",
           "skipped",
@@ -6998,6 +7017,23 @@
             }
           }
         ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "anyOf": [
+                  {
+                    "$ref": "#/components/schemas/ApplyRunRedraft"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "title": "Body"
+              }
+            }
+          }
+        },
         "responses": {
           "200": {
             "content": {

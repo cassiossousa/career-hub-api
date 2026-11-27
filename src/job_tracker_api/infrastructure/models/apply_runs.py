@@ -29,7 +29,7 @@ class ApplyRunModel(Base):
             unique=True,
             postgresql_where=sa.text(
                 "status IN "
-                "('queued','inspecting','ready_for_review','approved','submitting','needs_human')"
+                "('queued','inspecting','ready_for_review','approved','needs_human')"
             ),
         ),
     )

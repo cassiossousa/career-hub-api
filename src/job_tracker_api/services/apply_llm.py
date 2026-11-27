@@ -86,6 +86,7 @@ class ApplyAnswerDrafter:
         fields: Sequence[ApplyFormField],
         answers: dict[str, ProposedAnswer],
         facts: Sequence[ProfileFact],
+        field_key: str | None = None,
     ) -> dict[str, ProposedAnswer]:
         """Re-draft AI answers for a run awaiting review.
 
@@ -93,8 +94,9 @@ class ApplyAnswerDrafter:
         replaced — fact, resume, manual, and cover-letter answers are
         never touched. Previous AI drafts on candidate fields are dropped
         wholesale, so fields the model omits lose their draft rather than
-        keeping a stale one. Returns ``answers`` unchanged when drafting
-        is impossible or fails.
+        keeping a stale one. ``field_key`` narrows the redraft to a single
+        field; unknown or ineligible keys leave ``answers`` unchanged.
+        Returns ``answers`` unchanged when drafting is impossible or fails.
         """
         protected = {
             key
@@ -102,6 +104,8 @@ class ApplyAnswerDrafter:
             if answer.source not in (ApplyAnswerSource.AI, ApplyAnswerSource.NONE)
         }
         candidates = llm_candidate_fields(fields, protected)
+        if field_key is not None:
+            candidates = tuple(field for field in candidates if field.key == field_key)
         if not candidates:
             return answers
         drafted = self._draft_candidates(run=run, job=job, candidates=candidates, facts=facts)

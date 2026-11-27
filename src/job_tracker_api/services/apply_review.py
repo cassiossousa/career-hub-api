@@ -1,13 +1,24 @@
-"""Human review decisions for apply runs: approve / reject / edit / retry."""
+"""Human review decisions for apply runs: approve / reject / edit / retry /
+mark_submitted.
+
+``mark_submitted`` records that the human submitted the application
+themselves on the employer site — it never contacts the ATS.
+"""
 
 from __future__ import annotations
 
 from collections.abc import Mapping
+from datetime import UTC, datetime
 
 from job_tracker_api.domain.application_events import (
     ApplicationEventDraft,
     ApplicationEventKind,
     ApplicationEventRepository,
+)
+from job_tracker_api.domain.applications import (
+    ApplicationPatch,
+    ApplicationRepository,
+    ApplicationStatus,
 )
 from job_tracker_api.domain.apply_forms import (
     APPLY_MAX_ANSWERS,
@@ -25,6 +36,7 @@ from job_tracker_api.domain.apply_runs import (
     InvalidApplyRunTransitionError,
     require_transition,
 )
+from job_tracker_api.domain.resumes import ResumeRepository
 from job_tracker_api.domain.validation import DomainValidationError
 
 
@@ -34,9 +46,13 @@ class ApplyRunReviewer:
     def __init__(
         self,
         runs: ApplyRunRepository,
+        applications: ApplicationRepository,
+        resumes: ResumeRepository,
         events: ApplicationEventRepository,
     ) -> None:
         self._runs = runs
+        self._applications = applications
+        self._resumes = resumes
         self._events = events
 
     def decide(
@@ -54,6 +70,8 @@ class ApplyRunReviewer:
             return self._reject(run)
         if action is ApplyReviewAction.EDIT:
             return self._edit(run, merged, had_answers=answers is not None)
+        if action is ApplyReviewAction.MARK_SUBMITTED:
+            return self._mark_submitted(run)
         return self._retry(run)
 
     def _merge_answers(
@@ -136,6 +154,55 @@ class ApplyRunReviewer:
         if updated is None:
             raise ApplyRunNotFoundError(f"apply run {run.id} not found")
         return updated
+
+    def _mark_submitted(self, run: ApplyRun) -> ApplyRun:
+        """Record that the human submitted the application themselves.
+
+        Only ``approved`` runs qualify — approval is the review gate —
+        and no ATS endpoint is ever contacted.
+        """
+        require_transition(run.status, ApplyRunStatus.SUBMITTED)
+        updated = self._runs.update(
+            run.id,
+            ApplyRunPatch(
+                status=ApplyRunStatus.SUBMITTED,
+                result={"submittedBy": "manual"},
+                submitted=True,
+                clear_error=True,
+            ),
+        )
+        if updated is None:
+            raise ApplyRunNotFoundError(f"apply run {run.id} not found")
+        self._advance_application(run)
+        return updated
+
+    def _advance_application(self, run: ApplyRun) -> None:
+        """Move a ``saved`` application to ``applied`` after manual submit."""
+        application = self._applications.get(run.application_id)
+        if application is None or application.status is not ApplicationStatus.SAVED:
+            return
+        self._applications.update(
+            run.application_id,
+            ApplicationPatch(
+                status=ApplicationStatus.APPLIED,
+                applied_at=datetime.now(UTC).date(),
+            ),
+        )
+        self._resumes.mark_submitted(run.application_id)
+        self._events.add(
+            ApplicationEventDraft(
+                application_id=run.application_id,
+                kind=ApplicationEventKind.STATUS_CHANGED,
+                payload={"from": ApplicationStatus.SAVED.value, "to": "applied"},
+            )
+        )
+        self._events.add(
+            ApplicationEventDraft(
+                application_id=run.application_id,
+                kind=ApplicationEventKind.APPLY_SUBMITTED,
+                payload={"run_id": run.id, "via": "manual"},
+            )
+        )
 
     def _retry(self, run: ApplyRun) -> ApplyRun:
         require_transition(run.status, ApplyRunStatus.QUEUED)

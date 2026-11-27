@@ -32,6 +32,7 @@ from job_tracker_api.domain.apply_runs import (
 )
 from job_tracker_api.domain.jobs import JobRepository
 from job_tracker_api.domain.profile_facts import ProfileFactRepository
+from job_tracker_api.domain.resumes import ResumeRepository
 from job_tracker_api.domain.validation import (
     MAX_PAGE_SIZE,
     ApplicationId,
@@ -52,6 +53,7 @@ class ApplyRunService:
         runs: ApplyRunRepository,
         applications: ApplicationRepository,
         jobs: JobRepository,
+        resumes: ResumeRepository,
         events: ApplicationEventRepository,
         *,
         facts: ProfileFactRepository | None = None,
@@ -63,7 +65,7 @@ class ApplyRunService:
         self._events = events
         self._facts = facts
         self._answer_drafter = answer_drafter
-        self._reviewer = ApplyRunReviewer(runs, events)
+        self._reviewer = ApplyRunReviewer(runs, applications, resumes, events)
 
     def enqueue(self, application_id: ApplicationId) -> ApplyRun:
         """Queue an apply run for a ``saved`` application (one active at a time)."""
@@ -119,16 +121,17 @@ class ApplyRunService:
         action: ApplyReviewAction,
         answers: Mapping[str, str] | None,
     ) -> ApplyRun:
-        """Apply a human decision: approve / reject / edit answers / retry."""
+        """Apply a human decision: approve / reject / edit / retry / mark_submitted."""
         run = self.get_run(run_id)
         return self._reviewer.decide(run, action=action, answers=answers)
 
-    def redraft(self, run_id: ApplyRunId) -> ApplyRun:
+    def redraft(self, run_id: ApplyRunId, *, field_key: str | None = None) -> ApplyRun:
         """Re-draft AI answers for a run awaiting human review.
 
         Only ``ai``-sourced answers on LLM-eligible fields are replaced;
-        the run's status is unchanged. Returns the run untouched when the
-        drafter is not configured, the LLM call fails, or nothing changed.
+        the run's status is unchanged. ``field_key`` narrows the redraft
+        to one field. Returns the run untouched when the drafter is not
+        configured, the LLM call fails, or nothing changed.
         """
         run = self.get_run(run_id)
         if run.status not in _REVIEW_STATUSES:
@@ -147,6 +150,7 @@ class ApplyRunService:
             fields=run.form_fields,
             answers=dict(run.proposed_answers),
             facts=facts,
+            field_key=field_key,
         )
         if answers == dict(run.proposed_answers):
             return run

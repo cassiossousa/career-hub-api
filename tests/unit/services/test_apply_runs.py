@@ -196,6 +196,54 @@ class TestReview:
             harness.service.review(run.id, action=ApplyReviewAction.EDIT, answers=too_many)
 
 
+class TestMarkSubmitted:
+    """``mark_submitted`` records the human's own submission — never an ATS call."""
+
+    def test_mark_submitted_stamps_run(self, harness: ApplyHarness) -> None:
+        run, _app_id = harness.approved()
+        marked = harness.service.review(
+            run.id, action=ApplyReviewAction.MARK_SUBMITTED, answers=None
+        )
+        assert marked.status is ApplyRunStatus.SUBMITTED
+        assert marked.submitted_at is not None
+        assert marked.result == {"submittedBy": "manual"}
+        kinds = [e.kind for e in harness.events.events]
+        assert ApplicationEventKind.APPLY_SUBMITTED in kinds
+
+    def test_mark_submitted_advances_application(self, harness: ApplyHarness) -> None:
+        run, app_id = harness.approved()
+        harness.service.review(run.id, action=ApplyReviewAction.MARK_SUBMITTED, answers=None)
+        application = harness.apps.get(app_id)
+        assert application is not None
+        assert application.status is ApplicationStatus.APPLIED
+        assert application.applied_at is not None
+        kinds = [e.kind for e in harness.events.events]
+        assert ApplicationEventKind.STATUS_CHANGED in kinds
+
+    def test_mark_submitted_requires_approved(self, harness: ApplyHarness) -> None:
+        run = harness.inspected()
+        with pytest.raises(InvalidApplyRunTransitionError):
+            harness.service.review(run.id, action=ApplyReviewAction.MARK_SUBMITTED, answers=None)
+
+    def test_mark_submitted_rejects_terminal_run(self, harness: ApplyHarness) -> None:
+        run, _app_id = harness.approved()
+        harness.service.review(run.id, action=ApplyReviewAction.MARK_SUBMITTED, answers=None)
+        with pytest.raises(InvalidApplyRunTransitionError):
+            harness.service.review(run.id, action=ApplyReviewAction.MARK_SUBMITTED, answers=None)
+
+    def test_approved_run_stays_approved_until_marked(self, harness: ApplyHarness) -> None:
+        """Failsafe: approving alone never submits — the run parks."""
+        run, app_id = harness.approved()
+        assert run.status is ApplyRunStatus.APPROVED
+        assert harness.processor.inspect_next() is None
+        stored = harness.runs.get(run.id)
+        assert stored is not None
+        assert stored.status is ApplyRunStatus.APPROVED
+        application = harness.apps.get(app_id)
+        assert application is not None
+        assert application.status is ApplicationStatus.SAVED
+
+
 class TestRedraft:
     def _ai_run(self, harness: ApplyHarness) -> ApplyRunId:
         """Inspected run carrying one AI and one manual answer."""
@@ -221,6 +269,22 @@ class TestRedraft:
         assert updated.proposed_answers["essay"].source is ApplyAnswerSource.AI
         assert updated.proposed_answers["email"].source is ApplyAnswerSource.MANUAL
         assert updated.status is ApplyRunStatus.READY_FOR_REVIEW
+
+    def test_redraft_field_key_limits_scope(self, harness: ApplyHarness) -> None:
+        run_id = self._ai_run(harness)
+        llm = FakeLlmGateway(json.dumps({"answers": {"essay": "Fresh"}}))
+        harness.attach_redraft_drafter(llm)
+        updated = harness.service.redraft(run_id, field_key="essay")
+        assert updated.proposed_answers["essay"].value == "Fresh"
+        assert updated.proposed_answers["email"].source is ApplyAnswerSource.MANUAL
+
+    def test_redraft_ineligible_field_key_is_noop(self, harness: ApplyHarness) -> None:
+        run_id = self._ai_run(harness)
+        llm = FakeLlmGateway(json.dumps({"answers": {"essay": "Fresh"}}))
+        harness.attach_redraft_drafter(llm)
+        updated = harness.service.redraft(run_id, field_key="email")
+        assert updated.proposed_answers["essay"].value == "Stale"
+        assert llm.calls == []
 
     def test_redraft_rejects_non_review_status(self, harness: ApplyHarness) -> None:
         app_id = harness.application()

@@ -66,9 +66,6 @@ class FakeApplyRunRepository:
     def claim_queued(self) -> ApplyRun | None:
         return self._claim(ApplyRunStatus.QUEUED, ApplyRunStatus.INSPECTING)
 
-    def claim_approved(self) -> ApplyRun | None:
-        return self._claim(ApplyRunStatus.APPROVED, ApplyRunStatus.SUBMITTING)
-
     def _claim(self, source: ApplyRunStatus, target: ApplyRunStatus) -> ApplyRun | None:
         for index, run in enumerate(self.runs):
             if run.status is source:

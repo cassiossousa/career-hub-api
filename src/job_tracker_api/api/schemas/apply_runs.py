@@ -66,6 +66,10 @@ class ApplyRunReview(ApiModel):
     answers: dict[str, str] | None = Field(default=None, max_length=200)
 
 
+class ApplyRunRedraft(ApiModel):
+    field_key: str | None = Field(default=None, max_length=200)
+
+
 class ApplyArtifactResponse(ApiModel):
     content_type: str
     text: str

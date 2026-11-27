@@ -1,9 +1,10 @@
 """Attachment renderers for apply runs.
 
-Generates the plain-text payloads uploaded to ATS file fields:
-``resume.txt`` (rendered from the resume JSON document) and
-``cover_letter.txt``. Kept separate from ``apply_answers`` so answer
-resolution stays focused on field mapping. See ADR 0029.
+Generates the plain-text payloads the human attaches when submitting
+manually on the employer site: ``resume.txt`` (rendered from the resume
+JSON document) and ``cover_letter.txt``. Kept separate from
+``apply_answers`` so answer resolution stays focused on field mapping.
+See ADR 0029 and ADR 0032.
 """
 
 from __future__ import annotations
@@ -81,7 +82,7 @@ def _section(title: str, lines: list[str]) -> list[str]:
 
 
 def resume_to_text(content: ResumeContent) -> str:
-    """Render the resume JSON document as plain text for file uploads."""
+    """Render the resume JSON document as plain text for manual attachment."""
     basics = content.basics
     lines: list[str] = [basics.full_name]
     if basics.headline:
@@ -108,7 +109,11 @@ def submission_files(
     resume: ResumeContent | None,
     cover_letter: CoverLetter | None,
 ) -> dict[str, bytes]:
-    """Generate attachment payloads keyed by their proposed-answer filename."""
+    """Generate attachment payloads keyed by their proposed-answer filename.
+
+    Used for the review snapshot shown to the human before they submit
+    manually — nothing here is ever posted to an ATS.
+    """
     files: dict[str, bytes] = {}
     if resume is not None:
         files[RESUME_FILENAME] = resume_to_text(resume).encode("utf-8")
