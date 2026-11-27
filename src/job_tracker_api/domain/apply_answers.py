@@ -177,16 +177,24 @@ def _builtin_answer(slot: str, *, basics: PortfolioBasics) -> ProposedAnswer | N
     return None
 
 
+def is_cover_letter_upload(field: ApplyFormField) -> bool:
+    """True when a file-upload field asks for a cover letter attachment."""
+    if field.kind is not ApplyFormFieldKind.FILE:
+        return False
+    text = _field_text(field)
+    return "coverletter" in text or "coverletter" in _norm(field.section or "")
+
+
 def _file_answer(
     field: ApplyFormField, *, has_resume: bool, has_cover_letter: bool
 ) -> ProposedAnswer | None:
     """Map file-upload fields to generated attachments."""
-    text = _field_text(field)
-    lowered = f"{field.key} {field.label}".lower()
-    if "coverletter" in text or "coverletter" in _norm(field.section or ""):
+    if is_cover_letter_upload(field):
         if has_cover_letter:
             return ProposedAnswer(COVER_LETTER_FILENAME, ApplyAnswerSource.COVER_LETTER, 1.0)
         return None
+    text = _field_text(field)
+    lowered = f"{field.key} {field.label}".lower()
     is_resume = "resume" in text or "curriculumvitae" in text or _CV_RE.search(lowered)
     if is_resume and has_resume:
         return ProposedAnswer(RESUME_FILENAME, ApplyAnswerSource.RESUME, 1.0)

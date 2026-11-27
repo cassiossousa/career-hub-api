@@ -13,38 +13,22 @@ from job_tracker_api.domain.application_events import (
 from job_tracker_api.domain.apply_forms import (
     ApplyAnswerSource,
     ApplyFormField,
+    ApplyFormFieldKind,
     ApplyProvider,
     ProposedAnswer,
 )
 from job_tracker_api.domain.apply_runs import ApplyRun, ApplyRunStatus
-from job_tracker_api.domain.llm import LlmCompletion, LlmError
+from job_tracker_api.domain.llm import LlmError
 from job_tracker_api.domain.profile_facts import (
     FactCategory,
     FactSensitivity,
     ProfileFact,
 )
 from job_tracker_api.domain.validation import ApplicationId, ApplyRunId, JobId
-from job_tracker_api.services.apply_llm import (
-    ApplyAnswerDrafter,
-    build_llm_draft_prompt,
-)
+from job_tracker_api.services.apply_llm import ApplyAnswerDrafter
 from tests.support.fakes import FakeApplicationEventRepository, job
 from tests.support.fakes.builders import NOW
-
-
-class FakeLlmGateway:
-    """Scripted LLM gateway: replays a completion or raises."""
-
-    def __init__(self, text: str = "{}") -> None:
-        self.text = text
-        self.error: Exception | None = None
-        self.calls: list[dict[str, object]] = []
-
-    def complete(self, *, system: str, user: str, max_tokens: int) -> LlmCompletion:
-        self.calls.append({"system": system, "user": user, "max_tokens": max_tokens})
-        if self.error is not None:
-            raise self.error
-        return LlmCompletion(text=self.text, tokens_in=120, tokens_out=40, model="fake-model")
+from tests.support.fakes.llm import FakeLlmGateway
 
 
 def _run() -> ApplyRun:
@@ -75,6 +59,24 @@ def _drafter(
     llm: FakeLlmGateway, events: FakeApplicationEventRepository, budget: int = 10_000
 ) -> ApplyAnswerDrafter:
     return ApplyAnswerDrafter(llm, events, model="fake-model", monthly_token_budget=budget)
+
+
+def _exhaust_budget(
+    monkeypatch: pytest.MonkeyPatch, events: FakeApplicationEventRepository
+) -> None:
+    """Seed spent tokens and align the budget window with fake timestamps."""
+    from datetime import UTC, datetime
+
+    import job_tracker_api.services.apply_llm as apply_llm
+
+    monkeypatch.setattr(apply_llm, "_month_start", lambda: datetime(2025, 1, 1, tzinfo=UTC))
+    events.add(
+        ApplicationEventDraft(
+            application_id=ApplicationId(1),
+            kind=ApplicationEventKind.APPLY_LLM_DRAFT,
+            payload={"tokens_in": 900, "tokens_out": 200},
+        )
+    )
 
 
 class TestApplyAnswerDrafter:
@@ -109,26 +111,10 @@ class TestApplyAnswerDrafter:
         assert events.events == []
 
     def test_budget_exhausted_skips_call_and_audits(self, monkeypatch: pytest.MonkeyPatch) -> None:
-        from datetime import UTC, datetime
-
-        import job_tracker_api.services.apply_llm as apply_llm
-
-        # Fake events carry a fixed 2025 timestamp; align the budget window.
-        monkeypatch.setattr(
-            apply_llm,
-            "_month_start",
-            lambda: datetime(2025, 1, 1, tzinfo=UTC),
-        )
         llm = FakeLlmGateway()
         events = FakeApplicationEventRepository()
+        _exhaust_budget(monkeypatch, events)
         fields = (ApplyFormField(key="essay", label="Why us?"),)
-        events.add(
-            ApplicationEventDraft(
-                application_id=ApplicationId(1),
-                kind=ApplicationEventKind.APPLY_LLM_DRAFT,
-                payload={"tokens_in": 900, "tokens_out": 200},
-            )
-        )
         answers = _drafter(llm, events, budget=1000).draft(
             run=_run(), job=job(7), fields=fields, answers={}, facts=[]
         )
@@ -196,37 +182,108 @@ class TestApplyAnswerDrafter:
         assert "passport-value" not in str(llm.calls[0]["user"])
 
 
-class TestBuildLlmDraftPrompt:
-    def test_prompt_contains_job_fields_and_non_pii_facts(self) -> None:
-        fields = (ApplyFormField(key="essay", label="Why us?", section="Extras"),)
-        facts = (
-            ProfileFact(
-                id=1,
-                key="work_authorization",
-                category=FactCategory.WORK_AUTHORIZATION,
-                value="Yes",
-                sensitivity=FactSensitivity.NORMAL,
-                created_at=NOW,
-                updated_at=NOW,
-            ),
-            ProfileFact(
-                id=2,
-                key="ssn",
-                category=FactCategory.DEMOGRAPHICS,
-                value="123-45-6789",
-                sensitivity=FactSensitivity.PII,
-                created_at=NOW,
-                updated_at=NOW,
-            ),
+class TestDraftCoverLetter:
+    def test_returns_letter_and_records_event(self) -> None:
+        llm = FakeLlmGateway(json.dumps({"letter": "Dear Acme, I am excited."}))
+        events = FakeApplicationEventRepository()
+        letter = _drafter(llm, events).draft_cover_letter(
+            run=_run(), job=job(7), facts=[], resume_excerpt="Ada — engineer"
         )
-        system, user = build_llm_draft_prompt(
-            job_title="Engineer", company="Acme", fields=fields, facts=facts
+        assert letter == "Dear Acme, I am excited."
+        assert len(llm.calls) == 1
+        event = events.events[-1]
+        assert event.payload["target"] == "cover_letter"
+        assert event.payload["drafted"] == 1
+        assert event.payload["tokens_in"] == 120
+
+    def test_raw_prose_fallback(self) -> None:
+        llm = FakeLlmGateway("Dear Acme,\n\nI am excited to apply.")
+        events = FakeApplicationEventRepository()
+        letter = _drafter(llm, events).draft_cover_letter(
+            run=_run(), job=job(7), facts=[], resume_excerpt=""
         )
-        payload = json.loads(user)
-        assert payload["job"] == {"title": "Engineer", "company": "Acme"}
-        assert payload["fields"] == [
-            {"key": "essay", "label": "Why us?", "section": "Extras", "kind": "text"}
-        ]
-        assert payload["facts"] == [{"key": "work_authorization", "value": "Yes"}]
-        assert "123-45-6789" not in user
-        assert "JSON" in system
+        assert letter is not None
+        assert letter.startswith("Dear Acme")
+
+    def test_empty_letter_returns_none(self) -> None:
+        llm = FakeLlmGateway(json.dumps({"letter": "   "}))
+        events = FakeApplicationEventRepository()
+        letter = _drafter(llm, events).draft_cover_letter(
+            run=_run(), job=job(7), facts=[], resume_excerpt=""
+        )
+        assert letter is None
+        assert events.events[-1].payload["drafted"] == 0
+
+    def test_llm_error_returns_none_and_audits(self) -> None:
+        llm = FakeLlmGateway()
+        llm.error = LlmError("provider down")
+        events = FakeApplicationEventRepository()
+        letter = _drafter(llm, events).draft_cover_letter(
+            run=_run(), job=job(7), facts=[], resume_excerpt=""
+        )
+        assert letter is None
+        assert events.events[-1].payload["error"] == "provider down"
+        assert events.events[-1].payload["target"] == "cover_letter"
+
+    def test_budget_exhausted_returns_none(self, monkeypatch: pytest.MonkeyPatch) -> None:
+        llm = FakeLlmGateway()
+        events = FakeApplicationEventRepository()
+        _exhaust_budget(monkeypatch, events)
+        letter = _drafter(llm, events, budget=1000).draft_cover_letter(
+            run=_run(), job=job(7), facts=[], resume_excerpt=""
+        )
+        assert letter is None
+        assert llm.calls == []
+
+
+class TestMaybeDraftCoverLetter:
+    def _field(self) -> ApplyFormField:
+        return ApplyFormField(key="cover", label="Cover letter", kind=ApplyFormFieldKind.FILE)
+
+    def test_drafts_and_proposes_file_answer(self) -> None:
+        llm = FakeLlmGateway(json.dumps({"letter": "Dear Acme"}))
+        events = FakeApplicationEventRepository()
+        answers: dict[str, ProposedAnswer] = {}
+        letter = _drafter(llm, events).maybe_draft_cover_letter(
+            run=_run(),
+            job=job(7),
+            fields=(self._field(),),
+            answers=answers,
+            facts=[],
+            has_cover_letter=False,
+            resume=None,
+        )
+        assert letter == "Dear Acme"
+        assert answers["cover"].source is ApplyAnswerSource.AI
+        assert answers["cover"].value == "cover_letter.txt"
+
+    def test_skips_when_cover_letter_exists(self) -> None:
+        llm = FakeLlmGateway()
+        events = FakeApplicationEventRepository()
+        letter = _drafter(llm, events).maybe_draft_cover_letter(
+            run=_run(),
+            job=job(7),
+            fields=(self._field(),),
+            answers={},
+            facts=[],
+            has_cover_letter=True,
+            resume=None,
+        )
+        assert letter is None
+        assert llm.calls == []
+
+    def test_skips_when_no_cover_letter_field(self) -> None:
+        llm = FakeLlmGateway()
+        events = FakeApplicationEventRepository()
+        fields = (ApplyFormField(key="essay", label="Why us?"),)
+        letter = _drafter(llm, events).maybe_draft_cover_letter(
+            run=_run(),
+            job=job(7),
+            fields=fields,
+            answers={},
+            facts=[],
+            has_cover_letter=False,
+            resume=None,
+        )
+        assert letter is None
+        assert llm.calls == []

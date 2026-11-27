@@ -22,6 +22,7 @@ from job_tracker_api.domain.applications import (
 )
 from job_tracker_api.domain.apply_answers import resolve_answers
 from job_tracker_api.domain.apply_artifacts import (
+    COVER_LETTER_FILENAME,
     RESUME_CONTENT_TYPE,
     submission_files,
 )
@@ -161,6 +162,7 @@ class ApplyRunProcessor:
             has_resume=resume is not None,
             has_cover_letter=cover_letter is not None,
         )
+        artifacts = self._artifact_previews(resume.content if resume else None, cover_letter)
         if self._answer_drafter is not None:
             job = self._jobs.get(run.job_id)
             if job is not None:
@@ -171,7 +173,21 @@ class ApplyRunProcessor:
                     answers=answers,
                     facts=facts,
                 )
-        return answers, self._artifact_previews(resume.content if resume else None, cover_letter)
+                letter = self._answer_drafter.maybe_draft_cover_letter(
+                    run=run,
+                    job=job,
+                    fields=inspection.fields,
+                    answers=answers,
+                    facts=facts,
+                    has_cover_letter=cover_letter is not None,
+                    resume=resume.content if resume else None,
+                )
+                if letter is not None:
+                    artifacts[COVER_LETTER_FILENAME] = {
+                        "contentType": RESUME_CONTENT_TYPE,
+                        "text": letter,
+                    }
+        return answers, artifacts
 
     @staticmethod
     def _artifact_previews(
@@ -221,6 +237,13 @@ class ApplyRunProcessor:
             resume=resume.content if resume else None,
             cover_letter=cover_letter,
         )
+        if COVER_LETTER_FILENAME not in raw:
+            # AI-drafted letters live only in the reviewed artifact preview;
+            # a persisted cover letter always wins over the draft.
+            preview = run.artifacts.get(COVER_LETTER_FILENAME)
+            text = preview.get("text") if isinstance(preview, dict) else None
+            if isinstance(text, str) and text:
+                raw[COVER_LETTER_FILENAME] = text.encode("utf-8")
         return {
             name: AtsFile(filename=name, content_type=RESUME_CONTENT_TYPE, data=data)
             for name, data in raw.items()

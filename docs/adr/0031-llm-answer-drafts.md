@@ -49,6 +49,15 @@ dependency: `infrastructure/llm.py` (`OpenAiCompatibleLlmGateway`)
   value}}` entries whose keys are actual candidate fields are kept;
   non-string/empty values and unknown keys are dropped, values are
   truncated to `ANSWER_VALUE_MAX_LENGTH`.
+- Cover-letter drafting (same gateway, same monthly budget): when the
+  application has no persisted cover letter and the form has an
+  unanswered cover-letter file field, `maybe_draft_cover_letter` makes
+  one extra completion (job + non-PII facts + bounded resume excerpt,
+  `target: "cover_letter"` in the audit payload). The letter is NOT
+  persisted to the cover-letter document — it lives only in the run's
+  `artifacts` preview (`cover_letter.txt`), the file field is proposed
+  with source `ai`, and `_submission_files` falls back to that reviewed
+  text at submit time. A persisted letter always wins.
 
 ## Consequences
 
@@ -58,6 +67,6 @@ dependency: `infrastructure/llm.py` (`OpenAiCompatibleLlmGateway`)
   from the audit table itself.
 - Provider lock-in is nil (env-configured OpenAI-compatible endpoint);
   swapping providers is a config change, not a code change.
-- Deferred to later Phase 3 slices: per-field "regenerate", cover-letter
-  drafting, deterministic resume-tailoring suggestions, and the
-  Playwright browser fallback (needs its own ADR + dependency approval).
+- Deferred to later Phase 3 slices: per-field "regenerate",
+  deterministic resume-tailoring suggestions, and the Playwright browser
+  fallback (needs its own ADR + dependency approval).

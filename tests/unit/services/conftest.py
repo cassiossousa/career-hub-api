@@ -25,6 +25,7 @@ from job_tracker_api.domain.apply_runs import (
     ApplyRunStatus,
 )
 from job_tracker_api.domain.jobs import Job
+from job_tracker_api.domain.llm import LlmGateway
 from job_tracker_api.domain.profile_facts import (
     FactCategory,
     ProfileFactDraft,
@@ -34,6 +35,7 @@ from job_tracker_api.domain.validation import (
     JobId,
     PortfolioId,
 )
+from job_tracker_api.services.apply_llm import ApplyAnswerDrafter
 from job_tracker_api.services.apply_processor import ApplyRunProcessor
 from job_tracker_api.services.apply_runs import ApplyRunService
 from tests.support.fakes import (
@@ -127,6 +129,23 @@ class ApplyHarness:
             self.portfolio,
             self.events,
             self.ats,
+        )
+
+    def attach_drafter(self, llm: LlmGateway) -> None:
+        """Rebuild the processor with an LLM answer drafter attached."""
+        self.processor = ApplyRunProcessor(
+            self.runs,
+            self.apps,
+            self.jobs,
+            self.resumes,
+            self.letters,
+            self.facts,
+            self.portfolio,
+            self.events,
+            self.ats,
+            answer_drafter=ApplyAnswerDrafter(
+                llm, self.events, model="fake-model", monthly_token_budget=10_000
+            ),
         )
 
     def application(self, status: ApplicationStatus = ApplicationStatus.SAVED) -> ApplicationId:
