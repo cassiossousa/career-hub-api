@@ -23,12 +23,25 @@ submission.
   `detect_provider(url)` maps job URLs to providers by host.
 - `infrastructure/ats/gateway.py` (`HttpAtsGateway`) dispatches on the
   provider. **Only providers with a documented public application API
-  get real adapters** — currently `greenhouse` alone, using the public
-  boards API (`boards-api.greenhouse.io/v1/boards/{board}/jobs/{id}`,
-  `?questions=true` for inspect, multipart POST for submit). Lever,
-  Ashby, Workable, SmartRecruiters, generic, and unknown all raise
+  get real adapters** — `greenhouse` uses the public boards API
+  (`boards-api.greenhouse.io/v1/boards/{board}/jobs/{id}`,
+  `?questions=true` for inspect, multipart POST for submit), and
+  `workable` uses the public form endpoint
+  (`apply.workable.com/api/v1/jobs/{shortcode}/form`, inspect only —
+  the hosted submit runs Cloudflare Turnstile, so Workable runs reach
+  `ready_for_review` with real fields and park at `needs_human` on
+  approval). Lever, Ashby, SmartRecruiters, generic, and unknown raise
   `AtsUnsupportedError`, which the service records as `needs_human` —
-  an honest park, not a fabricated endpoint.
+  an honest park, not a fabricated endpoint. Lever's posting API does
+  not expose custom questions and its submit needs a per-account key;
+  Ashby's public GraphQL inspect is disallowed by its robots.txt and
+  its submit runs reCAPTCHA; SmartRecruiters submit requires OAuth.
+- The Workable adapter extracts the shortcode from
+  `apply.workable.com/{account}/j/{shortcode}[/apply]` URLs, maps the
+  section/field JSON onto `ApplyFormField` (nested `group`/`complex`
+  fields flatten to dotted keys with `parent / child` sections, and a
+  child is only `required` when every ancestor group is required), and
+  leaves `submit` unsupported — Turnstile blocks non-browser posts.
 - The Greenhouse adapter extracts `(board, job_id)` from
   `boards.greenhouse.io`, `job-boards.greenhouse.io`, and
   `boards.eu.greenhouse.io` URLs, maps API question types onto
@@ -44,9 +57,12 @@ submission.
 
 ## Consequences
 
-- Coverage is intentionally narrow in Phase 2: only Greenhouse URLs
-  can reach `submitted` today. Every other detected provider parks at
-  `needs_human` with a clear error, which the review UI surfaces.
+- Coverage is intentionally narrow: only Greenhouse URLs can reach
+  `submitted` today. Workable URLs reach `ready_for_review` with the
+  real form (custom questions included) and park at `needs_human` on
+  approval; every other detected provider parks at `needs_human`
+  earlier, at inspect. All parks surface a clear error in the review
+  UI.
 - Adding a provider = one adapter module + one dispatch branch +
   fixtures; the domain contract does not change.
 - Greenhouse's public API is undocumented-but-stable and unauthenticated;

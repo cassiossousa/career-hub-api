@@ -2,6 +2,9 @@
 
 from __future__ import annotations
 
+import contextlib
+from collections.abc import Iterator
+
 import httpx
 import pytest
 
@@ -12,7 +15,7 @@ from job_tracker_api.domain.apply_forms import (
     AtsSubmitResult,
 )
 from job_tracker_api.domain.apply_runs import AtsFetchError, AtsUnsupportedError
-from job_tracker_api.infrastructure.ats import greenhouse
+from job_tracker_api.infrastructure.ats import greenhouse, workable
 from job_tracker_api.infrastructure.ats.gateway import HttpAtsGateway
 from job_tracker_api.infrastructure.ingestion_http import PoliteHttpClient
 
@@ -55,18 +58,27 @@ QUESTIONS_PAYLOAD = {
 }
 
 
-def _client(responses: list[httpx.Response], calls: list[httpx.Request]) -> PoliteHttpClient:
+@contextlib.contextmanager
+def _client_ctx(
+    responses: list[httpx.Response],
+) -> Iterator[tuple[PoliteHttpClient, list[httpx.Request]]]:
+    calls: list[httpx.Request] = []
+
     def handle(request: httpx.Request) -> httpx.Response:
         calls.append(request)
         if request.url.path == "/robots.txt":
             return httpx.Response(404)
         return responses.pop(0)
 
-    return PoliteHttpClient(
+    client = PoliteHttpClient(
         min_interval_seconds=0,
         sleep=lambda _s: None,
         transport=httpx.MockTransport(handle),
     )
+    try:
+        yield client, calls
+    finally:
+        client.close()
 
 
 class TestJobCoords:
@@ -88,12 +100,8 @@ class TestJobCoords:
 
 class TestInspect:
     def test_maps_questions_to_fields(self) -> None:
-        calls: list[httpx.Request] = []
-        client = _client([httpx.Response(200, json=QUESTIONS_PAYLOAD)], calls)
-        try:
+        with _client_ctx([httpx.Response(200, json=QUESTIONS_PAYLOAD)]) as (client, _calls):
             inspection = greenhouse.inspect(client, JOB_URL)
-        finally:
-            client.close()
 
         assert inspection.fields[0].key == "email"
         assert inspection.fields[0].kind is ApplyFormFieldKind.TEXT
@@ -109,40 +117,33 @@ class TestInspect:
         assert last.kind is ApplyFormFieldKind.TEXT
 
     def test_requests_questions_flag(self) -> None:
-        calls: list[httpx.Request] = []
-        client = _client([httpx.Response(200, json={})], calls)
-        try:
+        with _client_ctx([httpx.Response(200, json={})]) as (client, calls):
             greenhouse.inspect(client, JOB_URL)
-        finally:
-            client.close()
         api_call = next(c for c in calls if c.url.path == "/v1/boards/acme/jobs/12345")
         assert api_call.url.params.get("questions") == "true"
         assert api_call.url.path == "/v1/boards/acme/jobs/12345"
 
     def test_fetch_error_wraps(self) -> None:
-        calls: list[httpx.Request] = []
-        client = _client([httpx.Response(500)], calls)
-        try:
-            with pytest.raises(AtsFetchError, match="greenhouse inspect failed"):
-                greenhouse.inspect(client, JOB_URL)
-        finally:
-            client.close()
+        with (
+            _client_ctx([httpx.Response(500)]) as (client, _calls),
+            pytest.raises(AtsFetchError, match="greenhouse inspect failed"),
+        ):
+            greenhouse.inspect(client, JOB_URL)
 
     def test_non_object_payload(self) -> None:
-        calls: list[httpx.Request] = []
-        client = _client([httpx.Response(200, json=[1, 2])], calls)
-        try:
-            with pytest.raises(AtsFetchError):
-                greenhouse.inspect(client, JOB_URL)
-        finally:
-            client.close()
+        with (
+            _client_ctx([httpx.Response(200, json=[1, 2])]) as (client, _calls),
+            pytest.raises(AtsFetchError),
+        ):
+            greenhouse.inspect(client, JOB_URL)
 
 
 class TestSubmit:
     def test_posts_multipart_and_returns_confirmation(self) -> None:
-        calls: list[httpx.Request] = []
-        client = _client([httpx.Response(200, json={"message": "Application submitted"})], calls)
-        try:
+        with _client_ctx([httpx.Response(200, json={"message": "Application submitted"})]) as (
+            client,
+            calls,
+        ):
             result = greenhouse.submit(
                 client,
                 JOB_URL,
@@ -155,8 +156,6 @@ class TestSubmit:
                     )
                 },
             )
-        finally:
-            client.close()
 
         assert isinstance(result, AtsSubmitResult)
         assert result.submitted is True
@@ -168,9 +167,7 @@ class TestSubmit:
         assert b"%PDF-fake" in body
 
     def test_file_answer_matching_filename_becomes_file_part(self) -> None:
-        calls: list[httpx.Request] = []
-        client = _client([httpx.Response(200, json={})], calls)
-        try:
+        with _client_ctx([httpx.Response(200, json={})]) as (client, calls):
             greenhouse.submit(
                 client,
                 JOB_URL,
@@ -183,52 +180,83 @@ class TestSubmit:
                     )
                 },
             )
-        finally:
-            client.close()
         post = next(c for c in calls if c.method == "POST")
         assert b"cover-bytes" in post.content
         # The filename value itself must not appear as a text field.
         assert b'name="cover"\r\n\r\ncover.pdf' not in post.content
 
     def test_fetch_error_wraps(self) -> None:
-        calls: list[httpx.Request] = []
-        client = _client([httpx.Response(500)], calls)
-        try:
-            with pytest.raises(AtsFetchError, match="greenhouse submit failed"):
-                greenhouse.submit(client, JOB_URL, answers={}, files={})
-        finally:
-            client.close()
+        with (
+            _client_ctx([httpx.Response(500)]) as (client, _calls),
+            pytest.raises(AtsFetchError, match="greenhouse submit failed"),
+        ):
+            greenhouse.submit(client, JOB_URL, answers={}, files={})
 
     def test_plain_text_confirmation_fallback(self) -> None:
-        calls: list[httpx.Request] = []
-        client = _client([httpx.Response(200, text="ok")], calls)
-        try:
+        with _client_ctx([httpx.Response(200, text="ok")]) as (client, _calls):
             result = greenhouse.submit(client, JOB_URL, answers={}, files={})
-        finally:
-            client.close()
         assert result.confirmation == "HTTP 200"
+
+
+WORKABLE_URL = "https://apply.workable.com/acme/j/81B46579FE/apply/"
+WORKABLE_PAYLOAD = [
+    {
+        "name": "Profile",
+        "fields": [
+            {
+                "id": "exp",
+                "label": "Experience",
+                "type": "group",
+                "required": False,
+                "fields": [
+                    {"id": "title", "label": "Title", "type": "text", "required": True},
+                    {"id": "current", "label": "I work here", "type": "boolean"},
+                ],
+            },
+            {"id": "resume", "label": "Resume", "type": "file", "required": True},
+            {
+                "id": "avail",
+                "label": "Availability",
+                "type": "multiple",
+                "singleOption": True,
+                "options": [{"value": "Immediately"}, {"value": "2 weeks"}],
+            },
+        ],
+    },
+]
+
+
+class TestWorkable:
+    def test_shortcode_variants(self) -> None:
+        assert workable.shortcode(WORKABLE_URL) == "81B46579FE"
+        assert workable.shortcode("https://apply.workable.com/j/81B46579FE") == "81B46579FE"
+        with pytest.raises(AtsUnsupportedError):
+            workable.shortcode("https://apply.workable.com/acme")
+
+    def test_inspect_maps_sections_groups_and_kinds(self) -> None:
+        with _client_ctx([httpx.Response(200, json=WORKABLE_PAYLOAD)]) as (client, _calls):
+            inspection = workable.inspect(client, WORKABLE_URL)
+        by_key = {f.key: f for f in inspection.fields}
+        assert by_key["exp.title"].kind is ApplyFormFieldKind.TEXT
+        assert by_key["exp.title"].required is False
+        assert by_key["exp.title"].section == "Profile / Experience"
+        assert by_key["exp.current"].kind is ApplyFormFieldKind.BOOLEAN
+        assert by_key["resume"].kind is ApplyFormFieldKind.FILE
+        assert by_key["avail"].kind is ApplyFormFieldKind.SELECT
+        assert by_key["avail"].options == ("Immediately", "2 weeks")
+        with (
+            _client_ctx([httpx.Response(500)]) as (client, _calls),
+            pytest.raises(AtsFetchError, match="workable inspect failed"),
+        ):
+            workable.inspect(client, WORKABLE_URL)
 
 
 class TestGatewayDispatch:
     """HttpAtsGateway routes providers and refuses unsupported ones."""
 
     def test_greenhouse_routes_to_adapter(self) -> None:
-        calls: list[httpx.Request] = []
-
-        def handle(request: httpx.Request) -> httpx.Response:
-            calls.append(request)
-            if request.url.path == "/robots.txt":
-                return httpx.Response(404)
-            return httpx.Response(200, json={"questions": []})
-
-        gateway = HttpAtsGateway(
-            PoliteHttpClient(
-                min_interval_seconds=0,
-                sleep=lambda _s: None,
-                transport=httpx.MockTransport(handle),
-            )
-        )
-        inspection = gateway.inspect(ApplyProvider.GREENHOUSE, JOB_URL)
+        with _client_ctx([httpx.Response(200, json={"questions": []})]) as (client, calls):
+            inspection = HttpAtsGateway(client).inspect(ApplyProvider.GREENHOUSE, JOB_URL)
         assert inspection.fields == ()
         assert any("boards-api" in str(c.url) for c in calls)
 
@@ -243,12 +271,25 @@ class TestGatewayDispatch:
         for provider in (
             ApplyProvider.LEVER,
             ApplyProvider.ASHBY,
-            ApplyProvider.WORKABLE,
             ApplyProvider.SMARTRECRUITERS,
             ApplyProvider.GENERIC,
             ApplyProvider.UNKNOWN,
         ):
             with pytest.raises(AtsUnsupportedError, match="not supported"):
                 gateway.inspect(provider, "https://example.com/job/1")
+        for provider in (
+            ApplyProvider.LEVER,
+            ApplyProvider.ASHBY,
+            ApplyProvider.WORKABLE,
+            ApplyProvider.SMARTRECRUITERS,
+            ApplyProvider.GENERIC,
+            ApplyProvider.UNKNOWN,
+        ):
             with pytest.raises(AtsUnsupportedError, match="not supported"):
                 gateway.submit(provider, "https://example.com/job/1", answers={}, files={})
+
+    def test_workable_inspect_routes_to_adapter(self) -> None:
+        with _client_ctx([httpx.Response(200, json=[])]) as (client, calls):
+            inspection = HttpAtsGateway(client).inspect(ApplyProvider.WORKABLE, WORKABLE_URL)
+        assert inspection.fields == ()
+        assert any("/api/v1/jobs/81B46579FE/form" in str(c.url) for c in calls)
