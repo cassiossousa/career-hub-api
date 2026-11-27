@@ -1,19 +1,19 @@
-"""LLM drafting for apply runs: free-text answers + cover letters.
+"""LLM drafting for apply runs: free-text answers.
 
 One batched completion per run drafts only unanswered free-text fields;
 canonical questions (work authorization, salary, demographics, …) are
 never LLM-answered — they come from facts or stay blank for the human
-reviewer. A second completion drafts a cover letter when the form wants
-one and none is persisted; the letter stays run-scoped in the artifact
-preview until a human approves. Every attempt, success or failure,
-appends an ``apply_llm_draft`` event carrying a prompt hash and token
-counts — never the raw prompt. See ``docs/adr/0031-llm-answer-drafts.md``.
+reviewer. ``redraft`` replays the same completion for runs awaiting
+review, replacing only ``ai``-sourced answers. Cover-letter drafting
+lives in ``services/apply_llm_cover.py``. Every attempt, success or
+failure, appends an ``apply_llm_draft`` event carrying a prompt hash and
+token counts — never the raw prompt. See
+``docs/adr/0031-llm-answer-drafts.md``.
 """
 
 from __future__ import annotations
 
 import hashlib
-import json
 from collections.abc import Sequence
 from datetime import UTC, datetime
 
@@ -22,35 +22,20 @@ from job_tracker_api.domain.application_events import (
     ApplicationEventKind,
     ApplicationEventRepository,
 )
-from job_tracker_api.domain.apply_answers import (
-    is_cover_letter_upload,
-    llm_candidate_fields,
-)
-from job_tracker_api.domain.apply_artifacts import (
-    COVER_LETTER_FILENAME,
-    resume_to_text,
-)
+from job_tracker_api.domain.apply_answers import llm_candidate_fields
 from job_tracker_api.domain.apply_forms import (
-    ANSWER_VALUE_MAX_LENGTH,
     ApplyAnswerSource,
     ApplyFormField,
     ProposedAnswer,
 )
 from job_tracker_api.domain.apply_runs import ApplyRun
-from job_tracker_api.domain.cover_letters import COVER_LETTER_BODY_MAX_LENGTH
 from job_tracker_api.domain.jobs import Job
-from job_tracker_api.domain.llm import LlmGateway
+from job_tracker_api.domain.llm import LlmCompletion, LlmGateway
 from job_tracker_api.domain.profile_facts import ProfileFact
-from job_tracker_api.domain.resumes import ResumeContent
-from job_tracker_api.services.apply_llm_prompts import (
-    build_cover_letter_prompt,
-    build_llm_draft_prompt,
-)
+from job_tracker_api.services.apply_llm_parse import parse_answer_drafts
+from job_tracker_api.services.apply_llm_prompts import build_llm_draft_prompt
 
-LLM_ANSWER_CONFIDENCE = 0.6
 LLM_MAX_COMPLETION_TOKENS = 2000
-LLM_COVER_LETTER_MAX_TOKENS = 1200
-LLM_COVER_LETTER_MAX_CHARS = 10_000
 LLM_EVENT_ERROR_MAX_LENGTH = 200
 
 
@@ -88,100 +73,12 @@ class ApplyAnswerDrafter:
         candidates = llm_candidate_fields(fields, answers.keys())
         if not candidates:
             return answers
-        if self._monthly_token_budget <= 0 or self._budget_exhausted():
-            self._record(
-                run,
-                prompt_sha256="",
-                tokens_in=0,
-                tokens_out=0,
-                drafted=0,
-                error="monthly token budget exhausted",
-            )
+        drafted = self._draft_candidates(run=run, job=job, candidates=candidates, facts=facts)
+        if drafted is None:
             return answers
-        system, user = build_llm_draft_prompt(
-            job_title=job.title, company=job.company, fields=candidates, facts=facts
-        )
-        prompt_sha256 = hashlib.sha256(user.encode("utf-8")).hexdigest()
-        try:
-            completion = self._llm.complete(
-                system=system, user=user, max_tokens=LLM_MAX_COMPLETION_TOKENS
-            )
-        except Exception as exc:  # drafting must never sink the run
-            self._record(
-                run,
-                prompt_sha256=prompt_sha256,
-                tokens_in=0,
-                tokens_out=0,
-                drafted=0,
-                error=str(exc)[:LLM_EVENT_ERROR_MAX_LENGTH],
-            )
-            return answers
-        drafted = self._parse(completion.text, candidates)
-        merged = dict(answers)
-        merged.update(drafted)
-        self._record(
-            run,
-            prompt_sha256=prompt_sha256,
-            tokens_in=completion.tokens_in,
-            tokens_out=completion.tokens_out,
-            drafted=len(drafted),
-        )
-        return merged
+        return {**answers, **drafted}
 
-    def draft_cover_letter(
-        self,
-        *,
-        run: ApplyRun,
-        job: Job,
-        facts: Sequence[ProfileFact],
-        resume_excerpt: str,
-    ) -> str | None:
-        """Draft a cover letter; ``None`` on budget exhaustion or failure."""
-        if self._monthly_token_budget <= 0 or self._budget_exhausted():
-            self._record(
-                run,
-                prompt_sha256="",
-                tokens_in=0,
-                tokens_out=0,
-                drafted=0,
-                target="cover_letter",
-                error="monthly token budget exhausted",
-            )
-            return None
-        system, user = build_cover_letter_prompt(
-            job_title=job.title,
-            company=job.company,
-            facts=facts,
-            resume_excerpt=resume_excerpt,
-        )
-        prompt_sha256 = hashlib.sha256(user.encode("utf-8")).hexdigest()
-        try:
-            completion = self._llm.complete(
-                system=system, user=user, max_tokens=LLM_COVER_LETTER_MAX_TOKENS
-            )
-        except Exception as exc:  # drafting must never sink the run
-            self._record(
-                run,
-                prompt_sha256=prompt_sha256,
-                tokens_in=0,
-                tokens_out=0,
-                drafted=0,
-                target="cover_letter",
-                error=str(exc)[:LLM_EVENT_ERROR_MAX_LENGTH],
-            )
-            return None
-        letter = self._parse_letter(completion.text)
-        self._record(
-            run,
-            prompt_sha256=prompt_sha256,
-            tokens_in=completion.tokens_in,
-            tokens_out=completion.tokens_out,
-            drafted=1 if letter is not None else 0,
-            target="cover_letter",
-        )
-        return letter
-
-    def maybe_draft_cover_letter(
+    def redraft(
         self,
         *,
         run: ApplyRun,
@@ -189,80 +86,107 @@ class ApplyAnswerDrafter:
         fields: Sequence[ApplyFormField],
         answers: dict[str, ProposedAnswer],
         facts: Sequence[ProfileFact],
-        has_cover_letter: bool,
-        resume: ResumeContent | None,
-    ) -> str | None:
-        """Draft a cover letter when the form wants one and none exists.
+    ) -> dict[str, ProposedAnswer]:
+        """Re-draft AI answers for a run awaiting review.
 
-        On success the unanswered cover-letter file fields are proposed
-        with the ``ai`` source and the letter text is returned for the
-        run's artifact preview. Mutates ``answers`` in place.
+        Only ``ai``/``none``-sourced answers on LLM-eligible fields are
+        replaced — fact, resume, manual, and cover-letter answers are
+        never touched. Previous AI drafts on candidate fields are dropped
+        wholesale, so fields the model omits lose their draft rather than
+        keeping a stale one. Returns ``answers`` unchanged when drafting
+        is impossible or fails.
         """
-        if has_cover_letter:
-            return None
-        wants_letter = any(
-            is_cover_letter_upload(field) and field.key not in answers for field in fields
-        )
-        if not wants_letter:
-            return None
-        letter = self.draft_cover_letter(
-            run=run,
-            job=job,
-            facts=facts,
-            resume_excerpt=resume_to_text(resume) if resume is not None else "",
-        )
-        if letter is None:
-            return None
-        for field in fields:
-            if is_cover_letter_upload(field) and field.key not in answers:
-                answers[field.key] = ProposedAnswer(
-                    COVER_LETTER_FILENAME, ApplyAnswerSource.AI, LLM_ANSWER_CONFIDENCE
-                )
-        return letter
+        protected = {
+            key
+            for key, answer in answers.items()
+            if answer.source not in (ApplyAnswerSource.AI, ApplyAnswerSource.NONE)
+        }
+        candidates = llm_candidate_fields(fields, protected)
+        if not candidates:
+            return answers
+        drafted = self._draft_candidates(run=run, job=job, candidates=candidates, facts=facts)
+        if drafted is None:
+            return answers
+        merged = dict(answers)
+        for field in candidates:
+            merged.pop(field.key, None)
+        merged.update(drafted)
+        return merged
 
-    @staticmethod
-    def _parse_letter(text: str) -> str | None:
-        """Extract ``{"letter": "..."}``; fall back to raw prose."""
-        try:
-            data: object = json.loads(text)
-        except ValueError:
-            data = None
-        if isinstance(data, dict):
-            raw = data.get("letter")
-            if isinstance(raw, str):
-                letter = raw.strip()
-            else:
-                return None
-        else:
-            letter = text.strip()
-        if not letter:
+    def _draft_candidates(
+        self,
+        *,
+        run: ApplyRun,
+        job: Job,
+        candidates: tuple[ApplyFormField, ...],
+        facts: Sequence[ProfileFact],
+    ) -> dict[str, ProposedAnswer] | None:
+        """One batched completion; ``None`` when drafting is impossible."""
+        system, user = build_llm_draft_prompt(
+            job_title=job.title, company=job.company, fields=candidates, facts=facts
+        )
+        result = self._completion(
+            run,
+            prompt=(system, user),
+            max_tokens=LLM_MAX_COMPLETION_TOKENS,
+            target="answers",
+        )
+        if result is None:
             return None
-        return letter[:LLM_COVER_LETTER_MAX_CHARS][:COVER_LETTER_BODY_MAX_LENGTH]
+        completion, prompt_sha256 = result
+        drafted = parse_answer_drafts(completion.text, candidates)
+        self._record(
+            run,
+            prompt_sha256=prompt_sha256,
+            tokens_in=completion.tokens_in,
+            tokens_out=completion.tokens_out,
+            drafted=len(drafted),
+        )
+        return drafted
+
+    def _completion(
+        self,
+        run: ApplyRun,
+        *,
+        prompt: tuple[str, str],
+        max_tokens: int,
+        target: str,
+    ) -> tuple[LlmCompletion, str] | None:
+        """Run one completion under the monthly budget.
+
+        Returns ``(completion, prompt_sha256)``; ``None`` when the budget
+        is exhausted or the call fails — both audited via ``_record``.
+        """
+        if self._monthly_token_budget <= 0 or self._budget_exhausted():
+            self._record(
+                run,
+                prompt_sha256="",
+                tokens_in=0,
+                tokens_out=0,
+                drafted=0,
+                target=target,
+                error="monthly token budget exhausted",
+            )
+            return None
+        system, user = prompt
+        prompt_sha256 = hashlib.sha256(user.encode("utf-8")).hexdigest()
+        try:
+            completion = self._llm.complete(system=system, user=user, max_tokens=max_tokens)
+        except Exception as exc:  # drafting must never sink the run
+            self._record(
+                run,
+                prompt_sha256=prompt_sha256,
+                tokens_in=0,
+                tokens_out=0,
+                drafted=0,
+                target=target,
+                error=str(exc)[:LLM_EVENT_ERROR_MAX_LENGTH],
+            )
+            return None
+        return completion, prompt_sha256
 
     def _budget_exhausted(self) -> bool:
         return self._events.llm_tokens_since(_month_start()) >= self._monthly_token_budget
-
-    @staticmethod
-    def _parse(text: str, candidates: tuple[ApplyFormField, ...]) -> dict[str, ProposedAnswer]:
-        """Extract ``{"answers": {key: value}}``; ignore anything else."""
-        try:
-            data: object = json.loads(text)
-        except ValueError:
-            return {}
-        if not isinstance(data, dict):
-            return {}
-        raw = data.get("answers")
-        if not isinstance(raw, dict):
-            return {}
-        wanted = {field.key for field in candidates}
-        parsed: dict[str, ProposedAnswer] = {}
-        for key, value in raw.items():
-            if key not in wanted or not isinstance(value, str):
-                continue
-            cleaned = value.strip()[:ANSWER_VALUE_MAX_LENGTH]
-            if cleaned:
-                parsed[key] = ProposedAnswer(cleaned, ApplyAnswerSource.AI, LLM_ANSWER_CONFIDENCE)
-        return parsed
 
     def _record(
         self,

@@ -154,6 +154,25 @@ class TestApplyRuns:
         )
         assert missing_run.status_code == 404
 
+    def test_redraft_not_found(self, api_client: TestClient, auth_headers: dict[str, str]) -> None:
+        response = api_client.post("/api/apply-runs/9999/redraft", headers=auth_headers)
+        assert response.status_code == 404
+
+    def test_redraft_rejects_queued_run(
+        self, api_client: TestClient, auth_headers: dict[str, str]
+    ) -> None:
+        app = _create_application(api_client, auth_headers)
+        run = _enqueue(api_client, auth_headers, app["id"])
+        # `queued` is worker-owned — redraft is only for review states.
+        response = api_client.post(f"/api/apply-runs/{run['id']}/redraft", headers=auth_headers)
+        assert response.status_code == 409
+
+    def test_redraft_path_validation(
+        self, api_client: TestClient, auth_headers: dict[str, str]
+    ) -> None:
+        response = api_client.post("/api/apply-runs/0/redraft", headers=auth_headers)
+        assert response.status_code == 422
+
     def test_artifact_not_found(self, api_client: TestClient, auth_headers: dict[str, str]) -> None:
         app = _create_application(api_client, auth_headers)
         run = _enqueue(api_client, auth_headers, app["id"])
@@ -169,3 +188,4 @@ class TestApplyRuns:
     def test_requires_auth(self, api_client: TestClient) -> None:
         assert api_client.get("/api/apply-runs").status_code == 401
         assert api_client.post("/api/applications/1/apply").status_code == 401
+        assert api_client.post("/api/apply-runs/1/redraft").status_code == 401

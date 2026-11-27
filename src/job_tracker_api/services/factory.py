@@ -12,8 +12,10 @@ from job_tracker_api.domain.apply_forms import AtsGateway
 from job_tracker_api.domain.llm import LlmGateway
 from job_tracker_api.domain.portfolio import PortfolioRepository
 from job_tracker_api.domain.resumes import ResumeRepository
+from job_tracker_api.infrastructure.config import Settings
 from job_tracker_api.infrastructure.ingestion_fetchers import build_fetchers
 from job_tracker_api.infrastructure.ingestion_http import PoliteHttpClient
+from job_tracker_api.infrastructure.llm import OpenAiCompatibleLlmGateway
 from job_tracker_api.infrastructure.repositories import (
     SqlAlchemyApplicationEventRepository,
     SqlAlchemyApplicationRepository,
@@ -32,6 +34,7 @@ from job_tracker_api.infrastructure.repositories import (
 )
 from job_tracker_api.services.applications import ApplicationService
 from job_tracker_api.services.apply_llm import ApplyAnswerDrafter
+from job_tracker_api.services.apply_llm_cover import ApplyCoverLetterDrafter
 from job_tracker_api.services.apply_processor import ApplyRunProcessor
 from job_tracker_api.services.apply_runs import ApplyRunService
 from job_tracker_api.services.contacts import ContactService
@@ -136,19 +139,54 @@ def build_profile_fact_service(session: Session) -> ProfileFactService:
     return ProfileFactService(SqlAlchemyProfileFactRepository(session))
 
 
-def build_apply_run_service(session: Session) -> ApplyRunService:
+def build_apply_run_service(
+    session: Session, *, answer_drafter: ApplyAnswerDrafter | None = None
+) -> ApplyRunService:
     return ApplyRunService(
         SqlAlchemyApplyRunRepository(session),
         _application_repo(session),
         SqlAlchemyJobRepository(session),
         SqlAlchemyApplicationEventRepository(session),
+        facts=SqlAlchemyProfileFactRepository(session),
+        answer_drafter=answer_drafter,
+    )
+
+
+def llm_configured(settings: Settings) -> bool:
+    """True when every LLM setting needed for drafting is present."""
+    return bool(
+        settings.llm_base_url
+        and settings.llm_api_key.get_secret_value()
+        and settings.llm_model
+        and settings.llm_monthly_token_budget > 0
+    )
+
+
+def build_llm_answer_drafter(
+    session: Session, settings: Settings, *, http: PoliteHttpClient | None = None
+) -> ApplyCoverLetterDrafter | None:
+    """LLM drafter when fully configured; ``http`` lets the worker share its client."""
+    if not llm_configured(settings):
+        return None
+    client = http if http is not None else PoliteHttpClient()
+    gateway = OpenAiCompatibleLlmGateway(
+        client,
+        base_url=settings.llm_base_url,
+        api_key=settings.llm_api_key.get_secret_value(),
+        model=settings.llm_model,
+    )
+    return build_apply_answer_drafter(
+        session,
+        llm=gateway,
+        model=settings.llm_model,
+        monthly_token_budget=settings.llm_monthly_token_budget,
     )
 
 
 def build_apply_answer_drafter(
     session: Session, *, llm: LlmGateway, model: str, monthly_token_budget: int
-) -> ApplyAnswerDrafter:
-    return ApplyAnswerDrafter(
+) -> ApplyCoverLetterDrafter:
+    return ApplyCoverLetterDrafter(
         llm,
         SqlAlchemyApplicationEventRepository(session),
         model=model,
@@ -160,7 +198,7 @@ def build_apply_run_processor(
     session: Session,
     *,
     ats: AtsGateway,
-    answer_drafter: ApplyAnswerDrafter | None = None,
+    answer_drafter: ApplyCoverLetterDrafter | None = None,
 ) -> ApplyRunProcessor:
     return ApplyRunProcessor(
         SqlAlchemyApplyRunRepository(session),

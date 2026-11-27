@@ -1,0 +1,151 @@
+"""Shared harness for apply-worker integration tests (real Postgres)."""
+
+from __future__ import annotations
+
+import json
+from collections.abc import Mapping
+
+from fastapi.testclient import TestClient
+from sqlalchemy.engine import Connection
+from sqlalchemy.orm import Session, sessionmaker
+
+from job_tracker_api.domain.apply_forms import (
+    ApplyFormField,
+    ApplyFormFieldKind,
+    ApplyProvider,
+    AtsFile,
+    AtsInspection,
+    AtsSubmitResult,
+)
+from job_tracker_api.domain.apply_runs import AtsUnsupportedError
+from job_tracker_api.domain.llm import LlmCompletion
+from job_tracker_api.domain.validation import ApplicationId
+from job_tracker_api.infrastructure.repositories import (
+    SqlAlchemyApplicationEventRepository,
+    SqlAlchemyApplicationRepository,
+    SqlAlchemyApplyRunRepository,
+    SqlAlchemyCoverLetterRepository,
+    SqlAlchemyJobRepository,
+    SqlAlchemyPortfolioRepository,
+    SqlAlchemyProfileFactRepository,
+    SqlAlchemyResumeRepository,
+)
+from job_tracker_api.services.apply_llm_cover import ApplyCoverLetterDrafter
+from job_tracker_api.services.apply_processor import ApplyRunProcessor
+from job_tracker_api.services.apply_runs import ApplyRunService
+from tests.integration.payloads import PORTFOLIO_PAYLOAD, create_job
+
+
+def seed_apply_application(client: TestClient, headers: dict[str, str], url: str) -> ApplicationId:
+    client.put("/api/portfolio", json=PORTFOLIO_PAYLOAD, headers=headers)
+    job = create_job(client, headers, url=url)
+    created = client.post("/api/applications", json={"jobId": job["id"]}, headers=headers)
+    assert created.status_code == 201, created.text
+    return ApplicationId(created.json()["id"])
+
+
+class StubAts:
+    """Scripted ATS gateway: canned inspection + successful submit."""
+
+    def __init__(self) -> None:
+        self.inspection = AtsInspection(
+            fields=(
+                ApplyFormField(key="email", label="Email", required=True),
+                ApplyFormField(
+                    key="auth",
+                    label="Are you authorized to work in the US?",
+                    required=True,
+                ),
+                ApplyFormField(
+                    key="resume",
+                    label="Resume",
+                    kind=ApplyFormFieldKind.FILE,
+                    required=True,
+                ),
+                ApplyFormField(key="essay", label="Why do you want to work here?"),
+            )
+        )
+        self.submit_result = AtsSubmitResult(submitted=True, confirmation="greenhouse-ok")
+        self.submit_answers: dict[str, str] | None = None
+        self.submit_files: dict[str, AtsFile] | None = None
+
+    def inspect(self, provider: ApplyProvider, url: str) -> AtsInspection:
+        if provider is not ApplyProvider.GREENHOUSE:
+            raise AtsUnsupportedError(f"{provider.value} inspection is not supported")
+        return self.inspection
+
+    def submit(
+        self,
+        provider: ApplyProvider,
+        url: str,
+        *,
+        answers: Mapping[str, str],
+        files: Mapping[str, AtsFile],
+    ) -> AtsSubmitResult:
+        self.submit_answers = dict(answers)
+        self.submit_files = dict(files)
+        return self.submit_result
+
+
+class StubLlm:
+    """Deterministic LLM gateway; replays canned essays per call."""
+
+    def __init__(self, essays: list[str] | None = None) -> None:
+        self._essays = essays or ["Drafted by the stub LLM."]
+        self._calls = 0
+
+    def complete(self, *, system: str, user: str, max_tokens: int) -> LlmCompletion:
+        essay = self._essays[min(self._calls, len(self._essays) - 1)]
+        self._calls += 1
+        return LlmCompletion(
+            text=json.dumps({"answers": {"essay": essay}}),
+            tokens_in=50,
+            tokens_out=20,
+            model="stub-llm",
+        )
+
+
+class WorkerHarness:
+    """API service + worker processor sharing one session/transaction."""
+
+    def __init__(
+        self,
+        connection: Connection,
+        *,
+        llm: StubLlm | None = None,
+        llm_budget: int = 10_000,
+    ) -> None:
+        factory = sessionmaker(
+            bind=connection,
+            join_transaction_mode="create_savepoint",
+            expire_on_commit=False,
+        )
+        self.session: Session = factory()
+        session = self.session
+        self.ats = StubAts()
+        runs = SqlAlchemyApplyRunRepository(session)
+        applications = SqlAlchemyApplicationRepository(session)
+        jobs = SqlAlchemyJobRepository(session)
+        events = SqlAlchemyApplicationEventRepository(session)
+        facts = SqlAlchemyProfileFactRepository(session)
+        drafter = (
+            ApplyCoverLetterDrafter(llm, events, model="stub-llm", monthly_token_budget=llm_budget)
+            if llm is not None
+            else None
+        )
+        self.service = ApplyRunService(
+            runs, applications, jobs, events, facts=facts, answer_drafter=drafter
+        )
+        self.events = events
+        self.processor = ApplyRunProcessor(
+            runs,
+            applications,
+            jobs,
+            SqlAlchemyResumeRepository(session),
+            SqlAlchemyCoverLetterRepository(session),
+            facts,
+            SqlAlchemyPortfolioRepository(session),
+            events,
+            self.ats,
+            answer_drafter=drafter,
+        )

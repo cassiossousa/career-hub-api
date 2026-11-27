@@ -2,155 +2,28 @@
 
 from __future__ import annotations
 
-from collections.abc import Mapping
+from datetime import UTC, datetime, timedelta
 
 import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy.engine import Connection
-from sqlalchemy.orm import Session, sessionmaker
 
-from job_tracker_api.domain.apply_forms import (
-    ApplyFormField,
-    ApplyFormFieldKind,
-    ApplyProvider,
-    AtsFile,
-    AtsInspection,
-    AtsSubmitResult,
-)
 from job_tracker_api.domain.apply_runs import (
     ApplyReviewAction,
     ApplyRunStatus,
-    AtsUnsupportedError,
 )
-from job_tracker_api.domain.llm import LlmCompletion
-from job_tracker_api.domain.validation import ApplicationId
 from job_tracker_api.infrastructure.repositories import (
-    SqlAlchemyApplicationEventRepository,
     SqlAlchemyApplicationRepository,
-    SqlAlchemyApplyRunRepository,
-    SqlAlchemyCoverLetterRepository,
-    SqlAlchemyJobRepository,
-    SqlAlchemyPortfolioRepository,
-    SqlAlchemyProfileFactRepository,
-    SqlAlchemyResumeRepository,
 )
-from job_tracker_api.services.apply_llm import ApplyAnswerDrafter
-from job_tracker_api.services.apply_processor import ApplyRunProcessor
-from job_tracker_api.services.apply_runs import ApplyRunService
+from tests.integration.apply_harness import (
+    StubLlm,
+    WorkerHarness,
+    seed_apply_application,
+)
 from tests.integration.conftest import QueryCounter
-from tests.integration.payloads import (
-    PORTFOLIO_PAYLOAD,
-    RESUME_PAYLOAD,
-    create_job,
-)
+from tests.integration.payloads import RESUME_PAYLOAD
 
 pytestmark = pytest.mark.integration
-
-
-def _seeded_application(client: TestClient, headers: dict[str, str], url: str) -> ApplicationId:
-    client.put("/api/portfolio", json=PORTFOLIO_PAYLOAD, headers=headers)
-    job = create_job(client, headers, url=url)
-    created = client.post("/api/applications", json={"jobId": job["id"]}, headers=headers)
-    assert created.status_code == 201, created.text
-    return ApplicationId(created.json()["id"])
-
-
-class _StubAts:
-    """Scripted ATS gateway: canned inspection + successful submit."""
-
-    def __init__(self) -> None:
-        self.inspection = AtsInspection(
-            fields=(
-                ApplyFormField(key="email", label="Email", required=True),
-                ApplyFormField(
-                    key="auth",
-                    label="Are you authorized to work in the US?",
-                    required=True,
-                ),
-                ApplyFormField(
-                    key="resume",
-                    label="Resume",
-                    kind=ApplyFormFieldKind.FILE,
-                    required=True,
-                ),
-                ApplyFormField(key="essay", label="Why do you want to work here?"),
-            )
-        )
-        self.submit_result = AtsSubmitResult(submitted=True, confirmation="greenhouse-ok")
-        self.submit_answers: dict[str, str] | None = None
-        self.submit_files: dict[str, AtsFile] | None = None
-
-    def inspect(self, provider: ApplyProvider, url: str) -> AtsInspection:
-        if provider is not ApplyProvider.GREENHOUSE:
-            raise AtsUnsupportedError(f"{provider.value} inspection is not supported")
-        return self.inspection
-
-    def submit(
-        self,
-        provider: ApplyProvider,
-        url: str,
-        *,
-        answers: Mapping[str, str],
-        files: Mapping[str, AtsFile],
-    ) -> AtsSubmitResult:
-        self.submit_answers = dict(answers)
-        self.submit_files = dict(files)
-        return self.submit_result
-
-
-class _StubLlm:
-    """Deterministic LLM gateway for the worker integration path."""
-
-    def complete(self, *, system: str, user: str, max_tokens: int) -> LlmCompletion:
-        return LlmCompletion(
-            text='{"answers": {"essay": "Drafted by the stub LLM."}}',
-            tokens_in=50,
-            tokens_out=20,
-            model="stub-llm",
-        )
-
-
-class _WorkerHarness:
-    """API service + worker processor sharing one session/transaction."""
-
-    def __init__(
-        self,
-        connection: Connection,
-        *,
-        llm: _StubLlm | None = None,
-        llm_budget: int = 10_000,
-    ) -> None:
-        factory = sessionmaker(
-            bind=connection,
-            join_transaction_mode="create_savepoint",
-            expire_on_commit=False,
-        )
-        self.session: Session = factory()
-        session = self.session
-        self.ats = _StubAts()
-        runs = SqlAlchemyApplyRunRepository(session)
-        applications = SqlAlchemyApplicationRepository(session)
-        jobs = SqlAlchemyJobRepository(session)
-        events = SqlAlchemyApplicationEventRepository(session)
-        self.service = ApplyRunService(runs, applications, jobs, events)
-        self.events = events
-        drafter = (
-            ApplyAnswerDrafter(llm, events, model="stub-llm", monthly_token_budget=llm_budget)
-            if llm is not None
-            else None
-        )
-        self.processor = ApplyRunProcessor(
-            runs,
-            applications,
-            jobs,
-            SqlAlchemyResumeRepository(session),
-            SqlAlchemyCoverLetterRepository(session),
-            SqlAlchemyProfileFactRepository(session),
-            SqlAlchemyPortfolioRepository(session),
-            events,
-            self.ats,
-            answer_drafter=drafter,
-        )
 
 
 class TestApplyWorkerFlow:
@@ -162,7 +35,7 @@ class TestApplyWorkerFlow:
         auth_headers: dict[str, str],
         db_connection: tuple[Connection, QueryCounter],
     ) -> None:
-        app_id = _seeded_application(
+        app_id = seed_apply_application(
             integration_client,
             auth_headers,
             "https://boards.greenhouse.io/acme/jobs/77",
@@ -183,7 +56,7 @@ class TestApplyWorkerFlow:
             headers=auth_headers,
         )
 
-        h = _WorkerHarness(db_connection[0])
+        h = WorkerHarness(db_connection[0])
         run = h.service.enqueue(app_id)
         assert run.status is ApplyRunStatus.QUEUED
 
@@ -235,13 +108,13 @@ class TestApplyWorkerFlow:
         auth_headers: dict[str, str],
         db_connection: tuple[Connection, QueryCounter],
     ) -> None:
-        app_id = _seeded_application(
+        app_id = seed_apply_application(
             integration_client,
             auth_headers,
             "https://jobs.lever.co/acme/123",
         )
 
-        h = _WorkerHarness(db_connection[0])
+        h = WorkerHarness(db_connection[0])
         h.service.enqueue(app_id)
         run = h.processor.inspect_next()
         assert run is not None
@@ -256,14 +129,12 @@ class TestApplyWorkerFlow:
         db_connection: tuple[Connection, QueryCounter],
     ) -> None:
         """Free-text fields get AI drafts; usage feeds llm_tokens_since."""
-        from datetime import UTC, datetime, timedelta
-
-        app_id = _seeded_application(
+        app_id = seed_apply_application(
             integration_client,
             auth_headers,
             "https://boards.greenhouse.io/acme/jobs/88",
         )
-        h = _WorkerHarness(db_connection[0], llm=_StubLlm(), llm_budget=10_000)
+        h = WorkerHarness(db_connection[0], llm=StubLlm(), llm_budget=10_000)
 
         h.service.enqueue(app_id)
         run = h.processor.inspect_next()
@@ -279,3 +150,32 @@ class TestApplyWorkerFlow:
         assert h.events.llm_tokens_since(month_start) == 70
         # Events older than the window do not count.
         assert h.events.llm_tokens_since(month_start + timedelta(days=40)) == 0
+
+    def test_redraft_replaces_ai_answers_keeps_manual(
+        self,
+        integration_client: TestClient,
+        auth_headers: dict[str, str],
+        db_connection: tuple[Connection, QueryCounter],
+    ) -> None:
+        """Service redraft swaps AI drafts; manual/fact answers survive."""
+        app_id = seed_apply_application(
+            integration_client,
+            auth_headers,
+            "https://boards.greenhouse.io/acme/jobs/89",
+        )
+        h = WorkerHarness(db_connection[0], llm=StubLlm(["First draft", "Second draft"]))
+
+        h.service.enqueue(app_id)
+        run = h.processor.inspect_next()
+        assert run is not None
+        assert run.proposed_answers["essay"].value == "First draft"
+
+        reviewed = h.service.review(
+            run.id, action=ApplyReviewAction.EDIT, answers={"email": "me@x.com"}
+        )
+        redrafted = h.service.redraft(reviewed.id)
+        assert redrafted.proposed_answers["essay"].value == "Second draft"
+        assert redrafted.proposed_answers["essay"].source.value == "ai"
+        assert redrafted.proposed_answers["email"].value == "me@x.com"
+        assert redrafted.proposed_answers["email"].source.value == "manual"
+        assert redrafted.status is ApplyRunStatus.READY_FOR_REVIEW

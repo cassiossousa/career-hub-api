@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 from typing import TYPE_CHECKING
 
 import pytest
@@ -17,6 +18,7 @@ from job_tracker_api.domain.apply_forms import (
     ApplyFormFieldKind,
     ApplyProvider,
     AtsInspection,
+    ProposedAnswer,
 )
 from job_tracker_api.domain.apply_runs import (
     ApplyReviewAction,
@@ -33,6 +35,7 @@ from job_tracker_api.domain.validation import (
     DomainValidationError,
 )
 from tests.support.fakes import job
+from tests.support.fakes.llm import FakeLlmGateway
 
 if TYPE_CHECKING:
     from tests.unit.services.conftest import ApplyHarness
@@ -191,6 +194,48 @@ class TestReview:
         too_many = {f"k{i}": "v" for i in range(201)}
         with pytest.raises(DomainValidationError, match="at most"):
             harness.service.review(run.id, action=ApplyReviewAction.EDIT, answers=too_many)
+
+
+class TestRedraft:
+    def _ai_run(self, harness: ApplyHarness) -> ApplyRunId:
+        """Inspected run carrying one AI and one manual answer."""
+        run = harness.inspected()
+        harness.runs.update(
+            run.id,
+            ApplyRunPatch(
+                proposed_answers={
+                    "essay": ProposedAnswer("Stale", ApplyAnswerSource.AI, 0.6),
+                    "email": ProposedAnswer("me@x.com", ApplyAnswerSource.MANUAL, 1.0),
+                }
+            ),
+        )
+        return run.id
+
+    def test_redraft_replaces_ai_answers(self, harness: ApplyHarness) -> None:
+        run_id = self._ai_run(harness)
+        harness.attach_redraft_drafter(
+            FakeLlmGateway(json.dumps({"answers": {"essay": "Fresh draft"}}))
+        )
+        updated = harness.service.redraft(run_id)
+        assert updated.proposed_answers["essay"].value == "Fresh draft"
+        assert updated.proposed_answers["essay"].source is ApplyAnswerSource.AI
+        assert updated.proposed_answers["email"].source is ApplyAnswerSource.MANUAL
+        assert updated.status is ApplyRunStatus.READY_FOR_REVIEW
+
+    def test_redraft_rejects_non_review_status(self, harness: ApplyHarness) -> None:
+        app_id = harness.application()
+        run = harness.service.enqueue(app_id)
+        with pytest.raises(InvalidApplyRunTransitionError):
+            harness.service.redraft(run.id)
+
+    def test_redraft_requires_configured_drafter(self, harness: ApplyHarness) -> None:
+        run_id = self._ai_run(harness)
+        with pytest.raises(ApplyRunConflictError, match="not configured"):
+            harness.service.redraft(run_id)
+
+    def test_redraft_missing_run(self, harness: ApplyHarness) -> None:
+        with pytest.raises(LookupError):
+            harness.service.redraft(ApplyRunId(999))
 
 
 class TestRunReads:

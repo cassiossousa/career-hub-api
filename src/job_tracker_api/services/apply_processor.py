@@ -53,7 +53,7 @@ from job_tracker_api.domain.validation import (
     MAX_PAGE_SIZE,
     JobNotFoundError,
 )
-from job_tracker_api.services.apply_llm import ApplyAnswerDrafter
+from job_tracker_api.services.apply_llm_cover import ApplyCoverLetterDrafter
 
 
 class PortfolioBasicsRequiredError(RuntimeError):
@@ -75,7 +75,7 @@ class ApplyRunProcessor:
         events: ApplicationEventRepository,
         ats: AtsGateway,
         *,
-        answer_drafter: ApplyAnswerDrafter | None = None,
+        answer_drafter: ApplyCoverLetterDrafter | None = None,
     ) -> None:
         self._runs = runs
         self._applications = applications

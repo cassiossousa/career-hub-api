@@ -133,6 +133,15 @@ def review_apply_run(
     )
 
 
+@router.post(
+    "/api/apply-runs/{run_id}/redraft",
+    response_model=ApplyRunResponse,
+    responses=error_response_docs(401, 404, 409, 422, 500),
+)
+def redraft_apply_run(run_id: RunIdPath, service: ApplyRunServiceDep) -> ApplyRunResponse:
+    return _to_response(service.redraft(ApplyRunId(run_id)))
+
+
 @router.get(
     "/api/apply-runs/{run_id}/artifacts/{name}",
     response_model=ApplyArtifactResponse,

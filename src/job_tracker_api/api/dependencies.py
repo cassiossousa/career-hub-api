@@ -27,6 +27,7 @@ from job_tracker_api.services.factory import (
     build_ingestion_service,
     build_interview_service,
     build_job_service,
+    build_llm_answer_drafter,
     build_match_service,
     build_offer_service,
     build_portfolio_service,
@@ -166,8 +167,11 @@ def get_profile_fact_service(
 
 def get_apply_run_service(
     session: Annotated[db_infra.DbSession, Depends(get_db_session)],
+    settings: Annotated[Settings, Depends(get_app_settings)],
 ) -> ApplyRunService:
-    return build_apply_run_service(session)
+    return build_apply_run_service(
+        session, answer_drafter=build_llm_answer_drafter(session, settings)
+    )
 
 
 def get_export_service(

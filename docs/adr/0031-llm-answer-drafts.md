@@ -31,7 +31,9 @@ dependency: `infrastructure/llm.py` (`OpenAiCompatibleLlmGateway`)
   TEXT/TEXTAREA controls only, capped at 20. Fields matching a
   canonical slot are excluded even when unanswered: an LLM guess on a
   legal/certification question is never acceptable, so those stay
-  fact-or-blank.
+  fact-or-blank. `ApplyCoverLetterDrafter` (subclass,
+  `services/apply_llm_cover.py`) adds the cover-letter flow below;
+  response parsing lives in `services/apply_llm_parse.py`.
 - The prompt (`build_llm_draft_prompt`, pure domain) carries job
   title/company, field metadata, and **non-PII facts only** —
   `FactSensitivity.PII` entries are filtered before serialization.
@@ -58,6 +60,17 @@ dependency: `infrastructure/llm.py` (`OpenAiCompatibleLlmGateway`)
   `artifacts` preview (`cover_letter.txt`), the file field is proposed
   with source `ai`, and `_submission_files` falls back to that reviewed
   text at submit time. A persisted letter always wins.
+- `POST /api/apply-runs/{id}/redraft` lets a reviewer regenerate AI
+  drafts while a run sits in `ready_for_review`/`needs_human`.
+  `ApplyAnswerDrafter.redraft` treats every non-`ai`/`none` answer as
+  protected, re-drafts the remaining eligible fields, and drops prior
+  AI drafts on candidate fields wholesale — fields the model omits lose
+  their draft rather than keeping a stale one. AI-sourced file answers
+  (e.g. the drafted cover letter) are not LLM candidates and survive.
+  The status is unchanged; when the drafter is not configured the route
+  returns 409. Every redraft is audited by the same `apply_llm_draft`
+  event (token counts included), so regenerations count against the
+  monthly budget like first-pass drafts.
 
 ## Consequences
 
@@ -67,6 +80,8 @@ dependency: `infrastructure/llm.py` (`OpenAiCompatibleLlmGateway`)
   from the audit table itself.
 - Provider lock-in is nil (env-configured OpenAI-compatible endpoint);
   swapping providers is a config change, not a code change.
-- Deferred to later Phase 3 slices: per-field "regenerate",
-  deterministic resume-tailoring suggestions, and the Playwright browser
-  fallback (needs its own ADR + dependency approval).
+- Deferred to later Phase 3 slices: per-field "regenerate" (the
+  run-level redraft endpoint is the v1; field-scoped regeneration can
+  layer on later), deterministic resume-tailoring suggestions, and the
+  Playwright browser fallback (needs its own ADR + dependency
+  approval).
