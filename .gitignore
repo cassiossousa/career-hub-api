@@ -233,6 +233,9 @@ portfolio.db-*
 # Devin local configuration
 .devin/
 
+# Agent context hook runtime state (flags/markers — never committed)
+.agents/context/.runtime/
+
 # Local database backups
 backups/
 *.dump

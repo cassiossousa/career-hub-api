@@ -30,6 +30,17 @@ Layered architecture under `src/job_tracker_api/` (enforced by
 Dependency direction is strictly downward: `api → services → infrastructure →
 domain`. Cycles are forbidden.
 
+## Agent skills
+
+Skills live in `.agents/skills/<name>/SKILL.md` — consult every skill whose
+description matches the work at planning start and again before implementing.
+`multi-part-change` is mandatory for any change that also touches the
+`career-hub` monorepo (`apps/professional-portfolio`, `apps/job-tracker`,
+`packages/ui`) or the API contract they consume: one agent per part,
+backend → `openapi.json` sync → frontend sequencing. The file is mirrored
+byte-identically in `career-hub/.agents/skills/multi-part-change/SKILL.md` —
+edit both copies in the same change.
+
 ## 2. Hard Forbidden Anti-Patterns (Instant Rejection)
 
 - **NO type escape hatches:** never write `Any`, `# type: ignore`,
@@ -222,6 +233,18 @@ uv run python scripts/pgbench_smoke.py  # pgbench saturation smoke on a throwawa
 uv run python scripts/fuzz_api.py --base-url http://127.0.0.1:8000  # fuzz a live compose stack
 ```
 
+### Fast local test loop (dev tool, not a gate)
+
+```bash
+uv run python scripts/test_changed.py            # pytest files related to working-tree changes
+uv run python scripts/test_changed.py --with-integration   # include Docker-backed integration tests
+```
+
+Selects specs via a stdlib AST import graph over `src/job_tracker_api`; any
+change whose blast radius is unprovable (conftest, `tests/support`, non-src
+files) falls back to the full unit+contract suite. `verify_all.py` /
+`verify_pre_push.py` still run everything — never wire this into them.
+
 ### Mutation testing (changed business logic only)
 
 ```bash
@@ -403,3 +426,21 @@ suite:
 - Logging is structlog JSON with `x-request-id` on every response.
 - OpenTelemetry is a no-op unless `OTEL_EXPORTER_OTLP_ENDPOINT` is set;
   FastAPI + SQLAlchemy instrumentors activate together.
+
+## Agent context
+
+- `.agents/context/` holds committed, scout-maintained per-area markdown
+  docs (index + area files with `last-reviewed:` SHAs). Read the relevant
+  area file before editing that area — they capture product purpose,
+  architecture, invariants, and pitfalls.
+- `index.md` is auto-injected into agent sessions by lifecycle hooks:
+  `.devin/hooks.v1.json` locally (gitignored) and/or the global
+  `%APPDATA%\devin\config.json` dispatcher — both route to
+  `scripts/context_hook.py` (stdlib-only Python port of career-hub's
+  `context-hook.mjs`; the `DEVIN_CONTEXT_HOOK=global` env flag dedupes
+  the two paths).
+- After meaningful changes run `/context-scout` (scout subagent,
+  `.agents/agents/SCOUT.md`) or let the stop-hook nudge handle it; the
+  scout may only write under `.agents/context/`.
+- These files orient; they never replace the rules in this file or the
+  bodies in `docs/adr/`. No secrets or env values belong in them.

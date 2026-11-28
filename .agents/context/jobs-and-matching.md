@@ -1,0 +1,37 @@
+---
+area: jobs-and-matching
+paths: src/job_tracker_api/api/routes/jobs.py src/job_tracker_api/api/routes/matching.py src/job_tracker_api/api/routes/filter_presets.py src/job_tracker_api/api/routes/export.py src/job_tracker_api/domain/jobs.py src/job_tracker_api/domain/job_filters.py src/job_tracker_api/domain/matching*.py src/job_tracker_api/services/jobs.py src/job_tracker_api/services/matching.py src/job_tracker_api/services/filter_presets.py src/job_tracker_api/services/export.py
+last-reviewed: d9da0a42faa8d6656f3f20c29d57094fe4f31d90
+---
+
+# Jobs, matching, presets, export
+
+## Product purpose
+
+The job-search side of the tracker: scraped/manual job postings the user filters and ranks against their resume/portfolio, plus saved filter presets and a CSV/JSON export of applications for spreadsheets/backup.
+
+## Jobs (`/api/jobs`)
+
+- CRUD + `GET /api/jobs/stats`; Bearer auth; bounded pagination (`limit` 1–200, `offset` ≤ `MAX_PAGE_OFFSET`=1M — oversized → 422).
+- Filters: `source`, `level`, `area`, `location`, `remoteOnly`, `maxAgeDays`, `sort`, `tag`, `preset=profile`. Jobs carry normalized slug `tags` on create/patch/response.
+- Dedup on `url` OR `(source, externalId)` → 409 conflict. Upserts during ingestion go through `JobRepository.upsert_seen` instead.
+- `JobLevel.UNKNOWN` exists because scraped postings rarely state seniority — don't "fix" it by guessing; filters treat it like any level.
+- `JobSource` covers Brazilian boards (gupy, solides, empregos_com_br, sine_bahia, casa_do_trabalhador) + remote/google_jobs/manual/other; `classify_area` derives `JobArea` for ingestion.
+
+## Match scoring (`/api/jobs/{id}/match`, `/api/applications/{id}/match`, `POST /api/match`)
+
+- Deterministic runtime scores via `domain.matching.score_match` — algorithms `keyword`/`tfidf`/`hybrid` (default `hybrid`). **Scores are computed per request and NEVER stored** (ADR 0015).
+- Baseline resolution: application resume → portfolio documents fallback; `MatchService` resolves candidate docs then scores. `domain/matching_engine.py`, `matching_text.py`, `matching_types.py` hold the pure scoring logic — keep it deterministic (no wall-clock, no randomness).
+
+## Filter presets (`/api/filter-presets`)
+
+- Named, scoped (`jobs`|`applications`) blobs of list-filter params. Payload keys whitelisted per scope; values restricted to JSON scalars; unique `name` → 409 (ADR 0022).
+
+## Export (`/api/export/applications`)
+
+- `format=csv|json`, bounded at 10,000 rows with `X-Export-Truncated` header when capped; deterministic ordering. Accepts the same filters as `GET /api/applications`. CSV is RFC 4180 + UTF-8 BOM; JSON is a flat array (ADR 0023). Lives in `services/export.py` + `domain/export.py`.
+
+## Pitfalls
+
+- Query-count budgets are asserted in tests (`QueryCounter`): e.g. `GET /api/jobs` ≤ 3 DML, stats ≤ 2 — new list endpoints need equivalent assertions (see AGENTS.md §9).
+- `remoteOnly`, `maxAgeDays`, `preset=profile` interact — check `domain/job_filters.py` `evaluate_filter_result` before assuming filter semantics; ingestion re-evaluates stored results via `POST /api/ingestion/reevaluate` (bounded 10k jobs).

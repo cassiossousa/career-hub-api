@@ -1,0 +1,51 @@
+---
+area: platform
+paths: src/job_tracker_api/infrastructure/ src/job_tracker_api/api/ src/job_tracker_api/main.py alembic/ scripts/ pyproject.toml
+last-reviewed: d9da0a42faa8d6656f3f20c29d57094fe4f31d90
+---
+
+# Platform: config, persistence, gates, deploy
+
+## What this is
+
+The runtime shell every feature sits on: env config, Postgres engine/session, Alembic migrations, FastAPI app assembly, and the heavyweight verification gates. Product behavior lives in the area files; this file is about *how the backend is wired and kept honest*.
+
+## Config (`infrastructure/config.py`)
+
+- `Settings` (pydantic-settings) is the ONLY module allowed to read `os.environ`/`os.getenv`. `get_settings()` is `lru_cache`d; `get_database_url()` exists solely so Alembic runs without `API_KEY`.
+- `API_KEY` is a required `SecretStr` ≥ 32 chars — fail closed. Bearer auth uses constant-time `compare_digest` (interim anti-abuse only, not confidentiality).
+- Notable knobs: `INGESTION_LIVE_FETCH=false` makes ingestion fetchers record honest `failed` runs instead of live scraping (fuzz_api uses this); `DB_CONNECT_TIMEOUT_SECONDS` + `tcp_user_timeout` make a severed DB fail fast; `UVICORN_MAX_REQUESTS`(+jitter) recycles workers.
+- `normalize_database_url` rewrites `postgres://`/`postgresql://` to `postgresql+psycopg://` (psycopg 3).
+
+## Engine & session (`infrastructure/database.py`)
+
+- `pool_pre_ping`, `pool_size=5`, `max_overflow=10`, `pool_recycle=1800`; request-scoped `sessionmaker(expire_on_commit=False)`.
+- Server-side `statement_timeout=5s` and `idle_in_transaction_session_timeout=10s` via libpq `options`.
+- Transaction boundary: request-scoped session commits in teardown; a Semgrep rule forbids `.commit()` outside `api/dependencies.py`. Route handlers are sync `def` on purpose (Starlette threadpool) — don't convert to `async def` without an async-driver plan.
+
+## Layered architecture (enforced by import-linter + `scripts/check_architecture.py`)
+
+`api/ → services/ → infrastructure/ → domain/`, strictly downward, no cycles. `api/` never imports models/repositories/sqlalchemy; `services/` depends on domain Protocols only (wired via `services/factory.py`); `domain/` is pure stdlib Python. ORM↔domain translation happens inside `infrastructure/repositories/` — never leak `JobModel`/`ApplicationModel`/etc. into schemas or domain types.
+
+## Alembic discipline
+
+- `alembic/` is the only DDL authority; no bootstrap DDL at startup. `env.py` reads `DATABASE_URL` via `get_database_url()`.
+- **At most ONE unmerged migration vs `origin/main`** (`scripts/check_single_migration.py`); land the pending one before authoring the next (ADR 0014).
+- `scripts/check_migrations.py` lints revisions (non-nullable add_column needs default; drops/type changes/non-concurrent indexes need `# migration-lint: allow <reason>`).
+- Deploys run `alembic upgrade head` (Render `preDeployCommand`; Compose runs migrations before Uvicorn).
+
+## Gates (see AGENTS.md §4 for the full list — don't duplicate)
+
+`uv run python scripts/verify_all.py` is the deterministic gate: ruff, black, strict mypy (pydantic plugin), import-linter, AST arch check, case check, alembic lint, single-migration, vulture, deptry, semgrep, all pytest suites with ≥90% branch coverage, bandit, pip-audit, clone detection, 300-line module cap + pylint design checkers, `openapi.json` snapshot, `uv lock --check`. After runtime-behavior changes also run `scripts/audit_deep.py` (Docker compose smoke + backup/restore drill). `scripts/check_mutation_diff.py` runs mutmut on changed `src/` (POSIX/CI only). `docs/guardrail-effectiveness.md` logs what each gate caught — update it when a gate catches a real defect.
+
+## Deploy topology
+
+- **Render**: `render.yaml`; `preDeployCommand` = alembic upgrade head; health check hits `/api/readyz` (deep, `SELECT 1`) — NOT `/api/health`.
+- **Compose**: `docker-compose.yml` (api + db; `ingestion` profile for the worker). `audit_deep.py` does `docker compose config`/`up --build`/health-poll/API round-trip/drift check/backup→wipe→restore drill. NEVER boot ad-hoc containers outside sanctioned gates — check `docker compose ps` first.
+- Docs (`/docs`) disabled in production unless `ENABLE_DOCS=true`; HSTS only in production; CORS exact origins.
+
+## Pointers
+
+- ADRs: `docs/adr/0001`–`0032` (README indexes them); config/validation rationale in 0003, pool sizing in 0009, module-length cap in 0028.
+- Skills: `.agents/skills/{ci-gates,clean-backend-change,migration-safety,multi-part-change,test-falsification}`.
+- Instrumentation: structlog JSON + `x-request-id`; OpenTelemetry no-op unless `OTEL_EXPORTER_OTLP_ENDPOINT` set.

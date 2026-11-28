@@ -1,0 +1,44 @@
+---
+area: automation
+paths: src/job_tracker_api/api/routes/ingestion.py src/job_tracker_api/api/routes/apply_runs.py src/job_tracker_api/api/routes/facts.py src/job_tracker_api/services/ingestion.py src/job_tracker_api/services/apply_*.py src/job_tracker_api/services/profile_facts.py src/job_tracker_api/infrastructure/ingestion_*.py src/job_tracker_api/infrastructure/ats/ src/job_tracker_api/infrastructure/llm.py src/job_tracker_api/apply_worker.py src/job_tracker_api/ingestion_worker.py
+last-reviewed: d9da0a42faa8d6656f3f20c29d57094fe4f31d90
+---
+
+# Automation: ingestion, apply runs, LLM drafts, facts
+
+## Product purpose
+
+The pipeline that does the busywork: scrape job boards into the jobs table, inspect employer ATS application forms, draft answers with an LLM, and track each automated apply attempt through human review. **Submission is always manual** — no code path ever posts to an ATS (ADR 0032).
+
+## Ingestion (`/api/ingestion/*`, `ingestion_worker.py`)
+
+- `POST /api/ingestion/runs` triggers a run; `GET /api/ingestion/runs[/{id}]` audits; `POST /api/ingestion/reevaluate` re-runs filter evaluation over stored jobs (bounded 10k).
+- `IngestionService` orchestrates fetch → validate → filter-evaluate → upsert (`JobRepository.upsert_seen` dedup) → audit run row. Fetchers live in `infrastructure/ingestion_fetchers.py` + `ingestion_parsers*.py` (per-source parsers: cate, empregos, solidos) + `ingestion_http.py`/`ingestion_mcp.py`.
+- Unsupported sources record honest `failed` runs — never fake success. `INGESTION_LIVE_FETCH=false` forces that posture (fuzz uses it).
+- `python -m job_tracker_api.ingestion_worker [--interval N]` shares `IngestionService` with the API — workers and endpoints are two triggers over the same logic (ADR 0024); compose profile `ingestion`, GitHub Actions schedule.
+
+## Apply runs (`/api/applications/{id}/apply`, `/api/apply-runs*`)
+
+- State machine (`domain/apply_runs.py`): `queued → inspecting → ready_for_review → approved → submitted`, plus `needs_human`/`failed` parking states. Review actions include approve/reject/`mark_submitted`.
+- Worker (`apply_worker.py`) claims `queued` runs via `ApplyRunService.claim_queued` (atomic), inspects the form, parks at `ready_for_review`; commits after each run so a crash never loses a claimed row's outcome. Approved runs are NEVER claimed — the human submits on the employer site and records it via `mark_submitted`.
+- Routes: list/get/patch runs, `POST /{id}/redraft` (re-run LLM draft), `GET /{id}/artifacts/{name}` (resume/cover-letter files for manual upload).
+
+## ATS adapters (`infrastructure/ats/`)
+
+- `HttpAtsGateway.inspect(provider, url)` routes to provider adapters — only documented public application APIs get real adapters: `greenhouse`, `workable`. Everything else raises `AtsUnsupportedError` → run parks at `needs_human` instead of guessing endpoints. There is intentionally NO submit path (ADR 0030).
+
+## LLM answer drafts (`services/apply_llm*.py`, `infrastructure/llm.py`)
+
+- One batched completion per run drafts only unanswered FREE-TEXT fields; canonical questions (work authorization, salary, demographics) are never LLM-answered — they come from profile facts or stay blank for the human reviewer.
+- `redraft` replays the completion for runs awaiting review, replacing only `ai`-sourced answers; cover-letter drafting is separate (`apply_llm_cover.py`).
+- Every attempt appends an `apply_llm_draft` application event with prompt HASH + token counts — never the raw prompt (ADR 0031).
+
+## Profile facts (`/api/facts`)
+
+- Key→value canonical answers for employer forms (`FactCategory`-categorized); `GET|PUT|DELETE /api/facts[/{key}]`, list with `?category=`. Feeds `resolve_answers` when drafting.
+
+## Pitfalls
+
+- `claim_queued` must stay atomic (`with_for_update`) — two workers must never inspect the same run.
+- Determinism/audit: run rows + events are the audit trail; don't add side effects that bypass them.
+- `PoliteHttpClient` is the shared HTTP layer for fetchers and ATS adapters — reuse it, don't open raw sessions.
