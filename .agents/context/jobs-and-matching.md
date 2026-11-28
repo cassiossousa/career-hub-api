@@ -1,7 +1,7 @@
 ---
 area: jobs-and-matching
 paths: src/job_tracker_api/api/routes/jobs.py src/job_tracker_api/api/routes/matching.py src/job_tracker_api/api/routes/filter_presets.py src/job_tracker_api/api/routes/export.py src/job_tracker_api/domain/jobs.py src/job_tracker_api/domain/job_filters.py src/job_tracker_api/domain/matching*.py src/job_tracker_api/services/jobs.py src/job_tracker_api/services/matching.py src/job_tracker_api/services/filter_presets.py src/job_tracker_api/services/export.py
-last-reviewed: 8bd5b313d6235f3ea6e4619e83439e4b7825df06
+last-reviewed: 05d0851f39dc021ee053f9dd2a176f036ac48722
 ---
 
 # Jobs, matching, presets, export
@@ -23,7 +23,7 @@ The job-search side of the tracker: scraped/manual job postings the user filters
 
 - Deterministic runtime scores via `domain.matching.score_match` — algorithms `keyword`/`tfidf`/`hybrid` (default `hybrid`). **Scores are computed per request and NEVER stored** (ADR 0015).
 - Baseline resolution: application resume → portfolio documents fallback; `MatchService` resolves candidate docs then scores. `domain/matching_engine.py`, `matching_text.py`, `matching_types.py` hold the pure scoring logic — keep it deterministic (no wall-clock, no randomness).
-- `POST /api/match/rank` batch-scores up to `MAX_RANK_JOB_IDS` jobs against ONE resolved baseline (application resume or best portfolio locale), sorted score desc then job id asc; missing job ids are skipped. `jobIds` entries are bounded `1..ID_MAX` (in-progress working-tree hardening — see git status).
+- `POST /api/match/rank` batch-scores up to `MAX_RANK_JOB_IDS` jobs against ONE resolved baseline (application resume or best portfolio locale), sorted score desc then job id asc; missing job ids are skipped. `jobIds` entries are bounded `1..ID_MAX` via `JsonId` (`api/schemas/common.py` — note `Field` must precede `BeforeValidator` or the emitted OpenAPI keys become `ge`/`le`, which contract fuzzers ignore).
 
 ## Filter presets (`/api/filter-presets`)
 
