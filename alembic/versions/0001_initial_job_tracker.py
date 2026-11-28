@@ -3,7 +3,7 @@
 Replaces the removed messages schema — migration history was rewritten, so
 fresh deploys just run ``alembic upgrade head``. Any environment stamped at
 the old ``0001_initial_messages`` revision must be reset manually (see
-README). See docs/adr/0010-job-tracker-domain.md.
+README). See .agents/context/0010-job-tracker-domain.md.
 
 Revision ID: 0001_initial_job_tracker
 Revises:

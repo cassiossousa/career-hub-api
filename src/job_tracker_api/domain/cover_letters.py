@@ -4,7 +4,7 @@ A cover letter is a single-locale plain-text document (subject + body) —
 JSON structure and PDF/print rendering are deferred to the client. Upsert
 semantics mirror the resume endpoint minus the lock-on-submit rule: letters
 stay editable for the life of the application. See
-``docs/adr/0020-cover-letters.md``.
+``.agents/context/0020-cover-letters.md``.
 """
 
 from __future__ import annotations

@@ -4,8 +4,8 @@ The singleton portfolio holds shared, locale-independent ``filters`` plus a
 ``documents`` map of one :class:`PortfolioContent` per locale. Leaf content
 types live in ``portfolio_content.py`` and are re-exported here so
 ``domain.portfolio`` import paths stay stable. See
-``docs/adr/0010-job-tracker-domain.md`` and
-``docs/adr/0012-single-locale-documents.md``.
+``.agents/context/0010-job-tracker-domain.md`` and
+``.agents/context/0012-single-locale-documents.md``.
 """
 
 from __future__ import annotations

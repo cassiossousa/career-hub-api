@@ -3,7 +3,7 @@
 Every mutation that matters (creation, status transitions, note edits,
 follow-up scheduling) appends one event row in the same transaction, so the
 timeline is a faithful history rather than a best-effort log. See
-``docs/adr/0016-application-depth.md``.
+``.agents/context/0016-application-depth.md``.
 """
 
 from __future__ import annotations

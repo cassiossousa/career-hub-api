@@ -1,7 +1,7 @@
 """SQLAlchemy repositories, one module per aggregate.
 
 Re-exports keep ``infrastructure.repositories`` import paths stable; see
-``docs/adr/0010-job-tracker-domain.md``.
+``.agents/context/0010-job-tracker-domain.md``.
 """
 
 from __future__ import annotations

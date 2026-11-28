@@ -2,7 +2,7 @@
 
 Catches order-of-magnitude allocation regressions per request — the cheap,
 deterministic stand-in for memray until sustained load justifies it.
-See docs/adr/0009-toolkit-evidence-matrix.md (Layer 7 row).
+See .agents/context/0009-toolkit-evidence-matrix.md (Layer 7 row).
 """
 
 from __future__ import annotations

@@ -3,7 +3,7 @@
 Contacts are global (reusable across applications); ``application_contacts``
 is the join with at most one ``is_primary`` row per application, enforced by
 a partial unique index and by the service demoting the previous primary.
-See ``docs/adr/0018-contacts.md``.
+See ``.agents/context/0018-contacts.md``.
 """
 
 from __future__ import annotations

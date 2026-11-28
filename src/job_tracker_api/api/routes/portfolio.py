@@ -2,7 +2,7 @@
 
 Also hosts the unauthenticated public read endpoint for spoken languages —
 portfolio content is public by nature; Bearer auth protects writes only
-(see ``docs/adr/0026-public-portfolio-languages.md``).
+(see ``.agents/context/0026-public-portfolio-languages.md``).
 """
 
 from __future__ import annotations

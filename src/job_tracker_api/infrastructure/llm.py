@@ -3,7 +3,7 @@
 Speaks the de-facto ``/chat/completions`` API (OpenAI, OpenRouter,
 Ollama, vLLM, …) over the shared ``PoliteHttpClient`` so timeouts,
 robots, and per-host pacing apply here too. See
-``docs/adr/0031-llm-answer-drafts.md``.
+``.agents/context/0031-llm-answer-drafts.md``.
 """
 
 from __future__ import annotations

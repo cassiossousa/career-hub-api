@@ -1,7 +1,7 @@
 """Resume sub-document entries: education, certifications, languages.
 
 Leaf types re-exported through ``domain.resumes`` so existing import paths
-stay stable. See ``docs/adr/0011-resume-document.md``.
+stay stable. See ``.agents/context/0011-resume-document.md``.
 """
 
 from __future__ import annotations

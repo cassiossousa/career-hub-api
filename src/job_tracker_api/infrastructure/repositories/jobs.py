@@ -34,7 +34,7 @@ from job_tracker_api.infrastructure.repositories._job_rows import (
 from job_tracker_api.infrastructure.repositories.jobs_stats import job_stats
 from job_tracker_api.infrastructure.resilience import retry_read
 
-# Dedup/uniqueness rationale: docs/adr/0010-job-tracker-domain.md
+# Dedup/uniqueness rationale: .agents/context/0010-job-tracker-domain.md
 
 
 class SqlAlchemyJobRepository:

@@ -3,7 +3,7 @@
 
 Brings up an ephemeral Postgres container, runs migrations, starts uvicorn on
 an ephemeral port, then runs `schemathesis run` with a fixed example budget.
-Requires Docker. See docs/adr/0009-toolkit-evidence-matrix.md.
+Requires Docker. See .agents/context/0009-toolkit-evidence-matrix.md.
 """
 
 from __future__ import annotations

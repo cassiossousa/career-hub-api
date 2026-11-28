@@ -1,7 +1,7 @@
 """Deterministic runtime match scoring between jobs and candidate documents.
 
 Scores are computed at request time and never persisted — see
-``docs/adr/0015-runtime-match-scoring.md``. Three selectable algorithms mirror
+``.agents/context/0015-runtime-match-scoring.md``. Three selectable algorithms mirror
 ATS prior art: ``keyword`` (exact/stemmed coverage — Sólides, Ashby, Taleo
 Exact), ``tfidf`` (term-frequency cosine — iCIMS, academic baselines), and
 ``hybrid`` (weighted ensemble — Gupy/SmartRecruiters-style adherence).

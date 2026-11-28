@@ -1,7 +1,7 @@
 ---
 area: skills
 paths: src/job_tracker_api/api/routes/skills.py src/job_tracker_api/domain/skills.py src/job_tracker_api/domain/portfolio_content.py src/job_tracker_api/services/skills.py src/job_tracker_api/infrastructure/repositories/skills.py
-last-reviewed: d9da0a42faa8d6656f3f20c29d57094fe4f31d90
+last-reviewed: 8bd5b313d6235f3ea6e4619e83439e4b7825df06
 ---
 
 # Skills catalog

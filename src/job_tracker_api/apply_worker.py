@@ -6,8 +6,8 @@ runs are never claimed: submission is a manual human action on the
 employer site, recorded via the ``mark_submitted`` review action — no
 code path ever posts to an ATS. Shares ``ApplyRunService`` with the API
 — workers and endpoints are two triggers over the same application
-logic. See ``docs/adr/0029-apply-runs.md`` and
-``docs/adr/0032-manual-submit.md``.
+logic. See ``.agents/context/0029-apply-runs.md`` and
+``.agents/context/0032-manual-submit.md``.
 
 Usage::
 

@@ -1,7 +1,7 @@
 """Drop the stored ``jobs.match_score`` column.
 
 Match scores are computed at request time by the deterministic runtime
-matcher and never persisted — see ``docs/adr/0015-runtime-match-scoring.md``.
+matcher and never persisted — see ``.agents/context/0015-runtime-match-scoring.md``.
 The column only ever held placeholder values writable via the API; dropping
 it is safe but still destructive, so take a backup before deploying.
 

@@ -162,6 +162,15 @@ class TestMatchRank:
             )
             assert response.status_code == 422
 
+    @pytest.mark.parametrize("job_id", [0, -1, 2**63, 2**53])
+    def test_rank_rejects_out_of_range_job_ids(
+        self, api_client: TestClient, auth_headers: dict[str, str], job_id: int
+    ) -> None:
+        response = api_client.post(
+            "/api/match/rank", json={"jobIds": [job_id]}, headers=auth_headers
+        )
+        assert response.status_code == 422
+
     def test_rank_with_application_resume_baseline(
         self, api_client: TestClient, auth_headers: dict[str, str]
     ) -> None:

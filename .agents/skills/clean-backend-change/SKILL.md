@@ -5,7 +5,7 @@ description: Workflow for making a small, verifiable change to this FastAPI back
 
 # Clean Backend Change
 
-1. Read `AGENTS.md` and `docs/adr/` for the decision that governs the area you are touching.
+1. Read `AGENTS.md` and the governing ADR (`.agents/context/NNNN-*.md`, indexed by `adr-index.md`) for the area you are touching.
 2. Identify the layer first: `api/` (HTTP only), `services/` (orchestration), `domain/` (pure rules, stdlib only), `infrastructure/` (settings, DB, models, repositories). Put code in exactly one layer; never import upward.
 3. Write or update tests in `tests/unit`, `tests/contract`, or `tests/integration` before or alongside the change. Tests must assert observable behavior, not mock call counts.
 4. Validate external input at the API boundary with Pydantic models (`extra="forbid"`, bounded lengths). Services receive domain types, not request models.

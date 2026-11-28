@@ -6,7 +6,7 @@ carry a ``schema_version`` key so readers and migration scripts know which
 format they conform to. Reactive Resume serves the same idea publicly as
 ``/schema.json``; here the domain module is the single source of truth and
 ``scripts/migrate_resume_schema.py`` rewrites stored rows when the shape
-evolves. See ``docs/adr/0035-resume-document-schema.md``.
+evolves. See ``.agents/context/0035-resume-document-schema.md``.
 """
 
 from __future__ import annotations

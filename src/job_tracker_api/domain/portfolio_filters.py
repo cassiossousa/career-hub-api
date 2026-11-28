@@ -1,7 +1,7 @@
 """Portfolio job-matching filters: entity-level, locale-independent config.
 
 Re-exported through ``domain.portfolio`` so existing import paths stay
-stable. See ``docs/adr/0012-single-locale-documents.md``.
+stable. See ``.agents/context/0012-single-locale-documents.md``.
 """
 
 from __future__ import annotations

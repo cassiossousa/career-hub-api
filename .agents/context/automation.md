@@ -1,7 +1,7 @@
 ---
 area: automation
 paths: src/job_tracker_api/api/routes/ingestion.py src/job_tracker_api/api/routes/apply_runs.py src/job_tracker_api/api/routes/facts.py src/job_tracker_api/services/ingestion.py src/job_tracker_api/services/apply_*.py src/job_tracker_api/services/profile_facts.py src/job_tracker_api/infrastructure/ingestion_*.py src/job_tracker_api/infrastructure/ats/ src/job_tracker_api/infrastructure/llm.py src/job_tracker_api/apply_worker.py src/job_tracker_api/ingestion_worker.py
-last-reviewed: d9da0a42faa8d6656f3f20c29d57094fe4f31d90
+last-reviewed: 8bd5b313d6235f3ea6e4619e83439e4b7825df06
 ---
 
 # Automation: ingestion, apply runs, LLM drafts, facts
@@ -13,14 +13,18 @@ The pipeline that does the busywork: scrape job boards into the jobs table, insp
 ## Ingestion (`/api/ingestion/*`, `ingestion_worker.py`)
 
 - `POST /api/ingestion/runs` triggers a run; `GET /api/ingestion/runs[/{id}]` audits; `POST /api/ingestion/reevaluate` re-runs filter evaluation over stored jobs (bounded 10k).
-- `IngestionService` orchestrates fetch → validate → filter-evaluate → upsert (`JobRepository.upsert_seen` dedup) → audit run row. Fetchers live in `infrastructure/ingestion_fetchers.py` + `ingestion_parsers*.py` (per-source parsers: cate, empregos, solidos) + `ingestion_http.py`/`ingestion_mcp.py`.
+- `IngestionService` orchestrates fetch → validate → filter-evaluate → upsert (`JobRepository.upsert_seen` dedup) → audit run row. Fetchers live in `infrastructure/ingestion_fetchers.py` + `ingestion_parsers*.py` (per-source parsers: cate, empregos, solidos) + `ingestion_fetchers_boards.py`/`ingestion_parsers_boards.py` + `ingestion_http.py`/`ingestion_mcp.py`.
+- **Board fetchers** (ADR 0036): `GreenhouseBoardsFetcher`/`LeverBoardsFetcher` aggregate config-listed boards (`INGESTION_GREENHOUSE_BOARDS`, `INGESTION_LEVER_COMPANIES` comma-separated → `Settings.greenhouse_boards`/`lever_companies`) against the providers' public JSON APIs. `full_enumeration=False` — a config edit must never mass-close jobs. Empty config → `IngestionUnsupportedError` → honest `failed` run.
 - Unsupported sources record honest `failed` runs — never fake success. `INGESTION_LIVE_FETCH=false` forces that posture (fuzz uses it).
 - `python -m job_tracker_api.ingestion_worker [--interval N]` shares `IngestionService` with the API — workers and endpoints are two triggers over the same logic (ADR 0024); compose profile `ingestion`, GitHub Actions schedule.
 
 ## Apply runs (`/api/applications/{id}/apply`, `/api/apply-runs*`)
 
 - State machine (`domain/apply_runs.py`): `queued → inspecting → ready_for_review → approved → submitted`, plus `needs_human`/`failed` parking states. Review actions include approve/reject/`mark_submitted`.
-- Worker (`apply_worker.py`) claims `queued` runs via `ApplyRunService.claim_queued` (atomic), inspects the form, parks at `ready_for_review`; commits after each run so a crash never loses a claimed row's outcome. Approved runs are NEVER claimed — the human submits on the employer site and records it via `mark_submitted`.
+- Worker (`apply_worker.py`) claims `queued` runs via `ApplyRunService.claim_queued` (atomic), inspects the form, parks at `ready_for_review`; commits after each run so a crash never loses a claimed run's outcome. Approved runs are NEVER claimed — the human submits on the employer site and records it via `mark_submitted`.
+- **Politeness** (ADR 0034): `services/apply_politeness.py` `ApplyInspectLimiter` enforces per-domain + global DAILY inspection budgets (`APPLY_INSPECT_*_DAILY_LIMIT`) plus random jitter between runs (`APPLY_INSPECT_JITTER_SECONDS`). Exhausted budget re-queues the claimed run `inspecting → queued` — never fails it.
+- **Dedup guard**: `ApplyRunReviewer._approve` rejects runs whose application already left `saved` (`already_applied`) — approval is the commit point for manual submission.
+- Deploy: `render.yaml` cron service runs the worker every 15 min (drain-once); compose profile for local. Both entrypoints run `run_pending_migrations` at start (see platform.md).
 - Routes: list/get/patch runs, `POST /{id}/redraft` (re-run LLM draft), `GET /{id}/artifacts/{name}` (resume/cover-letter files for manual upload).
 
 ## ATS adapters (`infrastructure/ats/`)
@@ -31,6 +35,7 @@ The pipeline that does the busywork: scrape job boards into the jobs table, insp
 
 - One batched completion per run drafts only unanswered FREE-TEXT fields; canonical questions (work authorization, salary, demographics) are never LLM-answered — they come from profile facts or stay blank for the human reviewer.
 - `redraft` replays the completion for runs awaiting review, replacing only `ai`-sourced answers; cover-letter drafting is separate (`apply_llm_cover.py`).
+- **Cover-letter fallback** (ADR 0033): when no LLM draft is available (unconfigured, budget-exhausted, gateway failure) the processor renders a deterministic plain-text template (`domain/apply_artifacts.py` `cover_letter_template` from job + resume + portfolio basics) and proposes upload fields with an honest `template` answer source. LLM drafts and persisted letters still win.
 - Every attempt appends an `apply_llm_draft` application event with prompt HASH + token counts — never the raw prompt (ADR 0031).
 
 ## Profile facts (`/api/facts`)

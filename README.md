@@ -13,10 +13,10 @@ src/job_tracker_api/
 alembic/          Schema migrations (only place DDL lives)
 scripts/          verify_all, audit_deep, backup/restore, arch checks
 tests/            unit / contract / integration (Testcontainers PostgreSQL)
-docs/adr/         Architecture decision records
+.agents/context/         Agent context + architecture decision records
 ```
 
-Layer rules are enforced by `import-linter` contracts (`pyproject.toml`), a custom AST check (`scripts/check_architecture.py`), and strict mypy. See `AGENTS.md` for the full engineering constitution and `docs/adr/` for the rationale behind each big decision.
+Layer rules are enforced by `import-linter` contracts (`pyproject.toml`), a custom AST check (`scripts/check_architecture.py`), and strict mypy. See `AGENTS.md` for the full engineering constitution and `.agents/context/` for the rationale behind each big decision.
 
 ## Endpoints
 

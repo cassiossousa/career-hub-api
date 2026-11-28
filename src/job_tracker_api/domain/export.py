@@ -3,7 +3,7 @@
 Pure stdlib (``csv``, ``io``, ``json``) — no clock, no randomness. CSV uses
 the RFC 4180 ``excel`` dialect (``\\r\\n`` line endings, minimal quoting) with
 a UTF-8 BOM so Excel opens it correctly. See
-``docs/adr/0023-application-export.md``.
+``.agents/context/0023-application-export.md``.
 """
 
 from __future__ import annotations

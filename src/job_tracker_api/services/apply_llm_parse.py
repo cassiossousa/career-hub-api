@@ -2,7 +2,7 @@
 
 LLM output is untrusted — every parser ignores unknown keys, non-string
 values, and oversized text rather than failing the run. See
-``docs/adr/0031-llm-answer-drafts.md``.
+``.agents/context/0031-llm-answer-drafts.md``.
 """
 
 from __future__ import annotations

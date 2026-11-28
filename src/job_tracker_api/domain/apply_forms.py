@@ -5,8 +5,8 @@ resolver proposes a ``ProposedAnswer`` per field with provenance
 (fact/resume/cover-letter/manual). ``AtsGateway`` is the protocol the
 service uses to inspect forms — implementations live in
 ``infrastructure/ats/``. Submission is always manual: no gateway method
-posts to an ATS. See ``docs/adr/0029-apply-runs.md`` and
-``docs/adr/0032-manual-submit.md``.
+posts to an ATS. See ``.agents/context/0029-apply-runs.md`` and
+``.agents/context/0032-manual-submit.md``.
 """
 
 from __future__ import annotations

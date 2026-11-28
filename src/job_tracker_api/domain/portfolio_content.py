@@ -2,8 +2,8 @@
 
 One locale's document building blocks; the aggregate document, filters,
 entity, and repository protocol live in ``portfolio.py``. See
-``docs/adr/0010-job-tracker-domain.md`` and
-``docs/adr/0012-single-locale-documents.md``.
+``.agents/context/0010-job-tracker-domain.md`` and
+``.agents/context/0012-single-locale-documents.md``.
 """
 
 from __future__ import annotations

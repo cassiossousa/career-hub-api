@@ -3,7 +3,7 @@
 
 Fails when SQLAlchemy models diverge from the migration head (AI edited a model
 without generating a revision). Requires Docker. See
-docs/adr/0009-toolkit-evidence-matrix.md.
+.agents/context/0009-toolkit-evidence-matrix.md.
 """
 
 from __future__ import annotations

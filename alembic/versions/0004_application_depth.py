@@ -10,9 +10,9 @@ group catalog used to derive resume technical-skills sections — ADR 0021),
 ``jobs.tags`` plus the ``filter_presets`` table (named, scoped blobs of
 list-filter parameters — ADR 0022); they ride this revision because the
 single-migration gate allows only one pending revision. See
-``docs/adr/0016-application-depth.md``,
-``docs/adr/0017-interviews-calendar.md``, ``docs/adr/0020-cover-letters.md``,
-``docs/adr/0021-technical-skills.md``, and ``docs/adr/0022-filter-presets.md``.
+``.agents/context/0016-application-depth.md``,
+``.agents/context/0017-interviews-calendar.md``, ``.agents/context/0020-cover-letters.md``,
+``.agents/context/0021-technical-skills.md``, and ``.agents/context/0022-filter-presets.md``.
 
 Revision ID: 0004_application_depth
 Revises: 0003_drop_match_score

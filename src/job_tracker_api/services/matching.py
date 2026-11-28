@@ -1,7 +1,7 @@
 """Match service: runtime scoring of jobs against resume/portfolio documents.
 
 Scores are never persisted — every call recomputes deterministically via
-``domain.matching.score_match``. See ``docs/adr/0015-runtime-match-scoring.md``.
+``domain.matching.score_match``. See ``.agents/context/0015-runtime-match-scoring.md``.
 """
 
 from __future__ import annotations

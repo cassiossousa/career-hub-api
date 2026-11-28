@@ -2,7 +2,7 @@
 
 Input-side types validated before persistence; the read-side entity,
 filters, stats, and repository protocol live in ``jobs.py``. See
-``docs/adr/0010-job-tracker-domain.md``.
+``.agents/context/0010-job-tracker-domain.md``.
 """
 
 from __future__ import annotations

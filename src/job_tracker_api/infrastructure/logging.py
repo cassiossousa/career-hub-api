@@ -1,7 +1,7 @@
 """Structured JSON logging via structlog.
 
 Replaces scattered ``print()``/``logging`` calls with context-bound JSON logs
-(request_id, etc.). Adopter evidence: docs/adr/0009-toolkit-evidence-matrix.md.
+(request_id, etc.). Adopter evidence: .agents/context/0009-toolkit-evidence-matrix.md.
 """
 
 from __future__ import annotations

@@ -5,7 +5,7 @@ bounds how many inspections it may start per day — globally and per
 target domain — so a large queue cannot hammer employer sites. Counts
 are in-memory per worker process: a restart resets them, which is an
 accepted v1 trade-off (the caps are a politeness floor, not a billing
-control). ``<= 0`` disables a cap. See ``docs/adr/0034-apply-worker-politeness.md``.
+control). ``<= 0`` disables a cap. See ``.agents/context/0034-apply-worker-politeness.md``.
 """
 
 from __future__ import annotations

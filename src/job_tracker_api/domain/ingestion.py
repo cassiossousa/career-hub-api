@@ -4,7 +4,7 @@ A *fetcher* is infrastructure-side HTTP+parsing; the domain only sees the
 ``IngestedJob`` dataclass it returns. Runs are recorded for auditability —
 every trigger (API or worker) writes an ``ingestion_runs`` row with
 fetched/inserted/updated/failed counts. See
-``docs/adr/0024-ingestion-pipeline.md``.
+``.agents/context/0024-ingestion-pipeline.md``.
 """
 
 from __future__ import annotations

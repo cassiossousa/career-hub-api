@@ -4,7 +4,7 @@ Facts are the single source of truth for the recurring questions job
 applications ask (work authorization, sponsorship, salary, relocation,
 links, demographics). Auto-apply form fillers and the review UI resolve
 answers from here before falling back to per-application documents. See
-``docs/adr/0027-profile-facts.md``.
+``.agents/context/0027-profile-facts.md``.
 """
 
 from __future__ import annotations

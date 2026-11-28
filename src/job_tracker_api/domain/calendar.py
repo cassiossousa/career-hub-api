@@ -3,7 +3,7 @@
 ``render_ics`` is pure: given ``CalendarItem`` rows it always emits the
 same bytes — no wall clock, no randomness. ``DTSTAMP`` comes from the
 source row's ``last_modified``, never ``datetime.now``. See
-``docs/adr/0017-interviews-calendar.md``.
+``.agents/context/0017-interviews-calendar.md``.
 """
 
 from __future__ import annotations

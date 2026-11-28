@@ -24,7 +24,7 @@ Your ONLY write scope is `.agents/context/**`. Never edit source, config, AGENTS
 
 ## What context files must capture
 
-Per area: the product purpose (what it does for the user, not just what it is), key modules and data flow, invariants and constraints that are expensive to rediscover, notable recent changes, known pitfalls, and pointers to the owning AGENTS.md sections, skills, gates, and docs. NEVER copy rule text, gate lists, or ADR bodies — reference them (`see AGENTS.md`, `docs/adr/`). No secrets, env values, or session-specific details — these files are committed and read by every future agent.
+Per area: the product purpose (what it does for the user, not just what it is), key modules and data flow, invariants and constraints that are expensive to rediscover, notable recent changes, known pitfalls, and pointers to the owning AGENTS.md sections, skills, gates, and docs. NEVER copy rule text, gate lists, or ADR bodies — reference them (`see AGENTS.md`, the `NNNN-*.md` ADRs). No secrets, env values, or session-specific details — these files are committed and read by every future agent.
 
 ## Update rules
 
@@ -32,6 +32,7 @@ Per area: the product purpose (what it does for the user, not just what it is), 
 - Keep each file under ~250 lines; split an area into two files rather than let it bloat, and keep `index.md`'s table in sync.
 - Match the existing file's tone and structure; frontmatter is `area:`, optional `paths:` hints, `last-reviewed:`.
 - Uncommitted changes count: describe working-tree state as "in progress" where relevant, but `last-reviewed` is always the HEAD SHA.
+- `NNNN-*.md` files and `adr-index.md` in this directory are the ADRs — decision records authored with the change, not scout-maintained. Never create, edit, or delete them; only the named area files (and `index.md`) are yours to maintain.
 
 ## Finish
 

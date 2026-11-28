@@ -9,7 +9,7 @@ from typing import Literal
 from pydantic import SecretStr, field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
-# SecretStr + fail-closed API key rationale: docs/adr/0003-pydantic-settings-validation.md
+# SecretStr + fail-closed API key rationale: .agents/context/0003-pydantic-settings-validation.md
 MIN_API_KEY_LENGTH = 32
 
 

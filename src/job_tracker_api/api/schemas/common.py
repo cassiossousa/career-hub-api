@@ -7,7 +7,9 @@ from datetime import UTC, date, datetime
 from enum import StrEnum
 from typing import Annotated, Literal
 
-from pydantic import BaseModel, BeforeValidator, ConfigDict, field_serializer
+from pydantic import BaseModel, BeforeValidator, ConfigDict, Field, field_serializer
+
+from job_tracker_api.domain.validation import ID_MAX
 
 
 def str_enum[EnumT: StrEnum](enum_cls: type[EnumT]) -> Callable[[object], EnumT | None]:
@@ -56,6 +58,11 @@ JsonInt = Annotated[int, BeforeValidator(_coerce_integral_float)]
 # keys into the JSON schema instead of ``minimum``/``maximum``, which contract
 # fuzzers ignore. ``OptJsonInt`` keeps Field(ge/le) constraints schema-valid.
 OptJsonInt = Annotated[int | None, BeforeValidator(_coerce_integral_float)]
+# Bounded positive entity id for request bodies. ``Field`` must precede
+# ``BeforeValidator`` in the metadata: the reverse order makes Pydantic emit
+# raw ``ge``/``le`` keys instead of ``minimum``/``maximum``, which contract
+# fuzzers ignore.
+JsonId = Annotated[int, Field(ge=1, le=ID_MAX), BeforeValidator(_coerce_integral_float)]
 
 
 def _to_camel(value: str) -> str:

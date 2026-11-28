@@ -1,7 +1,7 @@
 ---
 area: jobs-and-matching
 paths: src/job_tracker_api/api/routes/jobs.py src/job_tracker_api/api/routes/matching.py src/job_tracker_api/api/routes/filter_presets.py src/job_tracker_api/api/routes/export.py src/job_tracker_api/domain/jobs.py src/job_tracker_api/domain/job_filters.py src/job_tracker_api/domain/matching*.py src/job_tracker_api/services/jobs.py src/job_tracker_api/services/matching.py src/job_tracker_api/services/filter_presets.py src/job_tracker_api/services/export.py
-last-reviewed: d9da0a42faa8d6656f3f20c29d57094fe4f31d90
+last-reviewed: 8bd5b313d6235f3ea6e4619e83439e4b7825df06
 ---
 
 # Jobs, matching, presets, export
@@ -16,12 +16,14 @@ The job-search side of the tracker: scraped/manual job postings the user filters
 - Filters: `source`, `level`, `area`, `location`, `remoteOnly`, `maxAgeDays`, `sort`, `tag`, `preset=profile`. Jobs carry normalized slug `tags` on create/patch/response.
 - Dedup on `url` OR `(source, externalId)` → 409 conflict. Upserts during ingestion go through `JobRepository.upsert_seen` instead.
 - `JobLevel.UNKNOWN` exists because scraped postings rarely state seniority — don't "fix" it by guessing; filters treat it like any level.
-- `JobSource` covers Brazilian boards (gupy, solides, empregos_com_br, sine_bahia, casa_do_trabalhador) + remote/google_jobs/manual/other; `classify_area` derives `JobArea` for ingestion.
+- `JobSource` covers Brazilian boards (gupy, solides, empregos_com_br, sine_bahia, casa_do_trabalhador) + remote/google_jobs/manual/other **plus `greenhouse` and `lever`** (config-driven board fetchers — see automation.md); `classify_area` derives `JobArea` for ingestion.
+- `GET /api/jobs/duplicates` returns fuzzy duplicate-opening groups across sources (`domain/job_dedup.py`): company names compared after stripping legal suffixes, titles as word multisets with synonym folding/typo tolerance, capped at `MAX_DUPLICATE_GROUPS`/`MAX_DUPLICATE_SCAN`. **Read-only — it never merges or closes rows**; a human reviews (ADR 0036).
 
 ## Match scoring (`/api/jobs/{id}/match`, `/api/applications/{id}/match`, `POST /api/match`)
 
 - Deterministic runtime scores via `domain.matching.score_match` — algorithms `keyword`/`tfidf`/`hybrid` (default `hybrid`). **Scores are computed per request and NEVER stored** (ADR 0015).
 - Baseline resolution: application resume → portfolio documents fallback; `MatchService` resolves candidate docs then scores. `domain/matching_engine.py`, `matching_text.py`, `matching_types.py` hold the pure scoring logic — keep it deterministic (no wall-clock, no randomness).
+- `POST /api/match/rank` batch-scores up to `MAX_RANK_JOB_IDS` jobs against ONE resolved baseline (application resume or best portfolio locale), sorted score desc then job id asc; missing job ids are skipped. `jobIds` entries are bounded `1..ID_MAX` (in-progress working-tree hardening — see git status).
 
 ## Filter presets (`/api/filter-presets`)
 

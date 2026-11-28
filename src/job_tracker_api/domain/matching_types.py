@@ -1,6 +1,6 @@
 """Match scoring result types — provenance and breakdown dataclasses.
 
-See ``docs/adr/0015-runtime-match-scoring.md``: scores are computed at
+See ``.agents/context/0015-runtime-match-scoring.md``: scores are computed at
 request time and never persisted.
 """
 

@@ -1,6 +1,6 @@
 """Custom SQLAlchemy column types enforcing invariants at the ORM boundary.
 
-Adopter evidence: docs/adr/0009-toolkit-evidence-matrix.md (TypeDecorator row).
+Adopter evidence: .agents/context/0009-toolkit-evidence-matrix.md (TypeDecorator row).
 """
 
 from __future__ import annotations

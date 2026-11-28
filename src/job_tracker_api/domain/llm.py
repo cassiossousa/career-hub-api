@@ -3,7 +3,7 @@
 The only sanctioned use is drafting free-text job-application answers;
 every draft is human-reviewed before submit and every call is audited via
 ``application_events`` (prompt hash + token counts, never raw prompts).
-See ``docs/adr/0031-llm-answer-drafts.md``.
+See ``.agents/context/0031-llm-answer-drafts.md``.
 """
 
 from __future__ import annotations

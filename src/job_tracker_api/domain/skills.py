@@ -6,7 +6,7 @@ base technical skill (``react``) to a ``SkillCategory`` group (``frontend``)
 (``ExperienceBullet.skills``) and project ``technologies`` resolve against
 this catalog (normalized, case-insensitive) to derive a grouped Technical
 Skills section where every skill carries the experience/project evidence that
-backs it. See ``docs/adr/0021-technical-skills.md``.
+backs it. See ``.agents/context/0021-technical-skills.md``.
 """
 
 from __future__ import annotations

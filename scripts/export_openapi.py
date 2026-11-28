@@ -4,7 +4,7 @@
 Used by the CI snapshot-diff gate: regenerate and diff against the committed
 file — drift fails unless the snapshot is updated in the same change (same
 ritual as the frontend visual baselines). See
-docs/adr/0009-toolkit-evidence-matrix.md.
+.agents/context/0009-toolkit-evidence-matrix.md.
 
 Usage:
     python scripts/export_openapi.py          # (re)write openapi.json

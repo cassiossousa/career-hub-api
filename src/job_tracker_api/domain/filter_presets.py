@@ -5,7 +5,7 @@ existing ``GET /api/jobs`` / ``GET /api/applications`` filters client-side.
 Payload keys are whitelisted per scope and values restricted to JSON
 scalars (strings, ints, bools, lists of strings, null) so a preset can
 never smuggle arbitrary JSON into a filter. See
-``docs/adr/0022-filter-presets.md``.
+``.agents/context/0022-filter-presets.md``.
 """
 
 from __future__ import annotations

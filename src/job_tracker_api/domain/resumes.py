@@ -5,7 +5,7 @@ or generated externally — the API's job is validation and storage. One
 resume per application; editable while the application is ``saved`` and
 frozen once it is submitted. Entry types and their bounds live in
 ``resume_entries.py`` — import them from there. See
-``docs/adr/0011-resume-document.md``.
+``.agents/context/0011-resume-document.md``.
 """
 
 from __future__ import annotations

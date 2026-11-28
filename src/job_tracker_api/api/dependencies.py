@@ -48,7 +48,7 @@ from job_tracker_api.services.resume_tailoring import ResumeTailoringService
 from job_tracker_api.services.resumes import ResumeService
 from job_tracker_api.services.skills import SkillService
 
-# Bearer auth + compare_digest rationale: docs/adr/0007-api-design-contract.md
+# Bearer auth + compare_digest rationale: .agents/context/0007-api-design-contract.md
 bearer_scheme = HTTPBearer(auto_error=False)
 
 

@@ -8,6 +8,7 @@ from pydantic import BeforeValidator, Field
 
 from job_tracker_api.api.schemas.common import (
     ApiModel,
+    JsonId,
     JsonInt,
     OptJsonInt,
     str_enum,
@@ -64,7 +65,7 @@ class MatchRankRequest(ApiModel):
     )
     application_id: OptJsonInt = Field(default=None, ge=1, le=ID_MAX)
     locale: str | None = None
-    job_ids: list[JsonInt] = Field(min_length=1, max_length=MAX_RANK_JOB_IDS)
+    job_ids: list[JsonId] = Field(min_length=1, max_length=MAX_RANK_JOB_IDS)
 
 
 class RankedMatchSchema(ApiModel):

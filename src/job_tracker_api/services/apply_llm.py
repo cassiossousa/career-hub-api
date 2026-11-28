@@ -8,7 +8,7 @@ review, replacing only ``ai``-sourced answers. Cover-letter drafting
 lives in ``services/apply_llm_cover.py``. Every attempt, success or
 failure, appends an ``apply_llm_draft`` event carrying a prompt hash and
 token counts — never the raw prompt. See
-``docs/adr/0031-llm-answer-drafts.md``.
+``.agents/context/0031-llm-answer-drafts.md``.
 """
 
 from __future__ import annotations

@@ -25,6 +25,7 @@ from job_tracker_api.api.schemas.common import (
     ErrorDetail,
     ErrorResponse,
     HealthResponse,
+    JsonId,
     JsonInt,
     error_response_docs,
 )
@@ -165,6 +166,7 @@ __all__ = [
     "JobPatch",
     "JobResponse",
     "JobStatsResponse",
+    "JsonId",
     "JsonInt",
     "MatchRankRequest",
     "MatchRankResponse",

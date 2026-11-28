@@ -2,7 +2,7 @@
 
 An application may have several offers (re-negotiation, competing offers);
 at most one may be ``accepted`` at a time — enforced by the service with a
-409 on a second accept. See ``docs/adr/0019-offers.md``.
+409 on a second accept. See ``.agents/context/0019-offers.md``.
 """
 
 from __future__ import annotations

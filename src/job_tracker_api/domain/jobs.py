@@ -2,7 +2,7 @@
 
 Public surface is re-exported here so ``domain.jobs`` import paths stay
 stable; primitives live in ``job_types.py`` and write documents in
-``job_documents.py``. See ``docs/adr/0010-job-tracker-domain.md``.
+``job_documents.py``. See ``.agents/context/0010-job-tracker-domain.md``.
 """
 
 from __future__ import annotations

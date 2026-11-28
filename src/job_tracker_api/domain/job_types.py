@@ -2,7 +2,7 @@
 
 Shared vocabulary used by both the write documents (``job_documents.py``)
 and the read-side entity/filter/protocol (``jobs.py``). See
-``docs/adr/0010-job-tracker-domain.md``.
+``.agents/context/0010-job-tracker-domain.md``.
 """
 
 from __future__ import annotations

@@ -5,7 +5,7 @@ form wants one and none is persisted; the letter stays run-scoped in
 the artifact preview until a human approves — it is never written to
 the cover-letter store on its own. Shares the answer drafter's budget
 accounting and audit events. See
-``docs/adr/0031-llm-answer-drafts.md``.
+``.agents/context/0031-llm-answer-drafts.md``.
 """
 
 from __future__ import annotations

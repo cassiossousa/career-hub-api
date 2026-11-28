@@ -5,7 +5,7 @@ prompt-hash audit trail (never the raw prompt), and failure-isolated
 outcomes — a broken provider or unparseable response returns ``None``
 instead of sinking the request. Successful drafts still pass through
 ``domain.resume_tailoring.validate_tailored_resume`` before persistence.
-See ``docs/adr/0035-resume-document-schema.md``.
+See ``.agents/context/0035-resume-document-schema.md``.
 """
 
 from __future__ import annotations

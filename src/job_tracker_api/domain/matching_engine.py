@@ -4,7 +4,7 @@ Extracts comparable text from job postings and candidate documents
 (portfolio content or tailored resumes), computes the three algorithm
 components (keyword coverage, TF-IDF cosine, skill coverage), and blends
 them per ``MatchAlgorithm``. Pure functions only — see
-``docs/adr/0015-runtime-match-scoring.md``.
+``.agents/context/0015-runtime-match-scoring.md``.
 """
 
 from __future__ import annotations

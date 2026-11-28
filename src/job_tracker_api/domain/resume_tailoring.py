@@ -6,7 +6,7 @@ requirements are unmet). ``validate_tailored_resume`` is the anti-fabrication
 guard for LLM-produced drafts: a tailored resume may reorder, reword, and
 retag — it must never change who the candidate is (name, employers, dates,
 education, certifications, languages, projects, contact links). See
-``docs/adr/0035-resume-document-schema.md``.
+``.agents/context/0035-resume-document-schema.md``.
 """
 
 from __future__ import annotations

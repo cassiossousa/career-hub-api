@@ -9,7 +9,7 @@ Matching semantics mirror jobfit's ``memory.SeenStore``: company names
 compare after stripping legal suffixes; role titles compare as word
 multisets (order-free) with synonym folding, gender-marker removal, and
 typo tolerance — but a genuinely different word still means a different
-job. See ``docs/adr/0036-board-fetchers-ranking-dedup.md``.
+job. See ``.agents/context/0036-board-fetchers-ranking-dedup.md``.
 """
 
 from __future__ import annotations

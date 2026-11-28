@@ -6,7 +6,7 @@ FastAPI + SQLAlchemy 2 + PostgreSQL backend for a personal job-application track
 
 | File | Area | What it covers |
 | ---- | ---- | -------------- |
-| `platform.md` | `src/job_tracker_api/{infrastructure,api,main}.py`, `alembic/`, `scripts/` | Settings/config, engine/session, Alembic discipline, deploy topology (Render/Compose), verify_all/audit_deep gates, ADR index |
+| `platform.md` | `src/job_tracker_api/{infrastructure,api,main}.py`, `alembic/`, `scripts/` | Settings/config, engine/session, Alembic discipline, deploy topology (Render/Compose), verify_all/audit_deep gates, ADR index (`adr-index.md`) |
 | `jobs-and-matching.md` | jobs + matching domain/services/routes | Jobs CRUD/filters/dedup/stats, filter presets, runtime match scoring (keyword/tfidf/hybrid, never stored), applications CSV/JSON export |
 | `applications.md` | applications pipeline | Status pipeline + events timeline, interviews + calendar.ics, contacts, offers, cover letters, follow-ups, tags |
 | `documents.md` | resumes + portfolio | Per-application JSON resume docs (single-locale, frozen after `saved`), standalone resumes view, portfolio singleton documents, public languages endpoint |
@@ -17,4 +17,5 @@ FastAPI + SQLAlchemy 2 + PostgreSQL backend for a personal job-application track
 
 - Before editing an area, read its file here — it captures product purpose, architecture, invariants, and pitfalls that the AGENTS.md rules don't.
 - After meaningful changes, run `/context-scout` (scout subagent, `.agents/agents/SCOUT.md`) or let the stop-hook nudge handle it. The scout may only write under `.agents/context/`.
-- These files orient; they never replace `AGENTS.md` rules, `.agents/skills/`, or `docs/adr/`. No secrets or env values belong here.
+- These files orient; they never replace `AGENTS.md` rules, `.agents/skills/`, or the ADRs (`NNNN-*.md`, indexed by `adr-index.md`). No secrets or env values belong here.
+- The `NNNN-*.md` files in this directory are the architecture decision records (formerly `docs/adr/`). They are authored with the change that makes the decision — the scout maintains only the named area files (`platform.md`, `jobs-and-matching.md`, etc.) and must not rewrite ADR bodies.

@@ -3,8 +3,8 @@
 Each :class:`PortfolioLanguage` pairs a canonical language with a free-text
 proficiency level and a ``labels`` map of per-locale display overrides
 (``name`` and/or ``proficiency``), mirroring the technical-skill ``labels``
-mechanism in ``domain.skills``. See ``docs/adr/0012-single-locale-documents.md``
-and ``docs/adr/0026-public-portfolio-languages.md``.
+mechanism in ``domain.skills``. See ``.agents/context/0012-single-locale-documents.md``
+and ``.agents/context/0026-public-portfolio-languages.md``.
 """
 
 from __future__ import annotations

@@ -5,11 +5,11 @@
 
 Creates the ``resumes`` table (one JSONB resume per application;
 ``submitted_at`` is stamped when the application leaves ``saved`` and is
-write-once — see docs/adr/0011-resume-document.md), then rewrites existing
+write-once — see .agents/context/0011-resume-document.md), then rewrites existing
 ``portfolio.data`` from per-field locale maps to
 ``{"filters": ..., "documents": {locale: doc}}`` — one document per locale,
 each with plain-string text fields (see
-docs/adr/0012-single-locale-documents.md).
+.agents/context/0012-single-locale-documents.md).
 
 The ``resumes`` table is created empty in this same revision, so no
 old-format resume rows can exist and no resume data transform is needed.

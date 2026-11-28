@@ -7,7 +7,7 @@ API), and Cate SP (Prefeitura de São Paulo vacancies board, backing
 Bahia, Google Jobs, and ``other`` have no free deterministic feed —
 they return ``IngestionUnsupportedError`` so runs are recorded honestly
 as failed instead of fabricating data. See
-``docs/adr/0024-ingestion-pipeline.md``.
+``.agents/context/0024-ingestion-pipeline.md``.
 """
 
 from __future__ import annotations

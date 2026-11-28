@@ -7,7 +7,7 @@ POSIX-only, so on Windows this prints a skip notice and exits 0 — the
 authoritative run happens in CI (Linux) and WSL.
 
 `mutmut run` always exits 0, so the gate parses `mutmut export-cicd-stats`
-and enforces a kill-rate floor. See docs/adr/0006.
+and enforces a kill-rate floor. See .agents/context/0006.
 """
 
 from __future__ import annotations

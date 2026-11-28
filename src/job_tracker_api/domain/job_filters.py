@@ -4,7 +4,7 @@ Answers "why was this job cut?" for the Radar ingestion pipeline: given a
 job's categorical fields and the portfolio's stored ``PortfolioFilters``,
 return the first ``JobFilterResult`` that explains the outcome. Pure,
 stdlib-only, no clock — identical inputs always produce the same result.
-See ``docs/adr/0024-ingestion-pipeline.md``.
+See ``.agents/context/0024-ingestion-pipeline.md``.
 """
 
 from __future__ import annotations

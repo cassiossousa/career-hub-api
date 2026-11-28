@@ -3,7 +3,7 @@
 
 Complements import-linter (which checks import graphs) with rules that are
 awkward to express as contracts: stdlib-only domain, framework confinement,
-and the single env-var reader. See docs/adr/0006-static-analysis-toolchain.md.
+and the single env-var reader. See .agents/context/0006-static-analysis-toolchain.md.
 """
 
 from __future__ import annotations

@@ -1,7 +1,7 @@
 ---
 area: platform
 paths: src/job_tracker_api/infrastructure/ src/job_tracker_api/api/ src/job_tracker_api/main.py alembic/ scripts/ pyproject.toml
-last-reviewed: d9da0a42faa8d6656f3f20c29d57094fe4f31d90
+last-reviewed: 8bd5b313d6235f3ea6e4619e83439e4b7825df06
 ---
 
 # Platform: config, persistence, gates, deploy
@@ -33,6 +33,8 @@ The runtime shell every feature sits on: env config, Postgres engine/session, Al
 - **At most ONE unmerged migration vs `origin/main`** (`scripts/check_single_migration.py`); land the pending one before authoring the next (ADR 0014).
 - `scripts/check_migrations.py` lints revisions (non-nullable add_column needs default; drops/type changes/non-concurrent indexes need `# migration-lint: allow <reason>`).
 - Deploys run `alembic upgrade head` (Render `preDeployCommand`; Compose runs migrations before Uvicorn).
+- **Startup migration runner** (`infrastructure/migrations.py`): `main.py`, `apply_worker.py`, and `ingestion_worker.py` all call `run_pending_migrations()` at process start — `alembic upgrade head` serialized by a Postgres advisory lock (`MIGRATION_LOCK_KEY`), AUTOCOMMIT + `statement_timeout=0` so lock waits aren't killed. Any deploy path that skips preDeployCommand self-heals; failures are fail-closed.
+- `/api/readyz` now checks BOTH `SELECT 1` and `assert_schema_at_head` (alembic_version present and at head) — a migrated-code/old-schema mismatch returns 503, not silent 500s.
 
 ## Gates (see AGENTS.md §4 for the full list — don't duplicate)
 
@@ -40,12 +42,12 @@ The runtime shell every feature sits on: env config, Postgres engine/session, Al
 
 ## Deploy topology
 
-- **Render**: `render.yaml`; `preDeployCommand` = alembic upgrade head; health check hits `/api/readyz` (deep, `SELECT 1`) — NOT `/api/health`.
+- **Render**: `render.yaml`; `preDeployCommand` = alembic upgrade head; health check hits `/api/readyz` (deep: `SELECT 1` + schema-at-head) — NOT `/api/health`. `render.yaml` also defines a `job-tracker-apply-worker` **cron** service running `python -m job_tracker_api.apply_worker` every 15 min — the drain-once entrypoint (`--interval` unset/≤0) fits the politeness caps; no always-on worker instance.
 - **Compose**: `docker-compose.yml` (api + db; `ingestion` profile for the worker). `audit_deep.py` does `docker compose config`/`up --build`/health-poll/API round-trip/drift check/backup→wipe→restore drill. NEVER boot ad-hoc containers outside sanctioned gates — check `docker compose ps` first.
 - Docs (`/docs`) disabled in production unless `ENABLE_DOCS=true`; HSTS only in production; CORS exact origins.
 
 ## Pointers
 
-- ADRs: `docs/adr/0001`–`0032` (README indexes them); config/validation rationale in 0003, pool sizing in 0009, module-length cap in 0028.
+- ADRs: `.agents/context/0001`–`0036` (`adr-index.md` indexes them); config/validation rationale in 0003, pool sizing in 0009, module-length cap in 0028, apply-worker deploy/politeness in 0032/0034, resume schema v2 in 0035, board fetchers/dedup in 0036.
 - Skills: `.agents/skills/{ci-gates,clean-backend-change,migration-safety,multi-part-change,test-falsification}`.
 - Instrumentation: structlog JSON + `x-request-id`; OpenTelemetry no-op unless `OTEL_EXPORTER_OTLP_ENDPOINT` set.

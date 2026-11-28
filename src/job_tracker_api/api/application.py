@@ -33,7 +33,7 @@ from job_tracker_api.infrastructure.database import build_session_factory
 from job_tracker_api.infrastructure.logging import configure_logging
 from job_tracker_api.infrastructure.telemetry import configure_telemetry
 
-# Middleware order, docs gating, and error envelope: docs/adr/0007-api-design-contract.md
+# Middleware order, docs gating, and error envelope: .agents/context/0007-api-design-contract.md
 
 
 @asynccontextmanager

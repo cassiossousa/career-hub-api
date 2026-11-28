@@ -2,7 +2,7 @@
 
 No-op unless ``OTEL_EXPORTER_OTLP_ENDPOINT`` is configured, so local dev,
 tests, and CI pay zero tracing cost. Adopter evidence:
-docs/adr/0009-toolkit-evidence-matrix.md (OpenTelemetry row).
+.agents/context/0009-toolkit-evidence-matrix.md (OpenTelemetry row).
 """
 
 from __future__ import annotations

@@ -4,7 +4,7 @@ Interviews hang off an application (one application → many rounds).
 ``outcome`` stays ``pending`` until the user records what happened;
 nullable text fields clear via explicit ``clear_*`` flags on the patch,
 mirroring ``ApplicationPatch.clear_follow_up``. See
-``docs/adr/0017-interviews-calendar.md``.
+``.agents/context/0017-interviews-calendar.md``.
 """
 
 from __future__ import annotations

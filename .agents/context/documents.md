@@ -1,7 +1,7 @@
 ---
 area: documents
-paths: src/job_tracker_api/api/routes/resumes.py src/job_tracker_api/api/routes/portfolio.py src/job_tracker_api/api/routes/cover_letters.py src/job_tracker_api/domain/resumes.py src/job_tracker_api/domain/resume_entries.py src/job_tracker_api/domain/portfolio*.py src/job_tracker_api/domain/job_documents.py src/job_tracker_api/services/resumes.py src/job_tracker_api/services/portfolio.py src/job_tracker_api/services/cover_letters.py
-last-reviewed: d9da0a42faa8d6656f3f20c29d57094fe4f31d90
+paths: src/job_tracker_api/api/routes/resumes.py src/job_tracker_api/api/routes/portfolio.py src/job_tracker_api/api/routes/cover_letters.py src/job_tracker_api/api/routes/resume_tailoring.py src/job_tracker_api/domain/resumes.py src/job_tracker_api/domain/resume_entries.py src/job_tracker_api/domain/resume_schema.py src/job_tracker_api/domain/resume_tailoring.py src/job_tracker_api/domain/portfolio*.py src/job_tracker_api/domain/job_documents.py src/job_tracker_api/services/resumes.py src/job_tracker_api/services/portfolio.py src/job_tracker_api/services/cover_letters.py src/job_tracker_api/services/resume_tailoring*.py
+last-reviewed: 8bd5b313d6235f3ea6e4619e83439e4b7825df06
 ---
 
 # Resumes, portfolio, cover letters
@@ -13,9 +13,15 @@ The candidate-side documents: per-application tailored resumes (JSON documents, 
 ## Per-application resumes (`/api/applications/{id}/resume`, `/api/resumes`)
 
 - Document is **JSON with a top-level `locale` field — single-locale, never Markdown** (ADR 0012). `domain/resume_entries.py` models the structured entries.
+- Documents carry a `schema_version` key (`domain/resume_schema.py`, ADR 0035): shape is versioned in git, never content. `ResumeContent.from_dict` self-migrates older payloads forward on read; `scripts/migrate_resume_schema.py [--dry-run]` rewrites stored rows so payloads carry the key explicitly. Documents declaring a version NEWER than supported are rejected.
 - **Editable only while the application is `saved`** (or before the resume exists); once the application leaves `saved` the resume is frozen — PUT → 409 `resume_locked`. `submittedAt` is stamped write-once when the application is submitted.
 - `/api/resumes` is a standalone view of the same documents: `GET` list, `GET|PUT /{id}`, `POST` takes `applicationId` + document (409 if one exists).
 - `GET /api/applications/{id}/resume/skills` derives the grouped Technical Skills section — see skills.md.
+
+## Resume tailoring (`/api/applications/{id}/tailoring`, `/resume/tailor`)
+
+- `GET .../tailoring` returns deterministic suggestions derived from the runtime match score — always works, no LLM needed. `POST .../resume/tailor` is a **dry run**: optional LLM rewrite (`services/resume_tailoring_llm.py`, gated by `llm_resume_tailoring_enabled` + shared monthly token budget) passed through fabrication guards (`domain/resume_tailoring.py` `validate_tailored_resume`/`guard_report`).
+- **Nothing is persisted** — the human reviews the preview and saves via the existing `PUT /resume`, keeping the lock rule and schema versioning. Audit: attempts append `resume_tailoring` application events (counts toward the same `llm_tokens_since` budget as `apply_llm_draft`). Runbook: `docs/runbooks/job-hunt-pipeline.md`.
 
 ## Portfolio (`/api/portfolio`)
 

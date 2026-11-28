@@ -6,7 +6,7 @@ a rewritten ``ResumeContent``, runs the fabrication guards, and returns the
 result for preview. Nothing is persisted here — the human reviews the draft
 and saves it through the existing ``PUT /resume`` path, which keeps the
 lock-on-submit rule and makes every accepted document schema-versioned.
-See ``docs/adr/0035-resume-document-schema.md``.
+See ``.agents/context/0035-resume-document-schema.md``.
 """
 
 from __future__ import annotations

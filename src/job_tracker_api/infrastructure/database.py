@@ -10,7 +10,7 @@ from sqlalchemy.orm import DeclarativeBase, Session, sessionmaker
 
 from job_tracker_api.infrastructure.config import Settings
 
-# Pool sizing + statement timeouts rationale: docs/adr/0009-toolkit-evidence-matrix.md
+# Pool sizing + statement timeouts rationale: .agents/context/0009-toolkit-evidence-matrix.md
 
 
 class Base(DeclarativeBase):

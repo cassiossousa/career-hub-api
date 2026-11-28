@@ -2,7 +2,7 @@ name: load
 
 # Nightly + manual load smoke. Non-blocking by design: load tests are scheduled
 # validation, not PR gates (Grafana k6 tiered-testing guidance; see
-# docs/adr/0009-toolkit-evidence-matrix.md).
+# .agents/context/0009-toolkit-evidence-matrix.md).
 on:
   schedule:
     - cron: "17 4 * * *" # nightly, off-peak UTC

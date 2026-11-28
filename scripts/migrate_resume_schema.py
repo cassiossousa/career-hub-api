@@ -6,7 +6,7 @@ Reads every ``resumes.data`` JSONB row, runs it through
 rows that actually change (legacy documents gain ``schema_version: 1``).
 Reads already self-migrate via ``ResumeContent.from_dict`` — this script
 exists so stored payloads carry the version key explicitly for audits and
-future migrations. See ``docs/adr/0035-resume-document-schema.md``.
+future migrations. See ``.agents/context/0035-resume-document-schema.md``.
 
 Usage:
     python scripts/migrate_resume_schema.py [--dry-run]

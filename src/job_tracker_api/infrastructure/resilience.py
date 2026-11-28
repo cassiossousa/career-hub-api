@@ -2,7 +2,7 @@
 
 Writes are deliberately NOT retried: a retry after a commit could double-apply
 a mutation. Only read paths opt in via ``@retry_read``. Adopter evidence:
-docs/adr/0009-toolkit-evidence-matrix.md (tenacity row).
+.agents/context/0009-toolkit-evidence-matrix.md (tenacity row).
 """
 
 from __future__ import annotations

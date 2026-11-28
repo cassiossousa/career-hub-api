@@ -3,7 +3,7 @@
 Both endpoints return the board's full posting list in one response —
 no pagination. Greenhouse ships HTML ``content`` (sometimes entity-
 encoded); Lever ships ``descriptionPlain`` ready to store. See
-``docs/adr/0036-board-fetchers-ranking-dedup.md``.
+``.agents/context/0036-board-fetchers-ranking-dedup.md``.
 """
 
 from __future__ import annotations

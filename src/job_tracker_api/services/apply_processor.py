@@ -4,7 +4,7 @@ Claims ``queued`` runs (inspect -> ``ready_for_review``). Approved runs
 are never claimed — submission is a manual human action on the employer
 site, recorded via the ``mark_submitted`` review action. The API never
 calls this — ``apply_worker.py`` drains the queue through this class.
-See ``docs/adr/0029-apply-runs.md`` and ``docs/adr/0032-manual-submit.md``.
+See ``.agents/context/0029-apply-runs.md`` and ``.agents/context/0032-manual-submit.md``.
 """
 
 from __future__ import annotations

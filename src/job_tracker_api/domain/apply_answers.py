@@ -6,7 +6,7 @@ generated file attachments (resume.txt / cover_letter.txt). Fields the
 deterministic pass cannot answer are surfaced to the LLM drafter — but
 only free-text ones; canonical questions (work auth, salary, …) must
 come from facts or stay blank for a human. See
-``docs/adr/0029-apply-runs.md`` and ``docs/adr/0031-llm-answer-drafts.md``.
+``.agents/context/0029-apply-runs.md`` and ``.agents/context/0031-llm-answer-drafts.md``.
 """
 
 from __future__ import annotations

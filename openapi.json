@@ -3005,6 +3005,8 @@
           },
           "jobIds": {
             "items": {
+              "maximum": 9007199254740991.0,
+              "minimum": 1.0,
               "type": "integer"
             },
             "maxItems": 200,

@@ -4,7 +4,7 @@ Runs every ingestible source once, or loops when ``--interval`` is given.
 Shares ``IngestionService`` with the API — workers and endpoints are two
 triggers over the same application logic. This module owns the worker's
 transaction boundary (the API equivalent lives in ``api/dependencies.py``).
-See ``docs/adr/0024-ingestion-pipeline.md``.
+See ``.agents/context/0024-ingestion-pipeline.md``.
 
 Usage::
 

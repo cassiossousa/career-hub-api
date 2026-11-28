@@ -4,7 +4,7 @@ You are working in a strictly typed Python backend. Your goal is to ship small,
 deterministic, verifiable changes — NEVER large unverified file dumps.
 
 This is a **backend API** (FastAPI + SQLAlchemy + PostgreSQL). See
-`docs/adr/` for the reasoning behind every major library/architecture choice, and DO update them whenever a new library or architecture decision is added/made to the project.
+See the ADRs in `.agents/context/` (`adr-index.md`) for the reasoning behind every major library/architecture choice, and DO update them whenever a new library or architecture decision is added/made to the project.
 
 ## 1. Architectural Boundaries
 
@@ -83,7 +83,7 @@ edit both copies in the same change.
   `fuzz_api.py --base-url http://127.0.0.1:8000`). Never boot a second
   concurrent instance. Instant rejection.
 
-## 3. API Contract (frozen — see docs/adr/0007)
+## 3. API Contract (frozen — see .agents/context/0007)
 
 - `GET /api/health` — public liveness; returns `{status, timestamp}` (UTC `Z`).
 - `GET /api/readyz` — public deep readiness; runs `SELECT 1` and returns 503
@@ -381,7 +381,7 @@ re-adopt covered or N/A items.
 
 ## 8. Documentation
 
-- `docs/adr/` — one ADR per major decision, each citing prior art (which
+- `.agents/context/` — one ADR per major decision, each citing prior art (which
   organizations use the technology). Update ADRs when decisions change.
 - `README.md` — setup, dev commands, API contract, auth caveat, Docker,
   Render, migrations, backup/restore, future work (user auth, rate limiting).
@@ -390,7 +390,7 @@ re-adopt covered or N/A items.
 ## 9. Extended Guardrail Toolkit (ADR 0009)
 
 Every tool disposition is recorded with adopter evidence in
-`docs/adr/0009-toolkit-evidence-matrix.md`. Executable gates beyond the core
+`.agents/context/0009-toolkit-evidence-matrix.md`. Executable gates beyond the core
 suite:
 
 - `scripts/check_migrations.py` — Alembic revision lint (no non-nullable
@@ -424,7 +424,7 @@ suite:
 - Ruff `select` covers 30+ families incl. `A C4 ERA FLY G ICN INT ISC LOG
   PIE Q RET RSE SLF SLOT TD TID YTT`; deferred families (`ARG TRY EM COM
   TCH PERF` and pylint `too-many-arguments/locals/return-statements`) are
-  dispositioned in `docs/adr/0028-guardrail-catalog-delta-2.md`.
+  dispositioned in `.agents/context/0028-guardrail-catalog-delta-2.md`.
 
 ### Concurrency & query rules
 
@@ -453,9 +453,10 @@ suite:
 ## Agent context
 
 - `.agents/context/` holds committed, scout-maintained per-area markdown
-  docs (index + area files with `last-reviewed:` SHAs). Read the relevant
-  area file before editing that area — they capture product purpose,
-  architecture, invariants, and pitfalls.
+  docs (index + area files with `last-reviewed:` SHAs) plus the ADRs
+  (`NNNN-*.md`, indexed by `adr-index.md` — formerly `docs/adr/`). Read
+  the relevant area file before editing that area — they capture product
+  purpose, architecture, invariants, and pitfalls.
 - `index.md` is auto-injected into agent sessions by lifecycle hooks:
   `.devin/hooks.v1.json` locally (gitignored) and/or the global
   `%APPDATA%\devin\config.json` dispatcher — both route to
@@ -466,4 +467,5 @@ suite:
   `.agents/agents/SCOUT.md`) or let the stop-hook nudge handle it; the
   scout may only write under `.agents/context/`.
 - These files orient; they never replace the rules in this file or the
-  bodies in `docs/adr/`. No secrets or env values belong in them.
+  ADR bodies (`NNNN-*.md` in `.agents/context/`). No secrets or env values
+  belong in them.

@@ -7,8 +7,8 @@ run waits at ``approved`` until the human submits the application
 themselves on the employer site and records it via ``mark_submitted``.
 Submission is review-gated AND manual — no code path ever posts to an
 ATS. Form/answer types and the ``AtsGateway`` protocol live in
-``domain/apply_forms.py``. See ``docs/adr/0029-apply-runs.md``,
-``docs/adr/0030-ats-adapters.md``, and ``docs/adr/0032-manual-submit.md``.
+``domain/apply_forms.py``. See ``.agents/context/0029-apply-runs.md``,
+``.agents/context/0030-ats-adapters.md``, and ``.agents/context/0032-manual-submit.md``.
 """
 
 from __future__ import annotations

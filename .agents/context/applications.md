@@ -1,7 +1,7 @@
 ---
 area: applications
 paths: src/job_tracker_api/api/routes/applications.py src/job_tracker_api/api/routes/interviews.py src/job_tracker_api/api/routes/contacts.py src/job_tracker_api/api/routes/offers.py src/job_tracker_api/api/routes/cover_letters.py src/job_tracker_api/domain/applications.py src/job_tracker_api/domain/application_events.py src/job_tracker_api/services/applications.py
-last-reviewed: d9da0a42faa8d6656f3f20c29d57094fe4f31d90
+last-reviewed: 8bd5b313d6235f3ea6e4619e83439e4b7825df06
 ---
 
 # Applications pipeline
@@ -13,7 +13,7 @@ The tracker core: one application per job, moving through a hiring pipeline with
 ## Pipeline & events
 
 - Statuses: `saved → applied → screening → interview → offer`, plus terminal-ish `rejected`/`withdrawn`. One application per job.
-- Mutations append rows to `application_events` in the SAME transaction; `GET /api/applications/{id}/events` reads the timeline (ADR 0016). Event kinds live in `domain/application_events.py` — apply runs also append events (`apply_llm_draft`, submission records).
+- Mutations append rows to `application_events` in the SAME transaction; `GET /api/applications/{id}/events` reads the timeline (ADR 0016). Event kinds live in `domain/application_events.py` — apply runs append `apply_llm_draft`/submission records; resume tailoring appends `resume_tailoring` events whose tokens count toward the same monthly LLM budget killswitch (`llm_tokens_since` sums both kinds).
 - List filters include `followUp=due|upcoming` (against `followUpAt`, tz-aware timestamp) and `tag=` (normalized slugs). `submittedAt` is stamped write-once on submit.
 
 ## Interviews (`/api/applications/{id}/interviews`, `/api/interviews/{id}`)

@@ -2,7 +2,7 @@
 
 Records every scraper run (API- or worker-triggered) with per-source
 fetched/inserted/updated/failed counts and a bounded error message.
-See ``docs/adr/0024-ingestion-pipeline.md``.
+See ``.agents/context/0024-ingestion-pipeline.md``.
 
 Revision ID: 0005_ingestion_pipeline
 Revises: 0004_application_depth
