@@ -99,6 +99,9 @@ _TRANSITIONS: dict[ApplyRunStatus, frozenset[ApplyRunStatus]] = {
             ApplyRunStatus.READY_FOR_REVIEW,
             ApplyRunStatus.NEEDS_HUMAN,
             ApplyRunStatus.FAILED,
+            # Rate-limit deferral: a claimed run goes back to queued when
+            # the daily inspection budget is exhausted (ADR 0034).
+            ApplyRunStatus.QUEUED,
         }
     ),
     ApplyRunStatus.READY_FOR_REVIEW: frozenset(

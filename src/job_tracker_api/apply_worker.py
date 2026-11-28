@@ -18,13 +18,15 @@ Usage::
 from __future__ import annotations
 
 import argparse
+import secrets
 import time
 
 from job_tracker_api.infrastructure.ats import HttpAtsGateway
-from job_tracker_api.infrastructure.config import get_settings
+from job_tracker_api.infrastructure.config import Settings, get_settings
 from job_tracker_api.infrastructure.database import build_session_factory
 from job_tracker_api.infrastructure.ingestion_http import PoliteHttpClient
 from job_tracker_api.infrastructure.logging import configure_logging, get_logger
+from job_tracker_api.services.apply_politeness import ApplyInspectLimiter
 from job_tracker_api.services.factory import (
     build_apply_run_processor,
     build_llm_answer_drafter,
@@ -32,19 +34,33 @@ from job_tracker_api.services.factory import (
 
 logger = get_logger(__name__)
 
+# Jitter only needs unpredictability, not speed — SystemRandom keeps the
+# bandit S311 gate honest without weakening it.
+_rng = secrets.SystemRandom()
 
-def drain_queue() -> int:
-    """Process queued runs until empty; returns runs handled."""
+
+def _inspect_limiter(settings: Settings) -> ApplyInspectLimiter:
+    return ApplyInspectLimiter(
+        global_daily=settings.apply_inspect_global_daily_limit,
+        domain_daily=settings.apply_inspect_domain_daily_limit,
+    )
+
+
+def drain_queue(inspect_limiter: ApplyInspectLimiter | None = None) -> int:
+    """Process queued runs until empty or the daily budget is spent."""
     settings = get_settings()
+    limiter = inspect_limiter if inspect_limiter is not None else _inspect_limiter(settings)
     _engine, factory = build_session_factory(settings)
     http = PoliteHttpClient()
     handled = 0
+    jitter = settings.apply_inspect_jitter_seconds
     try:
         with factory() as session:
             processor = build_apply_run_processor(
                 session,
                 ats=HttpAtsGateway(http),
                 answer_drafter=build_llm_answer_drafter(session, settings, http=http),
+                inspect_limiter=limiter,
             )
             while True:
                 run = processor.inspect_next()
@@ -53,6 +69,8 @@ def drain_queue() -> int:
                 session.commit()
                 handled += 1
                 logger.info("apply.inspect", run_id=run.id, status=run.status.value)
+                if jitter > 0:
+                    time.sleep(_rng.uniform(0, jitter))
             session.commit()
     finally:
         http.close()
@@ -73,8 +91,10 @@ def main() -> None:
     if args.interval <= 0:
         drain_queue()
         return
+    # One limiter for the process lifetime so daily caps survive ticks.
+    limiter = _inspect_limiter(get_settings())
     while True:
-        drain_queue()
+        drain_queue(inspect_limiter=limiter)
         time.sleep(args.interval)
 
 

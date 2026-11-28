@@ -64,6 +64,11 @@ class Settings(BaseSettings):
     llm_api_key: SecretStr = SecretStr("")
     llm_model: str = ""
     llm_monthly_token_budget: int = 0
+    # Apply-worker politeness (ADR 0034): daily caps on automated ATS
+    # inspections and randomized jitter between runs. <= 0 disables a cap.
+    apply_inspect_global_daily_limit: int = 100
+    apply_inspect_domain_daily_limit: int = 20
+    apply_inspect_jitter_seconds: float = 2.0
     otel_exporter_otlp_endpoint: str = ""
     otel_service_name: str = "job-tracker-api"
 

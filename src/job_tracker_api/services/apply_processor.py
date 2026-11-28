@@ -54,6 +54,10 @@ from job_tracker_api.domain.validation import (
     JobNotFoundError,
 )
 from job_tracker_api.services.apply_llm_cover import ApplyCoverLetterDrafter
+from job_tracker_api.services.apply_politeness import (
+    ApplyInspectDeferred,
+    ApplyInspectLimiter,
+)
 
 
 class PortfolioBasicsRequiredError(RuntimeError):
@@ -75,6 +79,7 @@ class ApplyRunProcessor:
         ats: AtsGateway,
         *,
         answer_drafter: ApplyCoverLetterDrafter | None = None,
+        inspect_limiter: ApplyInspectLimiter | None = None,
     ) -> None:
         self._runs = runs
         self._jobs = jobs
@@ -85,6 +90,7 @@ class ApplyRunProcessor:
         self._events = events
         self._ats = ats
         self._answer_drafter = answer_drafter
+        self._inspect_limiter = inspect_limiter
 
     def inspect_next(self) -> ApplyRun | None:
         """Worker step: claim a queued run, inspect its form, propose answers."""
@@ -93,6 +99,9 @@ class ApplyRunProcessor:
             return None
         try:
             inspection = self._inspect_run(run)
+        except ApplyInspectDeferred:
+            self._defer(run)
+            return None
         except AtsUnsupportedError as exc:
             return self._fail(run, ApplyRunStatus.NEEDS_HUMAN, str(exc))
         except Exception as exc:  # worker must record, not die mid-claim
@@ -114,7 +123,13 @@ class ApplyRunProcessor:
         job = self._jobs.get(run.job_id)
         if job is None:
             raise JobNotFoundError(f"job {run.job_id} not found")
+        if self._inspect_limiter is not None and not self._inspect_limiter.try_acquire(job.url):
+            raise ApplyInspectDeferred(f"daily inspection budget exhausted for {job.url}")
         return self._ats.inspect(run.provider, job.url)
+
+    def _defer(self, run: ApplyRun) -> None:
+        """Return a claimed run to ``queued`` when the budget is exhausted."""
+        self._runs.update(run.id, ApplyRunPatch(status=ApplyRunStatus.QUEUED, clear_error=True))
 
     def _propose(
         self, run: ApplyRun, inspection: AtsInspection

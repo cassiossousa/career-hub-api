@@ -29,6 +29,7 @@ from job_tracker_api.domain.apply_forms import (
 from job_tracker_api.domain.apply_runs import (
     ApplyReviewAction,
     ApplyRun,
+    ApplyRunConflictError,
     ApplyRunNotFoundError,
     ApplyRunPatch,
     ApplyRunRepository,
@@ -94,6 +95,11 @@ class ApplyRunReviewer:
 
     def _approve(self, run: ApplyRun, answers: Mapping[str, ProposedAnswer]) -> ApplyRun:
         require_transition(run.status, ApplyRunStatus.APPROVED)
+        application = self._applications.get(run.application_id)
+        if application is None or application.status is not ApplicationStatus.SAVED:
+            raise ApplyRunConflictError(
+                "application already left 'saved' — it was likely submitted manually"
+            )
         missing = _missing_required(run.form_fields, answers)
         if missing:
             raise DomainValidationError(f"required fields unanswered: {', '.join(missing[:10])}")

@@ -135,9 +135,7 @@ def cover_letter_template(
     summary/experience, and the portfolio basics. It is a starting
     point the human edits during review — never submitted automatically.
     """
-    interest = (
-        f"I am writing to express my interest in the {job.title} " f"position at {job.company}."
-    )
+    interest = f"I am writing to express my interest in the {job.title} position at {job.company}."
     if basics.headline:
         interest += f" {basics.headline.strip().rstrip('.')}."
     paragraphs = [interest]

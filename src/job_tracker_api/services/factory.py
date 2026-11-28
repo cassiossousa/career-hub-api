@@ -35,6 +35,7 @@ from job_tracker_api.infrastructure.repositories import (
 from job_tracker_api.services.applications import ApplicationService
 from job_tracker_api.services.apply_llm import ApplyAnswerDrafter
 from job_tracker_api.services.apply_llm_cover import ApplyCoverLetterDrafter
+from job_tracker_api.services.apply_politeness import ApplyInspectLimiter
 from job_tracker_api.services.apply_processor import ApplyRunProcessor
 from job_tracker_api.services.apply_runs import ApplyRunService
 from job_tracker_api.services.contacts import ContactService
@@ -200,6 +201,7 @@ def build_apply_run_processor(
     *,
     ats: AtsGateway,
     answer_drafter: ApplyCoverLetterDrafter | None = None,
+    inspect_limiter: ApplyInspectLimiter | None = None,
 ) -> ApplyRunProcessor:
     return ApplyRunProcessor(
         SqlAlchemyApplyRunRepository(session),
@@ -211,6 +213,7 @@ def build_apply_run_processor(
         SqlAlchemyApplicationEventRepository(session),
         ats,
         answer_drafter=answer_drafter,
+        inspect_limiter=inspect_limiter,
     )
 
 
