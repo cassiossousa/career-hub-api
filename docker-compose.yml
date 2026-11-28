@@ -66,8 +66,10 @@ services:
     restart: unless-stopped
 
   # Opt-in apply worker: `docker compose --profile apply up apply-worker`.
-  # Claims queued/approved apply_runs (SKIP LOCKED) and submits via ATS
-  # adapters; interval via APPLY_INTERVAL_SECONDS.
+  # Claims queued apply_runs, inspects the ATS form, and parks them at
+  # ready_for_review — submission is always manual (ADR 0032). Daily
+  # inspection caps + jitter via APPLY_INSPECT_* env vars (ADR 0034);
+  # interval via APPLY_INTERVAL_SECONDS.
   apply-worker:
     profiles: ["apply"]
     build: .

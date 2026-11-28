@@ -26,6 +26,33 @@ services:
       - key: UVICORN_MAX_REQUESTS_JITTER
         value: "100"
 
+  # Apply worker as a cron drain (ADR 0034): runs once per tick, exits.
+  # Daily inspection caps bound volume, so a frequent cheap schedule is
+  # safe; switch to `type: worker` + `--interval` if always-on is needed.
+  - type: cron
+    name: job-tracker-apply-worker
+    runtime: image
+    image:
+      url: ghcr.io/cassiossousa/job-tracker-api:latest
+      creds:
+        fromRegistryCreds:
+          name: ghcr
+    schedule: "*/15 * * * *"
+    startCommand: python -m job_tracker_api.apply_worker
+    envVars:
+      - key: DATABASE_URL
+        fromDatabase:
+          name: job-tracker-db
+          property: connectionString
+      - key: API_KEY
+        sync: false
+      - key: ENVIRONMENT
+        value: production
+      - key: APPLY_INSPECT_GLOBAL_DAILY_LIMIT
+        value: "100"
+      - key: APPLY_INSPECT_DOMAIN_DAILY_LIMIT
+        value: "20"
+
 databases:
   - name: job-tracker-db
     databaseName: job_tracker
