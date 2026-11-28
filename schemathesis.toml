@@ -39,3 +39,10 @@ expected-statuses = [
     "429",
     "5xx",
 ]
+
+# Accepted known-false-positive failures. Entries are keyed by
+# (operation, check, failure class, signature); regenerate after triage with
+# `schemathesis run <url>/openapi.json --baseline-update` and commit the diff.
+# Never run --baseline-prune in CI: random seeds mean accepted flakes do not
+# reproduce every run, so pruning would drop still-valid entries.
+baseline = "schemathesis-baseline.json"

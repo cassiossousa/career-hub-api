@@ -1,0 +1,16 @@
+{
+  "format_version": 1,
+  "schemathesis_version": "4.33.4",
+  "entries": [
+    {
+      "id": "1ee6d6",
+      "operation": "POST /api/applications/{application_id}/contacts/{contact_id}",
+      "check": "ensure_resource_availability",
+      "failure": "EnsureResourceAvailability",
+      "signature": "",
+      "first_seen": "2026-11-28",
+      "last_seen": "2026-11-28",
+      "reason": "Cascade-delete false positive: deleting the contact removes the application_contacts link (ADR 0018), so a later detach correctly returns 404. Schemathesis cannot see cross-endpoint cascades."
+    }
+  ]
+}
