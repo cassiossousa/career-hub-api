@@ -334,7 +334,8 @@ re-adopt covered or N/A items.
   image. `render.yaml` services are image-backed (`runtime: image`); Git
   pushes do not deploy.
 - **Pre-commit** (`.pre-commit-config.yaml`): Ruff lint --fix + Black on
-  staged files, gitleaks secret scan.
+  staged files, gitleaks secret scan, commitizen conventional-commit check
+  on the `commit-msg` stage.
 - **Pre-push**: `scripts/verify_pre_push.py` — a balanced subset (static/type/
   migration/openapi/lock checks plus unit+contract tests, no coverage
   integration suite). `verify_all.py` remains the mandatory DoD and CI gate.
