@@ -35,6 +35,7 @@ class ApplicationEventKind(StrEnum):
     APPLY_SUBMITTED = "apply_submitted"
     APPLY_FAILED = "apply_failed"
     APPLY_LLM_DRAFT = "apply_llm_draft"
+    RESUME_TAILORING = "resume_tailoring"
 
 
 @dataclass(frozen=True, slots=True)
@@ -87,7 +88,8 @@ class ApplicationEventRepository(Protocol):
     def llm_tokens_since(self, since: datetime) -> int:
         """Total LLM tokens (prompt + completion) recorded at/after ``since``.
 
-        Sums ``tokens_in`` + ``tokens_out`` over ``apply_llm_draft`` events;
-        backs the monthly token budget killswitch. ``since`` is UTC.
+        Sums ``tokens_in`` + ``tokens_out`` over ``apply_llm_draft`` and
+        ``resume_tailoring`` events; backs the monthly token budget
+        killswitch. ``since`` is UTC.
         """
         ...

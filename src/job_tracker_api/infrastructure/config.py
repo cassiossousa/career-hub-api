@@ -64,6 +64,15 @@ class Settings(BaseSettings):
     llm_api_key: SecretStr = SecretStr("")
     llm_model: str = ""
     llm_monthly_token_budget: int = 0
+    # LLM resume tailoring (ADR 0035): separate opt-in on top of llm_* —
+    # resume documents contain contact PII. Dry-run only: drafts are never
+    # persisted without the human saving via PUT /resume.
+    llm_resume_tailoring_enabled: bool = False
+    # Board ingestion sources (ADR 0036): comma-separated Greenhouse board
+    # tokens and Lever company slugs. Empty lists leave those fetchers
+    # honestly unsupported instead of scraping unbounded boards.
+    ingestion_greenhouse_boards: str = ""
+    ingestion_lever_companies: str = ""
     # Apply-worker politeness (ADR 0034): daily caps on automated ATS
     # inspections and randomized jitter between runs. <= 0 disables a cap.
     apply_inspect_global_daily_limit: int = 100
@@ -94,6 +103,20 @@ class Settings(BaseSettings):
     @property
     def allowed_origins(self) -> list[str]:
         return [origin.strip() for origin in self.cors_allowed_origins.split(",") if origin.strip()]
+
+    @property
+    def greenhouse_boards(self) -> tuple[str, ...]:
+        return tuple(
+            board.strip() for board in self.ingestion_greenhouse_boards.split(",") if board.strip()
+        )
+
+    @property
+    def lever_companies(self) -> tuple[str, ...]:
+        return tuple(
+            company.strip()
+            for company in self.ingestion_lever_companies.split(",")
+            if company.strip()
+        )
 
     @property
     def is_production(self) -> bool:

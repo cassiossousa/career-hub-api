@@ -10,8 +10,11 @@ from job_tracker_api.api.dependencies import get_match_service, require_api_key
 from job_tracker_api.api.routes.jobs import job_create_to_draft
 from job_tracker_api.api.routes.resumes import document_to_content
 from job_tracker_api.api.schemas import (
+    MatchRankRequest,
+    MatchRankResponse,
     MatchRequest,
     MatchResponse,
+    RankedMatchSchema,
     error_response_docs,
 )
 from job_tracker_api.api.session_route import SessionCommitRoute
@@ -83,3 +86,28 @@ def match_inline(body: MatchRequest, service: MatchServiceDep) -> MatchResponse:
         algorithm=body.algorithm,
     )
     return MatchResponse.model_validate(result)
+
+
+@router.post(
+    "/api/match/rank",
+    response_model=MatchRankResponse,
+    responses=error_response_docs(400, 401, 413, 422, 500),
+)
+def rank_jobs(body: MatchRankRequest, service: MatchServiceDep) -> MatchRankResponse:
+    results = service.rank_jobs(
+        tuple(JobId(job_id) for job_id in body.job_ids),
+        algorithm=body.algorithm,
+        application_id=(
+            ApplicationId(body.application_id) if body.application_id is not None else None
+        ),
+        locale=body.locale,
+    )
+    return MatchRankResponse(
+        results=[
+            RankedMatchSchema(
+                job_id=int(item.job_id),
+                result=MatchResponse.model_validate(item.result),
+            )
+            for item in results
+        ]
+    )

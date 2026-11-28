@@ -5,6 +5,7 @@ from __future__ import annotations
 from dataclasses import replace
 
 from job_tracker_api.domain.applications import Application, ApplicationRepository
+from job_tracker_api.domain.job_dedup import DuplicateGroup, find_duplicate_groups
 from job_tracker_api.domain.jobs import (
     Job,
     JobDraft,
@@ -15,12 +16,14 @@ from job_tracker_api.domain.jobs import (
 )
 from job_tracker_api.domain.portfolio import PortfolioRepository
 from job_tracker_api.domain.validation import (
+    DomainValidationError,
     DuplicateJobError,
     JobId,
     JobNotFoundError,
 )
 
 PRESET_PROFILE = "profile"
+MAX_DUPLICATE_SCAN = 500
 
 
 class JobService:
@@ -90,6 +93,13 @@ class JobService:
 
     def stats(self) -> JobStats:
         return self._jobs.stats()
+
+    def find_duplicates(self, *, limit: int) -> tuple[DuplicateGroup, ...]:
+        """Advisory cross-source duplicate scan over the newest ``limit`` jobs."""
+        if not 1 <= limit <= MAX_DUPLICATE_SCAN:
+            raise DomainValidationError(f"limit must be between 1 and {MAX_DUPLICATE_SCAN}")
+        jobs, _ = self._jobs.list_filtered(filters=JobFilter(), limit=limit, offset=0)
+        return find_duplicate_groups(jobs)
 
     def _merge_profile_filters(self, filters: JobFilter) -> JobFilter:
         portfolio = self._portfolio.get()

@@ -105,17 +105,24 @@ edit both copies in the same change.
   parameters. Payload keys are whitelisted per scope and values restricted
   to JSON scalars; unique `name` → 409 on conflict (ADR 0022).
 - `GET /api/jobs/{id}/match`, `GET /api/applications/{id}/match`,
-  `POST /api/match` — Bearer auth; deterministic runtime match scores
-  (`keyword`/`tfidf`/`hybrid`, default `hybrid`) against the application
-  resume or portfolio documents. Scores are computed per request and NEVER
-  stored — see ADR 0015.
+  `POST /api/match`, `POST /api/match/rank` — Bearer auth; deterministic
+  runtime match scores (`keyword`/`tfidf`/`hybrid`, default `hybrid`)
+  against the application resume or portfolio documents. `/rank` bulk-
+  scores ≤200 explicit job ids against one resolved baseline, sorted
+  score-desc/id-asc. Scores are computed per request and NEVER stored —
+  see ADR 0015.
+- `GET /api/jobs/duplicates?limit=` — Bearer auth; read-only advisory
+  scan grouping likely-duplicate postings across sources (bounded to the
+  newest ≤500 jobs; never merges or closes rows — ADR 0036).
 - `POST /api/ingestion/runs`, `GET /api/ingestion/runs[/{id}]`,
   `POST /api/ingestion/reevaluate` — Bearer auth; scraper pipeline
   triggers + run audit. The same `IngestionService` backs
   `python -m job_tracker_api.ingestion_worker` (compose profile
   `ingestion`, GitHub Actions schedule in `ingestion.yml`) — see ADR 0024. Fetchers live in
   `infrastructure/ingestion/`; unsupported sources record honest
-  `failed` runs; dedup via `JobRepository.upsert_seen`.
+  `failed` runs; dedup via `JobRepository.upsert_seen`. Greenhouse/Lever
+  board fetchers activate only when `INGESTION_GREENHOUSE_BOARDS` /
+  `INGESTION_LEVER_COMPANIES` are configured (ADR 0036).
 - `GET|POST /api/applications`, `GET|PATCH /api/applications/{id}` — Bearer
   auth; one application per job, status pipeline `saved → applied →
   screening → interview → offer`, plus `rejected`/`withdrawn`. Applications
@@ -150,7 +157,15 @@ edit both copies in the same change.
   `submittedAt` is stamped write-once when the application is submitted.
 - `GET /api/resumes`, `GET|PUT /api/resumes/{id}`, `POST /api/resumes` —
   Bearer auth; standalone view of the same per-application resume documents
-  (`POST` takes `applicationId` + document, 409 if one exists).
+  (`POST` takes `applicationId` + document, 409 if one exists). Resume
+  documents carry `schemaVersion` — the shape is versioned in
+  `domain/resume_schema.py` and self-migrates on read (ADR 0035).
+- `GET /api/applications/{id}/tailoring`,
+  `POST /api/applications/{id}/resume/tailor` — Bearer auth; deterministic
+  tailoring suggestions always; the tailor endpoint is a dry-run LLM
+  preview (opt-in `LLM_RESUME_TAILORING_ENABLED`, shared monthly token
+  budget, anti-fabrication guard report) that persists NOTHING — the
+  human saves via `PUT /resume` (ADR 0035).
 - `GET|PUT /api/portfolio` — Bearer auth; singleton JSONB holding
   `documents` (one content doc per locale) + shared `filters`. PUT body is
   `{locale, ...content, filters?}` — merges that locale's document;
@@ -276,8 +291,15 @@ re-adopt covered or N/A items.
   Land the pending migration before authoring the next.
 - Data migrations that legitimately exceed the 300-line module cap carry
   `# pylint: disable=too-many-lines` — applied history is not refactored.
-- Render runs `alembic upgrade head` as `preDeployCommand`; Compose runs
-  migrations before Uvicorn; native dev: `uv run alembic upgrade head`.
+- Schema migrations are applied at process start by
+  `infrastructure/migrations.py::run_pending_migrations` (entrypoints:
+  `main.py`, `apply_worker.py`, `ingestion_worker.py`): it holds a Postgres
+  advisory lock so concurrent workers serialize, then runs
+  `alembic upgrade head` as a subprocess — idempotent, fail-closed. Render's
+  `preDeployCommand`, the Compose command, and native
+  `uv run alembic upgrade head` remain as belt-and-suspenders. `/api/readyz`
+  additionally fails (503) when `alembic_version` is missing or not at head,
+  so schema drift can never silently serve 500s again.
 - Migration history was rewritten for the job-tracker schema (`0001_initial_job_tracker`).
   Deploying over a database that ran the old messages migration: take a backup,
   then `alembic stamp 0001_initial_job_tracker` only if the schema already

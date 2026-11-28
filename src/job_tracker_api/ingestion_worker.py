@@ -21,6 +21,7 @@ from job_tracker_api.domain.ingestion import IngestionRun
 from job_tracker_api.infrastructure.config import get_settings
 from job_tracker_api.infrastructure.database import build_session_factory
 from job_tracker_api.infrastructure.logging import configure_logging, get_logger
+from job_tracker_api.infrastructure.migrations import run_pending_migrations
 from job_tracker_api.services.factory import build_ingestion_service
 
 logger = get_logger(__name__)
@@ -63,6 +64,7 @@ def main() -> None:
     )
     args = parser.parse_args()
     configure_logging()
+    run_pending_migrations(get_settings())
     if args.interval <= 0:
         raise SystemExit(run_once())
     while True:

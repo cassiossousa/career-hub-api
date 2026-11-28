@@ -8,6 +8,8 @@ from fastapi import APIRouter, Depends, Path, Query, status
 
 from job_tracker_api.api.dependencies import get_job_service, require_api_key
 from job_tracker_api.api.schemas import (
+    DuplicateGroupListResponse,
+    DuplicateGroupSchema,
     JobCreate,
     JobListResponse,
     JobPatch,
@@ -37,7 +39,7 @@ from job_tracker_api.domain.validation import (
     MAX_PAGE_SIZE,
     JobId,
 )
-from job_tracker_api.services.jobs import JobService
+from job_tracker_api.services.jobs import MAX_DUPLICATE_SCAN, JobService
 
 router = APIRouter(dependencies=[Depends(require_api_key)], route_class=SessionCommitRoute)
 
@@ -85,6 +87,24 @@ JobIdPath = Annotated[int, Path(ge=1, le=BIGINT_MAX)]
 )
 def job_stats(service: JobServiceDep) -> JobStatsResponse:
     return JobStatsResponse.model_validate(service.stats())
+
+
+@router.get(
+    "/api/jobs/duplicates",
+    response_model=DuplicateGroupListResponse,
+    responses=error_response_docs(401, 422, 500),
+)
+def find_job_duplicates(
+    service: JobServiceDep,
+    limit: Annotated[int, Query(ge=1, le=MAX_DUPLICATE_SCAN)] = MAX_DUPLICATE_SCAN,
+) -> DuplicateGroupListResponse:
+    groups = service.find_duplicates(limit=limit)
+    return DuplicateGroupListResponse(
+        groups=tuple(
+            DuplicateGroupSchema(canonical_key=group.canonical_key, job_ids=group.job_ids)
+            for group in groups
+        )
+    )
 
 
 @router.get(

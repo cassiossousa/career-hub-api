@@ -40,8 +40,12 @@ def readyz(request: Request) -> JSONResponse:
     factory: db_infra.SessionFactory = request.app.state.session_factory
     try:
         db_infra.assert_database_ready(factory)
+        db_infra.assert_schema_at_head(factory)
     except Exception:
-        logger.warning("readiness check failed: database unreachable", exc_info=True)
+        logger.warning(
+            "readiness check failed: database unreachable or schema behind head",
+            exc_info=True,
+        )
         return JSONResponse(
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
             content={"status": "unavailable", "timestamp": datetime.now(UTC).isoformat()},

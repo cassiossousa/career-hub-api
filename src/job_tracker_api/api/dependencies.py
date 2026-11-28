@@ -33,6 +33,7 @@ from job_tracker_api.services.factory import (
     build_portfolio_service,
     build_profile_fact_service,
     build_resume_service,
+    build_resume_tailoring_service,
     build_skill_service,
 )
 from job_tracker_api.services.filter_presets import FilterPresetService
@@ -43,6 +44,7 @@ from job_tracker_api.services.matching import MatchService
 from job_tracker_api.services.offers import OfferService
 from job_tracker_api.services.portfolio import PortfolioService
 from job_tracker_api.services.profile_facts import ProfileFactService
+from job_tracker_api.services.resume_tailoring import ResumeTailoringService
 from job_tracker_api.services.resumes import ResumeService
 from job_tracker_api.services.skills import SkillService
 
@@ -180,11 +182,23 @@ def get_export_service(
     return build_export_service(session)
 
 
+def get_resume_tailoring_service(
+    session: Annotated[db_infra.DbSession, Depends(get_db_session)],
+    settings: Annotated[Settings, Depends(get_app_settings)],
+) -> ResumeTailoringService:
+    return build_resume_tailoring_service(session, settings)
+
+
 def get_ingestion_service(
     session: Annotated[db_infra.DbSession, Depends(get_db_session)],
     settings: Annotated[Settings, Depends(get_app_settings)],
 ) -> IngestionService:
-    return build_ingestion_service(session, live_fetch=settings.ingestion_live_fetch)
+    return build_ingestion_service(
+        session,
+        live_fetch=settings.ingestion_live_fetch,
+        greenhouse_boards=settings.greenhouse_boards,
+        lever_companies=settings.lever_companies,
+    )
 
 
 def get_commit_checkpoint(

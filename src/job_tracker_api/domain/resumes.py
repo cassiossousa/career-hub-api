@@ -32,6 +32,11 @@ from job_tracker_api.domain.resume_entries import (
     EducationEntry,
     LanguageEntry,
 )
+from job_tracker_api.domain.resume_schema import (
+    RESUME_SCHEMA_VERSION,
+    migrate_resume_document,
+    schema_version_of,
+)
 from job_tracker_api.domain.validation import (
     TEXT_MAX_LENGTH,
     ApplicationId,
@@ -68,7 +73,12 @@ def _require_aware(value: datetime | None, *, field: str) -> None:
 
 @dataclass(frozen=True, slots=True)
 class ResumeContent:
-    """The JSONB document: one locale's resume, minus row identity/timestamps."""
+    """The JSONB document: one locale's resume, minus row identity/timestamps.
+
+    ``schema_version`` declares which resume-document schema the payload
+    conforms to (see ``domain.resume_schema``); ``from_dict`` migrates
+    older payloads forward, so reads always yield the current version.
+    """
 
     locale: str
     summary: str
@@ -79,6 +89,7 @@ class ResumeContent:
     certifications: tuple[CertificationEntry, ...] = ()
     projects: tuple[ProjectEntry, ...] = ()
     languages: tuple[LanguageEntry, ...] = ()
+    schema_version: int = RESUME_SCHEMA_VERSION
 
     def __post_init__(self) -> None:
         object.__setattr__(self, "locale", clean_locale(self.locale))
@@ -105,6 +116,12 @@ class ResumeContent:
             raise DomainValidationError(f"projects must have at most {MAX_PROJECTS} entries")
         if len(self.languages) > MAX_LANGUAGES:
             raise DomainValidationError(f"languages must have at most {MAX_LANGUAGES} entries")
+        if (
+            isinstance(self.schema_version, bool)
+            or not isinstance(self.schema_version, int)
+            or self.schema_version < 0
+        ):
+            raise DomainValidationError("schema_version must be a non-negative integer")
 
     def to_dict(self) -> dict[str, object]:
         return {
@@ -117,20 +134,25 @@ class ResumeContent:
             "certifications": [entry.to_dict() for entry in self.certifications],
             "projects": [project.to_dict() for project in self.projects],
             "languages": [entry.to_dict() for entry in self.languages],
+            "schema_version": self.schema_version,
         }
 
     @classmethod
     def from_dict(cls, data: Mapping[str, object]) -> ResumeContent:
+        migrated = migrate_resume_document(data)
         return cls(
-            locale=str(data["locale"]),
-            summary=str(data["summary"]),
-            basics=PortfolioBasics.from_dict(as_mapping(data["basics"])),
-            experience=entries_from(data.get("experience"), ExperienceEntry.from_dict),
-            education=entries_from(data.get("education"), EducationEntry.from_dict),
-            skill_groups=entries_from(data.get("skill_groups"), SkillGroup.from_dict),
-            certifications=entries_from(data.get("certifications"), CertificationEntry.from_dict),
-            projects=entries_from(data.get("projects"), ProjectEntry.from_dict),
-            languages=entries_from(data.get("languages"), LanguageEntry.from_dict),
+            locale=str(migrated["locale"]),
+            summary=str(migrated["summary"]),
+            basics=PortfolioBasics.from_dict(as_mapping(migrated["basics"])),
+            experience=entries_from(migrated.get("experience"), ExperienceEntry.from_dict),
+            education=entries_from(migrated.get("education"), EducationEntry.from_dict),
+            skill_groups=entries_from(migrated.get("skill_groups"), SkillGroup.from_dict),
+            certifications=entries_from(
+                migrated.get("certifications"), CertificationEntry.from_dict
+            ),
+            projects=entries_from(migrated.get("projects"), ProjectEntry.from_dict),
+            languages=entries_from(migrated.get("languages"), LanguageEntry.from_dict),
+            schema_version=schema_version_of(migrated),
         )
 
 

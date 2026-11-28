@@ -24,6 +24,7 @@ from job_tracker_api.api.routes import (
     matching,
     offers,
     portfolio,
+    resume_tailoring,
     resumes,
     skills,
 )
@@ -88,6 +89,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(portfolio.router)
     app.include_router(portfolio.public_router)
     app.include_router(resumes.router)
+    app.include_router(resume_tailoring.router)
     app.include_router(matching.router)
     app.include_router(interviews.router)
     app.include_router(contacts.router)

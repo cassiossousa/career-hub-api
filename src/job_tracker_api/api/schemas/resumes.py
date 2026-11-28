@@ -34,6 +34,7 @@ from job_tracker_api.domain.resume_entries import (
     MAX_EDUCATION_ENTRIES,
     MAX_LANGUAGES,
 )
+from job_tracker_api.domain.resume_schema import RESUME_SCHEMA_VERSION
 from job_tracker_api.domain.validation import ID_MAX
 
 _MONTH = r"^\d{4}-(0[1-9]|1[0-2])$"
@@ -78,6 +79,7 @@ class ResumeDocument(ApiModel):
         default_factory=list, max_length=MAX_CERTIFICATIONS
     )
     languages: list[LanguageEntrySchema] = Field(default_factory=list, max_length=MAX_LANGUAGES)
+    schema_version: int = Field(default=RESUME_SCHEMA_VERSION, ge=0, le=RESUME_SCHEMA_VERSION)
 
 
 class ResumeCreate(ResumeDocument):

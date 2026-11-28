@@ -19,19 +19,23 @@ from __future__ import annotations
 from job_tracker_api.domain.matching_engine import score_match
 from job_tracker_api.domain.matching_types import (
     DEFAULT_MATCH_ALGORITHM,
+    MAX_RANK_JOB_IDS,
     MatchAlgorithm,
     MatchBaseline,
     MatchBaselineKind,
     MatchResult,
+    RankedMatchResult,
     RequirementMatch,
 )
 
 __all__ = [
     "DEFAULT_MATCH_ALGORITHM",
+    "MAX_RANK_JOB_IDS",
     "MatchAlgorithm",
     "MatchBaseline",
     "MatchBaselineKind",
     "MatchResult",
+    "RankedMatchResult",
     "RequirementMatch",
     "score_match",
 ]

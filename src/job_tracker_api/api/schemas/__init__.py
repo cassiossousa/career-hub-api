@@ -58,6 +58,10 @@ from job_tracker_api.api.schemas.interviews import (
     InterviewPatch,
     InterviewResponse,
 )
+from job_tracker_api.api.schemas.job_dedup import (
+    DuplicateGroupListResponse,
+    DuplicateGroupSchema,
+)
 from job_tracker_api.api.schemas.jobs import (
     JobCreate,
     JobListResponse,
@@ -67,8 +71,11 @@ from job_tracker_api.api.schemas.jobs import (
     RequirementSchema,
 )
 from job_tracker_api.api.schemas.matching import (
+    MatchRankRequest,
+    MatchRankResponse,
     MatchRequest,
     MatchResponse,
+    RankedMatchSchema,
 )
 from job_tracker_api.api.schemas.offers import (
     OfferCreate,
@@ -86,6 +93,10 @@ from job_tracker_api.api.schemas.profile_facts import (
     ProfileFactListResponse,
     ProfileFactResponse,
     ProfileFactUpsert,
+)
+from job_tracker_api.api.schemas.resume_tailoring import (
+    TailoredResumeResponse,
+    TailoringSuggestionsResponse,
 )
 from job_tracker_api.api.schemas.resumes import (
     ResumeCreate,
@@ -130,6 +141,8 @@ __all__ = [
     "CoverLetterUpsert",
     "DerivedSkillGroupResponse",
     "DerivedSkillResponse",
+    "DuplicateGroupListResponse",
+    "DuplicateGroupSchema",
     "ErrorBody",
     "ErrorDetail",
     "ErrorResponse",
@@ -153,6 +166,8 @@ __all__ = [
     "JobResponse",
     "JobStatsResponse",
     "JsonInt",
+    "MatchRankRequest",
+    "MatchRankResponse",
     "MatchRequest",
     "MatchResponse",
     "OfferCreate",
@@ -167,6 +182,7 @@ __all__ = [
     "ProfileFactResponse",
     "ProfileFactUpsert",
     "ProposedAnswerResponse",
+    "RankedMatchSchema",
     "RequirementSchema",
     "ResumeCreate",
     "ResumeDocument",
@@ -181,5 +197,7 @@ __all__ = [
     "SkillPatch",
     "SkillResponse",
     "SkillsDerivationResponse",
+    "TailoredResumeResponse",
+    "TailoringSuggestionsResponse",
     "error_response_docs",
 ]

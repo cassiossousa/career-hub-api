@@ -156,3 +156,55 @@ class TestMatchJob:
         assert result.baseline.kind is MatchBaselineKind.RESUME
         assert result.baseline.locale == "en"
         assert 0 <= result.score <= 100
+
+
+class TestRankJobs:
+    def _rank_service(self) -> tuple[MatchService, FakeJobRepository]:
+        jobs = FakeJobRepository([job(1), job(2), job(3)])
+        service = MatchService(
+            jobs,
+            FakePortfolioRepository(portfolio()),
+            FakeResumeRepository(),
+            FakeApplicationRepository(),
+        )
+        return service, jobs
+
+    def test_ranks_best_first_and_skips_missing(self) -> None:
+        service, _ = self._rank_service()
+        results = service.rank_jobs((JobId(3), JobId(1), JobId(999), JobId(2)))
+        assert {item.job_id for item in results} == {JobId(1), JobId(2), JobId(3)}
+        keys = [(-item.result.score, int(item.job_id)) for item in results]
+        assert keys == sorted(keys)
+
+    def test_dedupes_ids_and_is_deterministic(self) -> None:
+        service, _ = self._rank_service()
+        first = service.rank_jobs((JobId(2), JobId(1), JobId(2)))
+        second = service.rank_jobs((JobId(1), JobId(2)))
+        assert [item.job_id for item in first] == [item.job_id for item in second]
+        assert len(first) == 2
+
+    def test_empty_input_returns_empty(self) -> None:
+        service, _ = self._rank_service()
+        assert service.rank_jobs(()) == []
+
+    def test_over_limit_rejected(self) -> None:
+        service, _ = self._rank_service()
+        with pytest.raises(DomainValidationError, match="at most"):
+            service.rank_jobs(tuple(JobId(i) for i in range(1, 202)))
+
+    def test_application_resume_baseline_for_whole_batch(self) -> None:
+        service, jobs = self._rank_service()
+        apps = FakeApplicationRepository()
+        resumes = FakeResumeRepository()
+        service = MatchService(
+            jobs,
+            FakePortfolioRepository(portfolio()),
+            resumes,
+            apps,
+        )
+        app = apps.add(ApplicationDraft(job_id=JobId(1)), PortfolioId(1))
+        resumes.upsert_for_application(app.id, resume_content(), submitted=False)
+        results = service.rank_jobs((JobId(1), JobId(2)), application_id=app.id)
+        assert len(results) == 2
+        for item in results:
+            assert item.result.baseline.kind is MatchBaselineKind.RESUME

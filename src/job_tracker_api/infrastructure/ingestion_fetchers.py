@@ -21,6 +21,7 @@ from job_tracker_api.domain.ingestion import (
     JobFetcher,
 )
 from job_tracker_api.domain.job_types import JobSource
+from job_tracker_api.infrastructure.ingestion_fetchers_boards import board_fetchers
 from job_tracker_api.infrastructure.ingestion_http import (
     FetchError,
     PoliteHttpClient,
@@ -246,21 +247,29 @@ _UNSUPPORTED_REASONS = {
     JobSource.OTHER: "catch-all source is not ingestible",
 }
 
-
 _LIVE_FETCH_SOURCES = (
     JobSource.REMOTE,
     JobSource.SOLIDES,
     JobSource.EMPREGOS_COM_BR,
     JobSource.CASA_DO_TRABALHADOR,
+    JobSource.GREENHOUSE,
+    JobSource.LEVER,
 )
 
 
-def build_fetchers(http: PoliteHttpClient, *, live: bool = True) -> dict[JobSource, JobFetcher]:
+def build_fetchers(
+    http: PoliteHttpClient,
+    *,
+    live: bool = True,
+    greenhouse_boards: tuple[str, ...] = (),
+    lever_companies: tuple[str, ...] = (),
+) -> dict[JobSource, JobFetcher]:
     """Registry of fetchers keyed by JobSource.
 
     ``live=False`` swaps every network-backed fetcher for an
     ``UnsupportedFetcher`` so callers like the API fuzz harness get fast,
-    honest failed runs instead of unbounded third-party scraping.
+    honest failed runs instead of unbounded third-party scraping. Board
+    fetchers activate only when their config lists are non-empty.
     """
     fetchers: dict[JobSource, JobFetcher] = {
         JobSource.REMOTE: RemoteBoardsFetcher(http),
@@ -269,6 +278,13 @@ def build_fetchers(http: PoliteHttpClient, *, live: bool = True) -> dict[JobSour
         JobSource.CASA_DO_TRABALHADOR: CateFetcher(http),
         JobSource.MANUAL: EmptyFetcher(),
     }
+    fetchers.update(
+        board_fetchers(
+            http,
+            greenhouse_boards=greenhouse_boards,
+            lever_companies=lever_companies,
+        )
+    )
     for source, reason in _UNSUPPORTED_REASONS.items():
         fetchers[source] = UnsupportedFetcher(source, reason)
     if not live:

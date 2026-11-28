@@ -36,6 +36,8 @@ class JobSource(StrEnum):
     SINE_BAHIA = "sine_bahia"
     CASA_DO_TRABALHADOR = "casa_do_trabalhador"
     REMOTE = "remote"
+    GREENHOUSE = "greenhouse"
+    LEVER = "lever"
     GOOGLE_JOBS = "google_jobs"
     MANUAL = "manual"
     OTHER = "other"

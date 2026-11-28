@@ -60,11 +60,21 @@ class SqlAlchemyApplicationEventRepository:
 
     @retry_read
     def llm_tokens_since(self, since: datetime) -> int:
+        """Sum ``tokens_in`` + ``tokens_out`` over LLM-audited event kinds.
+
+        Covers ``apply_llm_draft`` and ``resume_tailoring`` events so both
+        drafting surfaces share the monthly token budget killswitch.
+        """
         tokens_in = func.coalesce(ApplicationEventModel.payload["tokens_in"].as_integer(), 0)
         tokens_out = func.coalesce(ApplicationEventModel.payload["tokens_out"].as_integer(), 0)
         total = self._session.scalar(
             select(func.coalesce(func.sum(tokens_in + tokens_out), 0)).where(
-                ApplicationEventModel.kind == ApplicationEventKind.APPLY_LLM_DRAFT.value,
+                ApplicationEventModel.kind.in_(
+                    [
+                        ApplicationEventKind.APPLY_LLM_DRAFT.value,
+                        ApplicationEventKind.RESUME_TAILORING.value,
+                    ]
+                ),
                 ApplicationEventModel.created_at >= since,
             )
         )

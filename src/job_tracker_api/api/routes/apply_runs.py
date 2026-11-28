@@ -137,7 +137,7 @@ def review_apply_run(
 @router.post(
     "/api/apply-runs/{run_id}/redraft",
     response_model=ApplyRunResponse,
-    responses=error_response_docs(401, 404, 409, 422, 500),
+    responses=error_response_docs(400, 401, 404, 409, 413, 422, 500),
 )
 def redraft_apply_run(
     run_id: RunIdPath,

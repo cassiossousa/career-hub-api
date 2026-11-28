@@ -49,6 +49,8 @@ from job_tracker_api.services.matching import MatchService
 from job_tracker_api.services.offers import OfferService
 from job_tracker_api.services.portfolio import PortfolioService
 from job_tracker_api.services.profile_facts import ProfileFactService
+from job_tracker_api.services.resume_tailoring import ResumeTailoringService
+from job_tracker_api.services.resume_tailoring_llm import ResumeTailoringDrafter
 from job_tracker_api.services.resumes import ResumeService
 from job_tracker_api.services.skills import SkillService
 
@@ -185,6 +187,38 @@ def build_llm_answer_drafter(
     )
 
 
+def build_resume_tailoring_drafter(
+    session: Session, settings: Settings, *, http: PoliteHttpClient | None = None
+) -> ResumeTailoringDrafter | None:
+    """Resume-tailoring LLM drafter; requires llm_* config AND the opt-in flag."""
+    if not (llm_configured(settings) and settings.llm_resume_tailoring_enabled):
+        return None
+    client = http if http is not None else PoliteHttpClient()
+    gateway = OpenAiCompatibleLlmGateway(
+        client,
+        base_url=settings.llm_base_url,
+        api_key=settings.llm_api_key.get_secret_value(),
+        model=settings.llm_model,
+    )
+    return ResumeTailoringDrafter(
+        gateway,
+        SqlAlchemyApplicationEventRepository(session),
+        model=settings.llm_model,
+        monthly_token_budget=settings.llm_monthly_token_budget,
+    )
+
+
+def build_resume_tailoring_service(session: Session, settings: Settings) -> ResumeTailoringService:
+    return ResumeTailoringService(
+        build_match_service(session),
+        _resume_repo(session),
+        _application_repo(session),
+        SqlAlchemyJobRepository(session),
+        SqlAlchemyApplicationEventRepository(session),
+        drafter=build_resume_tailoring_drafter(session, settings),
+    )
+
+
 def build_apply_answer_drafter(
     session: Session, *, llm: LlmGateway, model: str, monthly_token_budget: int
 ) -> ApplyCoverLetterDrafter:
@@ -217,11 +251,22 @@ def build_apply_run_processor(
     )
 
 
-def build_ingestion_service(session: Session, *, live_fetch: bool = True) -> IngestionService:
+def build_ingestion_service(
+    session: Session,
+    *,
+    live_fetch: bool = True,
+    greenhouse_boards: tuple[str, ...] = (),
+    lever_companies: tuple[str, ...] = (),
+) -> IngestionService:
     http = PoliteHttpClient()
     return IngestionService(
         SqlAlchemyJobRepository(session),
         SqlAlchemyIngestionRunRepository(session),
         _portfolio_repo(session),
-        build_fetchers(http, live=live_fetch),
+        build_fetchers(
+            http,
+            live=live_fetch,
+            greenhouse_boards=greenhouse_boards,
+            lever_companies=lever_companies,
+        ),
     )

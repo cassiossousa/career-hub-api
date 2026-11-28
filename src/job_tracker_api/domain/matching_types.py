@@ -10,6 +10,8 @@ from collections.abc import Mapping
 from dataclasses import dataclass
 from enum import StrEnum
 
+from job_tracker_api.domain.validation import JobId
+
 
 class MatchAlgorithm(StrEnum):
     """Selectable scoring algorithm (Taleo-style modes)."""
@@ -20,6 +22,9 @@ class MatchAlgorithm(StrEnum):
 
 
 DEFAULT_MATCH_ALGORITHM = MatchAlgorithm.HYBRID
+
+# Upper bound on job ids accepted by one bulk-ranking request.
+MAX_RANK_JOB_IDS = 200
 
 
 class MatchBaselineKind(StrEnum):
@@ -59,3 +64,11 @@ class MatchResult:
     missing_terms: tuple[str, ...]
     requirements: tuple[RequirementMatch, ...]
     baseline: MatchBaseline
+
+
+@dataclass(frozen=True, slots=True)
+class RankedMatchResult:
+    """One job's runtime score inside a bulk ranking response."""
+
+    job_id: JobId
+    result: MatchResult

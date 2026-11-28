@@ -24,6 +24,7 @@ from job_tracker_api.api.dependencies import (
     get_portfolio_service,
     get_profile_fact_service,
     get_resume_service,
+    get_resume_tailoring_service,
     get_skill_service,
 )
 from job_tracker_api.domain.ingestion import IngestedJob
@@ -42,6 +43,7 @@ from job_tracker_api.services.matching import MatchService
 from job_tracker_api.services.offers import OfferService
 from job_tracker_api.services.portfolio import PortfolioService
 from job_tracker_api.services.profile_facts import ProfileFactService
+from job_tracker_api.services.resume_tailoring import ResumeTailoringService
 from job_tracker_api.services.resumes import ResumeService
 from job_tracker_api.services.skills import SkillService
 from tests.support.fakes import (
@@ -136,8 +138,10 @@ def api_client(settings: Settings) -> Iterator[TestClient]:
     )
     app.dependency_overrides[get_portfolio_service] = lambda: PortfolioService(portfolio_repo)
     app.dependency_overrides[get_resume_service] = lambda: ResumeService(resumes, apps)
-    app.dependency_overrides[get_match_service] = lambda: MatchService(
-        jobs, portfolio_repo, resumes, apps
+    match_service = MatchService(jobs, portfolio_repo, resumes, apps)
+    app.dependency_overrides[get_match_service] = lambda: match_service
+    app.dependency_overrides[get_resume_tailoring_service] = lambda: ResumeTailoringService(
+        match_service, resumes, apps, jobs, events
     )
     app.dependency_overrides[get_interview_service] = lambda: InterviewService(
         interviews, apps, jobs

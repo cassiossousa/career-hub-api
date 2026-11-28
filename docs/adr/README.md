@@ -41,3 +41,5 @@ justified it. When a decision changes, add a new ADR and mark the old one
 | [0032](0032-manual-submit.md) | Manual-submit failsafe: no automated ATS submission |
 | [0033](0033-llm-optional-fallbacks.md) | Deterministic cover-letter fallback (LLM optional) |
 | [0034](0034-apply-worker-politeness.md) | Apply-worker daily caps, jitter, and dedup guard |
+| [0035](0035-resume-document-schema.md) | Resume document schema versioning + dry-run tailoring |
+| [0036](0036-board-fetchers-ranking-dedup.md) | Greenhouse/Lever fetchers, bulk ranking, duplicate scan |

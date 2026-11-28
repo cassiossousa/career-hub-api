@@ -13,10 +13,12 @@ from job_tracker_api.domain.job_documents import JobDraft
 from job_tracker_api.domain.jobs import Job, JobRepository
 from job_tracker_api.domain.matching import (
     DEFAULT_MATCH_ALGORITHM,
+    MAX_RANK_JOB_IDS,
     MatchAlgorithm,
     MatchBaseline,
     MatchBaselineKind,
     MatchResult,
+    RankedMatchResult,
     score_match,
 )
 from job_tracker_api.domain.portfolio import Portfolio, PortfolioRepository
@@ -78,6 +80,37 @@ class MatchService:
             job, algorithm=algorithm, application_id=application_id, locale=locale
         )
 
+    def rank_jobs(
+        self,
+        job_ids: tuple[JobId, ...],
+        *,
+        algorithm: MatchAlgorithm = DEFAULT_MATCH_ALGORITHM,
+        application_id: ApplicationId | None = None,
+        locale: str | None = None,
+    ) -> list[RankedMatchResult]:
+        """Score many jobs against one resolved baseline, best first.
+
+        The baseline (application resume or best portfolio locale) is
+        resolved once for the whole batch; missing jobs are skipped and the
+        result is sorted by score desc, then job id asc for determinism.
+        """
+        unique_ids = tuple(dict.fromkeys(job_ids))
+        if len(unique_ids) > MAX_RANK_JOB_IDS:
+            raise DomainValidationError(f"jobIds must have at most {MAX_RANK_JOB_IDS} entries")
+        jobs = self._jobs.get_many(unique_ids)
+        resolved = self._resolve_baseline(application_id, locale)
+        portfolio = None if resolved.resume is not None else self._require_portfolio()
+        results = [
+            RankedMatchResult(
+                job_id=job_id,
+                result=self._score_resolved(job, resolved, algorithm, portfolio=portfolio),
+            )
+            for job_id in unique_ids
+            if (job := jobs.get(job_id)) is not None
+        ]
+        results.sort(key=lambda item: (-item.result.score, int(item.job_id)))
+        return results
+
     def match_inline(
         self,
         job: JobDraft,
@@ -102,9 +135,20 @@ class MatchService:
         locale: str | None,
     ) -> MatchResult:
         resolved = self._resolve_baseline(application_id, locale)
+        return self._score_resolved(job, resolved, algorithm)
+
+    def _score_resolved(
+        self,
+        job: Job,
+        resolved: _ResolvedBaseline,
+        algorithm: MatchAlgorithm,
+        *,
+        portfolio: Portfolio | None = None,
+    ) -> MatchResult:
         if resolved.resume is not None:
             return score_match(job, resolved.resume, algorithm, resolved.info)
-        portfolio = self._require_portfolio()
+        if portfolio is None:
+            portfolio = self._require_portfolio()
         if resolved.info.locale is not None:
             document = portfolio.documents.get(resolved.info.locale)
             if document is None:

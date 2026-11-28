@@ -26,6 +26,7 @@ from job_tracker_api.infrastructure.config import Settings, get_settings
 from job_tracker_api.infrastructure.database import build_session_factory
 from job_tracker_api.infrastructure.ingestion_http import PoliteHttpClient
 from job_tracker_api.infrastructure.logging import configure_logging, get_logger
+from job_tracker_api.infrastructure.migrations import run_pending_migrations
 from job_tracker_api.services.apply_politeness import ApplyInspectLimiter
 from job_tracker_api.services.factory import (
     build_apply_run_processor,
@@ -88,6 +89,7 @@ def main() -> None:
     )
     args = parser.parse_args()
     configure_logging()
+    run_pending_migrations(get_settings())
     if args.interval <= 0:
         drain_queue()
         return

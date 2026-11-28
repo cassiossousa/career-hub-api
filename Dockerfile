@@ -36,6 +36,7 @@ USER app
 
 EXPOSE 8000
 
-# Migrations run via preDeployCommand (Render) or the compose command; the
-# container itself only serves the app. See docs/adr/0008-deployment-operations.md
+# Migrations run at process start (infrastructure/migrations.py, advisory-
+# locked `alembic upgrade head`) and via preDeployCommand/compose as well.
+# See docs/adr/0008-deployment-operations.md
 CMD ["sh", "-c", "uvicorn job_tracker_api.main:app --host 0.0.0.0 --port ${PORT:-8000} --workers ${WEB_CONCURRENCY:-1} --limit-max-requests ${UVICORN_MAX_REQUESTS:-1000} --limit-max-requests-jitter ${UVICORN_MAX_REQUESTS_JITTER:-100}"]

@@ -16,7 +16,13 @@ config = context.config
 if config.config_file_name is not None:
     fileConfig(config.config_file_name)
 
-config.set_main_option("sqlalchemy.url", get_database_url())
+# In-process callers (infrastructure/migrations.py) pass the validated
+# Settings URL via config.attributes; CLI/preDeploy falls back to env var.
+_override_url = config.attributes.get("database_url")
+config.set_main_option(
+    "sqlalchemy.url",
+    _override_url if isinstance(_override_url, str) and _override_url else get_database_url(),
+)
 target_metadata = Base.metadata
 
 

@@ -50,7 +50,10 @@ class FakeApplicationEventRepository:
     def llm_tokens_since(self, since: datetime) -> int:
         total = 0
         for event in self.events:
-            if event.kind is not ApplicationEventKind.APPLY_LLM_DRAFT:
+            if event.kind not in (
+                ApplicationEventKind.APPLY_LLM_DRAFT,
+                ApplicationEventKind.RESUME_TAILORING,
+            ):
                 continue
             if event.created_at < since:
                 continue

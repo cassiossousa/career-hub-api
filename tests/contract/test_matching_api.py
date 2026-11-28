@@ -126,3 +126,70 @@ class TestMatchInline:
     ) -> None:
         response = api_client.post("/api/match", json={"job": JOB_PAYLOAD}, headers=auth_headers)
         assert response.status_code == 422
+
+
+class TestMatchRank:
+    def test_requires_api_key(self, api_client: TestClient) -> None:
+        response = api_client.post("/api/match/rank", json={"jobIds": [1]})
+        assert response.status_code == 401
+
+    def test_rank_single_job(self, api_client: TestClient, auth_headers: dict[str, str]) -> None:
+        response = api_client.post("/api/match/rank", json={"jobIds": [1]}, headers=auth_headers)
+        assert response.status_code == 200, response.text
+        results = response.json()["results"]
+        assert len(results) == 1
+        assert results[0]["jobId"] == 1
+        assert results[0]["result"]["baseline"]["kind"] == "portfolio"
+        assert 0 <= results[0]["result"]["score"] <= 100
+
+    def test_rank_skips_unknown_ids_and_dedupes(
+        self, api_client: TestClient, auth_headers: dict[str, str]
+    ) -> None:
+        response = api_client.post(
+            "/api/match/rank",
+            json={"jobIds": [1, 9999, 1]},
+            headers=auth_headers,
+        )
+        assert response.status_code == 200
+        assert [item["jobId"] for item in response.json()["results"]] == [1]
+
+    def test_rank_rejects_empty_and_oversized(
+        self, api_client: TestClient, auth_headers: dict[str, str]
+    ) -> None:
+        for job_ids in ([], list(range(1, 202))):
+            response = api_client.post(
+                "/api/match/rank", json={"jobIds": job_ids}, headers=auth_headers
+            )
+            assert response.status_code == 422
+
+    def test_rank_with_application_resume_baseline(
+        self, api_client: TestClient, auth_headers: dict[str, str]
+    ) -> None:
+        created = api_client.post("/api/applications", json={"jobId": 1}, headers=auth_headers)
+        assert created.status_code == 201
+        app_id = created.json()["id"]
+        put = api_client.put(
+            f"/api/applications/{app_id}/resume",
+            json=RESUME_DOC,
+            headers=auth_headers,
+        )
+        assert put.status_code == 200, put.text
+        response = api_client.post(
+            "/api/match/rank",
+            json={"jobIds": [1], "applicationId": app_id},
+            headers=auth_headers,
+        )
+        assert response.status_code == 200
+        result = response.json()["results"][0]["result"]
+        assert result["baseline"]["kind"] == "resume"
+        assert result["baseline"]["applicationId"] == app_id
+
+    def test_rank_unknown_application_404(
+        self, api_client: TestClient, auth_headers: dict[str, str]
+    ) -> None:
+        response = api_client.post(
+            "/api/match/rank",
+            json={"jobIds": [1], "applicationId": 9999},
+            headers=auth_headers,
+        )
+        assert response.status_code == 404

@@ -13,9 +13,13 @@ must keep working local Docker Compose dev plus operational backup/restore.
 - **Dockerfile:** `python:3.12-slim`, uv-managed locked install
   (`uv sync --locked --no-dev`), runs Uvicorn directly
   (`uvicorn job_tracker_api.main:app --workers $WEB_CONCURRENCY`).
-- **Migrations:** Alembic owns schema changes. Render runs
-  `alembic upgrade head` as `preDeployCommand`; Compose runs migrations
-  before Uvicorn; native dev uses `uv run alembic upgrade head`.
+- **Migrations:** Alembic owns schema changes. Every app entrypoint
+  (`main`, `apply_worker`, `ingestion_worker`) runs
+  `run_pending_migrations` at startup — an advisory-locked
+  `alembic upgrade head` subprocess, idempotent and fail-closed. Render's
+  `preDeployCommand`, the Compose command, and native
+  `uv run alembic upgrade head` remain as belt-and-suspenders.
+  `/api/readyz` fails when `alembic_version` is missing or behind head.
 - **render.yaml** blueprint declares the web service + PostgreSQL 16
   database; secrets (`DATABASE_URL`, `API_KEY`) are dashboard-managed, never
   committed.
@@ -33,9 +37,11 @@ must keep working local Docker Compose dev plus operational backup/restore.
   simplicity (managed Postgres, pre-deploy hooks, health checks).
 - pg_dump/pg_restore: the official PostgreSQL backup tooling; custom format
   is compressed and selectively restorable.
-- Running migrations as a pre-deploy step (not at app startup) keeps app
-  boot fast and fails deploys before traffic shifts — the pattern used by
-  most production FastAPI/SQLAlchemy shops.
+- Running migrations at app startup (in addition to the pre-deploy step)
+  was added after production served 500s on routes backed by unmigrated
+  tables — a deploy path had skipped `preDeployCommand`. The advisory lock
+  keeps multi-worker boots safe; `readyz`'s schema check makes any residual
+  drift a failed health check instead of silent 500s. See ADR 0008 update.
 
 ## Consequences
 
