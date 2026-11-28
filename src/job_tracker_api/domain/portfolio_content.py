@@ -16,6 +16,7 @@ from job_tracker_api.domain.validation import (
     TEXT_MAX_LENGTH,
     DomainValidationError,
     clean_optional_text,
+    clean_skill_group_name,
     clean_text,
     entries_from,
     validate_month,
@@ -29,17 +30,6 @@ ITEM_MAX_LENGTH = 100
 MAX_BULLETS_PER_ENTRY = 50
 MAX_LINKS = 20
 MAX_ITEMS_PER_GROUP = 100
-
-
-class SkillCategory(StrEnum):
-    """Career-hub skill categories."""
-
-    FRONTEND = "frontend"
-    BACKEND = "backend"
-    DATABASES = "databases"
-    DISTRIBUTED = "distributed"
-    CLOUD = "cloud"
-    TESTING = "testing"
 
 
 class PortfolioLinkKind(StrEnum):
@@ -257,12 +247,11 @@ class ExperienceEntry:
 class SkillGroup:
     """A category of skills (e.g. frontend: [React, TypeScript])."""
 
-    category: SkillCategory
+    category: str
     items: tuple[str, ...] = ()
 
     def __post_init__(self) -> None:
-        if not isinstance(self.category, SkillCategory):
-            object.__setattr__(self, "category", SkillCategory(self.category))
+        object.__setattr__(self, "category", clean_skill_group_name(self.category))
         if len(self.items) > MAX_ITEMS_PER_GROUP:
             raise DomainValidationError(f"items must have at most {MAX_ITEMS_PER_GROUP} per group")
         object.__setattr__(
@@ -272,11 +261,11 @@ class SkillGroup:
         )
 
     def to_dict(self) -> dict[str, object]:
-        return {"category": self.category.value, "items": list(self.items)}
+        return {"category": self.category, "items": list(self.items)}
 
     @classmethod
     def from_dict(cls, data: Mapping[str, object]) -> SkillGroup:
         return cls(
-            category=SkillCategory(str(data["category"])),
+            category=clean_skill_group_name(str(data["category"])),
             items=_as_str_list(data.get("items")),
         )

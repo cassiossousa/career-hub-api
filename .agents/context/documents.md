@@ -1,7 +1,7 @@
 ---
 area: documents
 paths: src/job_tracker_api/api/routes/resumes.py src/job_tracker_api/api/routes/portfolio.py src/job_tracker_api/api/routes/cover_letters.py src/job_tracker_api/api/routes/resume_tailoring.py src/job_tracker_api/domain/resumes.py src/job_tracker_api/domain/resume_entries.py src/job_tracker_api/domain/resume_schema.py src/job_tracker_api/domain/resume_tailoring.py src/job_tracker_api/domain/portfolio*.py src/job_tracker_api/domain/job_documents.py src/job_tracker_api/services/resumes.py src/job_tracker_api/services/portfolio.py src/job_tracker_api/services/cover_letters.py src/job_tracker_api/services/resume_tailoring*.py
-last-reviewed: f0eed20fcd1cb6fdf3fac61d5a88d957bcf6f5c5
+last-reviewed: 65bb5442e74b81ceebd3c26741fce765dbc67d38
 ---
 
 # Resumes, portfolio, cover letters
@@ -28,6 +28,7 @@ The candidate-side documents: per-application tailored resumes (JSON documents, 
 
 - Singleton JSONB holding `documents` (one content doc per locale) + shared `filters`. `GET|PUT /api/portfolio`; PUT body is `{locale, ...content, filters?}` — merges that locale's document; absent `filters` preserves stored rules.
 - Documents may carry `languages`: canonical `language` enum + free-text `proficiency` + per-locale `labels` overrides (`domain/portfolio_languages.py`).
+- Each locale document may also carry an optional `summary` (bounded `TEXT_MAX_LENGTH`, default `""`, cleaned like other text; old payloads without it still load). Because PUT replaces that locale's content document, omitting `summary` stores `""` rather than preserving a prior value. It feeds match scoring as candidate text for portfolio baselines — see jobs-and-matching.md.
 - `GET /api/portfolio/languages?locale=` is **PUBLIC (no auth)** — display-resolved union of languages across documents for the public portfolio site; `200 {languages: []}` when empty (ADR 0026).
 - `domain/portfolio_filters.py` holds the shared filter rules that ingestion re-evaluates against (`evaluate_filter_result`).
 

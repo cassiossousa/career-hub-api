@@ -35,13 +35,17 @@ from job_tracker_api.domain.portfolio import (
     URL_MAX_LENGTH,
     LanguageName,
     PortfolioLinkKind,
-    SkillCategory,
 )
 from job_tracker_api.domain.portfolio_languages import (
     LANGUAGE_LABEL_MAX_LENGTH,
     PROFICIENCY_MAX_LENGTH,
 )
-from job_tracker_api.domain.validation import LOCALE_MAX_LENGTH, LOCALE_PATTERN, TEXT_MAX_LENGTH
+from job_tracker_api.domain.validation import (
+    LOCALE_MAX_LENGTH,
+    LOCALE_PATTERN,
+    SKILL_GROUP_NAME_MAX_LENGTH,
+    TEXT_MAX_LENGTH,
+)
 
 _MONTH = r"^\d{4}-(0[1-9]|1[0-2])$"
 
@@ -93,7 +97,7 @@ class ExperienceEntrySchema(ApiModel):
 
 
 class SkillGroupSchema(ApiModel):
-    category: Annotated[SkillCategory, BeforeValidator(str_enum(SkillCategory))]
+    category: str = Field(min_length=1, max_length=SKILL_GROUP_NAME_MAX_LENGTH)
     items: list[Annotated[str, Field(min_length=1, max_length=ITEM_MAX_LENGTH)]] = Field(
         default_factory=list, max_length=MAX_ITEMS_PER_GROUP
     )
@@ -147,6 +151,7 @@ class PortfolioContentSchema(ApiModel):
     """One locale's portfolio content (no locale tag, no shared filters)."""
 
     basics: PortfolioBasicsSchema
+    summary: str = Field(default="", max_length=TEXT_MAX_LENGTH)
     experience: list[ExperienceEntrySchema] = Field(
         default_factory=list, max_length=MAX_EXPERIENCE_ENTRIES
     )

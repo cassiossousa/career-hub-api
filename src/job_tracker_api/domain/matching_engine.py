@@ -43,7 +43,7 @@ def _candidate_sections(doc: PortfolioContent | ResumeContent) -> list[str]:
         bullets = " ".join(bullet.text for bullet in entry.bullets)
         sections.append(_join([entry.role, entry.company, entry.location or "", bullets]))
     for group in doc.skill_groups:
-        sections.append(_join([group.category.value, *group.items]))
+        sections.append(_join([group.category, *group.items]))
     for project in doc.projects:
         sections.append(
             _join(
@@ -55,8 +55,8 @@ def _candidate_sections(doc: PortfolioContent | ResumeContent) -> list[str]:
                 ]
             )
         )
+    sections.append(doc.summary)
     if isinstance(doc, ResumeContent):
-        sections.append(doc.summary)
         for edu in doc.education:
             sections.append(
                 _join(

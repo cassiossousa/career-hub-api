@@ -85,6 +85,51 @@ PORTFOLIO_PAYLOAD = {
     },
 }
 
+SKILLS_RESUME_PAYLOAD = {
+    "locale": "en",
+    "summary": "Tailored resume",
+    "basics": PORTFOLIO_PAYLOAD["basics"],
+    "experience": [
+        {
+            "company": "Acme",
+            "role": "Engineer",
+            "start": "2023-01",
+            "bullets": [
+                {"text": "Built the dashboard", "skills": ["React", "Figma"]},
+                {"text": "Modeled data", "skills": ["Postgres"]},
+            ],
+        }
+    ],
+    "projects": [
+        {
+            "slug": "api",
+            "title": "API Service",
+            "summary": "REST API",
+            "technologies": ["FastAPI"],
+        }
+    ],
+}
+
+
+def create_skill(
+    client: TestClient, headers: dict[str, str], name: str, group: str
+) -> dict[str, object]:
+    response = client.post("/api/skills", json={"name": name, "group": group}, headers=headers)
+    assert response.status_code == 201, response.text
+    skill: dict[str, object] = response.json()
+    return skill
+
+
+def seed_resume(client: TestClient, headers: dict[str, str]) -> int:
+    job = client.post("/api/jobs", json=JOB_PAYLOAD, headers=headers).json()
+    app = client.post("/api/applications", json={"jobId": job["id"]}, headers=headers).json()
+    response = client.put(
+        f"/api/applications/{app['id']}/resume", json=SKILLS_RESUME_PAYLOAD, headers=headers
+    )
+    assert response.status_code == 200, response.text
+    app_id: int = app["id"]
+    return app_id
+
 
 class StubFetcher:
     """Test fetcher returning canned IngestedJob items (no network)."""

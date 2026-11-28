@@ -4,10 +4,12 @@ from __future__ import annotations
 
 from dataclasses import replace
 
-from job_tracker_api.domain.portfolio import SkillCategory
+from job_tracker_api.domain.skill_groups import (
+    SkillGroupDefinition,
+    SkillGroupLabels,
+)
 from job_tracker_api.domain.skills import (
     SkillDraft,
-    SkillGroupLabels,
     SkillPatch,
     TechnicalSkill,
     skill_name_key,
@@ -15,23 +17,37 @@ from job_tracker_api.domain.skills import (
 from job_tracker_api.domain.validation import SkillId
 from tests.support.fakes.builders import NOW
 
+# Mirrors the migration seed: the six legacy SkillCategory groups in order.
+DEFAULT_GROUPS: tuple[tuple[str, int], ...] = (
+    ("frontend", 0),
+    ("backend", 1),
+    ("databases", 2),
+    ("distributed", 3),
+    ("cloud", 4),
+    ("testing", 5),
+)
+
 
 class FakeSkillRepository:
     def __init__(self) -> None:
         self.skills: list[TechnicalSkill] = []
-        self.group_labels: dict[SkillCategory, SkillGroupLabels] = {}
+        self.groups: list[SkillGroupDefinition] = [
+            SkillGroupDefinition(name=name, position=position, created_at=NOW, updated_at=NOW)
+            for name, position in DEFAULT_GROUPS
+        ]
+        self.group_labels: dict[str, SkillGroupLabels] = {}
         self._next_id = 1
 
     def list_all(
         self,
         *,
-        group: SkillCategory | None,
+        group: str | None,
         limit: int,
         offset: int,
     ) -> tuple[list[TechnicalSkill], int]:
         rows = sorted(self.skills, key=lambda s: (skill_name_key(s.name), s.id))
         if group is not None:
-            rows = [s for s in rows if s.group is group]
+            rows = [s for s in rows if s.group == group]
         return rows[offset : offset + limit], len(rows)
 
     def list_catalog(self) -> list[TechnicalSkill]:
@@ -75,8 +91,50 @@ class FakeSkillRepository:
         self.skills = [s for s in self.skills if s.id != skill_id]
         return len(self.skills) < before
 
+    def list_groups(self) -> list[SkillGroupDefinition]:
+        return sorted(self.groups, key=lambda g: (g.position, g.name))
+
+    def get_group(self, name: str) -> SkillGroupDefinition | None:
+        return next((g for g in self.groups if g.name == name), None)
+
+    def group_skill_counts(self) -> dict[str, int]:
+        counts: dict[str, int] = {}
+        for skill in self.skills:
+            counts[skill.group] = counts.get(skill.group, 0) + 1
+        return counts
+
+    def add_group(self, name: str) -> SkillGroupDefinition:
+        position = max((g.position for g in self.groups), default=-1) + 1
+        group = SkillGroupDefinition(name=name, position=position, created_at=NOW, updated_at=NOW)
+        self.groups.append(group)
+        return group
+
+    def rename_group(self, current_name: str, new_name: str) -> SkillGroupDefinition | None:
+        group = self.get_group(current_name)
+        if group is None:
+            return None
+        renamed = replace(group, name=new_name, updated_at=NOW)
+        self.groups = [renamed if g.name == current_name else g for g in self.groups]
+        # Mirror ON UPDATE CASCADE: skills and labels follow the new slug.
+        self.skills = [
+            replace(s, group=new_name) if s.group == current_name else s for s in self.skills
+        ]
+        if current_name in self.group_labels:
+            self.group_labels[new_name] = replace(
+                self.group_labels.pop(current_name), group=new_name
+            )
+        return renamed
+
+    def delete_group(self, name: str) -> bool:
+        group = self.get_group(name)
+        if group is None:
+            return False
+        self.groups = [g for g in self.groups if g.name != name]
+        self.group_labels.pop(name, None)
+        return True
+
     def list_group_labels(self) -> list[SkillGroupLabels]:
-        return [self.group_labels[group] for group in SkillCategory if group in self.group_labels]
+        return [self.group_labels[group] for group in sorted(self.group_labels)]
 
     def replace_group_labels(self, entry: SkillGroupLabels) -> SkillGroupLabels:
         self.group_labels[entry.group] = entry

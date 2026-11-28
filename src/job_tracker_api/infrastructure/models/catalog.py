@@ -133,6 +133,23 @@ class IngestionRunModel(Base):
     )
 
 
+class SkillGroupModel(Base):
+    """User-managed skill-group catalog entry (slug name + ordering)."""
+
+    __tablename__ = "skill_groups"
+    __table_args__ = (sa.UniqueConstraint("name", name="uq_skill_groups_name"),)
+
+    id: Mapped[int] = mapped_column(sa.BigInteger, sa.Identity(), primary_key=True)
+    name: Mapped[str] = mapped_column(sa.Text, nullable=False)
+    position: Mapped[int] = mapped_column(sa.Integer, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(
+        UtcDateTime, nullable=False, server_default=sa.func.now()
+    )
+    updated_at: Mapped[datetime] = mapped_column(
+        UtcDateTime, nullable=False, server_default=sa.func.now(), onupdate=sa.func.now()
+    )
+
+
 class TechnicalSkillModel(Base):
     """Canonical technical skill -> skill-group mapping."""
 
@@ -145,7 +162,11 @@ class TechnicalSkillModel(Base):
     id: Mapped[int] = mapped_column(sa.BigInteger, sa.Identity(), primary_key=True)
     name: Mapped[str] = mapped_column(sa.Text, nullable=False)
     name_key: Mapped[str] = mapped_column(sa.Text, nullable=False)
-    group: Mapped[str] = mapped_column(sa.Text, nullable=False)
+    group: Mapped[str] = mapped_column(
+        sa.Text,
+        sa.ForeignKey("skill_groups.name", onupdate="CASCADE", ondelete="RESTRICT"),
+        nullable=False,
+    )
     labels: Mapped[dict[str, object]] = mapped_column(
         JSONB,
         nullable=False,
@@ -180,13 +201,17 @@ class ProfileFactModel(Base):
 
 
 class SkillGroupLabelModel(Base):
-    """Per-locale display labels for one ``SkillCategory`` group."""
+    """Per-locale display labels for one skill group."""
 
     __tablename__ = "skill_group_labels"
     __table_args__ = (sa.UniqueConstraint("group", name="uq_skill_group_labels_group"),)
 
     id: Mapped[int] = mapped_column(sa.BigInteger, sa.Identity(), primary_key=True)
-    group: Mapped[str] = mapped_column(sa.Text, nullable=False)
+    group: Mapped[str] = mapped_column(
+        sa.Text,
+        sa.ForeignKey("skill_groups.name", onupdate="CASCADE", ondelete="CASCADE"),
+        nullable=False,
+    )
     labels: Mapped[dict[str, object]] = mapped_column(
         JSONB,
         nullable=False,

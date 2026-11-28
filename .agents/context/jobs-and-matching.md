@@ -1,7 +1,7 @@
 ---
 area: jobs-and-matching
 paths: src/job_tracker_api/api/routes/jobs.py src/job_tracker_api/api/routes/matching.py src/job_tracker_api/api/routes/filter_presets.py src/job_tracker_api/api/routes/export.py src/job_tracker_api/domain/jobs.py src/job_tracker_api/domain/job_filters.py src/job_tracker_api/domain/matching*.py src/job_tracker_api/services/jobs.py src/job_tracker_api/services/matching.py src/job_tracker_api/services/filter_presets.py src/job_tracker_api/services/export.py
-last-reviewed: f0eed20fcd1cb6fdf3fac61d5a88d957bcf6f5c5
+last-reviewed: 65bb5442e74b81ceebd3c26741fce765dbc67d38
 ---
 
 # Jobs, matching, presets, export
@@ -23,6 +23,7 @@ The job-search side of the tracker: scraped/manual job postings the user filters
 
 - Deterministic runtime scores via `domain.matching.score_match` — algorithms `keyword`/`tfidf`/`hybrid` (default `hybrid`). **Scores are computed per request and NEVER stored** (ADR 0015).
 - Baseline resolution: application resume → portfolio documents fallback; `MatchService` resolves candidate docs then scores. `domain/matching_engine.py`, `matching_text.py`, `matching_types.py` hold the pure scoring logic — keep it deterministic (no wall-clock, no randomness).
+- Candidate text folds in basics/experience/projects/`skill_groups` (category + items) plus `doc.summary` — the summary now counts for BOTH portfolio and resume baselines (previously resume-only). `skill_groups[].category` is an open slug string (any `[a-z0-9-]` via `clean_skill_group_name`), not a closed enum — see skills.md.
 - `POST /api/match/rank` batch-scores up to `MAX_RANK_JOB_IDS` jobs against ONE resolved baseline (application resume or best portfolio locale), sorted score desc then job id asc; missing job ids are skipped. `jobIds` entries are bounded `1..ID_MAX` via `JsonId` (`api/schemas/common.py` — note `Field` must precede `BeforeValidator` or the emitted OpenAPI keys become `ge`/`le`, which contract fuzzers ignore).
 
 ## Filter presets (`/api/filter-presets`)

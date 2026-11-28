@@ -48,7 +48,7 @@ def _education_lines(content: ResumeContent) -> list[str]:
 
 
 def _skills_lines(content: ResumeContent) -> list[str]:
-    return [f"{group.category.value}: {', '.join(group.items)}" for group in content.skill_groups]
+    return [f"{group.category}: {', '.join(group.items)}" for group in content.skill_groups]
 
 
 def _certification_lines(content: ResumeContent) -> list[str]:

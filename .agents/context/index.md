@@ -10,7 +10,7 @@ FastAPI + SQLAlchemy 2 + PostgreSQL backend for a personal job-application track
 | `jobs-and-matching.md` | jobs + matching domain/services/routes | Jobs CRUD/filters/dedup/stats, filter presets, runtime match scoring (keyword/tfidf/hybrid, never stored), applications CSV/JSON export |
 | `applications.md` | applications pipeline | Status pipeline + events timeline, interviews + calendar.ics, contacts, offers, cover letters, follow-ups, tags |
 | `documents.md` | resumes + portfolio | Per-application JSON resume docs (single-locale, frozen after `saved`), standalone resumes view, portfolio singleton documents, public languages endpoint |
-| `skills.md` | skills catalog | Skill → SkillCategory catalog, per-locale labels, group labels, resume/skills derivation with evidence |
+| `skills.md` | skills catalog | Skill → skill-group catalog (open slug groups, user-managed), per-locale labels, group labels, resume/skills derivation with evidence |
 | `automation.md` | ingestion + apply workers | Ingestion runs/fetchers/worker, apply runs state machine, ATS adapters, LLM answer drafts, profile facts, manual-submit invariant |
 
 ## Protocol

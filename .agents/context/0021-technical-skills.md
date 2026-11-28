@@ -53,3 +53,34 @@ table holding the same map per `SkillCategory`. Exposed as `labels` on
 skill payloads (create/PATCH replace semantics) and
 `GET|PUT /api/skill-group-labels[/{group}]`. Derivation still keys on
 `name`, so labels never affect matching.
+
+## Amendment (2026-11): open skill groups
+
+The closed `SkillCategory` enum is replaced by user-managed skill groups.
+A new `skill_groups` table (`name` slug + `position` ordering) is the
+canonical group registry; the six legacy categories are seeded in their
+original enum order. Group names are lowercase `[a-z0-9-]` slugs
+validated by `clean_skill_group_name` (`SKILL_GROUP_NAME_PATTERN`,
+`SKILL_GROUP_NAME_MAX_LENGTH` in `domain/validation.py`).
+`SkillGroup.category`, `TechnicalSkill.group`, `SkillDraft/Patch.group`,
+and `SkillGroupLabels.group` are plain `str`; `domain/portfolio.py` no
+longer exports `SkillCategory`.
+
+- API gains `GET|POST /api/skill-groups` and
+  `PATCH|DELETE /api/skill-groups/{group}`; payloads expose `position` and
+  `skill_count`. `/api/skill-group-labels[/{group}]` accepts any slug path
+  param and 404s on unknown groups.
+- Referential integrity lives in `SkillService` (`_require_group` → 422
+  `DomainValidationError` on unknown groups for skill create/PATCH), not in
+  domain validators — resume/portfolio documents may carry any well-formed
+  slug since they are not catalog-constrained.
+- `technical_skills.group` and `skill_group_labels.group` become real
+  foreign keys to `skill_groups.name`: renames cascade
+  (`ON UPDATE CASCADE`), labels cascade-delete, and deleting a group that
+  still owns skills → 409 (`SkillGroupInUseError`).
+- Derivation ordering moves from enum order to catalog `position`:
+  `derive_skill_groups` takes a `group_positions` map; unknown groups sort
+  last by name.
+- Schema lands in migration `0011_skill_groups`, superseding the
+  "folds into pending migration 0004" note above (ADR 0014 single-
+  migration policy applies to the new revision, not retroactively).

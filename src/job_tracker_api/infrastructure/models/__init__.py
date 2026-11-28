@@ -28,6 +28,7 @@ from job_tracker_api.infrastructure.models.catalog import (
     PortfolioModel,
     ProfileFactModel,
     SkillGroupLabelModel,
+    SkillGroupModel,
     TechnicalSkillModel,
 )
 
@@ -47,5 +48,6 @@ __all__ = [
     "ProfileFactModel",
     "ResumeModel",
     "SkillGroupLabelModel",
+    "SkillGroupModel",
     "TechnicalSkillModel",
 ]

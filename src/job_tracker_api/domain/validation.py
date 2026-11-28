@@ -42,6 +42,9 @@ TAG_MAX_COUNT = 20
 TAG_MAX_LENGTH = 40
 TAG_PATTERN = re.compile(r"^[a-z0-9]+(?:-[a-z0-9]+)*$")
 
+SKILL_GROUP_NAME_MAX_LENGTH = 50
+SKILL_GROUP_NAME_PATTERN = re.compile(r"^[a-z0-9]+(?:-[a-z0-9]+)*$")
+
 
 class DomainValidationError(ValueError):
     """Raised when a domain invariant is violated."""
@@ -123,6 +126,19 @@ def clean_tags(
     if len(cleaned) > TAG_MAX_COUNT:
         raise DomainValidationError(f"{field} must have at most {TAG_MAX_COUNT} entries")
     return tuple(sorted(cleaned))
+
+
+def clean_skill_group_name(value: str) -> str:
+    """Normalize a skill-group key: trimmed, lowercased lowercase slug.
+
+    Group keys are user-managed catalog entries (see ``skill_groups``), so
+    any well-formed slug is valid — referential integrity is enforced by the
+    service/repository layer, not by a closed enum.
+    """
+    cleaned = clean_text(value, field="category", max_length=SKILL_GROUP_NAME_MAX_LENGTH).lower()
+    if not SKILL_GROUP_NAME_PATTERN.match(cleaned):
+        raise DomainValidationError(f"category must match {SKILL_GROUP_NAME_PATTERN.pattern}")
+    return cleaned
 
 
 def as_enum_tuple[EnumT: StrEnum](

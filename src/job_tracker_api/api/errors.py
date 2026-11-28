@@ -25,6 +25,7 @@ from job_tracker_api.domain.interviews import InterviewNotFoundError
 from job_tracker_api.domain.offers import OfferNotFoundError
 from job_tracker_api.domain.profile_facts import ProfileFactNotFoundError
 from job_tracker_api.domain.resumes import ResumeLockedError, ResumeNotFoundError
+from job_tracker_api.domain.skill_groups import SkillGroupInUseError, SkillGroupNotFoundError
 from job_tracker_api.domain.skills import SkillNotFoundError
 from job_tracker_api.domain.validation import (
     DomainValidationError,
@@ -162,6 +163,7 @@ _NOT_FOUND_ERRORS = (
     OfferNotFoundError,
     ProfileFactNotFoundError,
     ResumeNotFoundError,
+    SkillGroupNotFoundError,
     SkillNotFoundError,
     ApplyRunNotFoundError,
 )
@@ -175,7 +177,13 @@ async def not_found_handler(request: Request, exc: Exception) -> JSONResponse:
 
 async def conflict_handler(request: Request, exc: Exception) -> JSONResponse:
     if not isinstance(
-        exc, (DuplicateJobError, ApplyRunConflictError, InvalidApplyRunTransitionError)
+        exc,
+        (
+            DuplicateJobError,
+            ApplyRunConflictError,
+            InvalidApplyRunTransitionError,
+            SkillGroupInUseError,
+        ),
     ):
         raise exc
     return _error_response(status.HTTP_409_CONFLICT, "conflict", str(exc))
@@ -203,6 +211,7 @@ def register_exception_handlers(app: FastAPI) -> None:
     for not_found_exc in _NOT_FOUND_ERRORS:
         app.add_exception_handler(not_found_exc, not_found_handler)
     app.add_exception_handler(DuplicateJobError, conflict_handler)
+    app.add_exception_handler(SkillGroupInUseError, conflict_handler)
     app.add_exception_handler(ApplyRunConflictError, conflict_handler)
     app.add_exception_handler(InvalidApplyRunTransitionError, conflict_handler)
     app.add_exception_handler(ResumeLockedError, resume_locked_handler)

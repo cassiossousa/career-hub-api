@@ -24,7 +24,6 @@ from job_tracker_api.domain.portfolio import (
     PortfolioBasics,
     PortfolioContent,
     ProjectEntry,
-    SkillCategory,
     SkillGroup,
 )
 from job_tracker_api.domain.resumes import ResumeContent
@@ -59,7 +58,7 @@ def _candidate() -> PortfolioContent:
         ),
         skill_groups=(
             SkillGroup(
-                category=SkillCategory.BACKEND,
+                category="backend",
                 items=("Python", "TypeScript", "PostgreSQL"),
             ),
         ),
@@ -95,7 +94,7 @@ def _resume() -> ResumeContent:
                 ),
             ),
         ),
-        skill_groups=(SkillGroup(category=SkillCategory.BACKEND, items=("Python", "PostgreSQL")),),
+        skill_groups=(SkillGroup(category="backend", items=("Python", "PostgreSQL")),),
     )
 
 
@@ -175,7 +174,7 @@ class TestKeywordAlgorithm:
             basics=_basics(),
             skill_groups=(
                 SkillGroup(
-                    category=SkillCategory.FRONTEND,
+                    category="frontend",
                     items=("JavaScript", "Kubernetes"),
                 ),
             ),

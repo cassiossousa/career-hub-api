@@ -46,6 +46,14 @@ def test_openapi_properties_are_typed(client: TestClient) -> None:
     assert offenders == []
 
 
+def test_match_rank_documents_not_found(client: TestClient) -> None:
+    """Regression: ``POST /api/match/rank`` returns 404 for unknown
+    applications/job ids, so the spec must document it (Schemathesis ST103)."""
+    spec = client.get("/openapi.json").json()
+    responses = spec["paths"]["/api/match/rank"]["post"]["responses"]
+    assert "404" in responses
+
+
 def test_openapi_job_response_enum_refs(client: TestClient) -> None:
     """Spot-check that enum/object fields resolve to component $refs."""
     spec = client.get("/openapi.json").json()

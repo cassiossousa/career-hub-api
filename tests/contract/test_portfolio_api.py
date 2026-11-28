@@ -67,6 +67,23 @@ class TestPortfolio:
         assert basics["subtitle"] is None
         assert basics["location"] is None
 
+    def test_portfolio_summary_roundtrip(
+        self, api_client: TestClient, auth_headers: dict[str, str]
+    ) -> None:
+        payload = {**PORTFOLIO_PAYLOAD, "summary": "  Builds reliable APIs  "}
+        updated = api_client.put("/api/portfolio", json=payload, headers=auth_headers)
+        assert updated.status_code == 200, updated.text
+        assert updated.json()["documents"]["en"]["summary"] == "Builds reliable APIs"
+
+        # Omitting summary keeps the field optional and defaults to "".
+        minimal = api_client.put(
+            "/api/portfolio",
+            json={"locale": "en", "basics": {"fullName": "Cassio"}},
+            headers=auth_headers,
+        )
+        assert minimal.status_code == 200, minimal.text
+        assert minimal.json()["documents"]["en"]["summary"] == ""
+
     def test_portfolio_rejects_extra(
         self, api_client: TestClient, auth_headers: dict[str, str]
     ) -> None:

@@ -1,7 +1,7 @@
 ---
 area: platform
 paths: src/job_tracker_api/infrastructure/ src/job_tracker_api/api/ src/job_tracker_api/main.py alembic/ scripts/ pyproject.toml
-last-reviewed: f0eed20fcd1cb6fdf3fac61d5a88d957bcf6f5c5
+last-reviewed: 65bb5442e74b81ceebd3c26741fce765dbc67d38
 ---
 
 # Platform: config, persistence, gates, deploy

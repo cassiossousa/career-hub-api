@@ -122,15 +122,13 @@ class TestPortfolioDomain:
         assert explicit_unset.present is False
 
     def test_skill_group_and_project(self) -> None:
-        group = port_domain.SkillGroup(
-            category=port_domain.SkillCategory.FRONTEND, items=("React", "TS")
-        )
-        assert group.category is port_domain.SkillCategory.FRONTEND
+        group = port_domain.SkillGroup(category=" Frontend ", items=("React", "TS"))
+        assert group.category == "frontend"
         assert port_domain.SkillGroup.from_dict(group.to_dict()) == group
-        with pytest.raises(ValueError, match="not a valid"):
-            port_domain.SkillCategory("alchemy")
+        with pytest.raises(val.DomainValidationError, match="category must match"):
+            port_domain.SkillGroup(category="Not A Group", items=())
         with pytest.raises(val.DomainValidationError):
-            port_domain.SkillGroup(category=port_domain.SkillCategory.FRONTEND, items=("x" * 101,))
+            port_domain.SkillGroup(category="frontend", items=("x" * 101,))
 
         project = port_domain.ProjectEntry(
             slug="job-tracker",
@@ -142,7 +140,7 @@ class TestPortfolioDomain:
             featured=True,
             technologies=("Python", "FastAPI"),
             topics=("api",),
-            category=port_domain.SkillCategory.BACKEND,
+            category="backend",
             stars=10,
         )
         assert project.featured is True
@@ -168,17 +166,23 @@ class TestPortfolioDomain:
 
         content = port_domain.PortfolioContent(
             basics=_base_basics(),
-            skill_groups=(
-                port_domain.SkillGroup(
-                    category=port_domain.SkillCategory.BACKEND, items=("Python",)
-                ),
-            ),
+            summary="  Builds APIs  ",
+            skill_groups=(port_domain.SkillGroup(category="backend", items=("Python",)),),
         )
         restored = port_domain.PortfolioContent.from_dict(content.to_dict())
         assert restored.basics.full_name == "Cassio Sousa"
+        assert restored.summary == "Builds APIs"
         assert restored.skill_groups[0].items == ("Python",)
         empty = port_domain.PortfolioContent(basics=_base_basics())
         assert empty.experience == ()
+        assert empty.summary == ""
+
+    def test_content_summary_is_optional_and_bounded(self) -> None:
+        legacy = port_domain.PortfolioContent.from_dict({"basics": _base_basics().to_dict()})
+        blanked = port_domain.PortfolioContent(basics=_base_basics(), summary="   ")
+        assert legacy.summary == blanked.summary == ""
+        with pytest.raises(val.DomainValidationError):
+            port_domain.PortfolioContent(basics=_base_basics(), summary="x" * 2001)
 
     def test_portfolio_entity_validates_documents(self) -> None:
         content = port_domain.PortfolioContent(basics=_base_basics())

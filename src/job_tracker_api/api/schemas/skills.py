@@ -3,38 +3,36 @@
 from __future__ import annotations
 
 from datetime import datetime
-from typing import Annotated
 
-from pydantic import BeforeValidator, Field
+from pydantic import Field
 
-from job_tracker_api.api.schemas.common import ApiModel, str_enum
-from job_tracker_api.domain.portfolio import SkillCategory
+from job_tracker_api.api.schemas.common import ApiModel
 from job_tracker_api.domain.skills import (
     SKILL_NAME_MAX_LENGTH,
     SkillEvidenceSource,
 )
+from job_tracker_api.domain.validation import SKILL_GROUP_NAME_MAX_LENGTH
 
-_GROUP_FIELD = Annotated[SkillCategory, BeforeValidator(str_enum(SkillCategory))]
-_GROUP_OPTIONAL_FIELD = Annotated[SkillCategory | None, BeforeValidator(str_enum(SkillCategory))]
+_GROUP_FIELD = Field(min_length=1, max_length=SKILL_GROUP_NAME_MAX_LENGTH)
 _NAME_FIELD = Field(min_length=1, max_length=SKILL_NAME_MAX_LENGTH)
 
 
 class SkillCreate(ApiModel):
     name: str = _NAME_FIELD
-    group: _GROUP_FIELD
+    group: str = _GROUP_FIELD
     labels: dict[str, str] = Field(default_factory=dict)
 
 
 class SkillPatch(ApiModel):
     name: str | None = Field(default=None, min_length=1, max_length=SKILL_NAME_MAX_LENGTH)
-    group: _GROUP_OPTIONAL_FIELD = None
+    group: str | None = Field(default=None, min_length=1, max_length=SKILL_GROUP_NAME_MAX_LENGTH)
     labels: dict[str, str] | None = None
 
 
 class SkillResponse(ApiModel):
     id: int
     name: str
-    group: SkillCategory
+    group: str
     labels: dict[str, str]
     created_at: datetime
     updated_at: datetime
@@ -45,8 +43,28 @@ class SkillListResponse(ApiModel):
     total: int
 
 
+class SkillGroupCreate(ApiModel):
+    name: str = _GROUP_FIELD
+
+
+class SkillGroupRename(ApiModel):
+    name: str = _GROUP_FIELD
+
+
+class SkillGroupResponse(ApiModel):
+    name: str
+    position: int
+    skill_count: int
+    created_at: datetime
+    updated_at: datetime
+
+
+class SkillGroupListResponse(ApiModel):
+    groups: list[SkillGroupResponse]
+
+
 class SkillGroupLabelsResponse(ApiModel):
-    group: SkillCategory
+    group: str
     labels: dict[str, str]
 
 
@@ -70,7 +88,7 @@ class DerivedSkillResponse(ApiModel):
 
 
 class DerivedSkillGroupResponse(ApiModel):
-    category: SkillCategory
+    category: str
     items: list[DerivedSkillResponse]
 
 

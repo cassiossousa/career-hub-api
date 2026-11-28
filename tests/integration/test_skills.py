@@ -148,6 +148,64 @@ class TestSkills:
         assert groups["databases"]["items"][0]["evidence"][0]["source"] == "project"
         assert body["unmatched"] == []
 
+    def test_group_lifecycle_and_delete_guard(
+        self, integration_client: TestClient, auth_headers: dict[str, str]
+    ) -> None:
+        groups = integration_client.get("/api/skill-groups", headers=auth_headers)
+        assert groups.status_code == 200, groups.text
+        assert [g["name"] for g in groups.json()["groups"]] == [
+            "frontend",
+            "backend",
+            "databases",
+            "distributed",
+            "cloud",
+            "testing",
+        ]
+
+        created = integration_client.post(
+            "/api/skill-groups", json={"name": "devops"}, headers=auth_headers
+        )
+        assert created.status_code == 201, created.text
+        assert created.json()["position"] == 6
+
+        dup = integration_client.post(
+            "/api/skill-groups", json={"name": "devops"}, headers=auth_headers
+        )
+        assert dup.status_code == 409
+
+        skill = integration_client.post(
+            "/api/skills", json={"name": "kubernetes", "group": "devops"}, headers=auth_headers
+        )
+        assert skill.status_code == 201, skill.text
+
+        renamed = integration_client.patch(
+            "/api/skill-groups/devops", json={"name": "infrastructure"}, headers=auth_headers
+        )
+        assert renamed.status_code == 200, renamed.text
+        assert renamed.json()["skillCount"] == 1
+        moved = integration_client.get(
+            f"/api/skills/{skill.json()['id']}", headers=auth_headers
+        ).json()
+        assert moved["group"] == "infrastructure"
+
+        blocked = integration_client.delete(
+            "/api/skill-groups/infrastructure", headers=auth_headers
+        )
+        assert blocked.status_code == 409
+
+        assert (
+            integration_client.delete(
+                f"/api/skills/{skill.json()['id']}", headers=auth_headers
+            ).status_code
+            == 204
+        )
+        assert (
+            integration_client.delete(
+                "/api/skill-groups/infrastructure", headers=auth_headers
+            ).status_code
+            == 204
+        )
+
     def test_derivation_without_resume_404(
         self, integration_client: TestClient, auth_headers: dict[str, str]
     ) -> None:

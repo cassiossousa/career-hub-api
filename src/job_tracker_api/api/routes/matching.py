@@ -91,7 +91,7 @@ def match_inline(body: MatchRequest, service: MatchServiceDep) -> MatchResponse:
 @router.post(
     "/api/match/rank",
     response_model=MatchRankResponse,
-    responses=error_response_docs(400, 401, 413, 422, 500),
+    responses=error_response_docs(400, 401, 404, 413, 422, 500),
 )
 def rank_jobs(body: MatchRankRequest, service: MatchServiceDep) -> MatchRankResponse:
     results = service.rank_jobs(

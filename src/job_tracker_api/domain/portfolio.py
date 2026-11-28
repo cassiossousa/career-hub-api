@@ -29,7 +29,6 @@ from job_tracker_api.domain.portfolio_content import (
     PortfolioBasics,
     PortfolioLink,
     PortfolioLinkKind,
-    SkillCategory,
     SkillGroup,
     _as_str_list,
     _clean_items,
@@ -102,7 +101,6 @@ __all__ = [
     "PortfolioLinkKind",
     "PortfolioRepository",
     "ProjectEntry",
-    "SkillCategory",
     "SkillGroup",
     "documents_from",
 ]
@@ -208,6 +206,7 @@ class PortfolioContent:
     """One locale's portfolio document: everything except identity/timestamps."""
 
     basics: PortfolioBasics
+    summary: str = ""
     experience: tuple[ExperienceEntry, ...] = ()
     skill_groups: tuple[SkillGroup, ...] = ()
     projects: tuple[ProjectEntry, ...] = ()
@@ -226,10 +225,13 @@ class PortfolioContent:
             raise DomainValidationError(
                 f"languages must have at most {MAX_PORTFOLIO_LANGUAGES} entries"
             )
+        summary = clean_optional_text(self.summary, field="summary", max_length=TEXT_MAX_LENGTH)
+        object.__setattr__(self, "summary", summary or "")
 
     def to_dict(self) -> dict[str, object]:
         return {
             "basics": self.basics.to_dict(),
+            "summary": self.summary,
             "experience": [entry.to_dict() for entry in self.experience],
             "skill_groups": [group.to_dict() for group in self.skill_groups],
             "projects": [project.to_dict() for project in self.projects],
@@ -240,6 +242,7 @@ class PortfolioContent:
     def from_dict(cls, data: Mapping[str, object]) -> PortfolioContent:
         return cls(
             basics=PortfolioBasics.from_dict(as_mapping(data["basics"])),
+            summary=str(data.get("summary") or ""),
             experience=entries_from(data.get("experience"), ExperienceEntry.from_dict),
             skill_groups=entries_from(data.get("skill_groups"), SkillGroup.from_dict),
             projects=entries_from(data.get("projects"), ProjectEntry.from_dict),
@@ -282,10 +285,7 @@ class PortfolioRepository(Protocol):
         ...
 
     def upsert(
-        self,
-        locale: str,
-        content: PortfolioContent,
-        filters: PortfolioFilters | None,
+        self, locale: str, content: PortfolioContent, filters: PortfolioFilters | None
     ) -> Portfolio:
         """Upsert one locale's document; ``filters=None`` preserves existing rules."""
         ...

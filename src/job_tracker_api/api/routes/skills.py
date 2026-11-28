@@ -12,9 +12,13 @@ from job_tracker_api.api.schemas import (
     DerivedSkillResponse,
     SkillCreate,
     SkillEvidenceResponse,
+    SkillGroupCreate,
     SkillGroupLabelsListResponse,
     SkillGroupLabelsResponse,
     SkillGroupLabelsUpdate,
+    SkillGroupListResponse,
+    SkillGroupRename,
+    SkillGroupResponse,
     SkillListResponse,
     SkillPatch,
     SkillResponse,
@@ -22,7 +26,7 @@ from job_tracker_api.api.schemas import (
     error_response_docs,
 )
 from job_tracker_api.api.session_route import SessionCommitRoute
-from job_tracker_api.domain.portfolio import SkillCategory
+from job_tracker_api.domain.skill_groups import SkillGroupSummary
 from job_tracker_api.domain.skills import (
     SkillDraft,
     TechnicalSkill,
@@ -35,6 +39,7 @@ from job_tracker_api.domain.validation import (
     DEFAULT_PAGE_SIZE,
     MAX_PAGE_OFFSET,
     MAX_PAGE_SIZE,
+    SKILL_GROUP_NAME_MAX_LENGTH,
     ApplicationId,
     SkillId,
 )
@@ -45,6 +50,8 @@ router = APIRouter(dependencies=[Depends(require_api_key)], route_class=SessionC
 SkillServiceDep = Annotated[SkillService, Depends(get_skill_service)]
 SkillIdPath = Annotated[int, Path(ge=1, le=BIGINT_MAX)]
 ApplicationIdPath = Annotated[int, Path(ge=1, le=BIGINT_MAX)]
+GroupPath = Annotated[str, Path(min_length=1, max_length=SKILL_GROUP_NAME_MAX_LENGTH)]
+GroupQuery = Annotated[str | None, Query(min_length=1, max_length=SKILL_GROUP_NAME_MAX_LENGTH)]
 
 
 def _skill_response(skill: TechnicalSkill) -> SkillResponse:
@@ -58,6 +65,10 @@ def _skill_response(skill: TechnicalSkill) -> SkillResponse:
     )
 
 
+def _group_response(group: SkillGroupSummary) -> SkillGroupResponse:
+    return SkillGroupResponse.model_validate(group)
+
+
 @router.get(
     "/api/skills",
     response_model=SkillListResponse,
@@ -65,7 +76,7 @@ def _skill_response(skill: TechnicalSkill) -> SkillResponse:
 )
 def list_skills(
     service: SkillServiceDep,
-    group: Annotated[SkillCategory | None, Query()] = None,
+    group: GroupQuery = None,
     limit: Annotated[int, Query(ge=1, le=MAX_PAGE_SIZE)] = DEFAULT_PAGE_SIZE,
     offset: Annotated[int, Query(ge=0, le=MAX_PAGE_OFFSET)] = 0,
 ) -> SkillListResponse:
@@ -124,6 +135,48 @@ def delete_skill(skill_id: SkillIdPath, service: SkillServiceDep) -> Response:
 
 
 @router.get(
+    "/api/skill-groups",
+    response_model=SkillGroupListResponse,
+    responses=error_response_docs(401, 422, 500),
+)
+def list_skill_groups(service: SkillServiceDep) -> SkillGroupListResponse:
+    return SkillGroupListResponse(
+        groups=[_group_response(group) for group in service.list_groups()]
+    )
+
+
+@router.post(
+    "/api/skill-groups",
+    status_code=status.HTTP_201_CREATED,
+    response_model=SkillGroupResponse,
+    responses=error_response_docs(400, 401, 409, 413, 422, 500),
+)
+def create_skill_group(body: SkillGroupCreate, service: SkillServiceDep) -> SkillGroupResponse:
+    return _group_response(service.create_group(body.name))
+
+
+@router.patch(
+    "/api/skill-groups/{group}",
+    response_model=SkillGroupResponse,
+    responses=error_response_docs(400, 401, 404, 409, 413, 422, 500),
+)
+def rename_skill_group(
+    group: GroupPath, body: SkillGroupRename, service: SkillServiceDep
+) -> SkillGroupResponse:
+    return _group_response(service.rename_group(group, body.name))
+
+
+@router.delete(
+    "/api/skill-groups/{group}",
+    status_code=status.HTTP_204_NO_CONTENT,
+    responses=error_response_docs(401, 404, 409, 422, 500),
+)
+def delete_skill_group(group: GroupPath, service: SkillServiceDep) -> Response:
+    service.delete_group(group)
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+
+@router.get(
     "/api/skill-group-labels",
     response_model=SkillGroupLabelsListResponse,
     responses=error_response_docs(401, 422, 500),
@@ -140,10 +193,10 @@ def list_skill_group_labels(service: SkillServiceDep) -> SkillGroupLabelsListRes
 @router.put(
     "/api/skill-group-labels/{group}",
     response_model=SkillGroupLabelsResponse,
-    responses=error_response_docs(400, 401, 413, 422, 500),
+    responses=error_response_docs(400, 401, 404, 413, 422, 500),
 )
 def replace_skill_group_labels(
-    group: Annotated[SkillCategory, Path()],
+    group: GroupPath,
     body: SkillGroupLabelsUpdate,
     service: SkillServiceDep,
 ) -> SkillGroupLabelsResponse:

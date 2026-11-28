@@ -1,12 +1,13 @@
 """Technical-skill catalog and resume skills-section derivation.
 
 ``technical_skills`` is the canonical skill -> group catalog: each row maps a
-base technical skill (``react``) to a ``SkillCategory`` group (``frontend``)
-— the same taxonomy used by resume ``skill_groups``. Bullet-level skill tags
-(``ExperienceBullet.skills``) and project ``technologies`` resolve against
-this catalog (normalized, case-insensitive) to derive a grouped Technical
-Skills section where every skill carries the experience/project evidence that
-backs it. See ``.agents/context/0021-technical-skills.md``.
+base technical skill (``react``) to a skill-group slug (``frontend``) — the
+same taxonomy used by resume ``skill_groups``. Groups are user-managed rows in
+``skill_groups`` (slug ``name`` + ``position`` ordering); bullet-level skill
+tags (``ExperienceBullet.skills``) and project ``technologies`` resolve
+against this catalog (normalized, case-insensitive) to derive a grouped
+Technical Skills section where every skill carries the experience/project
+evidence that backs it. See ``.agents/context/0021-technical-skills.md``.
 """
 
 from __future__ import annotations
@@ -15,26 +16,25 @@ from collections.abc import Mapping
 from dataclasses import dataclass, field
 from datetime import datetime
 from enum import StrEnum
-from types import MappingProxyType
 from typing import Protocol
 
 from job_tracker_api.domain.portfolio import (
     ExperienceEntry,
     ProjectEntry,
-    SkillCategory,
+)
+from job_tracker_api.domain.skill_groups import (
+    SkillGroupDefinition,
+    SkillGroupLabels,
+    clean_labels,
 )
 from job_tracker_api.domain.validation import (
-    DomainValidationError,
     DuplicateJobError,
     SkillId,
-    clean_locale,
-    clean_optional_text,
+    clean_skill_group_name,
     clean_text,
 )
 
 SKILL_NAME_MAX_LENGTH = 100
-SKILL_LABEL_MAX_LENGTH = 100
-MAX_SKILL_LABEL_LOCALES = 20
 MAX_SKILL_EVIDENCE = 10
 
 
@@ -55,30 +55,8 @@ def _clean_skill_name(value: str) -> str:
     return clean_text(value, field="name", max_length=SKILL_NAME_MAX_LENGTH)
 
 
-def _clean_group(value: SkillCategory) -> SkillCategory:
-    if isinstance(value, SkillCategory):
-        return value
-    return SkillCategory(str(value))
-
-
-def clean_labels(value: Mapping[str, str] | None) -> Mapping[str, str]:
-    """Normalize a locale -> label map: valid BCP-47 keys, bounded labels.
-
-    Blank labels drop their locale entry so callers can clear a translation
-    by omitting it; the result is read-only for frozen domain entities.
-    """
-    if value is None:
-        return MappingProxyType({})
-    cleaned: dict[str, str] = {}
-    for raw_locale, raw_label in value.items():
-        locale = clean_locale(raw_locale, field="labels")
-        label = clean_optional_text(raw_label, field="labels", max_length=SKILL_LABEL_MAX_LENGTH)
-        if label is None:
-            continue
-        cleaned[locale] = label
-    if len(cleaned) > MAX_SKILL_LABEL_LOCALES:
-        raise DomainValidationError(f"labels must have at most {MAX_SKILL_LABEL_LOCALES} locales")
-    return MappingProxyType(cleaned)
+def _clean_group(value: str) -> str:
+    return clean_skill_group_name(value)
 
 
 @dataclass(frozen=True, slots=True)
@@ -86,7 +64,7 @@ class SkillDraft:
     """Validated input for cataloging a technical skill."""
 
     name: str
-    group: SkillCategory
+    group: str
     labels: Mapping[str, str] = field(default_factory=dict)
 
     def __post_init__(self) -> None:
@@ -100,7 +78,7 @@ class SkillPatch:
     """Partial update for a catalog entry; ``None`` means unchanged."""
 
     name: str | None = None
-    group: SkillCategory | None = None
+    group: str | None = None
     labels: Mapping[str, str] | None = None
 
     def __post_init__(self) -> None:
@@ -118,7 +96,7 @@ class TechnicalSkill:
 
     id: SkillId
     name: str
-    group: SkillCategory
+    group: str
     created_at: datetime
     updated_at: datetime
     labels: Mapping[str, str] = field(default_factory=dict)
@@ -129,25 +107,13 @@ class TechnicalSkill:
         object.__setattr__(self, "labels", clean_labels(self.labels))
 
 
-@dataclass(frozen=True, slots=True)
-class SkillGroupLabels:
-    """Per-locale display labels for one ``SkillCategory`` group."""
-
-    group: SkillCategory
-    labels: Mapping[str, str] = field(default_factory=dict)
-
-    def __post_init__(self) -> None:
-        object.__setattr__(self, "group", _clean_group(self.group))
-        object.__setattr__(self, "labels", clean_labels(self.labels))
-
-
 class SkillRepository(Protocol):
     """Persistence contract for the technical-skill catalog."""
 
     def list_all(
         self,
         *,
-        group: SkillCategory | None,
+        group: str | None,
         limit: int,
         offset: int,
     ) -> tuple[list[TechnicalSkill], int]:
@@ -176,6 +142,37 @@ class SkillRepository(Protocol):
 
     def delete(self, skill_id: SkillId) -> bool:
         """Delete a skill; return False when it does not exist."""
+        ...
+
+    def list_groups(self) -> list[SkillGroupDefinition]:
+        """Return every skill group ordered by ``position`` then ``name``."""
+        ...
+
+    def get_group(self, name: str) -> SkillGroupDefinition | None:
+        """Return a skill group by slug name, or None."""
+        ...
+
+    def group_skill_counts(self) -> dict[str, int]:
+        """Return skill counts keyed by group slug (groups absent -> 0)."""
+        ...
+
+    def add_group(self, name: str) -> SkillGroupDefinition:
+        """Persist a new group appended at the end of the ordering."""
+        ...
+
+    def rename_group(self, current_name: str, new_name: str) -> SkillGroupDefinition | None:
+        """Rename a group's slug, cascading to skills and group labels.
+
+        Return the updated group, or None when ``current_name`` is missing.
+        """
+        ...
+
+    def delete_group(self, name: str) -> bool:
+        """Delete a group and its labels; False when it does not exist.
+
+        Callers must ensure no skills reference the group first — the
+        persistence layer rejects the delete otherwise.
+        """
         ...
 
     def list_group_labels(self) -> list[SkillGroupLabels]:
@@ -213,9 +210,9 @@ class DerivedSkill:
 
 @dataclass(frozen=True, slots=True)
 class DerivedSkillGroup:
-    """All derived skills belonging to one ``SkillCategory``."""
+    """All derived skills belonging to one skill group."""
 
-    category: SkillCategory
+    category: str
     items: tuple[DerivedSkill, ...]
 
 
@@ -242,6 +239,7 @@ def derive_skill_groups(
     experience: tuple[ExperienceEntry, ...],
     projects: tuple[ProjectEntry, ...],
     catalog: Mapping[str, TechnicalSkill],
+    group_positions: Mapping[str, int],
 ) -> SkillsDerivation:
     """Group skill tags from resume experience/projects via the catalog.
 
@@ -273,19 +271,22 @@ def derive_skill_groups(
                 SkillEvidence(SkillEvidenceSource.PROJECT, project.title, project.summary),
             )
 
-    by_category: dict[SkillCategory, list[DerivedSkill]] = {}
+    by_category: dict[str, list[DerivedSkill]] = {}
     for key, items in evidence_by_key.items():
         skill = catalog[key]
         derived = DerivedSkill(name=skill.name, evidence=tuple(items))
         by_category.setdefault(skill.group, []).append(derived)
 
+    # Groups missing from the catalog ordering sort last, by name.
+    unknown_position = len(group_positions)
     groups = tuple(
         DerivedSkillGroup(
             category=category,
             items=tuple(sorted(items, key=lambda item: skill_name_key(item.name))),
         )
         for category, items in sorted(
-            by_category.items(), key=lambda pair: list(SkillCategory).index(pair[0])
+            by_category.items(),
+            key=lambda pair: (group_positions.get(pair[0], unknown_position), pair[0]),
         )
     )
     unmatched = tuple(sorted(unmatched_names.values(), key=skill_name_key))
