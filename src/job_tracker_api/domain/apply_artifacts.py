@@ -10,6 +10,11 @@ See ADR 0029 and ADR 0032.
 from __future__ import annotations
 
 from job_tracker_api.domain.cover_letters import CoverLetter
+from job_tracker_api.domain.jobs import Job
+from job_tracker_api.domain.portfolio_content import (
+    PortfolioBasics,
+    PortfolioLinkKind,
+)
 from job_tracker_api.domain.resumes import ResumeContent
 
 RESUME_FILENAME = "resume.txt"
@@ -102,6 +107,57 @@ def resume_to_text(content: ResumeContent) -> str:
     lines.extend(_section("LANGUAGES", _language_lines(content)))
     text = "\n".join(lines).strip()
     return text[:_RESUME_TEXT_MAX_CHARS]
+
+
+_TEMPLATE_BULLET_COUNT = 3
+
+
+def _letter_signature(basics: PortfolioBasics) -> str:
+    lines = [basics.full_name]
+    contact = [
+        link.url.removeprefix("mailto:") if link.kind is PortfolioLinkKind.EMAIL else link.url
+        for link in basics.links
+    ]
+    if contact:
+        lines.append(" | ".join(contact))
+    return "\n".join(lines)
+
+
+def cover_letter_template(
+    *,
+    job: Job,
+    resume: ResumeContent | None,
+    basics: PortfolioBasics,
+) -> str:
+    """Deterministic cover-letter draft for runs without an LLM.
+
+    Assembles a plain-text letter from the job posting, the resume
+    summary/experience, and the portfolio basics. It is a starting
+    point the human edits during review — never submitted automatically.
+    """
+    interest = (
+        f"I am writing to express my interest in the {job.title} " f"position at {job.company}."
+    )
+    if basics.headline:
+        interest += f" {basics.headline.strip().rstrip('.')}."
+    paragraphs = [interest]
+    if resume is not None and resume.summary:
+        paragraphs.append(resume.summary.strip())
+    if resume is not None and resume.experience:
+        entry = resume.experience[0]
+        if entry.bullets:
+            lines = [f"In my most recent role as {entry.role} at {entry.company}, I:"]
+            lines.extend(f"- {bullet.text}" for bullet in entry.bullets[:_TEMPLATE_BULLET_COUNT])
+            paragraphs.append("\n".join(lines))
+        else:
+            paragraphs.append(
+                f"In my most recent role, I worked as {entry.role} at {entry.company}."
+            )
+    paragraphs.append(
+        f"I would welcome the opportunity to discuss how my experience "
+        f"can contribute to {job.company}."
+    )
+    return "\n\n".join([*paragraphs, _letter_signature(basics)])
 
 
 def submission_files(

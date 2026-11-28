@@ -177,6 +177,22 @@ def _builtin_answer(slot: str, *, basics: PortfolioBasics) -> ProposedAnswer | N
     return None
 
 
+TEMPLATE_ANSWER_CONFIDENCE = 0.6
+
+
+def propose_cover_letter_uploads(
+    fields: Sequence[ApplyFormField],
+    answers: dict[str, ProposedAnswer],
+    *,
+    source: ApplyAnswerSource,
+    confidence: float,
+) -> None:
+    """Point unanswered cover-letter upload fields at a generated letter."""
+    for field in fields:
+        if is_cover_letter_upload(field) and field.key not in answers:
+            answers[field.key] = ProposedAnswer(COVER_LETTER_FILENAME, source, confidence)
+
+
 def is_cover_letter_upload(field: ApplyFormField) -> bool:
     """True when a file-upload field asks for a cover letter attachment."""
     if field.kind is not ApplyFormFieldKind.FILE:

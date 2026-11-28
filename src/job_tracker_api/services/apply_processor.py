@@ -9,18 +9,28 @@ See ``docs/adr/0029-apply-runs.md`` and ``docs/adr/0032-manual-submit.md``.
 
 from __future__ import annotations
 
+from collections.abc import Sequence
+
 from job_tracker_api.domain.application_events import (
     ApplicationEventDraft,
     ApplicationEventKind,
     ApplicationEventRepository,
 )
-from job_tracker_api.domain.apply_answers import resolve_answers
+from job_tracker_api.domain.apply_answers import (
+    TEMPLATE_ANSWER_CONFIDENCE,
+    is_cover_letter_upload,
+    propose_cover_letter_uploads,
+    resolve_answers,
+)
 from job_tracker_api.domain.apply_artifacts import (
     COVER_LETTER_FILENAME,
     RESUME_CONTENT_TYPE,
+    cover_letter_template,
     submission_files,
 )
 from job_tracker_api.domain.apply_forms import (
+    ApplyAnswerSource,
+    ApplyFormField,
     AtsGateway,
     AtsInspection,
     ProposedAnswer,
@@ -34,7 +44,7 @@ from job_tracker_api.domain.apply_runs import (
     AtsUnsupportedError,
 )
 from job_tracker_api.domain.cover_letters import CoverLetter, CoverLetterRepository
-from job_tracker_api.domain.jobs import JobRepository
+from job_tracker_api.domain.jobs import Job, JobRepository
 from job_tracker_api.domain.portfolio import PortfolioRepository
 from job_tracker_api.domain.portfolio_content import PortfolioBasics
 from job_tracker_api.domain.profile_facts import ProfileFactRepository
@@ -121,9 +131,10 @@ class ApplyRunProcessor:
             has_cover_letter=cover_letter is not None,
         )
         artifacts = self._artifact_previews(resume.content if resume else None, cover_letter)
-        if self._answer_drafter is not None:
-            job = self._jobs.get(run.job_id)
-            if job is not None:
+        job = self._jobs.get(run.job_id)
+        letter = None
+        if job is not None:
+            if self._answer_drafter is not None:
                 answers = self._answer_drafter.draft(
                     run=run,
                     job=job,
@@ -140,12 +151,41 @@ class ApplyRunProcessor:
                     has_cover_letter=cover_letter is not None,
                     resume=resume.content if resume else None,
                 )
-                if letter is not None:
-                    artifacts[COVER_LETTER_FILENAME] = {
-                        "contentType": RESUME_CONTENT_TYPE,
-                        "text": letter,
-                    }
+            if letter is None and cover_letter is None:
+                letter = self._template_cover_letter(
+                    job=job,
+                    fields=inspection.fields,
+                    answers=answers,
+                    resume_content=resume.content if resume else None,
+                    basics=basics,
+                )
+        if letter is not None:
+            artifacts[COVER_LETTER_FILENAME] = {
+                "contentType": RESUME_CONTENT_TYPE,
+                "text": letter,
+            }
         return answers, artifacts
+
+    @staticmethod
+    def _template_cover_letter(
+        *,
+        job: Job,
+        fields: Sequence[ApplyFormField],
+        answers: dict[str, ProposedAnswer],
+        resume_content: ResumeContent | None,
+        basics: PortfolioBasics,
+    ) -> str | None:
+        """Deterministic letter when the form asks for one and no LLM draft exists."""
+        if not any(is_cover_letter_upload(field) and field.key not in answers for field in fields):
+            return None
+        letter = cover_letter_template(job=job, resume=resume_content, basics=basics)
+        propose_cover_letter_uploads(
+            fields,
+            answers,
+            source=ApplyAnswerSource.TEMPLATE,
+            confidence=TEMPLATE_ANSWER_CONFIDENCE,
+        )
+        return letter
 
     @staticmethod
     def _artifact_previews(

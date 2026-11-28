@@ -53,6 +53,7 @@ class ApplyAnswerSource(StrEnum):
     RESUME = "resume"
     COVER_LETTER = "cover_letter"
     AI = "ai"
+    TEMPLATE = "template"
     MANUAL = "manual"
     NONE = "none"
 

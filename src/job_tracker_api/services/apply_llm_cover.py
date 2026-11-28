@@ -12,11 +12,11 @@ from __future__ import annotations
 
 from collections.abc import Sequence
 
-from job_tracker_api.domain.apply_answers import is_cover_letter_upload
-from job_tracker_api.domain.apply_artifacts import (
-    COVER_LETTER_FILENAME,
-    resume_to_text,
+from job_tracker_api.domain.apply_answers import (
+    is_cover_letter_upload,
+    propose_cover_letter_uploads,
 )
+from job_tracker_api.domain.apply_artifacts import resume_to_text
 from job_tracker_api.domain.apply_forms import (
     ApplyAnswerSource,
     ApplyFormField,
@@ -106,9 +106,10 @@ class ApplyCoverLetterDrafter(ApplyAnswerDrafter):
         )
         if letter is None:
             return None
-        for field in fields:
-            if is_cover_letter_upload(field) and field.key not in answers:
-                answers[field.key] = ProposedAnswer(
-                    COVER_LETTER_FILENAME, ApplyAnswerSource.AI, LLM_ANSWER_CONFIDENCE
-                )
+        propose_cover_letter_uploads(
+            fields,
+            answers,
+            source=ApplyAnswerSource.AI,
+            confidence=LLM_ANSWER_CONFIDENCE,
+        )
         return letter
