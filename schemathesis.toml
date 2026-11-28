@@ -4,6 +4,14 @@
 # omits 413. Every mutating route documents "Payload Too Large" for the 256 KiB
 # body cap (ADR 0007), and an oversized schema-invalid body is still a correct
 # rejection — so 413 belongs in the accepted set.
+
+# Accepted known-false-positive failures. Entries are keyed by
+# (operation, check, failure class, signature); regenerate after triage with
+# `schemathesis run <url>/openapi.json --baseline-update` and commit the diff.
+# Never run --baseline-prune in CI: random seeds mean accepted flakes do not
+# reproduce every run, so pruning would drop still-valid entries.
+baseline = "schemathesis-baseline.json"
+
 [checks.negative_data_rejection]
 expected-statuses = [
     "400",
@@ -39,10 +47,3 @@ expected-statuses = [
     "429",
     "5xx",
 ]
-
-# Accepted known-false-positive failures. Entries are keyed by
-# (operation, check, failure class, signature); regenerate after triage with
-# `schemathesis run <url>/openapi.json --baseline-update` and commit the diff.
-# Never run --baseline-prune in CI: random seeds mean accepted flakes do not
-# reproduce every run, so pruning would drop still-valid entries.
-baseline = "schemathesis-baseline.json"
