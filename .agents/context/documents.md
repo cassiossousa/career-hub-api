@@ -1,7 +1,7 @@
 ---
 area: documents
 paths: src/job_tracker_api/api/routes/resumes.py src/job_tracker_api/api/routes/portfolio.py src/job_tracker_api/api/routes/cover_letters.py src/job_tracker_api/api/routes/resume_tailoring.py src/job_tracker_api/domain/resumes.py src/job_tracker_api/domain/resume_entries.py src/job_tracker_api/domain/resume_schema.py src/job_tracker_api/domain/resume_tailoring.py src/job_tracker_api/domain/portfolio*.py src/job_tracker_api/domain/job_documents.py src/job_tracker_api/services/resumes.py src/job_tracker_api/services/portfolio.py src/job_tracker_api/services/cover_letters.py src/job_tracker_api/services/resume_tailoring*.py
-last-reviewed: 65bb5442e74b81ceebd3c26741fce765dbc67d38
+last-reviewed: b845f3da5e665df98cfdd1db9c4b157cf399ca82
 ---
 
 # Resumes, portfolio, cover letters
@@ -13,7 +13,7 @@ The candidate-side documents: per-application tailored resumes (JSON documents, 
 ## Per-application resumes (`/api/applications/{id}/resume`, `/api/resumes`)
 
 - Document is **JSON with a top-level `locale` field — single-locale, never Markdown** (ADR 0012). `domain/resume_entries.py` models the structured entries.
-- `skill_groups[].category` is now an **open slug string** (any `[a-z0-9-]` slug via `clean_skill_group_name`), not the old closed `SkillCategory` enum — see skills.md for the in-progress `skill_groups` catalog refactor. Stored documents with the six legacy slugs remain valid.
+- `skill_groups[].category` is an **open slug string** (any `[a-z0-9-]` slug via `clean_skill_group_name`), not the old closed `SkillCategory` enum — see skills.md for the user-managed `skill_groups` catalog. Stored documents with the six legacy slugs remain valid.
 - Documents carry a `schema_version` key (`domain/resume_schema.py`, ADR 0035): shape is versioned in git, never content. `ResumeContent.from_dict` self-migrates older payloads forward on read; `scripts/migrate_resume_schema.py [--dry-run]` rewrites stored rows so payloads carry the key explicitly. Documents declaring a version NEWER than supported are rejected.
 - **Editable only while the application is `saved`** (or before the resume exists); once the application leaves `saved` the resume is frozen — PUT → 409 `resume_locked`. `submittedAt` is stamped write-once when the application is submitted.
 - `/api/resumes` is a standalone view of the same documents: `GET` list, `GET|PUT /{id}`, `POST` takes `applicationId` + document (409 if one exists).
