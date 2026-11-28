@@ -1,7 +1,7 @@
 ---
 area: platform
 paths: src/job_tracker_api/infrastructure/ src/job_tracker_api/api/ src/job_tracker_api/main.py alembic/ scripts/ pyproject.toml
-last-reviewed: b845f3da5e665df98cfdd1db9c4b157cf399ca82
+last-reviewed: 14fc82c681c65e13e368eb7fa707bdebd7d664c7
 ---
 
 # Platform: config, persistence, gates, deploy
@@ -38,7 +38,7 @@ The runtime shell every feature sits on: env config, Postgres engine/session, Al
 
 ## Gates (see AGENTS.md §4 for the full list — don't duplicate)
 
-`uv run python scripts/verify_all.py` is the deterministic gate: ruff, black, strict mypy (pydantic plugin), import-linter, AST arch check, case check, alembic lint, single-migration, vulture, deptry, semgrep, all pytest suites with ≥90% branch coverage, bandit, pip-audit, clone detection, 300-line module cap + pylint design checkers, `openapi.json` snapshot, `uv lock --check`. After runtime-behavior changes also run `scripts/audit_deep.py` (Docker compose smoke + backup/restore drill). `scripts/check_mutation_diff.py` runs mutmut on changed `src/` (POSIX/CI only). `docs/guardrail-effectiveness.md` logs what each gate caught — update it when a gate catches a real defect.
+`uv run python scripts/verify_all.py` is the deterministic gate: ruff, black, strict mypy (pydantic plugin), import-linter, AST arch check, case check, alembic lint, single-migration, vulture, deptry, semgrep, all pytest suites with ≥90% branch coverage, bandit, pip-audit, clone detection, 300-line module cap + pylint design checkers, `openapi.json` snapshot, `uv lock --check`. After runtime-behavior changes also run `scripts/audit_deep.py` (Docker compose smoke + backup/restore drill). `scripts/check_mutation_diff.py` runs mutmut on changed `src/` (POSIX/CI only). The API fuzz gate (`scripts/fuzz_api.py`, CI `api-fuzz`) runs Schemathesis against a booted API; repo-root `schemathesis-baseline.json` holds accepted known-false-positive failures (currently one cascade-delete false positive) — triage new hits with `--baseline-update`, never `--baseline-prune` (random seeds mean accepted flakes don't reproduce every run). `docs/guardrail-effectiveness.md` logs what each gate caught — update it when a gate catches a real defect.
 
 ## Deploy topology
 
