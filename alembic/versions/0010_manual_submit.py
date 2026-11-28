@@ -25,13 +25,17 @@ down_revision = "0009_apply_runs"
 branch_labels = None
 depends_on = None
 
-_ACTIVE_PREDICATE = (
-    "status IN "
-    "('queued','inspecting','ready_for_review','approved','needs_human')"
+
+def _predicate(statuses: tuple[str, ...]) -> str:
+    quoted = ",".join(f"'{status}'" for status in statuses)
+    return f"status IN ({quoted})"
+
+
+_ACTIVE_PREDICATE = _predicate(
+    ("queued", "inspecting", "ready_for_review", "approved", "needs_human")
 )
-_LEGACY_ACTIVE_PREDICATE = (
-    "status IN "
-    "('queued','inspecting','ready_for_review','approved','submitting','needs_human')"
+_LEGACY_ACTIVE_PREDICATE = _predicate(
+    ("queued", "inspecting", "ready_for_review", "approved", "submitting", "needs_human")
 )
 
 

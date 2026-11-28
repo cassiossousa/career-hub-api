@@ -22,6 +22,7 @@ from job_tracker_api.domain.apply_forms import (
 )
 from job_tracker_api.domain.apply_runs import (
     ApplyReviewAction,
+    ApplyRun,
     ApplyRunConflictError,
     ApplyRunPatch,
     ApplyRunStatus,
@@ -47,8 +48,7 @@ class TestEnqueue:
         run = harness.service.enqueue(app_id)
         assert run.status is ApplyRunStatus.QUEUED
         assert run.provider is ApplyProvider.GREENHOUSE
-        kinds = [e.kind for e in harness.events.events]
-        assert ApplicationEventKind.APPLY_ENQUEUED in kinds
+        assert ApplicationEventKind.APPLY_ENQUEUED in [e.kind for e in harness.events.events]
 
     def test_enqueue_detects_unknown_provider(self, harness: ApplyHarness) -> None:
         harness.jobs.jobs = [job(7)]  # example.com url -> unknown
@@ -56,7 +56,9 @@ class TestEnqueue:
         run = harness.service.enqueue(app_id)
         assert run.provider is ApplyProvider.UNKNOWN
 
-    def test_enqueue_rejects_non_saved_application(self, harness: ApplyHarness) -> None:
+    def test_enqueue_rejects_invalid_application(self, harness: ApplyHarness) -> None:
+        with pytest.raises(ApplicationNotFoundError):
+            harness.service.enqueue(ApplicationId(999))
         app_id = harness.application(status=ApplicationStatus.APPLIED)
         with pytest.raises(ApplyRunConflictError):
             harness.service.enqueue(app_id)
@@ -66,10 +68,6 @@ class TestEnqueue:
         harness.service.enqueue(app_id)
         with pytest.raises(ApplyRunConflictError):
             harness.service.enqueue(app_id)
-
-    def test_enqueue_missing_application(self, harness: ApplyHarness) -> None:
-        with pytest.raises(ApplicationNotFoundError):
-            harness.service.enqueue(ApplicationId(999))
 
     def test_enqueue_allows_new_run_after_terminal(self, harness: ApplyHarness) -> None:
         app_id = harness.application()
@@ -88,22 +86,18 @@ class TestReview:
     def test_edit_then_approve(self, harness: ApplyHarness) -> None:
         run = harness.inspected()
         edited = harness.service.review(
-            run.id,
-            action=ApplyReviewAction.EDIT,
-            answers={"email": "me@x.com", "auth": "Yes"},
+            run.id, action=ApplyReviewAction.EDIT, answers={"email": "me@x.com", "auth": "Yes"}
         )
         assert edited.proposed_answers["email"].source is ApplyAnswerSource.MANUAL
         approved = harness.service.review(run.id, action=ApplyReviewAction.APPROVE, answers=None)
         assert approved.status is ApplyRunStatus.APPROVED
-        kinds = [e.kind for e in harness.events.events]
-        assert ApplicationEventKind.APPLY_APPROVED in kinds
+        assert ApplicationEventKind.APPLY_APPROVED in [e.kind for e in harness.events.events]
 
     def test_reject_skips(self, harness: ApplyHarness) -> None:
         run = harness.inspected()
         rejected = harness.service.review(run.id, action=ApplyReviewAction.REJECT, answers=None)
         assert rejected.status is ApplyRunStatus.SKIPPED
-        kinds = [e.kind for e in harness.events.events]
-        assert ApplicationEventKind.APPLY_REJECTED in kinds
+        assert ApplicationEventKind.APPLY_REJECTED in [e.kind for e in harness.events.events]
 
     def test_illegal_review_transition(self, harness: ApplyHarness) -> None:
         app_id = harness.application()
@@ -148,10 +142,7 @@ class TestReview:
         # to first carry schema — simulate by patching fields directly.
         harness.runs.update(
             run.id,
-            ApplyRunPatch(
-                status=ApplyRunStatus.NEEDS_HUMAN,
-                form_fields=inspection.fields,
-            ),
+            ApplyRunPatch(status=ApplyRunStatus.NEEDS_HUMAN, form_fields=inspection.fields),
         )
         edited = harness.service.review(
             run.id, action=ApplyReviewAction.EDIT, answers={"email": "me@x.com"}
@@ -166,17 +157,14 @@ class TestReview:
             harness.service.review(run.id, action=ApplyReviewAction.EDIT, answers={"email": "x"})
 
     def test_approve_rejects_answer_outside_options(self, harness: ApplyHarness) -> None:
-        harness.ats.inspection = AtsInspection(
-            fields=(
-                ApplyFormField(
-                    key="country",
-                    label="Country",
-                    kind=ApplyFormFieldKind.SELECT,
-                    required=True,
-                    options=("US", "BR"),
-                ),
-            )
+        country = ApplyFormField(
+            key="country",
+            label="Country",
+            kind=ApplyFormFieldKind.SELECT,
+            required=True,
+            options=("US", "BR"),
         )
+        harness.ats.inspection = AtsInspection(fields=(country,))
         harness.seed_facts()
         app_id = harness.application()
         harness.service.enqueue(app_id)
@@ -184,9 +172,7 @@ class TestReview:
         run = harness.runs.runs[-1]
         with pytest.raises(DomainValidationError, match="allowed options"):
             harness.service.review(
-                run.id,
-                action=ApplyReviewAction.APPROVE,
-                answers={"country": "Atlantis"},
+                run.id, action=ApplyReviewAction.APPROVE, answers={"country": "Atlantis"}
             )
 
     def test_review_answers_over_max_rejected(self, harness: ApplyHarness) -> None:
@@ -199,37 +185,36 @@ class TestReview:
 class TestMarkSubmitted:
     """``mark_submitted`` records the human's own submission — never an ATS call."""
 
+    def _mark(self, harness: ApplyHarness, run_id: ApplyRunId) -> ApplyRun:
+        return harness.service.review(run_id, action=ApplyReviewAction.MARK_SUBMITTED, answers=None)
+
     def test_mark_submitted_stamps_run(self, harness: ApplyHarness) -> None:
         run, _app_id = harness.approved()
-        marked = harness.service.review(
-            run.id, action=ApplyReviewAction.MARK_SUBMITTED, answers=None
-        )
+        marked = self._mark(harness, run.id)
         assert marked.status is ApplyRunStatus.SUBMITTED
         assert marked.submitted_at is not None
         assert marked.result == {"submittedBy": "manual"}
-        kinds = [e.kind for e in harness.events.events]
-        assert ApplicationEventKind.APPLY_SUBMITTED in kinds
+        assert ApplicationEventKind.APPLY_SUBMITTED in [e.kind for e in harness.events.events]
 
     def test_mark_submitted_advances_application(self, harness: ApplyHarness) -> None:
         run, app_id = harness.approved()
-        harness.service.review(run.id, action=ApplyReviewAction.MARK_SUBMITTED, answers=None)
+        self._mark(harness, run.id)
         application = harness.apps.get(app_id)
         assert application is not None
         assert application.status is ApplicationStatus.APPLIED
         assert application.applied_at is not None
-        kinds = [e.kind for e in harness.events.events]
-        assert ApplicationEventKind.STATUS_CHANGED in kinds
+        assert ApplicationEventKind.STATUS_CHANGED in [e.kind for e in harness.events.events]
 
     def test_mark_submitted_requires_approved(self, harness: ApplyHarness) -> None:
         run = harness.inspected()
         with pytest.raises(InvalidApplyRunTransitionError):
-            harness.service.review(run.id, action=ApplyReviewAction.MARK_SUBMITTED, answers=None)
+            self._mark(harness, run.id)
 
     def test_mark_submitted_rejects_terminal_run(self, harness: ApplyHarness) -> None:
         run, _app_id = harness.approved()
-        harness.service.review(run.id, action=ApplyReviewAction.MARK_SUBMITTED, answers=None)
+        self._mark(harness, run.id)
         with pytest.raises(InvalidApplyRunTransitionError):
-            harness.service.review(run.id, action=ApplyReviewAction.MARK_SUBMITTED, answers=None)
+            self._mark(harness, run.id)
 
     def test_approved_run_stays_approved_until_marked(self, harness: ApplyHarness) -> None:
         """Failsafe: approving alone never submits — the run parks."""
@@ -246,24 +231,22 @@ class TestMarkSubmitted:
 
 class TestRedraft:
     def _ai_run(self, harness: ApplyHarness) -> ApplyRunId:
-        """Inspected run carrying one AI and one manual answer."""
         run = harness.inspected()
-        harness.runs.update(
-            run.id,
-            ApplyRunPatch(
-                proposed_answers={
-                    "essay": ProposedAnswer("Stale", ApplyAnswerSource.AI, 0.6),
-                    "email": ProposedAnswer("me@x.com", ApplyAnswerSource.MANUAL, 1.0),
-                }
-            ),
-        )
+        answers = {
+            "essay": ProposedAnswer("Stale", ApplyAnswerSource.AI, 0.6),
+            "email": ProposedAnswer("me@x.com", ApplyAnswerSource.MANUAL, 1.0),
+        }
+        harness.runs.update(run.id, ApplyRunPatch(proposed_answers=answers))
         return run.id
+
+    def _drafter(self, harness: ApplyHarness, payload: str) -> FakeLlmGateway:
+        llm = FakeLlmGateway(payload)
+        harness.attach_redraft_drafter(llm)
+        return llm
 
     def test_redraft_replaces_ai_answers(self, harness: ApplyHarness) -> None:
         run_id = self._ai_run(harness)
-        harness.attach_redraft_drafter(
-            FakeLlmGateway(json.dumps({"answers": {"essay": "Fresh draft"}}))
-        )
+        self._drafter(harness, json.dumps({"answers": {"essay": "Fresh draft"}}))
         updated = harness.service.redraft(run_id)
         assert updated.proposed_answers["essay"].value == "Fresh draft"
         assert updated.proposed_answers["essay"].source is ApplyAnswerSource.AI
@@ -272,16 +255,14 @@ class TestRedraft:
 
     def test_redraft_field_key_limits_scope(self, harness: ApplyHarness) -> None:
         run_id = self._ai_run(harness)
-        llm = FakeLlmGateway(json.dumps({"answers": {"essay": "Fresh"}}))
-        harness.attach_redraft_drafter(llm)
+        self._drafter(harness, json.dumps({"answers": {"essay": "Fresh"}}))
         updated = harness.service.redraft(run_id, field_key="essay")
         assert updated.proposed_answers["essay"].value == "Fresh"
         assert updated.proposed_answers["email"].source is ApplyAnswerSource.MANUAL
 
     def test_redraft_ineligible_field_key_is_noop(self, harness: ApplyHarness) -> None:
         run_id = self._ai_run(harness)
-        llm = FakeLlmGateway(json.dumps({"answers": {"essay": "Fresh"}}))
-        harness.attach_redraft_drafter(llm)
+        llm = self._drafter(harness, json.dumps({"answers": {"essay": "Fresh"}}))
         updated = harness.service.redraft(run_id, field_key="email")
         assert updated.proposed_answers["essay"].value == "Stale"
         assert llm.calls == []

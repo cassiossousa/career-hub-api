@@ -2,7 +2,10 @@
 
 ## Status
 
-Accepted (2026-12-12)
+Accepted (2026-12-12). **Partially superseded by ADR 0032 (2026-11-27):**
+`AtsGateway.submit`, the Greenhouse submit adapter, and
+`PoliteHttpClient.post_multipart` were removed — adapters are
+inspect-only and every submission is manual.
 
 ## Context
 

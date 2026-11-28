@@ -93,9 +93,7 @@ class TestApplyWorkerFlow:
         assert still_saved.status.value == "saved"
 
         # The human submits on the employer site, then records it.
-        marked = h.service.review(
-            stored.id, action=ApplyReviewAction.MARK_SUBMITTED, answers=None
-        )
+        marked = h.service.review(stored.id, action=ApplyReviewAction.MARK_SUBMITTED, answers=None)
         assert marked.status is ApplyRunStatus.SUBMITTED
         assert marked.submitted_at is not None
         assert marked.result == {"submittedBy": "manual"}

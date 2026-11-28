@@ -2,7 +2,10 @@
 
 ## Status
 
-Accepted (2026-12-12)
+Accepted (2026-12-12). **Partially superseded by ADR 0032 (2026-11-27):**
+automated ATS submission was removed — `approved` runs now park for a
+manual human submit recorded via `mark_submitted`; the `submitting`
+status, `claim_approved`, and `submit_next` no longer exist.
 
 ## Context
 

@@ -37,3 +37,5 @@ justified it. When a decision changes, add a new ADR and mark the old one
 | [0028](0028-guardrail-catalog-delta-2.md) | Guardrail catalog delta 2 (105-item audit) |
 | [0029](0029-apply-runs.md) | Apply-run state machine and worker boundary |
 | [0030](0030-ats-adapters.md) | ATS adapter protocol and provider detection |
+| [0031](0031-llm-answer-drafts.md) | LLM answer drafting for apply runs |
+| [0032](0032-manual-submit.md) | Manual-submit failsafe: no automated ATS submission |
