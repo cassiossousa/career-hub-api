@@ -2,7 +2,9 @@
 
 The singleton portfolio holds shared, locale-independent ``filters`` plus a
 ``documents`` map of one :class:`PortfolioContent` per locale. Leaf content
-types live in ``portfolio_content.py`` and are re-exported here so
+types live in ``portfolio_content.py`` (profile header, links, skill
+groups), ``portfolio_experience.py`` (experience entries), and
+``portfolio_projects.py`` (projects) and are re-exported here so
 ``domain.portfolio`` import paths stay stable. See
 ``.agents/context/0010-job-tracker-domain.md`` and
 ``.agents/context/0012-single-locale-documents.md``.
@@ -24,15 +26,14 @@ from job_tracker_api.domain.portfolio_content import (
     MAX_ITEMS_PER_GROUP,
     MAX_LINKS,
     NAME_MAX_LENGTH,
-    ExperienceBullet,
-    ExperienceEntry,
     PortfolioBasics,
     PortfolioLink,
     PortfolioLinkKind,
     SkillGroup,
-    _as_str_list,
-    _clean_items,
-    _text_tuple,
+)
+from job_tracker_api.domain.portfolio_experience import (
+    ExperienceBullet,
+    ExperienceEntry,
 )
 from job_tracker_api.domain.portfolio_filters import (
     MAX_FILTER_LOCATION_LENGTH,
@@ -46,26 +47,26 @@ from job_tracker_api.domain.portfolio_languages import (
     LanguageProficiency,
     PortfolioLanguage,
 )
+from job_tracker_api.domain.portfolio_projects import (
+    MAX_EXPERIENCE_ENTRIES,
+    MAX_PROJECTS,
+    MAX_SKILL_GROUPS,
+    REPO_MAX_LENGTH,
+    SLUG_MAX_LENGTH,
+    TITLE_MAX_LENGTH,
+    TOPIC_MAX_LENGTH,
+    URL_MAX_LENGTH,
+    ProjectEntry,
+)
 from job_tracker_api.domain.validation import (
     TEXT_MAX_LENGTH,
     DomainValidationError,
     PortfolioId,
     as_mapping,
-    as_opt_int,
     clean_locale,
     clean_optional_text,
-    clean_text,
     entries_from,
 )
-
-SLUG_MAX_LENGTH = 200
-TITLE_MAX_LENGTH = 200
-URL_MAX_LENGTH = 2000
-REPO_MAX_LENGTH = 200
-TOPIC_MAX_LENGTH = 80
-MAX_EXPERIENCE_ENTRIES = 100
-MAX_SKILL_GROUPS = 50
-MAX_PROJECTS = 200
 
 __all__ = [
     "COMPANY_MAX_LENGTH",
@@ -104,101 +105,6 @@ __all__ = [
     "SkillGroup",
     "documents_from",
 ]
-
-
-@dataclass(frozen=True, slots=True)
-class ProjectEntry:
-    """A portfolio project mirroring career-hub project frontmatter."""
-
-    slug: str
-    title: str
-    summary: str
-    highlights: tuple[str, ...] = ()
-    repo_url: str | None = None
-    demo_url: str | None = None
-    featured: bool = False
-    technologies: tuple[str, ...] = ()
-    topics: tuple[str, ...] = ()
-    category: str | None = None
-    stars: int | None = None
-
-    def __post_init__(self) -> None:
-        object.__setattr__(
-            self, "slug", clean_text(self.slug, field="slug", max_length=SLUG_MAX_LENGTH)
-        )
-        object.__setattr__(
-            self, "title", clean_text(self.title, field="title", max_length=TITLE_MAX_LENGTH)
-        )
-        object.__setattr__(
-            self,
-            "summary",
-            clean_text(self.summary, field="summary", max_length=TEXT_MAX_LENGTH),
-        )
-        object.__setattr__(
-            self,
-            "highlights",
-            _clean_items(self.highlights, field_name="highlight", max_length=TEXT_MAX_LENGTH),
-        )
-        object.__setattr__(
-            self,
-            "repo_url",
-            clean_optional_text(self.repo_url, field="repo_url", max_length=REPO_MAX_LENGTH),
-        )
-        object.__setattr__(
-            self,
-            "demo_url",
-            clean_optional_text(self.demo_url, field="demo_url", max_length=URL_MAX_LENGTH),
-        )
-        object.__setattr__(
-            self,
-            "category",
-            clean_optional_text(self.category, field="category", max_length=TOPIC_MAX_LENGTH),
-        )
-        object.__setattr__(
-            self,
-            "technologies",
-            _clean_items(self.technologies, field_name="technology", max_length=ITEM_MAX_LENGTH),
-        )
-        if len(self.topics) > MAX_ITEMS_PER_GROUP:
-            raise DomainValidationError(f"topics must have at most {MAX_ITEMS_PER_GROUP} items")
-        object.__setattr__(
-            self,
-            "topics",
-            _clean_items(self.topics, field_name="topic", max_length=TOPIC_MAX_LENGTH),
-        )
-        if self.stars is not None and self.stars < 0:
-            raise DomainValidationError("stars must be non-negative")
-
-    def to_dict(self) -> dict[str, object]:
-        return {
-            "slug": self.slug,
-            "title": self.title,
-            "summary": self.summary,
-            "highlights": list(self.highlights),
-            "repo_url": self.repo_url,
-            "demo_url": self.demo_url,
-            "featured": self.featured,
-            "technologies": list(self.technologies),
-            "topics": list(self.topics),
-            "category": self.category,
-            "stars": self.stars,
-        }
-
-    @classmethod
-    def from_dict(cls, data: Mapping[str, object]) -> ProjectEntry:
-        return cls(
-            slug=str(data["slug"]),
-            title=str(data["title"]),
-            summary=str(data["summary"]),
-            highlights=_text_tuple(data.get("highlights")),
-            repo_url=str(data["repo_url"]) if data.get("repo_url") is not None else None,
-            demo_url=str(data["demo_url"]) if data.get("demo_url") is not None else None,
-            featured=bool(data.get("featured", False)),
-            technologies=_as_str_list(data.get("technologies")),
-            topics=_as_str_list(data.get("topics")),
-            category=str(data["category"]) if data.get("category") is not None else None,
-            stars=as_opt_int(data.get("stars")),
-        )
 
 
 @dataclass(frozen=True, slots=True)

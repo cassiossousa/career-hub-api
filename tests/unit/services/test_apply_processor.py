@@ -31,7 +31,7 @@ from tests.support.fakes import job as make_job
 from tests.support.fakes.llm import FakeLlmGateway
 
 if TYPE_CHECKING:
-    from tests.unit.services.conftest import ApplyHarness
+    from .apply_harness import ApplyHarness
 
 
 class TestInspect:

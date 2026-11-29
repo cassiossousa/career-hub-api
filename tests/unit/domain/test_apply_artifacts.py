@@ -5,7 +5,7 @@ from __future__ import annotations
 from dataclasses import replace
 
 from job_tracker_api.domain.apply_artifacts import cover_letter_template, resume_to_text
-from job_tracker_api.domain.portfolio_content import ExperienceBullet, ExperienceEntry
+from job_tracker_api.domain.portfolio_experience import ExperienceBullet, ExperienceEntry
 from tests.support.fakes.builders import job, portfolio_basics, resume_content
 
 

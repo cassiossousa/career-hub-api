@@ -1,7 +1,7 @@
 ---
 area: skills
-paths: src/job_tracker_api/api/routes/skills.py src/job_tracker_api/api/schemas/skills.py src/job_tracker_api/domain/skills.py src/job_tracker_api/domain/skill_groups.py src/job_tracker_api/domain/portfolio_content.py src/job_tracker_api/domain/validation.py src/job_tracker_api/services/skills.py src/job_tracker_api/infrastructure/repositories/skills.py src/job_tracker_api/infrastructure/models/catalog.py
-last-reviewed: 1095e66f62d4d13a3c15ce0e7d6365b37ed47cb9
+paths: src/job_tracker_api/api/routes/skills.py src/job_tracker_api/api/schemas/skills.py src/job_tracker_api/domain/skills.py src/job_tracker_api/domain/skill_derivation.py src/job_tracker_api/domain/skill_groups.py src/job_tracker_api/domain/portfolio_content.py src/job_tracker_api/domain/validation.py src/job_tracker_api/services/skills.py src/job_tracker_api/infrastructure/repositories/skills.py src/job_tracker_api/infrastructure/models/catalog.py
+last-reviewed: de2e39119d42401e99e0b7212654520b2f44ee04
 ---
 
 # Skills catalog
@@ -30,7 +30,7 @@ A canonical catalog mapping base technical skills (e.g. `react`) to user-managed
 ## Resume skills derivation (`GET /api/applications/{id}/resume/skills`)
 
 - Derives the grouped Technical Skills section from the application's resume document: skill tags on experience bullets and project `technologies` resolve through the catalog into `groups → items → evidence` (each item keeps the backing bullet/project as evidence).
-- Tags that don't match a catalog skill return under `unmatched` — honest, not dropped. See `domain/skills.py` (`DerivedSkill`, `SkillEvidenceSource`) and `services/skills.py`.
+- Tags that don't match a catalog skill return under `unmatched` — honest, not dropped. Derivation types/functions now live in `domain/skill_derivation.py` (in-progress split from `domain/skills.py`, which keeps catalog entities and the repository protocol); `services/skills.py` and API schemas import from the new module.
 
 ## Pitfalls
 

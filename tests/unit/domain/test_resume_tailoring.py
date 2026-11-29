@@ -23,11 +23,13 @@ from job_tracker_api.domain.matching import (
     RequirementMatch,
 )
 from job_tracker_api.domain.portfolio_content import (
-    ExperienceBullet,
-    ExperienceEntry,
     PortfolioBasics,
     PortfolioLink,
     PortfolioLinkKind,
+)
+from job_tracker_api.domain.portfolio_experience import (
+    ExperienceBullet,
+    ExperienceEntry,
 )
 from job_tracker_api.domain.resume_entries import (
     CertificationEntry,

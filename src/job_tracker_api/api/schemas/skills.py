@@ -7,10 +7,8 @@ from datetime import datetime
 from pydantic import Field
 
 from job_tracker_api.api.schemas.common import ApiModel
-from job_tracker_api.domain.skills import (
-    SKILL_NAME_MAX_LENGTH,
-    SkillEvidenceSource,
-)
+from job_tracker_api.domain.skill_derivation import SkillEvidenceSource
+from job_tracker_api.domain.skills import SKILL_NAME_MAX_LENGTH
 from job_tracker_api.domain.validation import SKILL_GROUP_NAME_MAX_LENGTH
 
 _GROUP_FIELD = Field(min_length=1, max_length=SKILL_GROUP_NAME_MAX_LENGTH)

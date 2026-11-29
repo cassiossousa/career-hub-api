@@ -1,7 +1,7 @@
 ---
 area: platform
-paths: src/job_tracker_api/infrastructure/ src/job_tracker_api/api/ src/job_tracker_api/main.py alembic/ scripts/ pyproject.toml
-last-reviewed: 1095e66f62d4d13a3c15ce0e7d6365b37ed47cb9
+paths: src/job_tracker_api/infrastructure/ src/job_tracker_api/api/ src/job_tracker_api/main.py alembic/ scripts/ schemathesis.toml schemathesis-baseline.json pyproject.toml
+last-reviewed: de2e39119d42401e99e0b7212654520b2f44ee04
 ---
 
 # Platform: config, persistence, gates, deploy
@@ -25,7 +25,7 @@ The runtime shell every feature sits on: env config, Postgres engine/session, Al
 
 ## Layered architecture (enforced by import-linter + `scripts/check_architecture.py`)
 
-`api/ → services/ → infrastructure/ → domain/`, strictly downward, no cycles. `api/` never imports models/repositories/sqlalchemy; `services/` depends on domain Protocols only (wired via `services/factory.py`); `domain/` is pure stdlib Python. ORM↔domain translation happens inside `infrastructure/repositories/` — never leak `JobModel`/`ApplicationModel`/etc. into schemas or domain types.
+`api/ → services/ → infrastructure/ → domain/`, strictly downward, no cycles. `api/` never imports models/repositories/sqlalchemy; `services/` depends on domain Protocols only (wired via `services/factory.py`; LLM-backed builders in `services/factory_llm.py`); `domain/` is pure stdlib Python. ORM↔domain translation happens inside `infrastructure/repositories/` — never leak `JobModel`/`ApplicationModel`/etc. into schemas or domain types. `check_architecture.py` also mirrors unit tests to source modules: `test_<module>.py` may carry ONE topic suffix (`test_<module>_<topic>.py`) for split suites — deeper suffixes fail the check.
 
 ## Alembic discipline
 
@@ -38,7 +38,7 @@ The runtime shell every feature sits on: env config, Postgres engine/session, Al
 
 ## Gates (see AGENTS.md §4 for the full list — don't duplicate)
 
-`uv run python scripts/verify_all.py` is the deterministic gate: ruff, black, strict mypy (pydantic plugin), import-linter, AST arch check, case check, alembic lint, single-migration, vulture, deptry, semgrep, all pytest suites with ≥90% branch coverage, bandit, pip-audit, clone detection, 300-line module cap + pylint design checkers, `openapi.json` snapshot, `uv lock --check`. After runtime-behavior changes also run `scripts/audit_deep.py` (Docker compose smoke + backup/restore drill). `scripts/check_mutation_diff.py` runs mutmut on changed `src/` (POSIX/CI only). The API fuzz gate (`scripts/fuzz_api.py`, CI `api-fuzz`) runs Schemathesis against a booted API; repo-root `schemathesis-baseline.json` holds accepted known-false-positive failures (currently one cascade-delete false positive) — triage new hits with `--baseline-update`, never `--baseline-prune` (random seeds mean accepted flakes don't reproduce every run). `docs/guardrail-effectiveness.md` logs what each gate caught — update it when a gate catches a real defect.
+`uv run python scripts/verify_all.py` is the deterministic gate: ruff, black, strict mypy (pydantic plugin), import-linter, AST arch check, case check, alembic lint, single-migration, vulture, deptry, semgrep, all pytest suites with ≥90% branch coverage, bandit, pip-audit, clone detection, 250-line module cap + pylint design checkers, `openapi.json` snapshot, `uv lock --check`. After runtime-behavior changes also run `scripts/audit_deep.py` (Docker compose smoke + backup/restore drill). `scripts/check_mutation_diff.py` runs mutmut on changed `src/` (POSIX/CI only). The API fuzz gate (`scripts/fuzz_api.py`, CI `api-fuzz`) runs Schemathesis against a booted API; repo-root `schemathesis-baseline.json` holds accepted known-false-positive failures (currently one cascade-delete false positive) — triage new hits with `--baseline-update`, never `--baseline-prune` (random seeds mean accepted flakes don't reproduce every run). In `schemathesis.toml`, `baseline` must stay a top-level key before any `[section]`; TOML keys after a section header belong to that section and the fuzz job fails at config load. `docs/guardrail-effectiveness.md` logs what each gate caught — update it when a gate catches a real defect.
 
 ## Deploy topology
 
@@ -49,5 +49,6 @@ The runtime shell every feature sits on: env config, Postgres engine/session, Al
 ## Pointers
 
 - ADRs: `.agents/context/0001`–`0036` (`adr-index.md` indexes them); config/validation rationale in 0003, pool sizing in 0009, module-length cap in 0028, apply-worker deploy/politeness in 0032/0034, resume schema v2 in 0035, board fetchers/dedup in 0036.
+- Agent context hooks: `scripts/context_hook.py` is the thin entry; handlers/git helpers live in `scripts/context_hook_lib.py` — stdlib-only, must keep working when the project env isn't active (module-cap split, port of career-hub's `context-hook.mjs`).
 - Skills: `.agents/skills/{ci-gates,clean-backend-change,migration-safety,multi-part-change,test-falsification}`.
 - Instrumentation: structlog JSON + `x-request-id`; OpenTelemetry no-op unless `OTEL_EXPORTER_OTLP_ENDPOINT` set.

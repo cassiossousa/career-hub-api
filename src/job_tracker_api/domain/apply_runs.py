@@ -7,7 +7,9 @@ run waits at ``approved`` until the human submits the application
 themselves on the employer site and records it via ``mark_submitted``.
 Submission is review-gated AND manual — no code path ever posts to an
 ATS. Form/answer types and the ``AtsGateway`` protocol live in
-``domain/apply_forms.py``. See ``.agents/context/0029-apply-runs.md``,
+``domain/apply_forms.py``; the state machine (statuses, transitions,
+review actions) lives in ``domain/apply_run_status.py``. See
+``.agents/context/0029-apply-runs.md``,
 ``.agents/context/0030-ats-adapters.md``, and ``.agents/context/0032-manual-submit.md``.
 """
 
@@ -16,7 +18,6 @@ from __future__ import annotations
 from collections.abc import Mapping
 from dataclasses import dataclass, field
 from datetime import datetime
-from enum import StrEnum
 from typing import Protocol
 
 from job_tracker_api.domain.apply_forms import (
@@ -25,6 +26,24 @@ from job_tracker_api.domain.apply_forms import (
     ApplyFormField,
     ApplyProvider,
     ProposedAnswer,
+)
+from job_tracker_api.domain.apply_run_status import (
+    ApplyReviewAction as ApplyReviewAction,
+)
+from job_tracker_api.domain.apply_run_status import (
+    ApplyRunStatus as ApplyRunStatus,
+)
+from job_tracker_api.domain.apply_run_status import (
+    InvalidApplyRunTransitionError as InvalidApplyRunTransitionError,
+)
+from job_tracker_api.domain.apply_run_status import (
+    can_transition as can_transition,
+)
+from job_tracker_api.domain.apply_run_status import (
+    is_active_status as is_active_status,
+)
+from job_tracker_api.domain.apply_run_status import (
+    require_transition as require_transition,
 )
 from job_tracker_api.domain.validation import (
     BIGINT_MAX,
@@ -47,96 +66,12 @@ class ApplyRunConflictError(ValueError):
     """Raised when enqueueing would violate the one-active-run rule."""
 
 
-class InvalidApplyRunTransitionError(ValueError):
-    """Raised when a status transition is not allowed by the state machine."""
-
-
 class AtsUnsupportedError(LookupError):
     """Raised by adapters for providers/forms that cannot be automated."""
 
 
 class AtsFetchError(RuntimeError):
     """Raised by adapters when the ATS endpoint cannot be reached."""
-
-
-class ApplyReviewAction(StrEnum):
-    """Human decisions on a run in ``ready_for_review``/``needs_human``."""
-
-    APPROVE = "approve"
-    REJECT = "reject"
-    EDIT = "edit"
-    RETRY = "retry"
-    MARK_SUBMITTED = "mark_submitted"
-
-
-class ApplyRunStatus(StrEnum):
-    """Lifecycle of one apply run; terminal states have no outgoing edges."""
-
-    QUEUED = "queued"
-    INSPECTING = "inspecting"
-    READY_FOR_REVIEW = "ready_for_review"
-    APPROVED = "approved"
-    SUBMITTED = "submitted"
-    FAILED = "failed"
-    SKIPPED = "skipped"
-    NEEDS_HUMAN = "needs_human"
-
-
-_ACTIVE_STATUSES = frozenset(
-    {
-        ApplyRunStatus.QUEUED,
-        ApplyRunStatus.INSPECTING,
-        ApplyRunStatus.READY_FOR_REVIEW,
-        ApplyRunStatus.APPROVED,
-        ApplyRunStatus.NEEDS_HUMAN,
-    }
-)
-
-_TRANSITIONS: dict[ApplyRunStatus, frozenset[ApplyRunStatus]] = {
-    ApplyRunStatus.QUEUED: frozenset({ApplyRunStatus.INSPECTING}),
-    ApplyRunStatus.INSPECTING: frozenset(
-        {
-            ApplyRunStatus.READY_FOR_REVIEW,
-            ApplyRunStatus.NEEDS_HUMAN,
-            ApplyRunStatus.FAILED,
-            # Rate-limit deferral: a claimed run goes back to queued when
-            # the daily inspection budget is exhausted (ADR 0034).
-            ApplyRunStatus.QUEUED,
-        }
-    ),
-    ApplyRunStatus.READY_FOR_REVIEW: frozenset(
-        {
-            ApplyRunStatus.APPROVED,
-            ApplyRunStatus.SKIPPED,
-            ApplyRunStatus.NEEDS_HUMAN,
-        }
-    ),
-    ApplyRunStatus.APPROVED: frozenset({ApplyRunStatus.SUBMITTED, ApplyRunStatus.SKIPPED}),
-    ApplyRunStatus.NEEDS_HUMAN: frozenset(
-        {ApplyRunStatus.QUEUED, ApplyRunStatus.READY_FOR_REVIEW, ApplyRunStatus.SKIPPED}
-    ),
-    ApplyRunStatus.FAILED: frozenset({ApplyRunStatus.QUEUED}),
-    ApplyRunStatus.SUBMITTED: frozenset(),
-    ApplyRunStatus.SKIPPED: frozenset(),
-}
-
-
-def can_transition(current: ApplyRunStatus, target: ApplyRunStatus) -> bool:
-    """Return True when ``current -> target`` is a legal state-machine edge."""
-    return target in _TRANSITIONS[current]
-
-
-def require_transition(current: ApplyRunStatus, target: ApplyRunStatus) -> None:
-    """Raise ``InvalidApplyRunTransitionError`` on illegal transitions."""
-    if not can_transition(current, target):
-        raise InvalidApplyRunTransitionError(
-            f"apply run cannot transition {current.value} -> {target.value}"
-        )
-
-
-def is_active_status(status: ApplyRunStatus) -> bool:
-    """True for statuses that block enqueueing a new run for the application."""
-    return status in _ACTIVE_STATUSES
 
 
 @dataclass(frozen=True, slots=True)

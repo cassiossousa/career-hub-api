@@ -221,7 +221,7 @@ clean), ALL test suites (unit + contract + integration) in one pytest run with
 branch-coverage ≥ 90% (pytest runs with `-p no:randomly` — order
 randomization lives only in the CI `test-shuffle` job), Bandit, pip-audit,
 clone detection, the module-length
-cap plus pylint design checkers (`too-many-lines` 300 physical lines,
+cap plus pylint design checkers (`too-many-lines` 250 physical lines,
 `arguments-differ`/`arguments-renamed`/`signature-differs`/
 `inconsistent-return-statements`/`unnecessary-pass`/`too-many-branches`/
 `too-many-statements` — see ADR 0028 for deferred threshold checkers), the
@@ -289,7 +289,7 @@ re-adopt covered or N/A items.
   diff vs the merge-base with `origin/main` — including staged, unstaged, and
   untracked files — adds more than one `.py` under `alembic/versions/`.
   Land the pending migration before authoring the next.
-- Data migrations that legitimately exceed the 300-line module cap carry
+- Data migrations that legitimately exceed the 250-line module cap carry
   `# pylint: disable=too-many-lines` — applied history is not refactored.
 - Schema migrations are applied at process start by
   `infrastructure/migrations.py::run_pending_migrations` (entrypoints:

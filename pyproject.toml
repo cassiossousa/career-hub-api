@@ -179,10 +179,10 @@ per_rule_ignores = { DEP002 = ["psycopg"] }
 score = false
 
 [tool.pylint.format]
-# too-many-lines (C0302) counts physical lines; 300 keeps files reviewable.
+# too-many-lines (C0302) counts physical lines; 250 keeps files reviewable.
 # Escape hatch for immutable files (e.g. data migrations):
 # `# pylint: disable=too-many-lines`.
-max-module-lines = 300
+max-module-lines = 250
 
 [tool.pylint.similar]
 # Keep clone detection aligned with the documented 5-line / ~40-token bar.

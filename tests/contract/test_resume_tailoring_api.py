@@ -5,7 +5,7 @@ from __future__ import annotations
 import pytest
 from fastapi.testclient import TestClient
 
-from tests.contract.test_resumes_api import RESUME_PAYLOAD
+from tests.contract.resume_fixtures import RESUME_PAYLOAD
 
 
 def _create_application(client: TestClient, headers: dict[str, str]) -> int:

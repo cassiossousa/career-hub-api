@@ -1,7 +1,7 @@
 ---
 area: documents
 paths: src/job_tracker_api/api/routes/resumes.py src/job_tracker_api/api/routes/portfolio.py src/job_tracker_api/api/routes/cover_letters.py src/job_tracker_api/api/routes/resume_tailoring.py src/job_tracker_api/domain/resumes.py src/job_tracker_api/domain/resume_entries.py src/job_tracker_api/domain/resume_schema.py src/job_tracker_api/domain/resume_tailoring.py src/job_tracker_api/domain/portfolio*.py src/job_tracker_api/domain/job_documents.py src/job_tracker_api/services/resumes.py src/job_tracker_api/services/portfolio.py src/job_tracker_api/services/cover_letters.py src/job_tracker_api/services/resume_tailoring*.py
-last-reviewed: 1095e66f62d4d13a3c15ce0e7d6365b37ed47cb9
+last-reviewed: de2e39119d42401e99e0b7212654520b2f44ee04
 ---
 
 # Resumes, portfolio, cover letters
@@ -31,6 +31,7 @@ The candidate-side documents: per-application tailored resumes (JSON documents, 
 - Each locale document may also carry an optional `summary` (bounded `TEXT_MAX_LENGTH`, default `""`, cleaned like other text; old payloads without it still load). Because PUT replaces that locale's content document, omitting `summary` stores `""` rather than preserving a prior value. It feeds match scoring as candidate text for portfolio baselines — see jobs-and-matching.md.
 - `GET /api/portfolio/languages?locale=` is **PUBLIC (no auth)** — display-resolved union of languages across documents for the public portfolio site; `200 {languages: []}` when empty (ADR 0026).
 - `domain/portfolio_filters.py` holds the shared filter rules that ingestion re-evaluates against (`evaluate_filter_result`).
+- Leaf-type splits in progress (uncommitted working tree): `ExperienceBullet`/`ExperienceEntry` moved from `portfolio_content.py` to `portfolio_experience.py`; `ProjectEntry` moved from `portfolio.py` to `portfolio_projects.py`. `domain/portfolio.py` still re-exports all of them, but new leaf imports should use the leaf modules directly.
 
 ## Cover letters
 

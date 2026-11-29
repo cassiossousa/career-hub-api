@@ -15,7 +15,7 @@ from job_tracker_api.domain.apply_runs import (
 from job_tracker_api.domain.validation import DomainValidationError
 
 if TYPE_CHECKING:
-    from tests.unit.services.conftest import ApplyHarness
+    from .apply_harness import ApplyHarness
 
 
 class TestApproveGuard:

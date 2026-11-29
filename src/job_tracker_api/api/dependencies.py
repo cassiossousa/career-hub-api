@@ -27,7 +27,6 @@ from job_tracker_api.services.factory import (
     build_ingestion_service,
     build_interview_service,
     build_job_service,
-    build_llm_answer_drafter,
     build_match_service,
     build_offer_service,
     build_portfolio_service,
@@ -36,6 +35,7 @@ from job_tracker_api.services.factory import (
     build_resume_tailoring_service,
     build_skill_service,
 )
+from job_tracker_api.services.factory_llm import build_llm_answer_drafter
 from job_tracker_api.services.filter_presets import FilterPresetService
 from job_tracker_api.services.ingestion import IngestionService
 from job_tracker_api.services.interviews import InterviewService

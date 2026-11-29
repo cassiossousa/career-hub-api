@@ -9,13 +9,11 @@ if TYPE_CHECKING:
 
 from job_tracker_api.domain.applications import ApplicationRepository
 from job_tracker_api.domain.apply_forms import AtsGateway
-from job_tracker_api.domain.llm import LlmGateway
 from job_tracker_api.domain.portfolio import PortfolioRepository
 from job_tracker_api.domain.resumes import ResumeRepository
 from job_tracker_api.infrastructure.config import Settings
 from job_tracker_api.infrastructure.ingestion_fetchers import build_fetchers
 from job_tracker_api.infrastructure.ingestion_http import PoliteHttpClient
-from job_tracker_api.infrastructure.llm import OpenAiCompatibleLlmGateway
 from job_tracker_api.infrastructure.repositories import (
     SqlAlchemyApplicationEventRepository,
     SqlAlchemyApplicationRepository,
@@ -41,6 +39,7 @@ from job_tracker_api.services.apply_runs import ApplyRunService
 from job_tracker_api.services.contacts import ContactService
 from job_tracker_api.services.cover_letters import CoverLetterService
 from job_tracker_api.services.export import ExportService
+from job_tracker_api.services.factory_llm import build_resume_tailoring_drafter
 from job_tracker_api.services.filter_presets import FilterPresetService
 from job_tracker_api.services.ingestion import IngestionService
 from job_tracker_api.services.interviews import InterviewService
@@ -50,7 +49,6 @@ from job_tracker_api.services.offers import OfferService
 from job_tracker_api.services.portfolio import PortfolioService
 from job_tracker_api.services.profile_facts import ProfileFactService
 from job_tracker_api.services.resume_tailoring import ResumeTailoringService
-from job_tracker_api.services.resume_tailoring_llm import ResumeTailoringDrafter
 from job_tracker_api.services.resumes import ResumeService
 from job_tracker_api.services.skills import SkillService
 
@@ -156,58 +154,6 @@ def build_apply_run_service(
     )
 
 
-def llm_configured(settings: Settings) -> bool:
-    """True when every LLM setting needed for drafting is present."""
-    return bool(
-        settings.llm_base_url
-        and settings.llm_api_key.get_secret_value()
-        and settings.llm_model
-        and settings.llm_monthly_token_budget > 0
-    )
-
-
-def build_llm_answer_drafter(
-    session: Session, settings: Settings, *, http: PoliteHttpClient | None = None
-) -> ApplyCoverLetterDrafter | None:
-    """LLM drafter when fully configured; ``http`` lets the worker share its client."""
-    if not llm_configured(settings):
-        return None
-    client = http if http is not None else PoliteHttpClient()
-    gateway = OpenAiCompatibleLlmGateway(
-        client,
-        base_url=settings.llm_base_url,
-        api_key=settings.llm_api_key.get_secret_value(),
-        model=settings.llm_model,
-    )
-    return build_apply_answer_drafter(
-        session,
-        llm=gateway,
-        model=settings.llm_model,
-        monthly_token_budget=settings.llm_monthly_token_budget,
-    )
-
-
-def build_resume_tailoring_drafter(
-    session: Session, settings: Settings, *, http: PoliteHttpClient | None = None
-) -> ResumeTailoringDrafter | None:
-    """Resume-tailoring LLM drafter; requires llm_* config AND the opt-in flag."""
-    if not (llm_configured(settings) and settings.llm_resume_tailoring_enabled):
-        return None
-    client = http if http is not None else PoliteHttpClient()
-    gateway = OpenAiCompatibleLlmGateway(
-        client,
-        base_url=settings.llm_base_url,
-        api_key=settings.llm_api_key.get_secret_value(),
-        model=settings.llm_model,
-    )
-    return ResumeTailoringDrafter(
-        gateway,
-        SqlAlchemyApplicationEventRepository(session),
-        model=settings.llm_model,
-        monthly_token_budget=settings.llm_monthly_token_budget,
-    )
-
-
 def build_resume_tailoring_service(session: Session, settings: Settings) -> ResumeTailoringService:
     return ResumeTailoringService(
         build_match_service(session),
@@ -216,17 +162,6 @@ def build_resume_tailoring_service(session: Session, settings: Settings) -> Resu
         SqlAlchemyJobRepository(session),
         SqlAlchemyApplicationEventRepository(session),
         drafter=build_resume_tailoring_drafter(session, settings),
-    )
-
-
-def build_apply_answer_drafter(
-    session: Session, *, llm: LlmGateway, model: str, monthly_token_budget: int
-) -> ApplyCoverLetterDrafter:
-    return ApplyCoverLetterDrafter(
-        llm,
-        SqlAlchemyApplicationEventRepository(session),
-        model=model,
-        monthly_token_budget=monthly_token_budget,
     )
 
 

@@ -11,11 +11,13 @@ import pytest
 from job_tracker_api.domain.ingestion import IngestionUnsupportedError
 from job_tracker_api.domain.job_types import JobSource
 from job_tracker_api.infrastructure.ingestion_fetchers import (
+    RemoteBoardsFetcher,
+    build_fetchers,
+)
+from job_tracker_api.infrastructure.ingestion_fetchers_br import (
     CateFetcher,
     EmpregosComBrFetcher,
-    RemoteBoardsFetcher,
     SolidesFetcher,
-    build_fetchers,
 )
 from job_tracker_api.infrastructure.ingestion_http import (
     FetchError,

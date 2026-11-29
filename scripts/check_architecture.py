@@ -174,8 +174,15 @@ def _check_unit_test(rel: Path, layer: str, path: Path, modules: list[str]) -> N
             violations.append(f"{rel}: tests/unit/{layer} may not import '{module}'")
     if path.name.startswith("test_"):
         stem = path.name.removeprefix("test_").removesuffix(".py")
-        if not (
-            (SRC / layer / f"{stem}.py").is_file() or (SRC / layer / stem / "__init__.py").is_file()
+        # Test files mirror a src module: test_<module>.py, optionally with a
+        # single topic suffix (test_<module>_<topic>.py) for split suites.
+        candidates = [stem]
+        if "_" in stem:
+            candidates.append(stem.rsplit("_", 1)[0])
+        if not any(
+            (SRC / layer / f"{candidate}.py").is_file()
+            or (SRC / layer / candidate / "__init__.py").is_file()
+            for candidate in candidates
         ):
             violations.append(f"{rel}: no matching src/job_tracker_api/{layer}/{stem} module")
 

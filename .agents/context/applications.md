@@ -1,7 +1,7 @@
 ---
 area: applications
-paths: src/job_tracker_api/api/routes/applications.py src/job_tracker_api/api/routes/interviews.py src/job_tracker_api/api/routes/contacts.py src/job_tracker_api/api/routes/offers.py src/job_tracker_api/api/routes/cover_letters.py src/job_tracker_api/domain/applications.py src/job_tracker_api/domain/application_events.py src/job_tracker_api/services/applications.py
-last-reviewed: 1095e66f62d4d13a3c15ce0e7d6365b37ed47cb9
+paths: src/job_tracker_api/api/routes/applications.py src/job_tracker_api/api/routes/interviews.py src/job_tracker_api/api/routes/contacts.py src/job_tracker_api/api/routes/application_contacts.py src/job_tracker_api/api/routes/offers.py src/job_tracker_api/api/routes/cover_letters.py src/job_tracker_api/domain/applications.py src/job_tracker_api/domain/application_events.py src/job_tracker_api/services/applications.py
+last-reviewed: de2e39119d42401e99e0b7212654520b2f44ee04
 ---
 
 # Applications pipeline
@@ -23,6 +23,7 @@ The tracker core: one application per job, moving through a hiring pipeline with
 
 ## Contacts (`/api/contacts`, `/api/applications/{id}/contacts`)
 
+- Routes split for the module cap: `api/routes/contacts.py` owns the global directory CRUD; `api/routes/application_contacts.py` owns the per-application attach/detach/list link routes (both feed `services/contacts.py`).
 - Global directory linked per application; at most one `is_primary` per application (partial unique index + service demotion; `?primary=true` on attach). 409 on duplicate link (ADR 0018).
 
 ## Offers (`/api/applications/{id}/offers`, `/api/offers`)

@@ -5,6 +5,10 @@ from __future__ import annotations
 from collections.abc import Mapping
 
 from job_tracker_api.domain.resumes import ResumeNotFoundError, ResumeRepository
+from job_tracker_api.domain.skill_derivation import (
+    SkillsDerivation,
+    derive_skill_groups,
+)
 from job_tracker_api.domain.skill_groups import (
     DuplicateSkillGroupError,
     SkillGroupDefinition,
@@ -19,9 +23,7 @@ from job_tracker_api.domain.skills import (
     SkillNotFoundError,
     SkillPatch,
     SkillRepository,
-    SkillsDerivation,
     TechnicalSkill,
-    derive_skill_groups,
     skill_name_key,
 )
 from job_tracker_api.domain.validation import (
