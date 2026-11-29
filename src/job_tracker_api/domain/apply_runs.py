@@ -140,18 +140,6 @@ class ApplyRun:
 
 
 @dataclass(frozen=True, slots=True)
-class ApplyRunFilter:
-    """Query filters for listing apply runs."""
-
-    status: ApplyRunStatus | None = None
-    application_id: ApplicationId | None = None
-
-    def __post_init__(self) -> None:
-        if self.status is not None and not isinstance(self.status, ApplyRunStatus):
-            object.__setattr__(self, "status", ApplyRunStatus(self.status))
-
-
-@dataclass(frozen=True, slots=True)
 class ApplyRunPatch:
     """Review/worker update: ``None`` leaves a field unchanged."""
 
