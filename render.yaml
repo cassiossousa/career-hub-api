@@ -25,6 +25,17 @@ services:
         value: "1000"
       - key: UVICORN_MAX_REQUESTS_JITTER
         value: "100"
+      # Ingestion source config — set values in the Render dashboard.
+      - key: INGESTION_GREENHOUSE_BOARDS
+        sync: false
+      - key: INGESTION_LEVER_COMPANIES
+        sync: false
+      - key: INGESTION_GOOGLE_JOBS_API_KEY
+        sync: false
+      - key: INGESTION_GOOGLE_JOBS_QUERY
+        sync: false
+      - key: INGESTION_GOOGLE_JOBS_LOCATION
+        sync: false
 
   # Apply worker as a cron drain (ADR 0034): runs once per tick, exits.
   # Daily inspection caps bound volume, so a frequent cheap schedule is

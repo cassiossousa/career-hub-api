@@ -73,6 +73,13 @@ class Settings(BaseSettings):
     # honestly unsupported instead of scraping unbounded boards.
     ingestion_greenhouse_boards: str = ""
     ingestion_lever_companies: str = ""
+    # Google Jobs via SerpApi (paid API): api_key + query are both
+    # required — empty means the fetcher records an honest failed run.
+    # ``gl`` is the two-letter country code; ``location`` is optional.
+    ingestion_google_jobs_api_key: SecretStr = SecretStr("")
+    ingestion_google_jobs_query: str = ""
+    ingestion_google_jobs_location: str = ""
+    ingestion_google_jobs_gl: str = "br"
     # Apply-worker politeness (ADR 0034): daily caps on automated ATS
     # inspections and randomized jitter between runs. <= 0 disables a cap.
     apply_inspect_global_daily_limit: int = 100

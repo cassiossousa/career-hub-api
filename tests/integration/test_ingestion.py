@@ -124,9 +124,10 @@ class TestIngestionPipeline:
         integration_client: TestClient,
         auth_headers: dict[str, str],
     ) -> None:
-        # No stub override: real Gupy fetcher raises IngestionUnsupportedError.
+        # No stub override: SINE Bahia has no public feed, so the real
+        # fetcher raises IngestionUnsupportedError without any network I/O.
         response = integration_client.post(
-            "/api/ingestion/runs", json={"source": "gupy"}, headers=auth_headers
+            "/api/ingestion/runs", json={"source": "sine_bahia"}, headers=auth_headers
         )
         assert response.status_code == 201, response.text
         run = response.json()["runs"][0]

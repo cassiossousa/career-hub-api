@@ -9,14 +9,13 @@ function — no I/O.
 
 from __future__ import annotations
 
-from datetime import UTC, datetime
-
 from job_tracker_api.domain.ingestion import IngestedJob
 from job_tracker_api.domain.job_types import JobLevel
 from job_tracker_api.infrastructure.ingestion_parsers import (
     _as_int,
     _as_str,
     _fold,
+    _parse_iso_datetime,
     html_to_text,
 )
 
@@ -26,18 +25,6 @@ EMPREGOS_PAGE_SIZE = 200
 # Newest-first ordering means a bounded page window covers fresh postings;
 # the 6h cron cadence picks up the rest over time.
 EMPREGOS_MAX_PAGES = 5
-
-
-def _posted_at(value: object) -> datetime | None:
-    if not isinstance(value, str) or not value:
-        return None
-    try:
-        parsed = datetime.fromisoformat(value)
-    except ValueError:
-        return None
-    if parsed.tzinfo is None:
-        return parsed.replace(tzinfo=UTC)
-    return parsed.astimezone(UTC)
 
 
 def _location(item: dict[str, object]) -> str:
@@ -101,7 +88,7 @@ def parse_empregos_search(payload: object) -> tuple[IngestedJob, ...]:
                 external_id=f"empregos-{reference_id}",
                 description=html_to_text(_as_str(item.get("description"))),
                 remote="remoto" in workplace,
-                posted_at=_posted_at(item.get("createdAt")),
+                posted_at=_parse_iso_datetime(item.get("createdAt")),
                 level=_level(item),
             )
         )

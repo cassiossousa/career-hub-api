@@ -45,7 +45,7 @@ def run_once() -> int:
     settings = get_settings()
     _engine, factory = build_session_factory(settings)
     with factory() as session:
-        service = build_ingestion_service(session, live_fetch=settings.ingestion_live_fetch)
+        service = build_ingestion_service(session, settings)
         runs = service.run_all(on_run=lambda _run: session.commit())
         session.commit()
     for run in runs:

@@ -122,7 +122,9 @@ edit both copies in the same change.
   `infrastructure/ingestion/`; unsupported sources record honest
   `failed` runs; dedup via `JobRepository.upsert_seen`. Greenhouse/Lever
   board fetchers activate only when `INGESTION_GREENHOUSE_BOARDS` /
-  `INGESTION_LEVER_COMPANIES` are configured (ADR 0036).
+  `INGESTION_LEVER_COMPANIES` are configured; Google Jobs needs
+  `INGESTION_GOOGLE_JOBS_API_KEY` + `INGESTION_GOOGLE_JOBS_QUERY`
+  (SerpApi); Gupy ingests from its public portal feed (ADR 0024/0036).
 - `GET|POST /api/applications`, `GET|PATCH /api/applications/{id}` — Bearer
   auth; one application per job, status pipeline `saved → applied →
   screening → interview → offer`, plus `rejected`/`withdrawn`. Applications

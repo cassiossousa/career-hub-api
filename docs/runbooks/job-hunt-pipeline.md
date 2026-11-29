@@ -6,8 +6,11 @@ flow. See ADRs 0015, 0024, 0032, 0035, 0036.
 
 ## 1. Configure ingestion sources
 
-Board fetchers are **config-gated** — nothing scrapes until you list
-boards/companies in `.env` (or the deployment env):
+Most sources need no configuration: RemoteOK/WeWorkRemotely, Sólides,
+Empregos.com.br, Cate SP, and the **Gupy public portal**
+(`portal.gupy.io`, ~80k postings, newest-first page-capped window)
+ingest out of the box. Config-gated sources stay honest — nothing
+scrapes until you list boards/keys in `.env` (or the deployment env):
 
 ```bash
 # Greenhouse board tokens — the {board} slug in boards.greenhouse.io/{board}
@@ -15,18 +18,27 @@ INGESTION_GREENHOUSE_BOARDS=acme-corp,globex
 
 # Lever company slugs — the {company} in jobs.lever.co/{company}
 INGESTION_LEVER_COMPANIES=initech,umbrella
+
+# Google Jobs via SerpApi (paid) — api key + query both required
+INGESTION_GOOGLE_JOBS_API_KEY=...
+INGESTION_GOOGLE_JOBS_QUERY=desenvolvedor frontend
+INGESTION_GOOGLE_JOBS_LOCATION="São Paulo, Brazil"   # optional
+INGESTION_GOOGLE_JOBS_GL=br                          # optional, default br
 ```
 
 - Comma-separated; whitespace around entries is trimmed.
 - Empty = the fetcher records an honest `failed` ingestion run
-  (`"no boards configured"`) — visible in `GET /api/ingestion/runs`, not
-  silent.
-- Both fetchers set `full_enumeration=False`: removing a board from the
-  list never mass-closes its jobs. Exact dedup still applies on
-  `url` / `(source, external_id)` where `external_id` is
-  `{board}:{job_id}`.
+  (`"no boards configured"` / `"requires INGESTION_GOOGLE_JOBS_*"`) —
+  visible in `GET /api/ingestion/runs`, not silent.
+- Board fetchers and Google Jobs set `full_enumeration=False`: removing
+  a board from the list never mass-closes its jobs. Exact dedup still
+  applies on `url` / `(source, external_id)` where `external_id` is
+  `{board}:{job_id}` (boards), `gupy:{id}` (Gupy portal), or
+  `google:{job_id}` (SerpApi).
 - `INGESTION_LIVE_FETCH=false` disables ALL live fetchers (used by
   `scripts/fuzz_api.py`).
+- SINE Bahia remains unsupported: the portal is candidate-login-gated
+  with no public feed.
 
 Trigger a run: `POST /api/ingestion/runs` (all sources) or the
 `ingestion` compose profile / `ingestion.yml` schedule for

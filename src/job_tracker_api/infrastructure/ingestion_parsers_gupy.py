@@ -1,0 +1,71 @@
+"""Parser for the Gupy public job-portal search API.
+
+``GET https://portal.gupy.io/api/job-search/jobs`` aggregates every
+employer hosted on Gupy — no key, no login — and returns ``data`` items
+newest-first plus a ``pagination`` block. Each item carries ``id``,
+``name``, ``careerPageName``, ``city``/``state``, ``workplaceType``,
+``type`` (vacancy kind), ``publishedDate`` (ISO), ``jobUrl``, and an
+HTML-ish ``description``. Pure function — no I/O.
+"""
+
+from __future__ import annotations
+
+from job_tracker_api.domain.ingestion import IngestedJob
+from job_tracker_api.domain.job_types import JobLevel
+from job_tracker_api.infrastructure.ingestion_parsers import (
+    _as_str,
+    _parse_iso_datetime,
+    html_to_text,
+)
+
+GUPY_SEARCH_URL = "https://portal.gupy.io/api/job-search/jobs"
+GUPY_PAGE_SIZE = 100
+# Newest-first ordering means a bounded page window covers fresh postings;
+# the portal lists ~80k jobs, so a full crawl is neither polite nor useful.
+GUPY_MAX_PAGES = 10
+
+
+def _location(city: str, state: str) -> str:
+    if city and state and city != state:
+        return f"{city}, {state}"
+    return city or state
+
+
+def _level(vacancy_type: str) -> JobLevel | None:
+    return JobLevel.INTERN if "internship" in vacancy_type.casefold() else None
+
+
+def parse_gupy_jobs(payload: object) -> tuple[IngestedJob, ...]:
+    """Parse one Gupy portal page into IngestedJob tuples."""
+    if not isinstance(payload, dict):
+        raise ValueError("gupy payload is not an object")
+    data = payload.get("data")
+    if not isinstance(data, list):
+        raise ValueError("gupy payload missing 'data' list")
+    items: list[IngestedJob] = []
+    for job in data:
+        if not isinstance(job, dict):
+            continue
+        job_id = job.get("id")
+        title = _as_str(job.get("name"))
+        url = _as_str(job.get("jobUrl"))
+        if job_id is None or not title or not url:
+            continue
+        workplace = _as_str(job.get("workplaceType"))
+        remote = workplace.casefold() == "remote"
+        location = _location(_as_str(job.get("city")), _as_str(job.get("state")))
+        items.append(
+            IngestedJob(
+                url=url,
+                title=title,
+                # Confidential postings carry no employer name on the portal.
+                company=_as_str(job.get("careerPageName")) or "Confidencial",
+                location=location or ("Remote" if remote else "Brazil"),
+                external_id=f"gupy:{job_id}",
+                description=html_to_text(_as_str(job.get("description"))),
+                remote=remote,
+                posted_at=_parse_iso_datetime(job.get("publishedDate")),
+                level=_level(_as_str(job.get("type"))),
+            )
+        )
+    return tuple(items)

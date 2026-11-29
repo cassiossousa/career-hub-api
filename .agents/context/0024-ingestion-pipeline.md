@@ -42,10 +42,14 @@ JSON APIs (RemoteOK) or RSS feeds (WeWorkRemotely).
   via its official public MCP server (`mcp.solides.com.br`, JSON-RPC
   over streamable HTTP — `infrastructure/ingestion/mcp.py`, no auth),
   Empregos.com.br via its public elasticsearch-backed search API
-  (`gatewayb2c.empregos.com.br`), and Cate SP — the Prefeitura de São
+  (`gatewayb2c.empregos.com.br`), Cate SP — the Prefeitura de São
   Paulo board backing `JobSource.CASA_DO_TRABALHADOR` — via its
-  WordPress `admin-ajax.php` listing endpoint. Gupy (per-company
-  tokens), SINE Bahia, config-gated Google Jobs, and `other` return
+  WordPress `admin-ajax.php` listing endpoint, and Gupy via the public
+  `portal.gupy.io/api/job-search/jobs` aggregate feed (newest-first,
+  page-capped — amended 2026-11). Google Jobs is config-gated on
+  SerpApi (`INGESTION_GOOGLE_JOBS_API_KEY` + `INGESTION_GOOGLE_JOBS_QUERY`;
+  the key is scrubbed from `FetchError` text before it can reach run
+  audit rows). SINE Bahia and `other` still return
   `IngestionUnsupportedError` — runs are recorded `failed` with the
   reason rather than fabricating data. `manual` maps to `EmptyFetcher`
   (nothing to scrape).

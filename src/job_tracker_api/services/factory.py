@@ -186,13 +186,13 @@ def build_apply_run_processor(
     )
 
 
-def build_ingestion_service(
-    session: Session,
-    *,
-    live_fetch: bool = True,
-    greenhouse_boards: tuple[str, ...] = (),
-    lever_companies: tuple[str, ...] = (),
-) -> IngestionService:
+def build_ingestion_service(session: Session, settings: Settings) -> IngestionService:
+    """Wire the ingestion pipeline from runtime settings.
+
+    Single construction point shared by the API dependency and
+    ``ingestion_worker`` — board/API-key config can never drift between
+    the two trigger paths again.
+    """
     http = PoliteHttpClient()
     return IngestionService(
         SqlAlchemyJobRepository(session),
@@ -200,8 +200,12 @@ def build_ingestion_service(
         _portfolio_repo(session),
         build_fetchers(
             http,
-            live=live_fetch,
-            greenhouse_boards=greenhouse_boards,
-            lever_companies=lever_companies,
+            live=settings.ingestion_live_fetch,
+            greenhouse_boards=settings.greenhouse_boards,
+            lever_companies=settings.lever_companies,
+            google_jobs_api_key=settings.ingestion_google_jobs_api_key.get_secret_value(),
+            google_jobs_query=settings.ingestion_google_jobs_query,
+            google_jobs_location=settings.ingestion_google_jobs_location,
+            google_jobs_gl=settings.ingestion_google_jobs_gl,
         ),
     )

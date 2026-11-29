@@ -17,7 +17,11 @@ from job_tracker_api.infrastructure.ingestion_fetchers import (
 from job_tracker_api.infrastructure.ingestion_fetchers_br import (
     CateFetcher,
     EmpregosComBrFetcher,
+    GupyFetcher,
     SolidesFetcher,
+)
+from job_tracker_api.infrastructure.ingestion_fetchers_google import (
+    GoogleJobsFetcher,
 )
 from job_tracker_api.infrastructure.ingestion_http import (
     FetchError,
@@ -175,6 +179,8 @@ def test_build_fetchers_live_mode_registers_real_fetchers() -> None:
     fetchers = build_fetchers(_FakeHttp())
     assert isinstance(fetchers[JobSource.REMOTE], RemoteBoardsFetcher)
     assert isinstance(fetchers[JobSource.SOLIDES], SolidesFetcher)
+    assert isinstance(fetchers[JobSource.GUPY], GupyFetcher)
+    assert isinstance(fetchers[JobSource.GOOGLE_JOBS], GoogleJobsFetcher)
     assert fetchers[JobSource.MANUAL].fetch() == ()
 
 
@@ -185,6 +191,8 @@ def test_build_fetchers_disabled_marks_live_sources_unsupported() -> None:
         JobSource.SOLIDES,
         JobSource.EMPREGOS_COM_BR,
         JobSource.CASA_DO_TRABALHADOR,
+        JobSource.GUPY,
+        JobSource.GOOGLE_JOBS,
     ):
         with pytest.raises(IngestionUnsupportedError, match="live fetching disabled"):
             fetchers[source].fetch()

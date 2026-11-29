@@ -2,12 +2,15 @@
 
 Implemented for real: RemoteOK + WeWorkRemotely (``JobSource.REMOTE``),
 Sólides (official public MCP server), Empregos.com.br (public search
-API), and Cate SP (Prefeitura de São Paulo vacancies board, backing
-``JobSource.CASA_DO_TRABALHADOR``) — the Brazilian sources live in
-``ingestion_fetchers_br``. Gupy (per-company tokens), SINE
-Bahia, Google Jobs, and ``other`` have no free deterministic feed —
-they return ``IngestionUnsupportedError`` so runs are recorded honestly
-as failed instead of fabricating data. See
+API), Cate SP (Prefeitura de São Paulo vacancies board, backing
+``JobSource.CASA_DO_TRABALHADOR``), and Gupy (public job portal) — the
+Brazilian sources live in ``ingestion_fetchers_br``. Greenhouse/Lever
+boards are config-gated (``ingestion_fetchers_boards``); Google Jobs
+uses the SerpApi ``google_jobs`` engine and needs
+``INGESTION_GOOGLE_JOBS_API_KEY`` + ``INGESTION_GOOGLE_JOBS_QUERY``
+(``ingestion_fetchers_google``). SINE Bahia and ``other`` have no
+public feed — they return ``IngestionUnsupportedError`` so runs are
+recorded honestly as failed instead of fabricating data. See
 ``.agents/context/0024-ingestion-pipeline.md``.
 """
 
@@ -23,7 +26,11 @@ from job_tracker_api.infrastructure.ingestion_fetchers_boards import board_fetch
 from job_tracker_api.infrastructure.ingestion_fetchers_br import (
     CateFetcher,
     EmpregosComBrFetcher,
+    GupyFetcher,
     SolidesFetcher,
+)
+from job_tracker_api.infrastructure.ingestion_fetchers_google import (
+    GoogleJobsFetcher,
 )
 from job_tracker_api.infrastructure.ingestion_http import PoliteHttpClient
 from job_tracker_api.infrastructure.ingestion_parsers import (
@@ -84,9 +91,7 @@ class EmptyFetcher:
 
 
 _UNSUPPORTED_REASONS = {
-    JobSource.GUPY: "per-company career pages; needs a configured company list",
     JobSource.SINE_BAHIA: "candidate-login-gated portal; no public feed",
-    JobSource.GOOGLE_JOBS: "requires a configured Google Cloud API key (not enabled)",
     JobSource.OTHER: "catch-all source is not ingestible",
 }
 
@@ -97,6 +102,8 @@ _LIVE_FETCH_SOURCES = (
     JobSource.CASA_DO_TRABALHADOR,
     JobSource.GREENHOUSE,
     JobSource.LEVER,
+    JobSource.GUPY,
+    JobSource.GOOGLE_JOBS,
 )
 
 
@@ -106,6 +113,10 @@ def build_fetchers(
     live: bool = True,
     greenhouse_boards: tuple[str, ...] = (),
     lever_companies: tuple[str, ...] = (),
+    google_jobs_api_key: str = "",
+    google_jobs_query: str = "",
+    google_jobs_location: str = "",
+    google_jobs_gl: str = "br",
 ) -> dict[JobSource, JobFetcher]:
     """Registry of fetchers keyed by JobSource.
 
@@ -119,6 +130,14 @@ def build_fetchers(
         JobSource.SOLIDES: SolidesFetcher(http),
         JobSource.EMPREGOS_COM_BR: EmpregosComBrFetcher(http),
         JobSource.CASA_DO_TRABALHADOR: CateFetcher(http),
+        JobSource.GUPY: GupyFetcher(http),
+        JobSource.GOOGLE_JOBS: GoogleJobsFetcher(
+            http,
+            api_key=google_jobs_api_key,
+            query=google_jobs_query,
+            location=google_jobs_location,
+            gl=google_jobs_gl,
+        ),
         JobSource.MANUAL: EmptyFetcher(),
     }
     fetchers.update(

@@ -1,7 +1,7 @@
 ---
 area: platform
 paths: src/job_tracker_api/infrastructure/ src/job_tracker_api/api/ src/job_tracker_api/main.py alembic/ scripts/ schemathesis.toml schemathesis-baseline.json pyproject.toml
-last-reviewed: 5d7dec263416ad0ddc6d9d55423477a6de96753d
+last-reviewed: 76a346a1123825170e7b8e18ce02ae849c3e5ca1
 ---
 
 # Platform: config, persistence, gates, deploy
@@ -14,7 +14,7 @@ The runtime shell every feature sits on: env config, Postgres engine/session, Al
 
 - `Settings` (pydantic-settings) is the ONLY module allowed to read `os.environ`/`os.getenv`. `get_settings()` is `lru_cache`d; `get_database_url()` exists solely so Alembic runs without `API_KEY`.
 - `API_KEY` is a required `SecretStr` ≥ 32 chars — fail closed. Bearer auth uses constant-time `compare_digest` (interim anti-abuse only, not confidentiality).
-- Notable knobs: `INGESTION_LIVE_FETCH=false` makes ingestion fetchers record honest `failed` runs instead of live scraping (fuzz_api uses this); `DB_CONNECT_TIMEOUT_SECONDS` + `tcp_user_timeout` make a severed DB fail fast; `UVICORN_MAX_REQUESTS`(+jitter) recycles workers.
+- Notable knobs: `INGESTION_LIVE_FETCH=false` makes ingestion fetchers record honest `failed` runs instead of live scraping (fuzz_api uses this); board/API-key source config (`INGESTION_GREENHOUSE_BOARDS`, `INGESTION_LEVER_COMPANIES`, `INGESTION_GOOGLE_JOBS_*` — the last is a SerpApi `SecretStr`) is read by `build_ingestion_service(session, settings)` so API and worker can never drift; `DB_CONNECT_TIMEOUT_SECONDS` + `tcp_user_timeout` make a severed DB fail fast; `UVICORN_MAX_REQUESTS`(+jitter) recycles workers.
 - `normalize_database_url` rewrites `postgres://`/`postgresql://` to `postgresql+psycopg://` (psycopg 3).
 
 ## Engine & session (`infrastructure/database.py`)
@@ -43,7 +43,7 @@ The runtime shell every feature sits on: env config, Postgres engine/session, Al
 ## Deploy topology
 
 - **Render**: `render.yaml`; `preDeployCommand` = alembic upgrade head; health check hits `/api/readyz` (deep: `SELECT 1` + schema-at-head) — NOT `/api/health`. `render.yaml` also defines a `job-tracker-apply-worker` **cron** service running `python -m job_tracker_api.apply_worker` every 15 min — the drain-once entrypoint (`--interval` unset/≤0) fits the politeness caps; no always-on worker instance.
-- **Compose**: `docker-compose.yml` (api + db; `ingestion` profile for the worker). `audit_deep.py` does `docker compose config`/`up --build`/health-poll/API round-trip/drift check/backup→wipe→restore drill. NEVER boot ad-hoc containers outside sanctioned gates — check `docker compose ps` first.
+- **Compose**: `docker-compose.yml` (api + db; `ingestion` profile for the worker). Both api and ingestion services pass the `INGESTION_*` source env vars through; `render.yaml` declares them `sync: false` on the web service for dashboard-set values. `audit_deep.py` does `docker compose config`/`up --build`/health-poll/API round-trip/drift check/backup→wipe→restore drill. NEVER boot ad-hoc containers outside sanctioned gates — check `docker compose ps` first.
 - Docs (`/docs`) disabled in production unless `ENABLE_DOCS=true`; HSTS only in production; CORS exact origins.
 
 ## Pointers

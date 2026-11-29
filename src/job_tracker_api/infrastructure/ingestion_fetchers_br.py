@@ -1,4 +1,4 @@
-"""Brazilian-source fetchers: Sólides MCP, Empregos.com.br, Cate SP.
+"""Brazilian-source fetchers: Sólides MCP, Empregos.com.br, Cate SP, Gupy.
 
 Split from ``ingestion_fetchers`` to keep modules under the length cap;
 the remote-board fetcher, unsupported/empty fetchers, and the
@@ -31,6 +31,12 @@ from job_tracker_api.infrastructure.ingestion_parsers_empregos import (
     EMPREGOS_PAGE_SIZE,
     EMPREGOS_SEARCH_URL,
     parse_empregos_search,
+)
+from job_tracker_api.infrastructure.ingestion_parsers_gupy import (
+    GUPY_MAX_PAGES,
+    GUPY_PAGE_SIZE,
+    GUPY_SEARCH_URL,
+    parse_gupy_jobs,
 )
 from job_tracker_api.infrastructure.ingestion_parsers_solides import (
     parse_solides_vagas,
@@ -169,6 +175,40 @@ class CateFetcher:
             if page >= last_page or not page_jobs:
                 break
         return tuple(jobs)
+
+
+class GupyFetcher:
+    """Gupy public job portal — aggregates every Gupy-hosted employer."""
+
+    source = JobSource.GUPY
+    # Page-capped window over ~80k postings, newest-first.
+    full_enumeration = False
+
+    def __init__(self, http: PoliteHttpClient) -> None:
+        self._http = http
+
+    def fetch(self) -> tuple[IngestedJob, ...]:
+        items: list[IngestedJob] = []
+        seen: set[str] = set()
+        for page in range(GUPY_MAX_PAGES):
+            offset = page * GUPY_PAGE_SIZE
+            url = f"{GUPY_SEARCH_URL}?limit={GUPY_PAGE_SIZE}&offset={offset}"
+            try:
+                payload = self._http.get_json(url)
+            except FetchError as exc:
+                raise FetchError(f"gupy page {page + 1} failed: {exc}") from exc
+            try:
+                page_jobs = parse_gupy_jobs(payload)
+            except ValueError as exc:
+                raise FetchError(f"gupy parse failed: {exc}") from exc
+            for item in page_jobs:
+                key = item.external_id or item.url
+                if key not in seen:
+                    seen.add(key)
+                    items.append(item)
+            if len(page_jobs) < GUPY_PAGE_SIZE:
+                break
+        return tuple(items)
 
 
 def _cate_last_page(html: str) -> int:
