@@ -3579,6 +3579,16 @@
             "maxLength": 2000,
             "title": "Summary",
             "type": "string"
+          },
+          "summarySkills": {
+            "items": {
+              "maxLength": 100,
+              "minLength": 1,
+              "type": "string"
+            },
+            "maxItems": 100,
+            "title": "Summaryskills",
+            "type": "array"
           }
         },
         "required": [
@@ -3648,6 +3658,16 @@
             "maxLength": 2000,
             "title": "Summary",
             "type": "string"
+          },
+          "summarySkills": {
+            "items": {
+              "maxLength": 100,
+              "minLength": 1,
+              "type": "string"
+            },
+            "maxItems": 100,
+            "title": "Summaryskills",
+            "type": "array"
           }
         },
         "required": [

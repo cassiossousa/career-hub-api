@@ -156,6 +156,27 @@ class TestPortfolioDomain:
         assert empty.experience == ()
         assert empty.summary == ""
 
+    def test_content_summary_skills_roundtrip_and_bounds(self) -> None:
+        content = port_domain.PortfolioContent(
+            basics=_base_basics(),
+            summary_skills=(" React ", "TypeScript"),
+        )
+        restored = port_domain.PortfolioContent.from_dict(content.to_dict())
+        assert restored.summary_skills == ("React", "TypeScript")
+        legacy = port_domain.PortfolioContent.from_dict({"basics": _base_basics().to_dict()})
+        assert legacy.summary_skills == ()
+        with pytest.raises(val.DomainValidationError):
+            port_domain.PortfolioContent(
+                basics=_base_basics(), summary_skills=("x" * (port_domain.ITEM_MAX_LENGTH + 1),)
+            )
+        with pytest.raises(val.DomainValidationError):
+            port_domain.PortfolioContent(
+                basics=_base_basics(),
+                summary_skills=tuple(
+                    f"skill-{index}" for index in range(port_domain.MAX_ITEMS_PER_GROUP + 1)
+                ),
+            )
+
     def test_content_summary_is_optional_and_bounded(self) -> None:
         legacy = port_domain.PortfolioContent.from_dict({"basics": _base_basics().to_dict()})
         blanked = port_domain.PortfolioContent(basics=_base_basics(), summary="   ")

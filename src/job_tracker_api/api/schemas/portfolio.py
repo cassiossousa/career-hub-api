@@ -152,6 +152,9 @@ class PortfolioContentSchema(ApiModel):
 
     basics: PortfolioBasicsSchema
     summary: str = Field(default="", max_length=TEXT_MAX_LENGTH)
+    summary_skills: list[Annotated[str, Field(min_length=1, max_length=ITEM_MAX_LENGTH)]] = Field(
+        default_factory=list, max_length=MAX_ITEMS_PER_GROUP
+    )
     experience: list[ExperienceEntrySchema] = Field(
         default_factory=list, max_length=MAX_EXPERIENCE_ENTRIES
     )

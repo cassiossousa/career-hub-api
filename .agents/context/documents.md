@@ -1,7 +1,7 @@
 ---
 area: documents
 paths: src/job_tracker_api/api/routes/resumes.py src/job_tracker_api/api/routes/portfolio.py src/job_tracker_api/api/routes/cover_letters.py src/job_tracker_api/api/routes/resume_tailoring.py src/job_tracker_api/domain/resumes.py src/job_tracker_api/domain/resume_entries.py src/job_tracker_api/domain/resume_schema.py src/job_tracker_api/domain/resume_tailoring.py src/job_tracker_api/domain/portfolio*.py src/job_tracker_api/domain/job_documents.py src/job_tracker_api/services/resumes.py src/job_tracker_api/services/portfolio.py src/job_tracker_api/services/cover_letters.py src/job_tracker_api/services/resume_tailoring*.py
-last-reviewed: 90071afacacee334075e3a560ea0a55832a4b899
+last-reviewed: 5a2e0bd435a84d202dc8b6ecc7c77c88eb0bac9f
 ---
 
 # Resumes, portfolio, cover letters
@@ -29,6 +29,7 @@ The candidate-side documents: per-application tailored resumes (JSON documents, 
 - Singleton JSONB holding `documents` (one content doc per locale) + shared `filters`. `GET|PUT /api/portfolio`; PUT body is `{locale, ...content, filters?}` — merges that locale's document; absent `filters` preserves stored rules.
 - Documents may carry `languages`: canonical `language` enum + free-text `proficiency` + per-locale `labels` overrides (`domain/portfolio_languages.py`).
 - Each locale document may also carry an optional `summary` (bounded `TEXT_MAX_LENGTH`, default `""`, cleaned like other text; old payloads without it still load). Because PUT replaces that locale's content document, omitting `summary` stores `""` rather than preserving a prior value. It feeds match scoring as candidate text for portfolio baselines — see jobs-and-matching.md.
+- Each locale document may also carry an optional `summary_skills` list (camelCase `summarySkills` on the wire): free-text skill slugs bounded by `MAX_ITEMS_PER_GROUP` count and `ITEM_MAX_LENGTH` per item, cleaned via `_clean_items`/`_as_str_list` like other portfolio collections; absent in old payloads → `()`. **In progress, uncommitted** — additive, backward-compatible; `openapi.json` regenerated and domain roundtrip/bounds test added.
 - `GET /api/portfolio/languages?locale=` is **PUBLIC (no auth)** — display-resolved union of languages across documents for the public portfolio site; `200 {languages: []}` when empty (ADR 0026).
 - `domain/portfolio_filters.py` holds the shared filter rules that ingestion re-evaluates against (`evaluate_filter_result`).
 - Leaf-type splits for the module-size gate: `ExperienceBullet`/`ExperienceEntry` live in `portfolio_experience.py` (split from `portfolio_content.py`); `ProjectEntry` lives in `portfolio_projects.py` (split from `portfolio.py`). `domain/portfolio.py` still re-exports all of them, but new leaf imports should use the leaf modules directly.

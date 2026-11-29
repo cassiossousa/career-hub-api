@@ -30,6 +30,8 @@ from job_tracker_api.domain.portfolio_content import (
     PortfolioLink,
     PortfolioLinkKind,
     SkillGroup,
+    _as_str_list,
+    _clean_items,
 )
 from job_tracker_api.domain.portfolio_experience import (
     ExperienceBullet,
@@ -113,6 +115,7 @@ class PortfolioContent:
 
     basics: PortfolioBasics
     summary: str = ""
+    summary_skills: tuple[str, ...] = ()
     experience: tuple[ExperienceEntry, ...] = ()
     skill_groups: tuple[SkillGroup, ...] = ()
     projects: tuple[ProjectEntry, ...] = ()
@@ -131,13 +134,25 @@ class PortfolioContent:
             raise DomainValidationError(
                 f"languages must have at most {MAX_PORTFOLIO_LANGUAGES} entries"
             )
+        if len(self.summary_skills) > MAX_ITEMS_PER_GROUP:
+            raise DomainValidationError(
+                f"summary_skills must have at most {MAX_ITEMS_PER_GROUP} items"
+            )
         summary = clean_optional_text(self.summary, field="summary", max_length=TEXT_MAX_LENGTH)
         object.__setattr__(self, "summary", summary or "")
+        object.__setattr__(
+            self,
+            "summary_skills",
+            _clean_items(
+                self.summary_skills, field_name="summary_skill", max_length=ITEM_MAX_LENGTH
+            ),
+        )
 
     def to_dict(self) -> dict[str, object]:
         return {
             "basics": self.basics.to_dict(),
             "summary": self.summary,
+            "summary_skills": list(self.summary_skills),
             "experience": [entry.to_dict() for entry in self.experience],
             "skill_groups": [group.to_dict() for group in self.skill_groups],
             "projects": [project.to_dict() for project in self.projects],
@@ -149,6 +164,7 @@ class PortfolioContent:
         return cls(
             basics=PortfolioBasics.from_dict(as_mapping(data["basics"])),
             summary=str(data.get("summary") or ""),
+            summary_skills=_as_str_list(data.get("summary_skills")),
             experience=entries_from(data.get("experience"), ExperienceEntry.from_dict),
             skill_groups=entries_from(data.get("skill_groups"), SkillGroup.from_dict),
             projects=entries_from(data.get("projects"), ProjectEntry.from_dict),
