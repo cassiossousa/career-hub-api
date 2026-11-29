@@ -43,3 +43,4 @@ justified it. When a decision changes, add a new ADR and mark the old one
 | [0034](0034-apply-worker-politeness.md) | Apply-worker daily caps, jitter, and dedup guard |
 | [0035](0035-resume-document-schema.md) | Resume document schema versioning + dry-run tailoring |
 | [0036](0036-board-fetchers-ranking-dedup.md) | Greenhouse/Lever fetchers, bulk ranking, duplicate scan |
+| [0037](0037-generic-apply-checklist.md) | Generic apply checklist for uninspectable forms |

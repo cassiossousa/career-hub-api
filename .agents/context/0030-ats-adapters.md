@@ -5,7 +5,10 @@
 Accepted (2026-12-12). **Partially superseded by ADR 0032 (2026-11-27):**
 `AtsGateway.submit`, the Greenhouse submit adapter, and
 `PoliteHttpClient.post_multipart` were removed — adapters are
-inspect-only and every submission is manual.
+inspect-only and every submission is manual. **Amended by ADR 0037
+(2026-11-29):** unsupported providers no longer park at `needs_human` —
+they fall back to the generic apply checklist and reach
+`ready_for_review`.
 
 ## Context
 

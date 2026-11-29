@@ -60,14 +60,39 @@ class TestInspect:
     def test_inspect_without_queue_returns_none(self, harness: ApplyHarness) -> None:
         assert harness.processor.inspect_next() is None
 
-    def test_inspect_unsupported_parks_needs_human(self, harness: ApplyHarness) -> None:
+    def test_inspect_unsupported_uses_generic_checklist(self, harness: ApplyHarness) -> None:
+        """Unsupported providers still get a reviewable packet (ADR 0037)."""
         harness.ats.inspect_error = AtsUnsupportedError("no adapter")
+        harness.seed_facts()
         app_id = harness.application()
         harness.service.enqueue(app_id)
         run = harness.processor.inspect_next()
         assert run is not None
-        assert run.status is ApplyRunStatus.NEEDS_HUMAN
-        assert run.error == "no adapter"
+        assert run.status is ApplyRunStatus.READY_FOR_REVIEW
+        assert run.error is None
+        assert run.result == {"formSource": "generic"}
+        keys = [field.key for field in run.form_fields]
+        assert "email" in keys
+        assert "why_us" in keys
+        assert "resume" in keys
+        assert run.proposed_answers["email"].value == "ada@example.com"
+        # The deterministic cover-letter fallback still fires: the generic
+        # form carries an unanswered cover-letter upload field.
+        assert "cover_letter.txt" in run.artifacts
+
+    def test_inspect_empty_fields_uses_generic_checklist(self, harness: ApplyHarness) -> None:
+        harness.ats.inspection = AtsInspection(fields=())
+        app_id = harness.application()
+        harness.service.enqueue(app_id)
+        run = harness.processor.inspect_next()
+        assert run is not None
+        assert run.status is ApplyRunStatus.READY_FOR_REVIEW
+        assert run.result == {"formSource": "generic"}
+        assert run.form_fields
+
+    def test_inspect_supported_leaves_result_unset(self, harness: ApplyHarness) -> None:
+        run = harness.inspected()
+        assert run.result is None
 
     def test_inspect_fetch_error_fails(self, harness: ApplyHarness) -> None:
         harness.ats.inspect_error = AtsFetchError("boom")

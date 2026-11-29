@@ -24,7 +24,6 @@ from job_tracker_api.domain.apply_runs import (
     ApplyRunPatch,
     ApplyRunStatus,
     AtsFetchError,
-    AtsUnsupportedError,
     InvalidApplyRunTransitionError,
 )
 from job_tracker_api.domain.validation import (
@@ -128,18 +127,17 @@ class TestReview:
     def test_edit_on_needs_human_returns_to_review(
         self, harness: ApplyHarness, inspection: AtsInspection
     ) -> None:
-        harness.ats.inspect_error = AtsUnsupportedError("captcha")
+        harness.ats.inspection = inspection
         app_id = harness.application()
         harness.service.enqueue(app_id)
         harness.processor.inspect_next()
         run = harness.runs.runs[-1]
+        # Park the run at needs_human directly — unsupported providers now
+        # fall back to the generic checklist instead (ADR 0037), so this
+        # status is reached through other paths (e.g. captcha fields).
+        harness.runs.update(run.id, ApplyRunPatch(status=ApplyRunStatus.NEEDS_HUMAN))
+        run = harness.runs.runs[-1]
         assert run.status is ApplyRunStatus.NEEDS_HUMAN
-        # needs_human runs have no form fields, so editing requires the run
-        # to first carry schema — simulate by patching fields directly.
-        harness.runs.update(
-            run.id,
-            ApplyRunPatch(status=ApplyRunStatus.NEEDS_HUMAN, form_fields=inspection.fields),
-        )
         edited = harness.service.review(
             run.id, action=ApplyReviewAction.EDIT, answers={"email": "me@x.com"}
         )

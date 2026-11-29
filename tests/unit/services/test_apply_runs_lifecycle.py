@@ -51,6 +51,15 @@ class TestMarkSubmitted:
         assert application.applied_at is not None
         assert ApplicationEventKind.STATUS_CHANGED in [e.kind for e in harness.events.events]
 
+    def test_mark_submitted_preserves_inspect_metadata(self, harness: ApplyHarness) -> None:
+        """``result.formSource`` from the generic fallback survives submit."""
+        harness.seed_facts()
+        run = harness.inspected()
+        harness.runs.update(run.id, ApplyRunPatch(result={"formSource": "generic"}))
+        approved = harness.service.review(run.id, action=ApplyReviewAction.APPROVE, answers=None)
+        marked = self._mark(harness, approved.id)
+        assert marked.result == {"formSource": "generic", "submittedBy": "manual"}
+
     def test_mark_submitted_requires_approved(self, harness: ApplyHarness) -> None:
         run = harness.inspected()
         with pytest.raises(InvalidApplyRunTransitionError):

@@ -1,7 +1,7 @@
 ---
 area: automation
-paths: src/job_tracker_api/api/routes/ingestion.py src/job_tracker_api/api/routes/apply_runs.py src/job_tracker_api/api/routes/facts.py src/job_tracker_api/services/ingestion.py src/job_tracker_api/services/apply_*.py src/job_tracker_api/services/profile_facts.py src/job_tracker_api/infrastructure/ingestion_*.py src/job_tracker_api/infrastructure/ats/ src/job_tracker_api/infrastructure/llm.py src/job_tracker_api/apply_worker.py src/job_tracker_api/ingestion_worker.py
-last-reviewed: 066d3b2cf90caa2e0c2a2219275e26d5e0bfe823
+paths: src/job_tracker_api/api/routes/ingestion.py src/job_tracker_api/api/routes/apply_runs.py src/job_tracker_api/api/routes/facts.py src/job_tracker_api/services/ingestion.py src/job_tracker_api/services/apply_*.py src/job_tracker_api/services/profile_facts.py src/job_tracker_api/domain/apply_generic_form.py src/job_tracker_api/infrastructure/ingestion_*.py src/job_tracker_api/infrastructure/ats/ src/job_tracker_api/infrastructure/llm.py src/job_tracker_api/apply_worker.py src/job_tracker_api/ingestion_worker.py
+last-reviewed: 5d7dec263416ad0ddc6d9d55423477a6de96753d
 ---
 
 # Automation: ingestion, apply runs, LLM drafts, facts
@@ -23,6 +23,7 @@ The pipeline that does the busywork: scrape job boards into the jobs table, insp
 - State machine (`domain/apply_run_status.py` — statuses, transitions, `ApplyReviewAction`s; `domain/apply_runs.py` keeps the run entity, draft/patch types, and repository protocol): `queued → inspecting → ready_for_review → approved → submitted`, plus `needs_human`/`failed` parking states. Review actions include approve/reject/`mark_submitted`.
 - Deterministic answer resolution lives in `domain/apply_answers.py`; `domain/apply_answer_slots.py` owns field-text normalization + canonical-slot matching (module-cap split — keep the two consistent when adding slots).
 - Worker (`apply_worker.py`) claims `queued` runs via `ApplyRunService.claim_queued` (atomic), inspects the form, parks at `ready_for_review`; commits after each run so a crash never loses a claimed run's outcome. Approved runs are NEVER claimed — the human submits on the employer site and records it via `mark_submitted`.
+- **Generic checklist fallback** (in progress): when the ATS adapter can't produce a form (`AtsUnsupportedError`) or returns an empty inspection, the processor substitutes `domain/apply_generic_form.py` `generic_inspection()` — a canonical ~20-field checklist (personal info, links, eligibility, attachments, EEOC, two free-text prompts) keyed so the deterministic resolver maps fields onto canonical slots. All fields are `required=False` — it's an advisory packet, never a validated form, so the approve gate can't block on missing facts. The run's `result` records `formSource: "generic"`; `AtsFetchError` still parks the run `FAILED`.
 - **Politeness** (ADR 0034): `services/apply_politeness.py` `ApplyInspectLimiter` enforces per-domain + global DAILY inspection budgets (`APPLY_INSPECT_*_DAILY_LIMIT`) plus random jitter between runs (`APPLY_INSPECT_JITTER_SECONDS`). Exhausted budget re-queues the claimed run `inspecting → queued` — never fails it.
 - **Dedup guard**: `ApplyRunReviewer._approve` rejects runs whose application already left `saved` (`already_applied`) — approval is the commit point for manual submission.
 - Deploy: `render.yaml` cron service runs the worker every 15 min (drain-once); compose profile for local. Both entrypoints run `run_pending_migrations` at start (see platform.md).
@@ -30,7 +31,7 @@ The pipeline that does the busywork: scrape job boards into the jobs table, insp
 
 ## ATS adapters (`infrastructure/ats/`)
 
-- `HttpAtsGateway.inspect(provider, url)` routes to provider adapters — only documented public application APIs get real adapters: `greenhouse`, `workable`. Everything else raises `AtsUnsupportedError` → run parks at `needs_human` instead of guessing endpoints. There is intentionally NO submit path (ADR 0030).
+- `HttpAtsGateway.inspect(provider, url)` routes to provider adapters — only documented public application APIs get real adapters: `greenhouse`, `workable`. Unsupported providers / empty inspections now fall back to the generic checklist (above); they no longer park at `needs_human`. There is intentionally NO submit path (ADR 0030).
 
 ## LLM answer drafts (`services/apply_llm*.py`, `infrastructure/llm.py`)
 
@@ -49,3 +50,4 @@ The pipeline that does the busywork: scrape job boards into the jobs table, insp
 - `claim_queued` must stay atomic (`with_for_update`) — two workers must never inspect the same run.
 - Determinism/audit: run rows + events are the audit trail; don't add side effects that bypass them.
 - `PoliteHttpClient` is the shared HTTP layer for fetchers and ATS adapters — reuse it, don't open raw sessions.
+- `ApplyRunReviewer._mark_submitted` merges `result` rather than replacing it so inspect-time metadata (`formSource`, LLM event refs) survives the `submittedBy: "manual"` transition — keep new terminal transitions merge-style.

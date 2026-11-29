@@ -106,12 +106,13 @@ class TestApplyWorkerFlow:
         # Queue drained: nothing left to claim.
         assert h.processor.inspect_next() is None
 
-    def test_inspect_unsupported_provider_parks_needs_human(
+    def test_inspect_unsupported_provider_uses_generic_checklist(
         self,
         integration_client: TestClient,
         auth_headers: dict[str, str],
         db_connection: tuple[Connection, QueryCounter],
     ) -> None:
+        """Unsupported providers still produce a reviewable packet (ADR 0037)."""
         app_id = seed_apply_application(
             integration_client,
             auth_headers,
@@ -123,8 +124,11 @@ class TestApplyWorkerFlow:
         run = h.processor.inspect_next()
         assert run is not None
         assert run.provider.value == "lever"
-        assert run.status is ApplyRunStatus.NEEDS_HUMAN
-        assert run.error is not None
+        assert run.status is ApplyRunStatus.READY_FOR_REVIEW
+        assert run.error is None
+        assert run.result == {"formSource": "generic"}
+        assert run.form_fields
+        assert "cover_letter.txt" in run.artifacts
 
     def test_llm_draft_answers_and_token_budget(
         self,

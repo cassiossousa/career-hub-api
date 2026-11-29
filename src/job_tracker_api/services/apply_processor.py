@@ -35,6 +35,7 @@ from job_tracker_api.domain.apply_forms import (
     AtsInspection,
     ProposedAnswer,
 )
+from job_tracker_api.domain.apply_generic_form import generic_inspection
 from job_tracker_api.domain.apply_runs import (
     APPLY_RUN_ERROR_MAX_LENGTH,
     ApplyRun,
@@ -98,12 +99,10 @@ class ApplyRunProcessor:
         if run is None:
             return None
         try:
-            inspection = self._inspect_run(run)
+            inspection, used_generic = self._inspect_run(run)
         except ApplyInspectDeferred:
             self._defer(run)
             return None
-        except AtsUnsupportedError as exc:
-            return self._fail(run, ApplyRunStatus.NEEDS_HUMAN, str(exc))
         except Exception as exc:  # worker must record, not die mid-claim
             return self._fail(run, ApplyRunStatus.FAILED, str(exc))
         answers, artifacts = self._propose(run, inspection)
@@ -114,18 +113,31 @@ class ApplyRunProcessor:
                 form_fields=inspection.fields,
                 proposed_answers=answers,
                 artifacts=artifacts,
+                result={"formSource": "generic"} if used_generic else None,
                 clear_error=True,
             ),
         )
         return updated if updated is not None else run
 
-    def _inspect_run(self, run: ApplyRun) -> AtsInspection:
+    def _inspect_run(self, run: ApplyRun) -> tuple[AtsInspection, bool]:
+        """Inspect the employer form; fall back to the generic checklist.
+
+        Unsupported providers and empty inspections still produce a
+        reviewable packet — the human fills the real form by hand either
+        way (ADR 0032/0037). ``AtsFetchError`` propagates to ``FAILED``.
+        """
         job = self._jobs.get(run.job_id)
         if job is None:
             raise JobNotFoundError(f"job {run.job_id} not found")
         if self._inspect_limiter is not None and not self._inspect_limiter.try_acquire(job.url):
             raise ApplyInspectDeferred(f"daily inspection budget exhausted for {job.url}")
-        return self._ats.inspect(run.provider, job.url)
+        try:
+            inspection = self._ats.inspect(run.provider, job.url)
+        except AtsUnsupportedError:
+            return generic_inspection(), True
+        if not inspection.fields:
+            return generic_inspection(), True
+        return inspection, False
 
     def _defer(self, run: ApplyRun) -> None:
         """Return a claimed run to ``queued`` when the budget is exhausted."""

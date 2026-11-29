@@ -172,7 +172,9 @@ class ApplyRunReviewer:
             run.id,
             ApplyRunPatch(
                 status=ApplyRunStatus.SUBMITTED,
-                result={"submittedBy": "manual"},
+                # Merge, don't overwrite: inspect-time metadata such as
+                # ``formSource`` must survive the terminal transition.
+                result={**dict(run.result or {}), "submittedBy": "manual"},
                 submitted=True,
                 clear_error=True,
             ),
