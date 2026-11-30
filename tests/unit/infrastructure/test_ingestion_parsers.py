@@ -58,6 +58,23 @@ def test_parse_remoteok_empty_fields_skipped() -> None:
     assert parse_remoteok([{"id": 1}]) == ()
 
 
+def test_parse_remoteok_maps_tags_to_slugs() -> None:
+    payload = [
+        {
+            "id": "7",
+            "position": "Dev",
+            "company": "X",
+            "location": "EU",
+            "url": "https://x.co/7",
+            "description": "d",
+            "date": 1700000000,
+            "tags": ["Python", "Back End Dev", "python", "!!!", 42],
+        }
+    ]
+    (job,) = parse_remoteok(payload)
+    assert job.tags == ("back-end-dev", "python")
+
+
 def test_parse_remoteok_is_deterministic() -> None:
     payload = json.loads(
         '[{"id":"9","position":"Dev","company":"X","location":"EU","url":"https://x.co/9","description":"d","date":1700000000}]'

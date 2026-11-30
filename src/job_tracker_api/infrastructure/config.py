@@ -68,6 +68,11 @@ class Settings(BaseSettings):
     # resume documents contain contact PII. Dry-run only: drafts are never
     # persisted without the human saving via PUT /resume.
     llm_resume_tailoring_enabled: bool = False
+    # LLM requirement extraction during ingestion (opt-in on top of llm_*):
+    # post-ingest pass patches jobs whose heuristic extraction found few
+    # requirements. Process-local token budget; see services/
+    # requirement_extract_llm.py.
+    llm_requirement_extraction_enabled: bool = False
     # Board ingestion sources (ADR 0036): comma-separated Greenhouse board
     # tokens and Lever company slugs. Empty lists leave those fetchers
     # honestly unsupported instead of scraping unbounded boards.
@@ -80,6 +85,14 @@ class Settings(BaseSettings):
     ingestion_google_jobs_query: str = ""
     ingestion_google_jobs_location: str = ""
     ingestion_google_jobs_gl: str = "br"
+    # Match-aware ingestion (prioritization only — scores are never
+    # persisted, ADR 0015): Empregos `keyword` queries, an optional second
+    # billed SerpApi query for Google Jobs, and Sólides'
+    # `buscar_vagas_por_perfil` profile search. All default off/empty.
+    ingestion_empregos_keywords: str = ""
+    ingestion_google_jobs_match_query: str = ""
+    ingestion_solides_profile_context: str = ""
+    ingestion_solides_search_queries: str = ""
     # Apply-worker politeness (ADR 0034): daily caps on automated ATS
     # inspections and randomized jitter between runs. <= 0 disables a cap.
     apply_inspect_global_daily_limit: int = 100
@@ -123,6 +136,22 @@ class Settings(BaseSettings):
             company.strip()
             for company in self.ingestion_lever_companies.split(",")
             if company.strip()
+        )
+
+    @property
+    def empregos_keywords(self) -> tuple[str, ...]:
+        return tuple(
+            keyword.strip()
+            for keyword in self.ingestion_empregos_keywords.split(",")
+            if keyword.strip()
+        )
+
+    @property
+    def solides_search_queries(self) -> tuple[str, ...]:
+        return tuple(
+            query.strip()
+            for query in self.ingestion_solides_search_queries.split(";")
+            if query.strip()
         )
 
     @property

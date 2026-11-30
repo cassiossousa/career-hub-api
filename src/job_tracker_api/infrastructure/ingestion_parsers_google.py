@@ -4,19 +4,40 @@
 ``jobs_results`` — a list (or ``{"jobs": [...]}`` envelope) of postings
 with ``title``, ``company_name``, ``location``, ``description``,
 ``apply_options`` (direct employer/ATS links), ``share_link`` (Google
-redirect), ``job_id``, and ``detected_extensions`` (``posted_at`` is
-relative text like "4 days ago" — not parseable, left unset).
+redirect), ``job_id``, ``job_highlights`` (structured qualifications /
+benefits / responsibilities), ``extensions`` and ``detected_extensions``
+(``posted_at`` relative text, ``salary``, ``schedule_type``,
+``work_from_home`` — see docs/ats-match-research.md Part A).
 ``serpapi_pagination.next_page_token`` drives paging (≤10 results/page).
-Pure function — no I/O.
+
+Pure function — no I/O, no clock: ``now`` is injected by the fetcher so
+relative ``posted_at`` strings resolve deterministically.
 """
 
 from __future__ import annotations
 
+import re
+from datetime import datetime, timedelta
+
 from job_tracker_api.domain.ingestion import IngestedJob
-from job_tracker_api.infrastructure.ingestion_parsers import _as_str
+from job_tracker_api.infrastructure.ingestion_parsers import (
+    _as_str,
+    normalize_mixed_separators,
+    slugify_tag,
+)
 
 SERPAPI_SEARCH_URL = "https://serpapi.com/search.json"
 GOOGLE_JOBS_MAX_PAGES = 3
+
+_POSTED_AGO_RE = re.compile(r"(\d+)\s+(minute|hour|day|week|month)s?\s+ago", re.IGNORECASE)
+_AGO_DELTAS = {
+    "minute": timedelta(minutes=1),
+    "hour": timedelta(hours=1),
+    "day": timedelta(days=1),
+    "week": timedelta(weeks=1),
+    "month": timedelta(days=30),
+}
+_AMOUNT_RE = re.compile(r"(\d+(?:[.,]\d+)?)\s*([kK])?")
 
 
 def _jobs_list(payload: dict[str, object]) -> object:
@@ -42,7 +63,107 @@ def _job_url(job: dict[str, object]) -> str:
     return ""
 
 
-def parse_google_jobs(payload: object) -> tuple[IngestedJob, ...]:
+def _relative_posted_at(text: str, *, now: datetime) -> datetime | None:
+    """``"4 days ago"`` -> aware datetime; unparseable -> None."""
+    match = _POSTED_AGO_RE.search(text)
+    if match is None:
+        return None
+    count = int(match.group(1))
+    unit = match.group(2).lower()
+    delta = _AGO_DELTAS.get(unit)
+    if delta is None or count <= 0:
+        return None
+    return now - count * delta
+
+
+def _amount(raw: str) -> int | None:
+    """``"5.000"``/``"5,000"``/``"50K"``/``"6878.65"`` -> integer amount."""
+    token = raw.strip().replace("R$", "").replace("US$", "").replace("$", "").strip()
+    if not token:
+        return None
+    multiplier = 1
+    if token[-1] in "kK":
+        multiplier = 1000
+        token = token[:-1]
+    token = token.replace(" ", "")
+    if not re.fullmatch(r"\d[\d.,]*", token):
+        return None
+    normalized = normalize_mixed_separators(token)
+    if normalized is None:
+        last_dot = token.rfind(".")
+        last_comma = token.rfind(",")
+        if last_comma != -1:
+            # Lone comma: thousands when followed by exactly 3 digits, else decimal.
+            frac = len(token) - last_comma - 1
+            normalized = token.replace(",", "") if frac == 3 else token.replace(",", ".")
+        elif last_dot != -1:
+            frac = len(token) - last_dot - 1
+            normalized = token.replace(".", "") if frac == 3 else token
+        else:
+            normalized = token
+    try:
+        value = float(normalized) * multiplier
+    except ValueError:
+        return None
+    return int(value) if value > 0 else None
+
+
+def _salary_text(text: str) -> tuple[int | None, int | None, str | None]:
+    """Parse ``"R$ 5.000 - R$ 8.000"`` / ``"$50K-$70K"`` salary strings."""
+    if not text:
+        return None, None, None
+    currency = "BRL" if "R$" in text else ("USD" if "$" in text else None)
+    amounts: list[int] = []
+    for match in _AMOUNT_RE.finditer(text):
+        amount = _amount(match.group(0))
+        if amount is not None:
+            amounts.append(amount)
+    if not amounts:
+        return None, None, currency
+    low, high = min(amounts), max(amounts)
+    if len(amounts) == 1:
+        return low, low, currency
+    return low, high, currency
+
+
+def _detected_extensions(job: dict[str, object]) -> dict[str, object]:
+    ext = job.get("detected_extensions")
+    return ext if isinstance(ext, dict) else {}
+
+
+def _highlights_text(job: dict[str, object]) -> str:
+    """``job_highlights`` ({title, items[]} entries) -> plain text block."""
+    highlights = job.get("job_highlights")
+    blocks: list[str] = []
+    entries = highlights if isinstance(highlights, list) else []
+    for entry in entries:
+        if not isinstance(entry, dict):
+            continue
+        title = _as_str(entry.get("title"))
+        items = entry.get("items")
+        if not isinstance(items, list):
+            continue
+        lines = [f"{title}:"] if title else []
+        lines.extend(f"- {_as_str(item)}" for item in items if _as_str(item))
+        if len(lines) > (1 if title else 0):
+            blocks.append("\n".join(lines))
+    return "\n\n".join(blocks)
+
+
+def _extensions_tags(job: dict[str, object]) -> tuple[str, ...]:
+    tags: list[str] = []
+    seen: set[str] = set()
+    raw = job.get("extensions")
+    if isinstance(raw, list):
+        for item in raw:
+            slug = slugify_tag(_as_str(item))
+            if slug and slug not in seen:
+                seen.add(slug)
+                tags.append(slug)
+    return tuple(tags)
+
+
+def parse_google_jobs(payload: object, *, now: datetime) -> tuple[IngestedJob, ...]:
     """Parse one SerpApi google_jobs response into IngestedJob tuples."""
     if not isinstance(payload, dict):
         raise ValueError("google_jobs payload is not an object")
@@ -59,6 +180,16 @@ def parse_google_jobs(payload: object) -> tuple[IngestedJob, ...]:
             continue
         location = _as_str(job.get("location"))
         job_id = _as_str(job.get("job_id"))
+        ext = _detected_extensions(job)
+        highlights = _highlights_text(job)
+        description = "\n\n".join(
+            part for part in (_as_str(job.get("description")), highlights) if part
+        )
+        salary_min, salary_max, currency = _salary_text(
+            _as_str(ext.get("salary")) or _as_str(job.get("salary"))
+        )
+        remote = "remote" in location.casefold() or ext.get("work_from_home") is True
+        posted_raw = _as_str(ext.get("posted_at"))
         items.append(
             IngestedJob(
                 url=url,
@@ -66,8 +197,13 @@ def parse_google_jobs(payload: object) -> tuple[IngestedJob, ...]:
                 company=_as_str(job.get("company_name")) or "Unknown",
                 location=location or "Worldwide",
                 external_id=f"google:{job_id}" if job_id else None,
-                description=_as_str(job.get("description")),
-                remote="remote" in location.casefold(),
+                description=description,
+                remote=remote,
+                posted_at=_relative_posted_at(posted_raw, now=now),
+                salary_min=salary_min,
+                salary_max=salary_max,
+                currency=currency,
+                tags=_extensions_tags(job),
             )
         )
     return tuple(items)
@@ -82,3 +218,11 @@ def google_jobs_next_token(payload: object) -> str | None:
         return None
     token = pagination.get("next_page_token")
     return token if isinstance(token, str) and token else None
+
+
+__all__ = [
+    "GOOGLE_JOBS_MAX_PAGES",
+    "SERPAPI_SEARCH_URL",
+    "google_jobs_next_token",
+    "parse_google_jobs",
+]

@@ -113,9 +113,10 @@ class TestHybridAlgorithm:
         result = score_match(_job(), _candidate(), MatchAlgorithm.HYBRID, BASELINE)
         components = result.components
         expected = round(
-            0.5 * components["keyword"]
-            + 0.3 * components["tfidf"]
-            + 0.2 * components["skill_coverage"]
+            0.45 * components["keyword"]
+            + 0.20 * components["tfidf"]
+            + 0.15 * components["skill_coverage"]
+            + 0.20 * components["phrases"]
         )
         assert result.score == expected
         assert result.algorithm is MatchAlgorithm.HYBRID

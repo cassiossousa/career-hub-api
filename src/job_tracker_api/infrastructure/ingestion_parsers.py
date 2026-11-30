@@ -7,6 +7,7 @@ from the source payload). HTML text extraction uses BeautifulSoup.
 from __future__ import annotations
 
 import hashlib
+import re
 import unicodedata
 from datetime import UTC, datetime
 from email.utils import parsedate_to_datetime
@@ -16,9 +17,19 @@ from bs4 import BeautifulSoup
 from defusedxml import ElementTree as ET
 
 from job_tracker_api.domain.ingestion import IngestedJob
+from job_tracker_api.domain.validation import TAG_MAX_LENGTH
 
 REMOTEOK_API_URL = "https://remoteok.com/api"
 WEWORKREMOTELY_PROGRAMMING_RSS = "https://weworkremotely.com/categories/remote-programming-jobs.rss"
+
+_SLUG_NON_ALNUM_RE = re.compile(r"[^a-z0-9]+")
+
+
+def slugify_tag(label: str) -> str:
+    """Fold accents/case and reduce a label to a bounded slug tag."""
+    slug = _SLUG_NON_ALNUM_RE.sub("-", _fold(label)).strip("-")
+    return slug[:TAG_MAX_LENGTH].rstrip("-")
+
 
 _CONTENT_NS = "{http://purl.org/rss/1.0/modules/content/}encoded"
 _REGION_NS = "{http://weworkremotely.com/}region"
@@ -36,6 +47,22 @@ def html_to_text(html: str) -> str:
 
 def _as_str(value: object) -> str:
     return value if isinstance(value, str) else ""
+
+
+def normalize_mixed_separators(token: str) -> str | None:
+    """Normalize a numeral containing both ``.`` and ``,`` separators.
+
+    The rightmost separator is the decimal mark: ``6.878,65`` ->
+    ``6878.65`` and ``6,878.65`` -> ``6878.65``. Returns ``None`` when
+    the token does not contain both separators.
+    """
+    last_dot = token.rfind(".")
+    last_comma = token.rfind(",")
+    if last_dot == -1 or last_comma == -1:
+        return None
+    if last_comma > last_dot:
+        return token.replace(".", "").replace(",", ".")
+    return token.replace(",", "")
 
 
 def _fold(text: str) -> str:
@@ -102,6 +129,12 @@ def parse_remoteok(payload: object) -> tuple[IngestedJob, ...]:
         if job_id is None or not position or not company or not url:
             continue
         absolute_url = url if url.startswith("http") else f"https://remoteok.com{url}"
+        raw_tags = item.get("tags")
+        tags = (
+            tuple(slug for slug in (slugify_tag(t) for t in raw_tags if isinstance(t, str)) if slug)
+            if isinstance(raw_tags, list)
+            else ()
+        )
         jobs.append(
             IngestedJob(
                 url=absolute_url,
@@ -114,6 +147,7 @@ def parse_remoteok(payload: object) -> tuple[IngestedJob, ...]:
                 posted_at=_epoch_to_dt(item.get("date")),
                 salary_min=_as_int(item.get("salary_min")),
                 salary_max=_as_int(item.get("salary_max")),
+                tags=tags,
             )
         )
     return tuple(jobs)

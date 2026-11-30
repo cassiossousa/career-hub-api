@@ -54,6 +54,8 @@ def parse_gupy_jobs(payload: object) -> tuple[IngestedJob, ...]:
         workplace = _as_str(job.get("workplaceType"))
         remote = workplace.casefold() == "remote"
         location = _location(_as_str(job.get("city")), _as_str(job.get("state")))
+        vacancy_type = _as_str(job.get("type"))
+        tags = ("pcd",) if job.get("disabilities") in (True, "true", "1") else ()
         items.append(
             IngestedJob(
                 url=url,
@@ -65,7 +67,8 @@ def parse_gupy_jobs(payload: object) -> tuple[IngestedJob, ...]:
                 description=html_to_text(_as_str(job.get("description"))),
                 remote=remote,
                 posted_at=_parse_iso_datetime(job.get("publishedDate")),
-                level=_level(_as_str(job.get("type"))),
+                level=_level(vacancy_type),
+                tags=tags,
             )
         )
     return tuple(items)

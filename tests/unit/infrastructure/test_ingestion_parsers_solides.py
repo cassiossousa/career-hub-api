@@ -148,3 +148,22 @@ def test_parse_solides_tags_dedupe_and_cap() -> None:
 def test_parse_solides_deterministic() -> None:
     payload = {"vagas": [_vaga()]}
     assert parse_solides_vagas(payload) == parse_solides_vagas(payload)
+
+
+def test_parse_solides_home_office_and_contract_type() -> None:
+    jobs = parse_solides_vagas(
+        {
+            "vagas": [
+                _vaga(modalidade="Presencial", home_office="Sim", contrato="PJ"),
+            ]
+        }
+    )
+    job = jobs[0]
+    assert job.remote is True
+    assert job.contract_type == "PJ"
+    assert job.currency == "BRL"
+
+
+def test_parse_solides_pcd_flag_becomes_tag() -> None:
+    jobs = parse_solides_vagas({"vagas": [_vaga(pcd=True)]})
+    assert "pcd" in jobs[0].tags

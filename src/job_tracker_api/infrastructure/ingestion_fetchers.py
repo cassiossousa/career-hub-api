@@ -3,9 +3,10 @@
 Implemented for real: RemoteOK + WeWorkRemotely (``JobSource.REMOTE``),
 Sólides (official public MCP server), Empregos.com.br (public search
 API), Cate SP (Prefeitura de São Paulo vacancies board, backing
-``JobSource.CASA_DO_TRABALHADOR``), and Gupy (public job portal) — the
-Brazilian sources live in ``ingestion_fetchers_br``. Greenhouse/Lever
-boards are config-gated (``ingestion_fetchers_boards``); Google Jobs
+``JobSource.CASA_DO_TRABALHADOR``), and Gupy (public job portal). The
+Brazilian sources live in ``ingestion_fetchers_br`` (Sólides MCP in
+``ingestion_fetchers_solides``). Greenhouse/Lever
+boards are config-gated (``ingestion_fetchers_boards``). Google Jobs
 uses the SerpApi ``google_jobs`` engine and needs
 ``INGESTION_GOOGLE_JOBS_API_KEY`` + ``INGESTION_GOOGLE_JOBS_QUERY``
 (``ingestion_fetchers_google``). SINE Bahia and ``other`` have no
@@ -27,11 +28,11 @@ from job_tracker_api.infrastructure.ingestion_fetchers_br import (
     CateFetcher,
     EmpregosComBrFetcher,
     GupyFetcher,
-    SolidesFetcher,
 )
 from job_tracker_api.infrastructure.ingestion_fetchers_google import (
     GoogleJobsFetcher,
 )
+from job_tracker_api.infrastructure.ingestion_fetchers_solides import SolidesFetcher
 from job_tracker_api.infrastructure.ingestion_http import PoliteHttpClient
 from job_tracker_api.infrastructure.ingestion_parsers import (
     REMOTEOK_API_URL,
@@ -117,6 +118,10 @@ def build_fetchers(
     google_jobs_query: str = "",
     google_jobs_location: str = "",
     google_jobs_gl: str = "br",
+    google_jobs_match_query: str = "",
+    empregos_keywords: tuple[str, ...] = (),
+    solides_profile_context: str = "",
+    solides_search_queries: tuple[str, ...] = (),
 ) -> dict[JobSource, JobFetcher]:
     """Registry of fetchers keyed by JobSource.
 
@@ -127,8 +132,12 @@ def build_fetchers(
     """
     fetchers: dict[JobSource, JobFetcher] = {
         JobSource.REMOTE: RemoteBoardsFetcher(http),
-        JobSource.SOLIDES: SolidesFetcher(http),
-        JobSource.EMPREGOS_COM_BR: EmpregosComBrFetcher(http),
+        JobSource.SOLIDES: SolidesFetcher(
+            http,
+            profile_context=solides_profile_context,
+            search_queries=solides_search_queries,
+        ),
+        JobSource.EMPREGOS_COM_BR: EmpregosComBrFetcher(http, keywords=empregos_keywords),
         JobSource.CASA_DO_TRABALHADOR: CateFetcher(http),
         JobSource.GUPY: GupyFetcher(http),
         JobSource.GOOGLE_JOBS: GoogleJobsFetcher(
@@ -137,6 +146,7 @@ def build_fetchers(
             query=google_jobs_query,
             location=google_jobs_location,
             gl=google_jobs_gl,
+            match_query=google_jobs_match_query,
         ),
         JobSource.MANUAL: EmptyFetcher(),
     }

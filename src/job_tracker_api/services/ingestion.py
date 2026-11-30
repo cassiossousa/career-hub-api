@@ -15,16 +15,23 @@ from job_tracker_api.domain.ingestion import (
     IngestionUnsupportedError,
     JobFetcher,
 )
-from job_tracker_api.domain.job_classification import classify_area
-from job_tracker_api.domain.job_documents import JobDraft, JobPatch
+from job_tracker_api.domain.job_documents import JobPatch
 from job_tracker_api.domain.job_filters import evaluate_filter_result
-from job_tracker_api.domain.job_types import JobLevel, JobSource
+from job_tracker_api.domain.job_types import JobSource
 from job_tracker_api.domain.jobs import JobFilter, JobRepository
 from job_tracker_api.domain.portfolio import PortfolioFilters, PortfolioRepository
+from job_tracker_api.domain.requirement_extract import RequirementExtractor
 from job_tracker_api.domain.validation import (
     DomainValidationError,
     IngestionRunId,
     JobId,
+)
+from job_tracker_api.services.ingestion_draft import to_job_draft
+from job_tracker_api.services.requirement_extract_llm import (
+    ENRICH_MIN_DESCRIPTION_CHARS,
+    ENRICH_MIN_HEURISTIC,
+    EnrichCandidate,
+    enrich_requirements,
 )
 
 # Reevaluation is an explicit admin operation; bound it like exports.
@@ -41,11 +48,13 @@ class IngestionService:
         runs: IngestionRunRepository,
         portfolio: PortfolioRepository,
         fetchers: Mapping[JobSource, JobFetcher],
+        requirement_extractor: RequirementExtractor | None = None,
     ) -> None:
         self._jobs = jobs
         self._runs = runs
         self._portfolio = portfolio
         self._fetchers = fetchers
+        self._requirement_extractor = requirement_extractor
 
     def run_source(self, source: JobSource) -> IngestionRun:
         """Run one source synchronously and record the outcome."""
@@ -136,9 +145,10 @@ class IngestionService:
         seen_at = datetime.now(UTC)
         inserted = updated = failed = 0
         refreshed_ids: list[JobId] = []
+        llm_candidates: list[EnrichCandidate] = []
         for item in items:
             try:
-                draft = self._to_draft(source, item, filters)
+                draft = to_job_draft(source, item, filters)
             except DomainValidationError:
                 failed += 1
                 continue
@@ -148,6 +158,12 @@ class IngestionService:
                 inserted += 1
             else:
                 updated += 1
+            if (
+                self._requirement_extractor is not None
+                and len(draft.requirements) < ENRICH_MIN_HEURISTIC
+                and len(item.description) >= ENRICH_MIN_DESCRIPTION_CHARS
+            ):
+                llm_candidates.append((job.id, item.title, item.description, item.source_score))
         if complete:
             self._jobs.close_unseen(
                 source=source,
@@ -158,6 +174,7 @@ class IngestionService:
                     item.external_id for item in items if item.external_id is not None
                 ),
             )
+        enrich_requirements(self._requirement_extractor, self._jobs, llm_candidates)
         status = IngestionRunStatus.PARTIAL if failed else IngestionRunStatus.SUCCEEDED
         return self._record(
             source,
@@ -211,34 +228,3 @@ class IngestionService:
     def _portfolio_filters(self) -> PortfolioFilters:
         portfolio = self._portfolio.get()
         return portfolio.filters if portfolio is not None else PortfolioFilters()
-
-    @staticmethod
-    def _to_draft(source: JobSource, item: IngestedJob, filters: PortfolioFilters) -> JobDraft:
-        level = item.level or JobLevel.UNKNOWN
-        # Scrapers rarely emit area; classify from text so tech postings do
-        # not all collapse into OTHER and fail area whitelists.
-        area = item.area or classify_area(item.title, item.description)
-        result = evaluate_filter_result(
-            level=level,
-            area=area,
-            location=item.location,
-            remote=item.remote,
-            filters=filters,
-        )
-        return JobDraft(
-            source=source,
-            url=item.url,
-            title=item.title,
-            company=item.company,
-            location=item.location,
-            external_id=item.external_id,
-            description=item.description,
-            remote=item.remote,
-            posted_at=item.posted_at,
-            area=area,
-            level=level,
-            salary_min=item.salary_min,
-            salary_max=item.salary_max,
-            tags=item.tags,
-            filter_result=result,
-        )

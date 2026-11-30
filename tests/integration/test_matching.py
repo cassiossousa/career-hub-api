@@ -44,7 +44,7 @@ class TestMatchEndpoints:
         assert body["baseline"]["kind"] == "portfolio"
         assert body["baseline"]["locale"] == "en"
         assert 0 <= body["score"] <= 100
-        assert set(body["components"]) == {"keyword", "tfidf", "skill_coverage"}
+        assert set(body["components"]) == {"keyword", "tfidf", "skill_coverage", "phrases"}
         assert query_counter.count <= 4
 
     def test_match_is_deterministic(

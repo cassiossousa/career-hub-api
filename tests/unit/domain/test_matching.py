@@ -38,7 +38,12 @@ class TestDeterminism:
         for algorithm in MatchAlgorithm:
             result = score_match(_job(), _candidate(), algorithm, BASELINE)
             assert 0 <= result.score <= 100
-            assert set(result.components) == {"keyword", "tfidf", "skill_coverage"}
+            assert set(result.components) == {
+                "keyword",
+                "tfidf",
+                "skill_coverage",
+                "phrases",
+            }
 
 
 class TestEdgeCases:

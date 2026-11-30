@@ -57,6 +57,29 @@ class TestParseGreenhouseBoard:
         with pytest.raises(ValueError, match="missing 'jobs' list"):
             parse_greenhouse_board({}, board="acme")
 
+    def test_prefers_company_name_and_first_published(self) -> None:
+        payload = {
+            "jobs": [
+                {
+                    "id": 7,
+                    "title": "Data Engineer",
+                    "absolute_url": "https://boards.greenhouse.io/acme/jobs/7",
+                    "location": {"name": "Remote"},
+                    "content": "<p>SQL</p>",
+                    "company_name": "Acme Corp",
+                    "first_published": "2025-04-01T09:00:00-04:00",
+                    "updated_at": "2025-05-01T12:00:00-04:00",
+                    "departments": [{"name": "Data Platform"}, {"name": "R&D"}],
+                    "offices": [{"name": "Remote - US"}],
+                }
+            ]
+        }
+        (item,) = parse_greenhouse_board(payload, board="acme")
+        assert item.company == "Acme Corp"
+        assert item.posted_at is not None
+        assert item.posted_at.month == 4
+        assert item.tags == ("data-platform", "r-d", "remote-us")
+
 
 class TestParseLeverBoard:
     def test_parses_postings_and_skips_incomplete(self) -> None:
@@ -72,3 +95,51 @@ class TestParseLeverBoard:
     def test_rejects_non_list_payload(self) -> None:
         with pytest.raises(ValueError, match="not a list"):
             parse_lever_board({}, company="globex")
+
+    def test_merges_lists_salary_and_contract(self) -> None:
+        payload = [
+            {
+                "id": "job-1",
+                "text": "Backend Developer",
+                "hostedUrl": "https://jobs.lever.co/acme/job-1",
+                "categories": {
+                    "location": "Remote",
+                    "workplaceType": "remote",
+                    "commitment": "Full-time",
+                },
+                "descriptionPlain": "Main body",
+                "lists": [
+                    {"text": "Requirements", "content": "<ul><li>Python</li></ul>"},
+                    {"text": "Nice to have", "content": "<ul><li>Go</li></ul>"},
+                ],
+                "additionalPlain": "Equal opportunity employer",
+                "salaryRange": {"min": 90000, "max": 120000, "currency": "USD"},
+                "createdAt": 1746057600000,
+            }
+        ]
+        (item,) = parse_lever_board(payload, company="acme")
+        assert "Main body" in item.description
+        assert "Requirements" in item.description
+        assert "Python" in item.description
+        assert "Nice to have" in item.description
+        assert "Equal opportunity employer" in item.description
+        assert item.salary_min == 90000
+        assert item.salary_max == 120000
+        assert item.currency == "USD"
+        assert item.contract_type == "Full-time"
+
+    def test_invalid_salary_currency_degrades_to_none(self) -> None:
+        payload = [
+            {
+                "id": "job-2",
+                "text": "Engineer",
+                "hostedUrl": "https://jobs.lever.co/acme/job-2",
+                "categories": {},
+                "descriptionPlain": "x",
+                "salaryRange": {"min": 1, "max": 2, "currency": "US Dollars"},
+                "createdAt": 1746057600000,
+            }
+        ]
+        (item,) = parse_lever_board(payload, company="acme")
+        assert item.currency is None
+        assert item.salary_min == 1

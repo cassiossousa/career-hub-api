@@ -76,3 +76,7 @@ class TestParseGupyJobs:
             parse_gupy_jobs(["nope"])
         with pytest.raises(ValueError, match="'data' list"):
             parse_gupy_jobs({"data": "nope"})
+
+    def test_pcd_flag_becomes_tag(self) -> None:
+        (item,) = parse_gupy_jobs(_page(_job(10, disabilities=True)))
+        assert item.tags == ("pcd",)

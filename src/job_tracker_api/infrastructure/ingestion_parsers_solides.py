@@ -15,17 +15,18 @@ from datetime import UTC, date, datetime
 
 from job_tracker_api.domain.ingestion import IngestedJob
 from job_tracker_api.domain.job_types import JobLevel
-from job_tracker_api.domain.validation import TAG_MAX_COUNT, TAG_MAX_LENGTH
+from job_tracker_api.domain.validation import TAG_MAX_COUNT
 from job_tracker_api.infrastructure.ingestion_parsers import (
     _as_str,
     _fold,
     html_to_text,
+    normalize_mixed_separators,
+    slugify_tag,
 )
 
 _SALARY_RE = re.compile(r"R\$\s*([0-9][0-9.,]*)")
 _SALARY_CEILING_RE = re.compile(r"\bate\b")
 _SALARY_FLOOR_RE = re.compile(r"\ba partir\b")
-_NON_SLUG_RE = re.compile(r"[^a-z0-9]+")
 
 
 def _posted_at(value: object) -> datetime | None:
@@ -63,20 +64,16 @@ def _parse_amount(token: str) -> int | None:
     a decimal mark only when followed by exactly two digits.
     """
     token = token.strip().rstrip(".,")
-    last_dot = token.rfind(".")
-    last_comma = token.rfind(",")
-    if last_dot != -1 and last_comma != -1:
-        normalized = (
-            token.replace(".", "").replace(",", ".")
-            if last_comma > last_dot
-            else token.replace(",", "")
-        )
-    elif last_comma != -1:
-        normalized = token.replace(".", "").replace(",", ".")
-    elif last_dot != -1 and len(token) - last_dot - 1 == 2:
-        normalized = token
-    else:
-        normalized = token.replace(".", "").replace(",", "")
+    normalized = normalize_mixed_separators(token)
+    if normalized is None:
+        last_dot = token.rfind(".")
+        last_comma = token.rfind(",")
+        if last_comma != -1:
+            normalized = token.replace(".", "").replace(",", ".")
+        elif last_dot != -1 and len(token) - last_dot - 1 == 2:
+            normalized = token
+        else:
+            normalized = token.replace(".", "").replace(",", "")
     try:
         amount = int(float(normalized))
     except ValueError:
@@ -113,19 +110,13 @@ def _salary(value: object) -> tuple[int | None, int | None]:
     return low, high
 
 
-def _slugify(label: str) -> str:
-    """Fold accents/case and reduce a label to a bounded slug tag."""
-    slug = _NON_SLUG_RE.sub("-", _fold(label)).strip("-")
-    return slug[:TAG_MAX_LENGTH].rstrip("-")
-
-
 def _tags(*values: object) -> tuple[str, ...]:
     """Comma-separated Sólides label fields -> slug tags (deduped, capped)."""
     tags: list[str] = []
     seen: set[str] = set()
     for value in values:
         for part in _as_str(value).split(","):
-            slug = _slugify(part)
+            slug = slugify_tag(part)
             if not slug or slug in seen:
                 continue
             seen.add(slug)
@@ -133,6 +124,37 @@ def _tags(*values: object) -> tuple[str, ...]:
             if len(tags) >= TAG_MAX_COUNT:
                 return tuple(tags)
     return tuple(tags)
+
+
+def _vaga_to_ingested_job(item: dict[str, object]) -> IngestedJob | None:
+    job_id = item.get("id")
+    title = _as_str(item.get("titulo"))
+    company = _as_str(item.get("empresa"))
+    url = _as_str(item.get("link_candidatura"))
+    if job_id is None or not title or not company or not url:
+        return None
+    salary_min, salary_max = _salary(item.get("salario"))
+    modalidade = _as_str(item.get("modalidade")).lower()
+    home_office = _as_str(item.get("home_office")).lower()
+    tags = _tags(item.get("habilidades"), item.get("areas"))
+    if item.get("pcd") in (True, "true", "1"):
+        tags = tuple(sorted({*tags, "pcd"}))
+    return IngestedJob(
+        url=url,
+        title=title,
+        company=company,
+        location=_as_str(item.get("local")) or "Brasil",
+        external_id=f"solides-{job_id}",
+        description=html_to_text(_as_str(item.get("descricao"))),
+        remote="remoto" in modalidade or "sim" in home_office or "true" in home_office,
+        posted_at=_posted_at(item.get("publicado_em")),
+        level=_level(item.get("senioridade")),
+        salary_min=salary_min,
+        salary_max=salary_max,
+        currency="BRL",
+        contract_type=_as_str(item.get("contrato")) or None,
+        tags=tags,
+    )
 
 
 def parse_solides_vagas(payload: object) -> tuple[IngestedJob, ...]:
@@ -146,29 +168,7 @@ def parse_solides_vagas(payload: object) -> tuple[IngestedJob, ...]:
     for item in vagas:
         if not isinstance(item, dict):
             continue
-        job_id = item.get("id")
-        title = _as_str(item.get("titulo"))
-        company = _as_str(item.get("empresa"))
-        url = _as_str(item.get("link_candidatura"))
-        if job_id is None or not title or not company or not url:
-            continue
-        external_id = f"solides-{job_id}"
-        salary_min, salary_max = _salary(item.get("salario"))
-        modalidade = _as_str(item.get("modalidade")).lower()
-        jobs.append(
-            IngestedJob(
-                url=url,
-                title=title,
-                company=company,
-                location=_as_str(item.get("local")) or "Brasil",
-                external_id=external_id,
-                description=html_to_text(_as_str(item.get("descricao"))),
-                remote="remoto" in modalidade,
-                posted_at=_posted_at(item.get("publicado_em")),
-                level=_level(item.get("senioridade")),
-                salary_min=salary_min,
-                salary_max=salary_max,
-                tags=_tags(item.get("habilidades"), item.get("areas")),
-            )
-        )
+        job = _vaga_to_ingested_job(item)
+        if job is not None:
+            jobs.append(job)
     return tuple(jobs)

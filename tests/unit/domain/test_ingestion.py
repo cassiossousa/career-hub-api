@@ -109,3 +109,28 @@ def test_run_draft_rejects_naive_timestamps() -> None:
 
 def test_unsupported_error_is_lookup_error() -> None:
     assert issubclass(IngestionUnsupportedError, LookupError)
+
+
+def test_ingested_job_validates_new_optional_fields() -> None:
+    job = IngestedJob(
+        url="https://example.com/j/1",
+        title="T",
+        company="C",
+        location="L",
+        currency="usd",
+        contract_type="  CLT  ",
+        source_score=42.5,
+    )
+    assert job.currency == "USD"
+    assert job.contract_type == "CLT"
+    assert job.source_score == 42.5
+
+
+def test_ingested_job_rejects_bad_currency_contract_and_score() -> None:
+    job = IngestedJob(url="https://example.com/j/1", title="T", company="C", location="L")
+    with pytest.raises(DomainValidationError):
+        replace(job, currency="US")
+    with pytest.raises(DomainValidationError):
+        replace(job, source_score=-1.0)
+    with pytest.raises(DomainValidationError):
+        replace(job, source_score=float("nan"))

@@ -16,7 +16,7 @@ from bs4 import BeautifulSoup
 
 from job_tracker_api.domain.ingestion import IngestedJob
 from job_tracker_api.domain.job_types import JobLevel
-from job_tracker_api.infrastructure.ingestion_parsers import _fold
+from job_tracker_api.infrastructure.ingestion_parsers import _fold, html_to_text
 
 CATE_BASE_URL = "https://cate.prefeitura.sp.gov.br"
 CATE_LISTING_URL = f"{CATE_BASE_URL}/vagas-de-emprego/"
@@ -109,6 +109,26 @@ def parse_cate_vagas(html: str) -> tuple[IngestedJob, ...]:
                 level=_level(tags, title),
                 salary_min=salary_min,
                 salary_max=salary_max,
+                currency="BRL",
             )
         )
     return tuple(jobs)
+
+
+def parse_cate_vaga_detail(html: str) -> str | None:
+    """Extract the posting text from a ``get_vaga_descricao_sidebar`` payload.
+
+    The ajax endpoint wraps the markup in ``{"status": "ok", "html": ...}``;
+    callers decode the JSON envelope first. Inside ``.desc-vaga-body`` the
+    header chrome, share buttons, and course-promo alert are UI noise —
+    they are decomposed before text extraction so the stored description
+    carries only the vaga content ("Sobre a vaga", requirements, benefits).
+    """
+    soup = BeautifulSoup(html, "html.parser")
+    body = soup.select_one(".desc-vaga-body")
+    if body is None:
+        return None
+    for tag in body.select(".desc-vaga-header, .alert-cursos, button, svg, script, style"):
+        tag.decompose()
+    text = html_to_text(str(body))
+    return text or None

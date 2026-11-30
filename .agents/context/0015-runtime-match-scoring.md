@@ -43,7 +43,8 @@ Prior art surveyed (ATS/recruiting platforms and the matching literature):
   corpus, no external document frequency table.
 - **SmartRecruiters (Winston) / academic hybrid matchers** — multi-signal
   ensembles outperform single signals. Our `hybrid` mode is a fixed-weight
-  ensemble: `0.5·keyword + 0.3·tfidf + 0.2·skill_coverage`.
+  ensemble (ADR 0038 rebalanced it to four components):
+  `0.45·keyword + 0.20·tfidf + 0.15·skill_coverage + 0.20·phrases`.
 - **Jobscan (grader)** — hard skills > job title > soft skills > keywords.
   Informs component weighting inside the ensemble.
 
@@ -60,8 +61,8 @@ Prior art surveyed (ATS/recruiting platforms and the matching literature):
      requirement `weight`.
    - `tfidf` — cosine similarity over TF-IDF vectors; corpus = the job
      posting's own section documents (deterministic, no external corpus).
-   - `hybrid` — fixed-weight ensemble of keyword + tfidf + skill coverage;
-     the default.
+   - `hybrid` — fixed-weight ensemble of keyword + tfidf + skill coverage +
+     phrases (ADR 0038); the default.
 3. **Baseline resolution**: an application's tailored resume wins; otherwise
    the portfolio document for the requested `locale`; with no `locale`,
    every portfolio locale is scored and the highest score wins (ties →

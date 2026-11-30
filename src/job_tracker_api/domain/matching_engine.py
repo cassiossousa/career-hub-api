@@ -21,10 +21,12 @@ from job_tracker_api.domain.matching_extract import (
     _candidate_all_text,
     _candidate_sections,
     _candidate_skill_texts,
+    _job_phrase_ngrams,
     _job_requirement_sets,
     _job_sections,
-    _job_terms,
+    _job_term_fields,
     _join,
+    _text_ngrams,
 )
 from job_tracker_api.domain.matching_text import _content_tokens
 from job_tracker_api.domain.matching_types import (
@@ -41,10 +43,15 @@ from job_tracker_api.domain.resumes import ResumeContent
 _REQUIREMENT_MATCH_THRESHOLD = 0.5
 _KEYWORD_REQ_WEIGHT = 0.6
 _KEYWORD_TERM_WEIGHT = 0.4
+# Rebalanced for the four-component ensemble (research Part C): keyword
+# coverage still leads (requirements + field-weighted terms), phrase
+# evidence is strong for multi-word skills, TF-IDF is the weakest signal
+# given the degenerate per-pair corpus.
 _HYBRID_WEIGHTS: Mapping[str, float] = {
-    "keyword": 0.5,
-    "tfidf": 0.3,
-    "skill_coverage": 0.2,
+    "keyword": 0.45,
+    "tfidf": 0.20,
+    "skill_coverage": 0.15,
+    "phrases": 0.20,
 }
 _MAX_REPORTED_TERMS = 100
 
@@ -53,12 +60,26 @@ def _fraction(hits: int, total: int) -> float:
     return hits / total if total else 0.0
 
 
+def _weighted_term_coverage(
+    fields: tuple[tuple[frozenset[str], float], ...],
+    candidate_tokens: frozenset[str],
+) -> float:
+    """Field-weighted term coverage: title tokens count 3x body tokens."""
+    numerator = 0.0
+    denominator = 0.0
+    for terms, weight in fields:
+        if not terms:
+            continue
+        numerator += weight * len(terms & candidate_tokens)
+        denominator += weight * len(terms)
+    return numerator / denominator if denominator else 0.0
+
+
 def _keyword_components(
     job: Job | JobDraft,
     candidate_tokens: frozenset[str],
-    job_terms: frozenset[str],
 ) -> tuple[float, tuple[RequirementMatch, ...]]:
-    """Weighted requirement coverage blended with raw keyword coverage."""
+    """Weighted requirement coverage blended with field-weighted terms."""
     req_matches: list[RequirementMatch] = []
     weighted = 0.0
     weight_total = 0
@@ -80,7 +101,7 @@ def _keyword_components(
         weighted += req.weight * frac
         weight_total += req.weight
     req_cov = weighted / weight_total if weight_total else 0.0
-    kw_cov = _fraction(len(job_terms & candidate_tokens), len(job_terms))
+    kw_cov = _weighted_term_coverage(_job_term_fields(job), candidate_tokens)
     if job.requirements:
         score = _KEYWORD_REQ_WEIGHT * req_cov + _KEYWORD_TERM_WEIGHT * kw_cov
     else:
@@ -129,14 +150,31 @@ def _cosine(job_tf: Counter[str], cand_tf: Counter[str], idf: Mapping[str, float
 
 def _skill_coverage(
     job: Job | JobDraft,
-    job_terms: frozenset[str],
     candidate_skill_tokens: frozenset[str],
 ) -> float:
+    """Skill-term coverage against the requirement/title basis only.
+
+    Never falls back to all job terms (research C5): boilerplate and body
+    prose would dilute the basis toward zero on long postings. Title is
+    the fallback basis for jobs with no extracted requirements.
+    """
     req_terms = frozenset().union(*_job_requirement_sets(job)) if job.requirements else frozenset()
-    basis = req_terms or job_terms
+    basis = req_terms or _content_tokens(job.title)
     if not basis:
         return 0.0
     return _fraction(len(basis & candidate_skill_tokens), len(basis))
+
+
+def _phrase_coverage(
+    job: Job | JobDraft,
+    candidate_texts: list[str],
+) -> float:
+    """N-gram coverage of job title/short-requirement phrases."""
+    job_ngrams = _job_phrase_ngrams(job)
+    if not job_ngrams:
+        return 0.0
+    candidate_ngrams = _text_ngrams(candidate_texts)
+    return _fraction(len(job_ngrams & candidate_ngrams), len(job_ngrams))
 
 
 def _reported_terms(
@@ -168,19 +206,20 @@ def score_match(
     """
     candidate_texts = _candidate_sections(candidate)
     candidate_tokens = _content_tokens(_candidate_all_text(candidate))
-    job_terms = _job_terms(job)
     job_texts = _job_sections(job)
 
-    keyword_frac, requirements = _keyword_components(job, candidate_tokens, job_terms)
+    keyword_frac, requirements = _keyword_components(job, candidate_tokens)
     candidate_skill_texts = _candidate_skill_texts(candidate)
     job_tf, cand_tf, idf = _tfidf_vectors(job_texts, [*candidate_texts, *candidate_skill_texts])
     tfidf_frac = _cosine(job_tf, cand_tf, idf)
-    skill_frac = _skill_coverage(job, job_terms, _content_tokens(_join(candidate_skill_texts)))
+    skill_frac = _skill_coverage(job, _content_tokens(_join(candidate_skill_texts)))
+    phrase_frac = _phrase_coverage(job, [*candidate_texts, *candidate_skill_texts])
 
     components = {
         "keyword": _to_score(keyword_frac),
         "tfidf": _to_score(tfidf_frac),
         "skill_coverage": _to_score(skill_frac),
+        "phrases": _to_score(phrase_frac),
     }
 
     if algorithm is MatchAlgorithm.KEYWORD:

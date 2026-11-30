@@ -5,6 +5,7 @@ from __future__ import annotations
 from job_tracker_api.domain.job_types import JobLevel
 from job_tracker_api.infrastructure.ingestion_parsers_cate import (
     CATE_JOB_URL,
+    parse_cate_vaga_detail,
     parse_cate_vagas,
 )
 
@@ -89,3 +90,26 @@ def test_parse_cate_empty_and_deterministic() -> None:
     assert parse_cate_vagas("") == ()
     html = _card()
     assert parse_cate_vagas(html) == parse_cate_vagas(html)
+
+
+def test_parse_cate_vaga_detail_extracts_body_and_drops_chrome() -> None:
+    html = (
+        '<div class="desc-vaga-body">'
+        '<div class="desc-vaga-header"><button class="fechar">x</button></div>'
+        '<div class="vaga-texto-holder"><h4>Sobre a vaga</h4>'
+        "<p>Auxiliar de serviços gerais</p></div>"
+        '<div class="mt-4"><h4>O que a empresa pede</h4>'
+        "<ul><li>Fundamental completo</li></ul></div>"
+        '<div class="alert-cursos">13 Cursos gratuitos</div>'
+        "</div>"
+    )
+    text = parse_cate_vaga_detail(html)
+    assert text is not None
+    assert "Auxiliar de serviços gerais" in text
+    assert "Fundamental completo" in text
+    assert "Cursos gratuitos" not in text
+
+
+def test_parse_cate_vaga_detail_returns_none_without_body() -> None:
+    assert parse_cate_vaga_detail("<div>no body</div>") is None
+    assert parse_cate_vaga_detail("") is None

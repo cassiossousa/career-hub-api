@@ -14,7 +14,14 @@ from datetime import datetime
 from enum import StrEnum
 from typing import Protocol
 
-from job_tracker_api.domain.job_types import URL_MAX_LENGTH, JobArea, JobLevel, JobSource
+from job_tracker_api.domain.job_types import (
+    CONTRACT_TYPE_MAX_LENGTH,
+    URL_MAX_LENGTH,
+    JobArea,
+    JobLevel,
+    JobSource,
+    _validate_currency,
+)
 from job_tracker_api.domain.validation import (
     DomainValidationError,
     IngestionRunId,
@@ -65,6 +72,9 @@ class IngestedJob:
     level: JobLevel | None = None
     salary_min: int | None = None
     salary_max: int | None = None
+    currency: str | None = None
+    contract_type: str | None = None
+    source_score: float | None = None
     tags: tuple[str, ...] = ()
 
     def __post_init__(self) -> None:
@@ -99,6 +109,27 @@ class IngestedJob:
         )
         object.__setattr__(self, "area", _as_area(self.area))
         object.__setattr__(self, "level", _as_level(self.level))
+        if self.currency is not None:
+            object.__setattr__(self, "currency", _validate_currency(self.currency))
+        object.__setattr__(
+            self,
+            "contract_type",
+            clean_optional_text(
+                self.contract_type,
+                field="contract_type",
+                max_length=CONTRACT_TYPE_MAX_LENGTH,
+            ),
+        )
+        if self.source_score is not None:
+            if (
+                isinstance(self.source_score, bool)
+                or not isinstance(self.source_score, (int, float))
+                or self.source_score != self.source_score
+                or self.source_score in (float("inf"), float("-inf"))
+                or self.source_score < 0
+            ):
+                raise DomainValidationError("source_score must be a non-negative finite number")
+            object.__setattr__(self, "source_score", float(self.source_score))
         object.__setattr__(self, "tags", clean_tags(self.tags))
         for value, field_name in (
             (self.salary_min, "salary_min"),

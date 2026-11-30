@@ -51,7 +51,7 @@ class TestMatchJob:
         assert body["baseline"]["kind"] == "portfolio"
         assert body["baseline"]["locale"] == "en"
         assert 0 <= body["score"] <= 100
-        assert set(body["components"]) == {"keyword", "tfidf", "skill_coverage"}
+        assert set(body["components"]) == {"keyword", "tfidf", "skill_coverage", "phrases"}
         assert isinstance(body["matchedTerms"], list)
         assert isinstance(body["missingTerms"], list)
         assert isinstance(body["requirements"], list)

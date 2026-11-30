@@ -15,9 +15,10 @@ from __future__ import annotations
 import re
 import unicodedata
 
-from job_tracker_api.domain.matching_lexicon import _STOPWORDS, SKILL_ALIASES
+from job_tracker_api.domain.matching_lexicon import SKILL_ALIASES
+from job_tracker_api.domain.matching_stopwords import _STOPWORDS
 
-__all__ = ["_content_tokens", "_tokens"]
+__all__ = ["_content_token_seq", "_content_tokens", "_tokens"]
 
 
 # --- Tokenization -----------------------------------------------------------
@@ -32,6 +33,14 @@ def _normalize(text: str) -> str:
 
 
 def _stem(token: str) -> str:
+    # pt-BR plural classes, applied before the generic "s" rule:
+    # -ções -> -ção ("aplicacoes"->"aplicacao"), -eses/-ises/-oses ->
+    # singular ("portugueses"->"portugues", "paises"->"pais"). The suffix
+    # guards keep English "-ses" plurals ("courses", "uses") intact.
+    if len(token) > 5 and token.endswith("coes"):
+        return token[:-4] + "cao"
+    if len(token) > 5 and token.endswith(("eses", "ises", "oses")):
+        return token[:-2]
     # Plural "s" only after a consonant: "skills"->"skill" but
     # "kubernetes"/"typescript" stay intact.
     if (
@@ -62,3 +71,8 @@ def _tokens(text: str) -> tuple[str, ...]:
 def _content_tokens(text: str) -> frozenset[str]:
     """Normalized, alias-mapped, stopword-free token set."""
     return frozenset(token for token in _tokens(text) if token not in _STOPWORDS)
+
+
+def _content_token_seq(text: str) -> tuple[str, ...]:
+    """Ordered, stopword-free token stream (for n-gram extraction)."""
+    return tuple(token for token in _tokens(text) if token not in _STOPWORDS)

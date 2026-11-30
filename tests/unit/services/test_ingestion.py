@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from dataclasses import replace
+
 import pytest
 
 from job_tracker_api.domain.ingestion import (
@@ -133,6 +135,26 @@ def test_ingested_job_without_area_is_classified_from_text() -> None:
     assert by_url["https://remoteok.com/j/1"].area is JobArea.DATA
     assert by_url["https://remoteok.com/j/2"].area is JobArea.OTHER
     assert by_url["https://remoteok.com/j/3"].area is JobArea.BACKEND
+
+
+def test_ingested_job_requirements_extracted_from_description() -> None:
+    item = replace(
+        ingested_item(),
+        description=(
+            "Sobre nós\nSomos otimos.\n\nRequisitos\n- Python 3.11+\n"
+            "- Experiência com FastAPI\n\nBenefícios\n- VR\n"
+        ),
+    )
+    service, _, jobs = build_ingestion_service(
+        {JobSource.REMOTE: StubFetcher(JobSource.REMOTE, (item,))}
+    )
+    service.run_source(JobSource.REMOTE)
+    requirements = jobs.jobs[0].requirements
+    assert [r.text for r in requirements] == [
+        "Python 3.11+",
+        "Experiência com FastAPI",
+    ]
+    assert all(r.weight == 7 for r in requirements)
 
 
 def test_run_all_skips_manual_and_other() -> None:

@@ -39,7 +39,10 @@ from job_tracker_api.services.apply_runs import ApplyRunService
 from job_tracker_api.services.contacts import ContactService
 from job_tracker_api.services.cover_letters import CoverLetterService
 from job_tracker_api.services.export import ExportService
-from job_tracker_api.services.factory_llm import build_resume_tailoring_drafter
+from job_tracker_api.services.factory_llm import (
+    build_requirement_extractor,
+    build_resume_tailoring_drafter,
+)
 from job_tracker_api.services.filter_presets import FilterPresetService
 from job_tracker_api.services.ingestion import IngestionService
 from job_tracker_api.services.interviews import InterviewService
@@ -207,5 +210,10 @@ def build_ingestion_service(session: Session, settings: Settings) -> IngestionSe
             google_jobs_query=settings.ingestion_google_jobs_query,
             google_jobs_location=settings.ingestion_google_jobs_location,
             google_jobs_gl=settings.ingestion_google_jobs_gl,
+            google_jobs_match_query=settings.ingestion_google_jobs_match_query,
+            empregos_keywords=settings.empregos_keywords,
+            solides_profile_context=settings.ingestion_solides_profile_context,
+            solides_search_queries=settings.solides_search_queries,
         ),
+        requirement_extractor=build_requirement_extractor(settings, http=http),
     )

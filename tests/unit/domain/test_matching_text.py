@@ -11,7 +11,7 @@ from __future__ import annotations
 from hypothesis import HealthCheck, given, settings
 from hypothesis import strategies as st
 
-from job_tracker_api.domain.matching_lexicon import _STOPWORDS
+from job_tracker_api.domain.matching_stopwords import _STOPWORDS
 from job_tracker_api.domain.matching_text import (
     _content_tokens,
     _tokens,

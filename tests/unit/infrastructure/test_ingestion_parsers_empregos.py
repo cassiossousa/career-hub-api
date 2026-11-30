@@ -92,3 +92,47 @@ def test_parse_empregos_presencial_and_missing_location() -> None:
 def test_parse_empregos_deterministic() -> None:
     payload = {"jobPostingCollection": [_item()]}
     assert parse_empregos_search(payload) == parse_empregos_search(payload)
+
+
+def test_parse_empregos_display_name_and_native_score() -> None:
+    jobs = parse_empregos_search(
+        {
+            "jobPostingCollection": [
+                _item(
+                    company={"name": ".add"},
+                    displayName="Abbler",
+                    score=474.48,
+                    contractForm="CLT",
+                    salary={"min": 5000, "max": 8000, "format": "R$ 5.000 - R$ 8.000"},
+                    pcd=True,
+                    requiredQualification="Python e FastAPI",
+                    benefits="Vale refeição",
+                )
+            ]
+        }
+    )
+    job = jobs[0]
+    assert job.company == "Abbler"
+    assert job.source_score == 474.48
+    assert job.contract_type == "CLT"
+    assert job.salary_min == 5000
+    assert job.salary_max == 8000
+    assert job.currency == "BRL"
+    assert job.tags == ("pcd",)
+    assert "Qualificação exigida" in job.description
+    assert "Python e FastAPI" in job.description
+    assert "Benefícios" in job.description
+
+
+def test_parse_empregos_zero_salary_and_bad_score_degrade() -> None:
+    jobs = parse_empregos_search(
+        {
+            "jobPostingCollection": [
+                _item(salary={"min": 0, "max": 0}, score=-1),
+            ]
+        }
+    )
+    job = jobs[0]
+    assert job.salary_min is None
+    assert job.salary_max is None
+    assert job.source_score is None
