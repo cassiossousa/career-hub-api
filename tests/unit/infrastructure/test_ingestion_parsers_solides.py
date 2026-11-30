@@ -79,6 +79,20 @@ def test_parse_solides_salary_ranges_and_labels() -> None:
         assert (jobs[0].salary_min, jobs[0].salary_max) == expected, label
 
 
+def test_parse_solides_salary_decimal_and_ceiling() -> None:
+    """Regression: 'Até R$ 6878.65' must not concatenate cents into 687865."""
+    cases = (
+        # MCP emits US-style dot decimals; integer part wins, cents dropped.
+        ("Até R$ 6878.65", (None, 6878)),
+        ("R$ 6878.65", (6878, 6878)),
+        ("A partir de R$ 5.000", (5000, None)),
+        ("R$ 6.878,65", (6878, 6878)),
+    )
+    for label, expected in cases:
+        jobs = parse_solides_vagas({"vagas": [_vaga(salario=label)]})
+        assert (jobs[0].salary_min, jobs[0].salary_max) == expected, label
+
+
 def test_parse_solides_level_and_modality() -> None:
     jobs = parse_solides_vagas(
         {

@@ -22,7 +22,9 @@ from job_tracker_api.infrastructure.ingestion_parsers import (
     html_to_text,
 )
 
-_SALARY_RE = re.compile(r"R\$\s*([0-9.]+)")
+_SALARY_RE = re.compile(r"R\$\s*([0-9][0-9.,]*)")
+_SALARY_CEILING_RE = re.compile(r"\bate\b")
+_SALARY_FLOOR_RE = re.compile(r"\ba partir\b")
 _NON_SLUG_RE = re.compile(r"[^a-z0-9]+")
 
 
@@ -53,28 +55,62 @@ def _level(value: object) -> JobLevel | None:
     return None
 
 
+def _parse_amount(token: str) -> int | None:
+    """Normalize a salary numeral to integer BRL, truncating cents.
+
+    Handles Brazilian (``6.878,65``) and US-style (``6878.65`` — what the
+    MCP emits) decimals plus plain thousands (``7.000``). A lone dot is
+    a decimal mark only when followed by exactly two digits.
+    """
+    token = token.strip().rstrip(".,")
+    last_dot = token.rfind(".")
+    last_comma = token.rfind(",")
+    if last_dot != -1 and last_comma != -1:
+        normalized = (
+            token.replace(".", "").replace(",", ".")
+            if last_comma > last_dot
+            else token.replace(",", "")
+        )
+    elif last_comma != -1:
+        normalized = token.replace(".", "").replace(",", ".")
+    elif last_dot != -1 and len(token) - last_dot - 1 == 2:
+        normalized = token
+    else:
+        normalized = token.replace(".", "").replace(",", "")
+    try:
+        amount = int(float(normalized))
+    except ValueError:
+        return None
+    return amount if amount > 0 else None
+
+
 def _salary(value: object) -> tuple[int | None, int | None]:
     """Parse a Brazilian salary string like 'R$ 7.000' or a range.
 
-    Returns ``(None, None)`` for 'Não informado' and other non-numeric
-    labels — salary stays honest rather than guessed.
+    ``Até R$ X`` is an upper bound and ``A partir de R$ X`` a lower one —
+    the open side stays ``None``. Returns ``(None, None)`` for 'Não
+    informado' and other non-numeric labels.
     """
     label = _as_str(value)
     if not label or "informado" in label.lower():
         return None, None
-    # Brazilian format: "R$ 1.234.567,89" — keep only integer parts.
     amounts = []
     for match in _SALARY_RE.finditer(label):
-        digits = "".join(ch for ch in match.group(1) if ch.isdigit())
-        if digits:
-            amounts.append(int(digits))
+        amount = _parse_amount(match.group(1))
+        if amount is not None:
+            amounts.append(amount)
     if not amounts:
         return None, None
     if len(amounts) == 1:
         amount = amounts[0]
-        return (amount, amount) if amount > 0 else (None, None)
+        folded = _fold(label)
+        if _SALARY_CEILING_RE.search(folded):
+            return None, amount
+        if _SALARY_FLOOR_RE.search(folded):
+            return amount, None
+        return amount, amount
     low, high = min(amounts), max(amounts)
-    return (low or None, high or None)
+    return low, high
 
 
 def _slugify(label: str) -> str:
