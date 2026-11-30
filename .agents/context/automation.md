@@ -1,7 +1,7 @@
 ---
 area: automation
 paths: src/job_tracker_api/api/routes/ingestion.py src/job_tracker_api/api/routes/apply_runs.py src/job_tracker_api/api/routes/facts.py src/job_tracker_api/services/ingestion.py src/job_tracker_api/services/apply_*.py src/job_tracker_api/services/profile_facts.py src/job_tracker_api/domain/apply_generic_form.py src/job_tracker_api/domain/apply_fill.py src/job_tracker_api/domain/apply_urls.py src/job_tracker_api/domain/apply_run_status.py src/job_tracker_api/domain/apply_answers.py src/job_tracker_api/infrastructure/ingestion_*.py src/job_tracker_api/infrastructure/ats/ src/job_tracker_api/infrastructure/llm.py src/job_tracker_api/apply_worker.py src/job_tracker_api/ingestion_worker.py
-last-reviewed: cab2174efdfdadedb476c5bc26373aeccbfa503b
+last-reviewed: 105e403df11d1488e48b96d2279a8cc3aca60e67
 ---
 
 # Automation: ingestion, apply runs, LLM drafts, facts
