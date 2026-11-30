@@ -23,7 +23,6 @@ from job_tracker_api.domain.applications import (
 from job_tracker_api.domain.apply_forms import (
     APPLY_MAX_ANSWERS,
     ApplyAnswerSource,
-    ApplyFormField,
     ProposedAnswer,
 )
 from job_tracker_api.domain.apply_runs import (
@@ -39,6 +38,11 @@ from job_tracker_api.domain.apply_runs import (
 )
 from job_tracker_api.domain.resumes import ResumeRepository
 from job_tracker_api.domain.validation import DomainValidationError
+from job_tracker_api.services.apply_review_fill import (
+    missing_required_answers,
+    request_extension_fill,
+    require_option_membership,
+)
 
 
 class ApplyRunReviewer:
@@ -73,6 +77,8 @@ class ApplyRunReviewer:
             return self._edit(run, merged, had_answers=answers is not None)
         if action is ApplyReviewAction.MARK_SUBMITTED:
             return self._mark_submitted(run)
+        if action is ApplyReviewAction.FILL_WITH_EXTENSION:
+            return request_extension_fill(self._runs, self._events, run, merged)
         return self._retry(run)
 
     def _merge_answers(
@@ -100,10 +106,10 @@ class ApplyRunReviewer:
             raise ApplyRunConflictError(
                 "application already left 'saved' — it was likely submitted manually"
             )
-        missing = _missing_required(run.form_fields, answers)
+        missing = missing_required_answers(run.form_fields, answers)
         if missing:
             raise DomainValidationError(f"required fields unanswered: {', '.join(missing[:10])}")
-        _require_option_membership(run.form_fields, answers)
+        require_option_membership(run.form_fields, answers)
         updated = self._runs.update(
             run.id,
             ApplyRunPatch(
@@ -164,8 +170,9 @@ class ApplyRunReviewer:
     def _mark_submitted(self, run: ApplyRun) -> ApplyRun:
         """Record that the human submitted the application themselves.
 
-        Only ``approved`` runs qualify — approval is the review gate —
-        and no ATS endpoint is ever contacted.
+        ``approved`` and ``filled`` runs qualify — approval (or a
+        completed extension fill) is the review gate — and no ATS
+        endpoint is ever contacted.
         """
         require_transition(run.status, ApplyRunStatus.SUBMITTED)
         updated = self._runs.update(
@@ -220,29 +227,3 @@ class ApplyRunReviewer:
         if updated is None:
             raise ApplyRunNotFoundError(f"apply run {run.id} not found")
         return updated
-
-
-def _missing_required(
-    fields: tuple[ApplyFormField, ...], answers: Mapping[str, ProposedAnswer]
-) -> list[str]:
-    return [
-        field.key
-        for field in fields
-        if field.required
-        and (field.key not in answers or answers[field.key].source is ApplyAnswerSource.NONE)
-    ]
-
-
-def _require_option_membership(
-    fields: tuple[ApplyFormField, ...], answers: Mapping[str, ProposedAnswer]
-) -> None:
-    """Reject answers outside a select field's declared options."""
-    options_by_key = {field.key: field.options for field in fields if field.options}
-    for key, options in options_by_key.items():
-        answer = answers.get(key)
-        if answer is None or answer.source is ApplyAnswerSource.NONE:
-            continue
-        parts = [part.strip() for part in answer.value.split(",")]
-        invalid = [part for part in parts if part not in options]
-        if invalid:
-            raise DomainValidationError(f"answer for {key!r} is not one of the allowed options")

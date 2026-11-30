@@ -1,7 +1,7 @@
 ---
 area: platform
 paths: src/job_tracker_api/infrastructure/ src/job_tracker_api/api/ src/job_tracker_api/main.py alembic/ scripts/ schemathesis.toml schemathesis-baseline.json pyproject.toml
-last-reviewed: 1b1ffc9b67d2f730ac8a0476ccebf3184587e1e9
+last-reviewed: a5ac7e0d115f461e9079bc24fa127450359786dc
 ---
 
 # Platform: config, persistence, gates, deploy
@@ -48,7 +48,7 @@ The runtime shell every feature sits on: env config, Postgres engine/session, Al
 
 ## Pointers
 
-- ADRs: `.agents/context/0001`–`0038` (`adr-index.md` indexes them); config/validation rationale in 0003, pool sizing in 0009, module-length cap in 0028, apply-worker deploy/politeness in 0032/0034, resume schema v2 in 0035, board fetchers/dedup in 0036, ATS-grade scoring/requirement extraction in 0038 (research: `docs/ats-match-research.md`).
+- ADRs: `.agents/context/0001`–`0039` (`adr-index.md` indexes them); config/validation rationale in 0003, pool sizing in 0009, module-length cap in 0028, apply-worker deploy/politeness in 0032/0034, resume schema v2 in 0035, board fetchers/dedup in 0036, ATS-grade scoring/requirement extraction in 0038 (research: `docs/ats-match-research.md`), extension fill-assist in 0039.
 - Agent context hooks: `scripts/context_hook.py` is the thin entry; handlers/git helpers live in `scripts/context_hook_lib.py` — stdlib-only, must keep working when the project env isn't active (module-cap split, port of career-hub's `context-hook.mjs`).
-- Skills: `.agents/skills/{ci-gates,clean-backend-change,migration-safety,multi-part-change,test-falsification}` plus four GitHub-prose skills mirrored byte-identically with career-hub (`pr-description-writing`, `pr-thread-replies`, `pr-review-lens`, `code-comment-style`) and the `pr-writer` subagent profile under `.agents/agents/` — uncommitted at last review, see `AGENTS.md` §1.
+- Skills: `.agents/skills/{ci-gates,clean-backend-change,migration-safety,multi-part-change,test-falsification}` plus four GitHub-prose skills mirrored byte-identically with career-hub (`pr-description-writing`, `pr-thread-replies`, `pr-review-lens`, `code-comment-style`) and the `pr-writer` subagent profile under `.agents/agents/` — see `AGENTS.md` §1.
 - Instrumentation: structlog JSON + `x-request-id`; OpenTelemetry no-op unless `OTEL_EXPORTER_OTLP_ENDPOINT` set.

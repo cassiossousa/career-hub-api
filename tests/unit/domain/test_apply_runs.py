@@ -46,6 +46,24 @@ class TestTransitions:
         assert can_transition(ApplyRunStatus.APPROVED, ApplyRunStatus.SUBMITTED)
         assert can_transition(ApplyRunStatus.APPROVED, ApplyRunStatus.SKIPPED)
 
+    def test_extension_fill_edges(self) -> None:
+        assert can_transition(ApplyRunStatus.READY_FOR_REVIEW, ApplyRunStatus.AWAITING_FILL)
+        assert can_transition(ApplyRunStatus.NEEDS_HUMAN, ApplyRunStatus.AWAITING_FILL)
+        assert can_transition(ApplyRunStatus.AWAITING_FILL, ApplyRunStatus.FILLING)
+        assert can_transition(ApplyRunStatus.FILLING, ApplyRunStatus.FILLED)
+        assert can_transition(ApplyRunStatus.FILLING, ApplyRunStatus.NEEDS_HUMAN)
+        assert can_transition(ApplyRunStatus.FILLING, ApplyRunStatus.FAILED)
+        assert can_transition(ApplyRunStatus.FILLED, ApplyRunStatus.SUBMITTED)
+        assert can_transition(ApplyRunStatus.FILLED, ApplyRunStatus.NEEDS_HUMAN)
+        assert can_transition(ApplyRunStatus.FILLED, ApplyRunStatus.SKIPPED)
+
+    def test_extension_fill_illegal_edges(self) -> None:
+        assert not can_transition(ApplyRunStatus.AWAITING_FILL, ApplyRunStatus.FILLED)
+        assert not can_transition(ApplyRunStatus.FILLING, ApplyRunStatus.SUBMITTED)
+        assert not can_transition(ApplyRunStatus.FILLED, ApplyRunStatus.FILLING)
+        assert not can_transition(ApplyRunStatus.FILLED, ApplyRunStatus.QUEUED)
+        assert not can_transition(ApplyRunStatus.APPROVED, ApplyRunStatus.FILLING)
+
     def test_illegal_edges_rejected(self) -> None:
         assert not can_transition(ApplyRunStatus.QUEUED, ApplyRunStatus.APPROVED)
         assert not can_transition(ApplyRunStatus.SUBMITTED, ApplyRunStatus.QUEUED)
@@ -67,6 +85,9 @@ class TestTransitions:
             ApplyRunStatus.INSPECTING,
             ApplyRunStatus.READY_FOR_REVIEW,
             ApplyRunStatus.APPROVED,
+            ApplyRunStatus.AWAITING_FILL,
+            ApplyRunStatus.FILLING,
+            ApplyRunStatus.FILLED,
             ApplyRunStatus.NEEDS_HUMAN,
         ):
             assert is_active_status(status)
@@ -85,6 +106,14 @@ class TestDetectProvider:
             ("https://jobs.ashbyhq.com/acme/123", ApplyProvider.ASHBY),
             ("https://apply.workable.com/acme/j/123", ApplyProvider.WORKABLE),
             ("https://jobs.smartrecruiters.com/acme/123", ApplyProvider.SMARTRECRUITERS),
+            (
+                "https://acme.vagas.solides.com.br/vaga/952113",
+                ApplyProvider.SOLIDES,
+            ),
+            (
+                "https://perfil.vagas.solides.com.br/curriculo?vacancyId=952113",
+                ApplyProvider.SOLIDES,
+            ),
             ("https://acme.com/careers/123", ApplyProvider.UNKNOWN),
             ("not-a-url", ApplyProvider.UNKNOWN),
         ],

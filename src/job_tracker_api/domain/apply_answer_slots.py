@@ -63,6 +63,12 @@ _FIELD_SLOTS: tuple[tuple[str, str], ...] = (
 
 _BUILTIN_CONFIDENCE = 0.9
 
+# Every canonical slot the resolver can produce, in first-match order.
+# The fill-plan endpoint exposes these as a flat ``slot -> value`` map so
+# consumers that discover form fields at runtime (browser extension,
+# copy-paste sheet) can match labels without the backend's field list.
+CANONICAL_SLOTS: tuple[str, ...] = tuple(dict.fromkeys(slot for _pattern, slot in _FIELD_SLOTS))
+
 
 def _norm(value: str) -> str:
     return _NORMALIZE_RE.sub("", value.lower())

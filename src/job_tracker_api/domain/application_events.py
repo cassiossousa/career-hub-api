@@ -35,6 +35,10 @@ class ApplicationEventKind(StrEnum):
     APPLY_SUBMITTED = "apply_submitted"
     APPLY_FAILED = "apply_failed"
     APPLY_LLM_DRAFT = "apply_llm_draft"
+    APPLY_FILL_REQUESTED = "apply_fill_requested"
+    APPLY_FILL_STARTED = "apply_fill_started"
+    APPLY_FILL_COMPLETED = "apply_fill_completed"
+    APPLY_FILL_BLOCKED = "apply_fill_blocked"
     RESUME_TAILORING = "resume_tailoring"
 
 

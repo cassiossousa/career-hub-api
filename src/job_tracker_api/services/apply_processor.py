@@ -54,15 +54,14 @@ from job_tracker_api.domain.validation import (
     MAX_PAGE_SIZE,
     JobNotFoundError,
 )
+from job_tracker_api.services.apply_basics import (
+    portfolio_basics,
+)
 from job_tracker_api.services.apply_llm_cover import ApplyCoverLetterDrafter
 from job_tracker_api.services.apply_politeness import (
     ApplyInspectDeferred,
     ApplyInspectLimiter,
 )
-
-
-class PortfolioBasicsRequiredError(RuntimeError):
-    """Raised when no resume/portfolio basics exist to resolve answers."""
 
 
 class ApplyRunProcessor:
@@ -227,10 +226,7 @@ class ApplyRunProcessor:
     def _basics(self, *, resume_basics: PortfolioBasics | None) -> PortfolioBasics:
         if resume_basics is not None:
             return resume_basics
-        portfolio = self._portfolio.get()
-        if portfolio is None or not portfolio.documents:
-            raise PortfolioBasicsRequiredError("portfolio document required for auto-apply")
-        return next(iter(portfolio.documents.values())).basics
+        return portfolio_basics(self._portfolio)
 
     def _fail(self, run: ApplyRun, status: ApplyRunStatus, message: str) -> ApplyRun:
         error = message[:APPLY_RUN_ERROR_MAX_LENGTH]

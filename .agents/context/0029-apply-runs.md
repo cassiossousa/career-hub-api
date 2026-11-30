@@ -6,6 +6,10 @@ Accepted (2026-12-12). **Partially superseded by ADR 0032 (2026-11-27):**
 automated ATS submission was removed — `approved` runs now park for a
 manual human submit recorded via `mark_submitted`; the `submitting`
 status, `claim_approved`, and `submit_next` no longer exist.
+**Extended by ADR 0039:** `awaiting_fill`/`filling`/`filled` statuses,
+`fill_with_extension` review action, and the `fill-plan`/`fill-claim`/
+`fill-report` endpoints drive the Almost Apply browser extension —
+submission still stays manual (`filled` → `mark_submitted`).
 
 ## Context
 

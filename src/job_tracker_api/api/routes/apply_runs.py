@@ -6,9 +6,15 @@ from typing import Annotated
 
 from fastapi import APIRouter, Depends, Path, Query, status
 
-from job_tracker_api.api.dependencies import get_apply_run_service, require_api_key
+from job_tracker_api.api.dependencies import (
+    get_apply_fill_service,
+    get_apply_run_service,
+    require_api_key,
+)
 from job_tracker_api.api.schemas import (
     ApplyArtifactResponse,
+    ApplyFillPlanResponse,
+    ApplyFillReport,
     ApplyFormFieldResponse,
     ApplyRunListResponse,
     ApplyRunRedraft,
@@ -16,8 +22,10 @@ from job_tracker_api.api.schemas import (
     ApplyRunReview,
     ProposedAnswerResponse,
     error_response_docs,
+    fill_report_from_wire,
 )
 from job_tracker_api.api.session_route import SessionCommitRoute
+from job_tracker_api.domain.apply_fill import ApplyFillPlan
 from job_tracker_api.domain.apply_forms import ApplyFormField, ProposedAnswer
 from job_tracker_api.domain.apply_runs import (
     ApplyRun,
@@ -31,11 +39,13 @@ from job_tracker_api.domain.validation import (
     ApplicationId,
     ApplyRunId,
 )
+from job_tracker_api.services.apply_fill import ApplyFillService
 from job_tracker_api.services.apply_runs import ApplyRunService
 
 router = APIRouter(dependencies=[Depends(require_api_key)], route_class=SessionCommitRoute)
 
 ApplyRunServiceDep = Annotated[ApplyRunService, Depends(get_apply_run_service)]
+ApplyFillServiceDep = Annotated[ApplyFillService, Depends(get_apply_fill_service)]
 RunIdPath = Annotated[int, Path(ge=1, le=BIGINT_MAX)]
 ApplicationIdPath = Annotated[int, Path(ge=1, le=BIGINT_MAX)]
 ApplicationIdQuery = Annotated[int | None, Query(ge=1, le=BIGINT_MAX)]
@@ -146,6 +156,46 @@ def redraft_apply_run(
 ) -> ApplyRunResponse:
     field_key = body.field_key if body is not None else None
     return _to_response(service.redraft(ApplyRunId(run_id), field_key=field_key))
+
+
+def _plan_response(plan: ApplyFillPlan) -> ApplyFillPlanResponse:
+    return ApplyFillPlanResponse(
+        run=_to_response(plan.run),
+        apply_url=plan.apply_url,
+        slots=dict(plan.slots),
+    )
+
+
+@router.get(
+    "/api/apply-runs/{run_id}/fill-plan",
+    response_model=ApplyFillPlanResponse,
+    responses=error_response_docs(401, 404, 422, 500),
+)
+def get_apply_fill_plan(run_id: RunIdPath, service: ApplyFillServiceDep) -> ApplyFillPlanResponse:
+    """Fill payload for the extension or a copy-paste human; any status."""
+    return _plan_response(service.fill_plan(ApplyRunId(run_id)))
+
+
+@router.post(
+    "/api/apply-runs/{run_id}/fill-claim",
+    response_model=ApplyFillPlanResponse,
+    responses=error_response_docs(400, 401, 404, 409, 413, 422, 500),
+)
+def claim_apply_fill(run_id: RunIdPath, service: ApplyFillServiceDep) -> ApplyFillPlanResponse:
+    """Claim an ``awaiting_fill`` run for the extension -> ``filling``."""
+    return _plan_response(service.claim(ApplyRunId(run_id)))
+
+
+@router.post(
+    "/api/apply-runs/{run_id}/fill-report",
+    response_model=ApplyRunResponse,
+    responses=error_response_docs(400, 401, 404, 409, 413, 422, 500),
+)
+def report_apply_fill(
+    run_id: RunIdPath, body: ApplyFillReport, service: ApplyFillServiceDep
+) -> ApplyRunResponse:
+    """Extension progress; ``done`` -> ``filled``, ``blocker`` -> ``needs_human``."""
+    return _to_response(service.report(ApplyRunId(run_id), fill_report_from_wire(body)))
 
 
 @router.get(

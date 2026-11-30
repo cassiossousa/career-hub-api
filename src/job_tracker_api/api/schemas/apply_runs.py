@@ -8,6 +8,7 @@ from typing import Annotated
 from pydantic import BeforeValidator, Field
 
 from job_tracker_api.api.schemas.common import ApiModel, str_enum
+from job_tracker_api.domain.apply_fill import FillFieldReport, FillReport
 from job_tracker_api.domain.apply_forms import (
     ApplyAnswerSource,
     ApplyFormFieldKind,
@@ -73,3 +74,52 @@ class ApplyRunRedraft(ApiModel):
 class ApplyArtifactResponse(ApiModel):
     content_type: str
     text: str
+
+
+class ApplyFillPlanResponse(ApiModel):
+    """Fill payload for the browser extension or a copy-paste human.
+
+    ``run`` carries the inspected form fields and proposed answers;
+    ``applyUrl`` is the resolved application URL (e.g. the Sólides
+    ``/curriculo`` wizard); ``slots`` is the flat canonical-slot value
+    map for runtime field matching.
+    """
+
+    run: ApplyRunResponse
+    apply_url: str
+    slots: dict[str, str]
+
+
+class ApplyFillFieldReport(ApiModel):
+    key: str = Field(max_length=200)
+    label: str = Field(max_length=300)
+    reason: str | None = Field(default=None, max_length=300)
+
+
+class ApplyFillReport(ApiModel):
+    """Extension progress update; ``done`` parks the run at ``filled``."""
+
+    filled: list[ApplyFillFieldReport] = Field(default_factory=list, max_length=200)
+    missed: list[ApplyFillFieldReport] = Field(default_factory=list, max_length=200)
+    done: bool = False
+    blocker: str | None = Field(default=None, max_length=500)
+    page_count: int = Field(default=0, ge=0, le=100)
+    current_url: str | None = Field(default=None, max_length=2000)
+
+
+def fill_report_from_wire(body: ApplyFillReport) -> FillReport:
+    """Narrow the wire model into the domain ``FillReport``."""
+    return FillReport(
+        filled=tuple(
+            FillFieldReport(key=item.key, label=item.label, reason=item.reason)
+            for item in body.filled
+        ),
+        missed=tuple(
+            FillFieldReport(key=item.key, label=item.label, reason=item.reason)
+            for item in body.missed
+        ),
+        done=body.done,
+        blocker=body.blocker,
+        page_count=body.page_count,
+        current_url=body.current_url,
+    )

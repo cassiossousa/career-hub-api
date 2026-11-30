@@ -5,6 +5,7 @@ from __future__ import annotations
 from job_tracker_api.domain.apply_answers import (
     llm_candidate_fields,
     resolve_answers,
+    slot_values,
 )
 from job_tracker_api.domain.apply_artifacts import (
     COVER_LETTER_FILENAME,
@@ -156,3 +157,32 @@ class TestLlmCandidates:
     def test_candidate_cap(self) -> None:
         fields = tuple(ApplyFormField(key=f"q{i}", label=f"Question {i}") for i in range(30))
         assert len(llm_candidate_fields(fields, set())) == 20
+
+
+class TestSlotValues:
+    def test_facts_win_over_basics(self) -> None:
+        values = slot_values(
+            facts=[_fact("email", "fact@example.com")],
+            basics=_basics(),
+        )
+        assert values["email"] == "fact@example.com"
+
+    def test_builtin_slots_from_basics(self) -> None:
+        values = slot_values(facts=[], basics=_basics())
+        assert values["first_name"] == "Ada"
+        assert values["last_name"] == "Lovelace"
+        assert values["full_name"] == "Ada Lovelace"
+        assert values["location"] == "London"
+        assert values["linkedin"] == "https://linkedin.com/in/ada"
+        assert values["email"] == "ada@example.com"
+
+    def test_unresolvable_slots_absent(self) -> None:
+        values = slot_values(facts=[], basics=None)
+        assert values == {}
+
+    def test_fact_only_slots_present_without_basics(self) -> None:
+        values = slot_values(
+            facts=[_fact("work_authorization", "Yes")],
+            basics=None,
+        )
+        assert values == {"work_authorization": "Yes"}

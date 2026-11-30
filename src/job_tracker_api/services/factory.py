@@ -31,6 +31,7 @@ from job_tracker_api.infrastructure.repositories import (
     SqlAlchemySkillRepository,
 )
 from job_tracker_api.services.applications import ApplicationService
+from job_tracker_api.services.apply_fill import ApplyFillService
 from job_tracker_api.services.apply_llm import ApplyAnswerDrafter
 from job_tracker_api.services.apply_llm_cover import ApplyCoverLetterDrafter
 from job_tracker_api.services.apply_politeness import ApplyInspectLimiter
@@ -165,6 +166,17 @@ def build_resume_tailoring_service(session: Session, settings: Settings) -> Resu
         SqlAlchemyJobRepository(session),
         SqlAlchemyApplicationEventRepository(session),
         drafter=build_resume_tailoring_drafter(session, settings),
+    )
+
+
+def build_apply_fill_service(session: Session) -> ApplyFillService:
+    return ApplyFillService(
+        SqlAlchemyApplyRunRepository(session),
+        SqlAlchemyJobRepository(session),
+        SqlAlchemyProfileFactRepository(session),
+        _resume_repo(session),
+        _portfolio_repo(session),
+        SqlAlchemyApplicationEventRepository(session),
     )
 
 

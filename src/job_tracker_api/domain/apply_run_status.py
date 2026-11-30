@@ -22,6 +22,7 @@ class ApplyReviewAction(StrEnum):
     EDIT = "edit"
     RETRY = "retry"
     MARK_SUBMITTED = "mark_submitted"
+    FILL_WITH_EXTENSION = "fill_with_extension"
 
 
 class ApplyRunStatus(StrEnum):
@@ -31,6 +32,12 @@ class ApplyRunStatus(StrEnum):
     INSPECTING = "inspecting"
     READY_FOR_REVIEW = "ready_for_review"
     APPROVED = "approved"
+    # Browser-extension fill path: the human approves filling (not
+    # submission) and the extension drives the employer's form up to —
+    # never including — the submit button (ADR 0039).
+    AWAITING_FILL = "awaiting_fill"
+    FILLING = "filling"
+    FILLED = "filled"
     SUBMITTED = "submitted"
     FAILED = "failed"
     SKIPPED = "skipped"
@@ -43,6 +50,9 @@ _ACTIVE_STATUSES = frozenset(
         ApplyRunStatus.INSPECTING,
         ApplyRunStatus.READY_FOR_REVIEW,
         ApplyRunStatus.APPROVED,
+        ApplyRunStatus.AWAITING_FILL,
+        ApplyRunStatus.FILLING,
+        ApplyRunStatus.FILLED,
         ApplyRunStatus.NEEDS_HUMAN,
     }
 )
@@ -62,13 +72,37 @@ _TRANSITIONS: dict[ApplyRunStatus, frozenset[ApplyRunStatus]] = {
     ApplyRunStatus.READY_FOR_REVIEW: frozenset(
         {
             ApplyRunStatus.APPROVED,
+            ApplyRunStatus.AWAITING_FILL,
             ApplyRunStatus.SKIPPED,
             ApplyRunStatus.NEEDS_HUMAN,
         }
     ),
     ApplyRunStatus.APPROVED: frozenset({ApplyRunStatus.SUBMITTED, ApplyRunStatus.SKIPPED}),
+    ApplyRunStatus.AWAITING_FILL: frozenset(
+        {
+            ApplyRunStatus.FILLING,
+            ApplyRunStatus.NEEDS_HUMAN,
+            ApplyRunStatus.QUEUED,
+            ApplyRunStatus.SKIPPED,
+        }
+    ),
+    ApplyRunStatus.FILLING: frozenset(
+        {
+            ApplyRunStatus.FILLED,
+            ApplyRunStatus.NEEDS_HUMAN,
+            ApplyRunStatus.FAILED,
+        }
+    ),
+    ApplyRunStatus.FILLED: frozenset(
+        {ApplyRunStatus.SUBMITTED, ApplyRunStatus.NEEDS_HUMAN, ApplyRunStatus.SKIPPED}
+    ),
     ApplyRunStatus.NEEDS_HUMAN: frozenset(
-        {ApplyRunStatus.QUEUED, ApplyRunStatus.READY_FOR_REVIEW, ApplyRunStatus.SKIPPED}
+        {
+            ApplyRunStatus.QUEUED,
+            ApplyRunStatus.READY_FOR_REVIEW,
+            ApplyRunStatus.AWAITING_FILL,
+            ApplyRunStatus.SKIPPED,
+        }
     ),
     ApplyRunStatus.FAILED: frozenset({ApplyRunStatus.QUEUED}),
     ApplyRunStatus.SUBMITTED: frozenset(),

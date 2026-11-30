@@ -16,6 +16,7 @@ import re
 from collections.abc import Container, Sequence
 
 from job_tracker_api.domain.apply_answer_slots import (
+    CANONICAL_SLOTS,
     _builtin_answer,
     _fact_for_text,
     _field_text,
@@ -35,6 +36,34 @@ from job_tracker_api.domain.apply_forms import (
 )
 from job_tracker_api.domain.portfolio_content import PortfolioBasics
 from job_tracker_api.domain.profile_facts import ProfileFact
+
+
+def slot_values(
+    *,
+    facts: Sequence[ProfileFact],
+    basics: PortfolioBasics | None,
+) -> dict[str, str]:
+    """Resolve every canonical slot to its best value, independent of form fields.
+
+    Powers the fill-plan payload: consumers that meet fields at runtime
+    (the browser extension walking an ATS wizard, or a human copy-pasting)
+    match DOM labels against these slot names. Facts win over resume
+    basics, mirroring ``_answer_for_field`` precedence; slots with no
+    resolvable value are simply absent.
+    """
+    values: dict[str, str] = {}
+    for slot in CANONICAL_SLOTS:
+        fact = _find_fact(facts, slot)
+        if fact is not None:
+            values[slot] = fact.value
+            continue
+        if basics is None:
+            continue
+        builtin = _builtin_answer(slot, basics=basics)
+        if builtin is not None and builtin.value:
+            values[slot] = builtin.value
+    return values
+
 
 _CV_RE = re.compile(r"\bcv\b")
 

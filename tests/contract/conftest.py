@@ -11,6 +11,7 @@ from fastapi.testclient import TestClient
 from job_tracker_api.api.application import create_app
 from job_tracker_api.api.dependencies import (
     get_application_service,
+    get_apply_fill_service,
     get_apply_run_service,
     get_contact_service,
     get_cover_letter_service,
@@ -31,6 +32,7 @@ from job_tracker_api.domain.ingestion import IngestedJob
 from job_tracker_api.domain.job_types import JobSource
 from job_tracker_api.infrastructure.config import Settings
 from job_tracker_api.services.applications import ApplicationService
+from job_tracker_api.services.apply_fill import ApplyFillService
 from job_tracker_api.services.apply_runs import ApplyRunService
 from job_tracker_api.services.contacts import ContactService
 from job_tracker_api.services.cover_letters import CoverLetterService
@@ -74,6 +76,23 @@ JOB_PAYLOAD = {
     "area": "backend",
     "level": "junior",
 }
+
+
+def create_application(client: TestClient, headers: dict[str, str]) -> dict[str, object]:
+    """Create a job + saved application; returns the application payload."""
+    job = client.post("/api/jobs", json=JOB_PAYLOAD, headers=headers).json()
+    response = client.post("/api/applications", json={"jobId": job["id"]}, headers=headers)
+    app: dict[str, object] = response.json()
+    return app
+
+
+def enqueue_apply(client: TestClient, headers: dict[str, str], app_id: object) -> dict[str, object]:
+    """Enqueue an apply run for an application; returns the run payload."""
+    response = client.post(f"/api/applications/{app_id}/apply", headers=headers)
+    assert response.status_code == 201, response.text
+    run: dict[str, object] = response.json()
+    return run
+
 
 PORTFOLIO_PAYLOAD = {
     "locale": "en",
@@ -202,6 +221,9 @@ def api_client(settings: Settings) -> Iterator[TestClient]:
     app.dependency_overrides[get_profile_fact_service] = lambda: ProfileFactService(facts)
     app.dependency_overrides[get_apply_run_service] = lambda: ApplyRunService(
         apply_runs, apps, jobs, resumes, events, facts=facts
+    )
+    app.dependency_overrides[get_apply_fill_service] = lambda: ApplyFillService(
+        apply_runs, jobs, facts, resumes, portfolio_repo, events
     )
     app.dependency_overrides[get_ingestion_service] = lambda: IngestionService(
         jobs,

@@ -58,6 +58,14 @@ class ApplyAnswerSource(StrEnum):
     NONE = "none"
 
 
+def clean_form_field_texts(key: str, label: str) -> tuple[str, str]:
+    """Shared key/label cleaning for form-field-like records."""
+    return (
+        clean_text(key, field="field key", max_length=APPLY_FORM_KEY_MAX_LENGTH),
+        clean_text(label, field="field label", max_length=APPLY_FORM_LABEL_MAX_LENGTH),
+    )
+
+
 @dataclass(frozen=True, slots=True)
 class ApplyFormField:
     """One question/control extracted from an ATS application form."""
@@ -70,16 +78,9 @@ class ApplyFormField:
     section: str | None = None
 
     def __post_init__(self) -> None:
-        object.__setattr__(
-            self,
-            "key",
-            clean_text(self.key, field="field key", max_length=APPLY_FORM_KEY_MAX_LENGTH),
-        )
-        object.__setattr__(
-            self,
-            "label",
-            clean_text(self.label, field="field label", max_length=APPLY_FORM_LABEL_MAX_LENGTH),
-        )
+        key, label = clean_form_field_texts(self.key, self.label)
+        object.__setattr__(self, "key", key)
+        object.__setattr__(self, "label", label)
         if not isinstance(self.kind, ApplyFormFieldKind):
             object.__setattr__(self, "kind", ApplyFormFieldKind(self.kind))
         if len(self.options) > APPLY_FORM_MAX_OPTIONS:
@@ -147,6 +148,7 @@ class ApplyProvider(StrEnum):
     ASHBY = "ashby"
     WORKABLE = "workable"
     SMARTRECRUITERS = "smartrecruiters"
+    SOLIDES = "solides"
     GENERIC = "generic"
     UNKNOWN = "unknown"
 
@@ -157,6 +159,8 @@ _PROVIDER_HOSTS: tuple[tuple[str, ApplyProvider], ...] = (
     ("ashbyhq.com", ApplyProvider.ASHBY),
     ("workable.com", ApplyProvider.WORKABLE),
     ("smartrecruiters.com", ApplyProvider.SMARTRECRUITERS),
+    # Covers ``*.vagas.solides.com.br`` job pages and ``perfil.vagas.solides.com.br``.
+    ("solides.com.br", ApplyProvider.SOLIDES),
 )
 
 

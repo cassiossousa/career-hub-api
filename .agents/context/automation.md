@@ -1,7 +1,7 @@
 ---
 area: automation
-paths: src/job_tracker_api/api/routes/ingestion.py src/job_tracker_api/api/routes/apply_runs.py src/job_tracker_api/api/routes/facts.py src/job_tracker_api/services/ingestion.py src/job_tracker_api/services/apply_*.py src/job_tracker_api/services/profile_facts.py src/job_tracker_api/domain/apply_generic_form.py src/job_tracker_api/infrastructure/ingestion_*.py src/job_tracker_api/infrastructure/ats/ src/job_tracker_api/infrastructure/llm.py src/job_tracker_api/apply_worker.py src/job_tracker_api/ingestion_worker.py
-last-reviewed: 1b1ffc9b67d2f730ac8a0476ccebf3184587e1e9
+paths: src/job_tracker_api/api/routes/ingestion.py src/job_tracker_api/api/routes/apply_runs.py src/job_tracker_api/api/routes/facts.py src/job_tracker_api/services/ingestion.py src/job_tracker_api/services/apply_*.py src/job_tracker_api/services/profile_facts.py src/job_tracker_api/domain/apply_generic_form.py src/job_tracker_api/domain/apply_fill.py src/job_tracker_api/domain/apply_urls.py src/job_tracker_api/domain/apply_run_status.py src/job_tracker_api/domain/apply_answers.py src/job_tracker_api/infrastructure/ingestion_*.py src/job_tracker_api/infrastructure/ats/ src/job_tracker_api/infrastructure/llm.py src/job_tracker_api/apply_worker.py src/job_tracker_api/ingestion_worker.py
+last-reviewed: a5ac7e0d115f461e9079bc24fa127450359786dc
 ---
 
 # Automation: ingestion, apply runs, LLM drafts, facts
@@ -26,7 +26,7 @@ The pipeline that does the busywork: scrape job boards into the jobs table, insp
 
 ## Apply runs (`/api/applications/{id}/apply`, `/api/apply-runs*`)
 
-- State machine (`domain/apply_run_status.py` — statuses, transitions, `ApplyReviewAction`s; `domain/apply_runs.py` keeps the run entity, draft/patch types, and repository protocol): `queued → inspecting → ready_for_review → approved → submitted`, plus `needs_human`/`failed` parking states. Review actions include approve/reject/`mark_submitted`.
+- State machine (`domain/apply_run_status.py` — statuses, transitions, `ApplyReviewAction`s; `domain/apply_runs.py` keeps the run entity, draft/patch types, and repository protocol): `queued → inspecting → ready_for_review → approved → submitted`, plus `needs_human`/`failed` parking states and the extension-fill chain `awaiting_fill → filling → filled` (below). Review actions include approve/reject/`mark_submitted`/`fill_with_extension`.
 - Deterministic answer resolution lives in `domain/apply_answers.py`; `domain/apply_answer_slots.py` owns field-text normalization + canonical-slot matching (module-cap split — keep the two consistent when adding slots).
 - Worker (`apply_worker.py`) claims `queued` runs via `ApplyRunService.claim_queued` (atomic), inspects the form, parks at `ready_for_review`; commits after each run so a crash never loses a claimed run's outcome. Approved runs are NEVER claimed — the human submits on the employer site and records it via `mark_submitted`.
 - **Generic checklist fallback** (ADR 0037): when the ATS adapter can't produce a form (`AtsUnsupportedError`) or returns an empty inspection, the processor substitutes `domain/apply_generic_form.py` `generic_inspection()` — a canonical ~20-field checklist (personal info, links, eligibility, attachments, EEOC, two free-text prompts) keyed so the deterministic resolver maps fields onto canonical slots. All fields are `required=False` — it's an advisory packet, never a validated form, so the approve gate can't block on missing facts. The run's `result` records `formSource: "generic"`; `AtsFetchError` still parks the run `FAILED`.
@@ -34,6 +34,16 @@ The pipeline that does the busywork: scrape job boards into the jobs table, insp
 - **Dedup guard**: `ApplyRunReviewer._approve` rejects runs whose application already left `saved` (`already_applied`) — approval is the commit point for manual submission.
 - Deploy: `render.yaml` cron service runs the worker every 15 min (drain-once); compose profile for local. Both entrypoints run `run_pending_migrations` at start (see platform.md).
 - Routes: list/get/patch runs, `POST /{id}/redraft` (re-run LLM draft), `GET /{id}/artifacts/{name}` (resume/cover-letter files for manual upload).
+
+## Extension fill — "Almost Apply" (ADR 0039, staged/in progress at last review)
+
+- A browser extension in a **separate repo** (`almost-apply`, WXT+React+TS, Firefox-first) drives the employer's JS-wizard form inside the user's own logged-in browser up to — never including — the submit button. The API stays the source of truth for runs/answers/facts; the extension is just a client holding the same interim `API_KEY` (same caveat as the web app).
+- New statuses `awaiting_fill → filling → filled` are all ACTIVE (block a second enqueue — migration `0012_apply_fill` extended the partial unique-index predicate; status is a free-text column, no CHECK). `mark_submitted` accepts `filled` alongside `approved`.
+- Endpoints (`ApplyFillService` in `services/apply_fill.py`, wired via `get_apply_fill_service`): `GET /api/apply-runs/{id}/fill-plan` returns run + `applyUrl` + flat canonical-slot map in ANY status; `POST .../fill-claim` does `awaiting_fill → filling` and returns the same plan; `POST .../fill-report` is only legal while `filling` — per-field progress merges into `result.fillReport`, `done` → `filled`, `blocker` → `needs_human`. Progress merges (not replaces) `result`, same rule as `_mark_submitted`.
+- `fill_with_extension` is a review action (`services/apply_review_fill.py`, split from `apply_review` for the module cap): same required-field + option-membership checks as approve, persists any answer edits sent with it. `domain/apply_answers.slot_values` resolves every `CANONICAL_SLOTS` entry facts-first else portfolio basics; `services/apply_basics.resolve_basics` (extracted from `apply_processor`) is the shared precedence — the fill service degrades to facts-only slots when no resume/portfolio basics exist.
+- `domain/apply_urls.apply_url_for(provider, job_url)` maps provider job URLs to the real application-form URL — only Sólides has a distinct wizard (`{company}.vagas.solides.com.br/vaga/{id}` → `perfil.vagas.solides.com.br/curriculo?vacancyId={id}`); other providers return the job URL unchanged. `ApplyProvider.SOLIDES` was added for `solides.com.br` host detection.
+- Sólides has no server-side form inspection (login-gated wizard), so its runs keep the generic checklist; the extension discovers real fields at runtime and matches them to canonical slots. Coverage telemetry accumulates in `result.fillReport` — no new tables.
+- Events: `apply_fill_requested`/`apply_fill_started`/`apply_fill_completed`/`apply_fill_blocked` kinds appended like the other apply events — keep them in the same transaction.
 
 ## ATS adapters (`infrastructure/ats/`)
 

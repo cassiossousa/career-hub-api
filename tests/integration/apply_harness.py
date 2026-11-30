@@ -27,6 +27,7 @@ from job_tracker_api.infrastructure.repositories import (
     SqlAlchemyProfileFactRepository,
     SqlAlchemyResumeRepository,
 )
+from job_tracker_api.services.apply_fill import ApplyFillService
 from job_tracker_api.services.apply_llm_cover import ApplyCoverLetterDrafter
 from job_tracker_api.services.apply_processor import ApplyRunProcessor
 from job_tracker_api.services.apply_runs import ApplyRunService
@@ -115,23 +116,26 @@ class WorkerHarness:
             if llm is not None
             else None
         )
+        resumes_repo = SqlAlchemyResumeRepository(session)
+        portfolio_repo = SqlAlchemyPortfolioRepository(session)
         self.service = ApplyRunService(
             runs,
             applications,
             jobs,
-            SqlAlchemyResumeRepository(session),
+            resumes_repo,
             events,
             facts=facts,
             answer_drafter=drafter,
         )
         self.events = events
+        self.fill = ApplyFillService(runs, jobs, facts, resumes_repo, portfolio_repo, events)
         self.processor = ApplyRunProcessor(
             runs,
             jobs,
-            SqlAlchemyResumeRepository(session),
+            resumes_repo,
             SqlAlchemyCoverLetterRepository(session),
             facts,
-            SqlAlchemyPortfolioRepository(session),
+            portfolio_repo,
             events,
             self.ats,
             answer_drafter=drafter,

@@ -4,29 +4,13 @@ from __future__ import annotations
 
 from fastapi.testclient import TestClient
 
-from tests.contract.conftest import JOB_PAYLOAD
-
-
-def _create_application(api_client: TestClient, auth_headers: dict[str, str]) -> dict[str, object]:
-    job = api_client.post("/api/jobs", json=JOB_PAYLOAD, headers=auth_headers).json()
-    response = api_client.post("/api/applications", json={"jobId": job["id"]}, headers=auth_headers)
-    app: dict[str, object] = response.json()
-    return app
-
-
-def _enqueue(
-    api_client: TestClient, auth_headers: dict[str, str], app_id: object
-) -> dict[str, object]:
-    response = api_client.post(f"/api/applications/{app_id}/apply", headers=auth_headers)
-    assert response.status_code == 201, response.text
-    run: dict[str, object] = response.json()
-    return run
+from tests.contract.conftest import create_application, enqueue_apply
 
 
 class TestApplyRuns:
     def test_enqueue_list_get(self, api_client: TestClient, auth_headers: dict[str, str]) -> None:
-        app = _create_application(api_client, auth_headers)
-        run = _enqueue(api_client, auth_headers, app["id"])
+        app = create_application(api_client, auth_headers)
+        run = enqueue_apply(api_client, auth_headers, app["id"])
 
         assert run["applicationId"] == app["id"]
         assert run["status"] == "queued"
@@ -59,8 +43,8 @@ class TestApplyRuns:
     def test_enqueue_conflict_when_active(
         self, api_client: TestClient, auth_headers: dict[str, str]
     ) -> None:
-        app = _create_application(api_client, auth_headers)
-        _enqueue(api_client, auth_headers, app["id"])
+        app = create_application(api_client, auth_headers)
+        enqueue_apply(api_client, auth_headers, app["id"])
         duplicate = api_client.post(f"/api/applications/{app['id']}/apply", headers=auth_headers)
         assert duplicate.status_code == 409
         assert duplicate.json()["error"]["code"] == "conflict"
@@ -72,7 +56,7 @@ class TestApplyRuns:
     def test_enqueue_rejects_non_saved_application(
         self, api_client: TestClient, auth_headers: dict[str, str]
     ) -> None:
-        app = _create_application(api_client, auth_headers)
+        app = create_application(api_client, auth_headers)
         app_id = app["id"]
         # Move the application out of `saved` via the status pipeline.
         moved = api_client.patch(
@@ -85,8 +69,8 @@ class TestApplyRuns:
         assert response.status_code == 409
 
     def test_list_filters(self, api_client: TestClient, auth_headers: dict[str, str]) -> None:
-        app = _create_application(api_client, auth_headers)
-        run = _enqueue(api_client, auth_headers, app["id"])
+        app = create_application(api_client, auth_headers)
+        run = enqueue_apply(api_client, auth_headers, app["id"])
 
         by_status = api_client.get(
             "/api/apply-runs", params={"status": "queued"}, headers=auth_headers
@@ -125,8 +109,8 @@ class TestApplyRuns:
     def test_review_invalid_transition(
         self, api_client: TestClient, auth_headers: dict[str, str]
     ) -> None:
-        app = _create_application(api_client, auth_headers)
-        run = _enqueue(api_client, auth_headers, app["id"])
+        app = create_application(api_client, auth_headers)
+        run = enqueue_apply(api_client, auth_headers, app["id"])
         # `queued` has no review edges — only the worker may advance it.
         approved = api_client.patch(
             f"/api/apply-runs/{run['id']}",
@@ -139,8 +123,8 @@ class TestApplyRuns:
         self, api_client: TestClient, auth_headers: dict[str, str]
     ) -> None:
         """Failsafe: `submitted` is only reachable via approve -> mark_submitted."""
-        app = _create_application(api_client, auth_headers)
-        run = _enqueue(api_client, auth_headers, app["id"])
+        app = create_application(api_client, auth_headers)
+        run = enqueue_apply(api_client, auth_headers, app["id"])
         response = api_client.patch(
             f"/api/apply-runs/{run['id']}",
             json={"action": "mark_submitted"},
@@ -149,8 +133,8 @@ class TestApplyRuns:
         assert response.status_code == 409
 
     def test_review_validation(self, api_client: TestClient, auth_headers: dict[str, str]) -> None:
-        app = _create_application(api_client, auth_headers)
-        run = _enqueue(api_client, auth_headers, app["id"])
+        app = create_application(api_client, auth_headers)
+        run = enqueue_apply(api_client, auth_headers, app["id"])
         bad_action = api_client.patch(
             f"/api/apply-runs/{run['id']}",
             json={"action": "explode"},
@@ -179,8 +163,8 @@ class TestApplyRuns:
     def test_redraft_rejects_queued_run(
         self, api_client: TestClient, auth_headers: dict[str, str]
     ) -> None:
-        app = _create_application(api_client, auth_headers)
-        run = _enqueue(api_client, auth_headers, app["id"])
+        app = create_application(api_client, auth_headers)
+        run = enqueue_apply(api_client, auth_headers, app["id"])
         # `queued` is worker-owned — redraft is only for review states.
         response = api_client.post(f"/api/apply-runs/{run['id']}/redraft", headers=auth_headers)
         assert response.status_code == 409
@@ -208,8 +192,8 @@ class TestApplyRuns:
         assert response.status_code == 422
 
     def test_artifact_not_found(self, api_client: TestClient, auth_headers: dict[str, str]) -> None:
-        app = _create_application(api_client, auth_headers)
-        run = _enqueue(api_client, auth_headers, app["id"])
+        app = create_application(api_client, auth_headers)
+        run = enqueue_apply(api_client, auth_headers, app["id"])
         response = api_client.get(
             f"/api/apply-runs/{run['id']}/artifacts/resume.txt", headers=auth_headers
         )

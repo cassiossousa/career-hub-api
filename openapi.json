@@ -109,6 +109,10 @@
           "apply_submitted",
           "apply_failed",
           "apply_llm_draft",
+          "apply_fill_requested",
+          "apply_fill_started",
+          "apply_fill_completed",
+          "apply_fill_blocked",
           "resume_tailoring"
         ],
         "title": "ApplicationEventKind",
@@ -398,6 +402,126 @@
         "title": "ApplyArtifactResponse",
         "type": "object"
       },
+      "ApplyFillFieldReport": {
+        "additionalProperties": false,
+        "properties": {
+          "key": {
+            "maxLength": 200,
+            "title": "Key",
+            "type": "string"
+          },
+          "label": {
+            "maxLength": 300,
+            "title": "Label",
+            "type": "string"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "maxLength": 300,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          }
+        },
+        "required": [
+          "key",
+          "label"
+        ],
+        "title": "ApplyFillFieldReport",
+        "type": "object"
+      },
+      "ApplyFillPlanResponse": {
+        "additionalProperties": false,
+        "description": "Fill payload for the browser extension or a copy-paste human.\n\n``run`` carries the inspected form fields and proposed answers;\n``applyUrl`` is the resolved application URL (e.g. the S\u00f3lides\n``/curriculo`` wizard); ``slots`` is the flat canonical-slot value\nmap for runtime field matching.",
+        "properties": {
+          "applyUrl": {
+            "title": "Applyurl",
+            "type": "string"
+          },
+          "run": {
+            "$ref": "#/components/schemas/ApplyRunResponse"
+          },
+          "slots": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "title": "Slots",
+            "type": "object"
+          }
+        },
+        "required": [
+          "run",
+          "applyUrl",
+          "slots"
+        ],
+        "title": "ApplyFillPlanResponse",
+        "type": "object"
+      },
+      "ApplyFillReport": {
+        "additionalProperties": false,
+        "description": "Extension progress update; ``done`` parks the run at ``filled``.",
+        "properties": {
+          "blocker": {
+            "anyOf": [
+              {
+                "maxLength": 500,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Blocker"
+          },
+          "currentUrl": {
+            "anyOf": [
+              {
+                "maxLength": 2000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Currenturl"
+          },
+          "done": {
+            "default": false,
+            "title": "Done",
+            "type": "boolean"
+          },
+          "filled": {
+            "items": {
+              "$ref": "#/components/schemas/ApplyFillFieldReport"
+            },
+            "maxItems": 200,
+            "title": "Filled",
+            "type": "array"
+          },
+          "missed": {
+            "items": {
+              "$ref": "#/components/schemas/ApplyFillFieldReport"
+            },
+            "maxItems": 200,
+            "title": "Missed",
+            "type": "array"
+          },
+          "pageCount": {
+            "default": 0,
+            "maximum": 100.0,
+            "minimum": 0.0,
+            "title": "Pagecount",
+            "type": "integer"
+          }
+        },
+        "title": "ApplyFillReport",
+        "type": "object"
+      },
       "ApplyFormFieldKind": {
         "description": "Input control kinds an ATS application form can present.",
         "enum": [
@@ -469,6 +593,7 @@
           "ashby",
           "workable",
           "smartrecruiters",
+          "solides",
           "generic",
           "unknown"
         ],
@@ -482,7 +607,8 @@
           "reject",
           "edit",
           "retry",
-          "mark_submitted"
+          "mark_submitted",
+          "fill_with_extension"
         ],
         "title": "ApplyReviewAction",
         "type": "string"
@@ -672,6 +798,9 @@
           "inspecting",
           "ready_for_review",
           "approved",
+          "awaiting_fill",
+          "filling",
+          "filled",
           "submitted",
           "failed",
           "skipped",
@@ -7518,6 +7647,307 @@
           }
         ],
         "summary": "Get Apply Artifact"
+      }
+    },
+    "/api/apply-runs/{run_id}/fill-claim": {
+      "post": {
+        "description": "Claim an ``awaiting_fill`` run for the extension -> ``filling``.",
+        "operationId": "claim_apply_fill_api_apply_runs__run_id__fill_claim_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "run_id",
+            "required": true,
+            "schema": {
+              "maximum": 9223372036854775807,
+              "minimum": 1,
+              "title": "Run Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApplyFillPlanResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Malformed JSON body"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Missing or invalid API key"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Resource not found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Payload too large"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Request validation failed"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Internal server error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Claim Apply Fill"
+      }
+    },
+    "/api/apply-runs/{run_id}/fill-plan": {
+      "get": {
+        "description": "Fill payload for the extension or a copy-paste human; any status.",
+        "operationId": "get_apply_fill_plan_api_apply_runs__run_id__fill_plan_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "run_id",
+            "required": true,
+            "schema": {
+              "maximum": 9223372036854775807,
+              "minimum": 1,
+              "title": "Run Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApplyFillPlanResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Missing or invalid API key"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Resource not found"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Request validation failed"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Internal server error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Get Apply Fill Plan"
+      }
+    },
+    "/api/apply-runs/{run_id}/fill-report": {
+      "post": {
+        "description": "Extension progress; ``done`` -> ``filled``, ``blocker`` -> ``needs_human``.",
+        "operationId": "report_apply_fill_api_apply_runs__run_id__fill_report_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "run_id",
+            "required": true,
+            "schema": {
+              "maximum": 9223372036854775807,
+              "minimum": 1,
+              "title": "Run Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ApplyFillReport"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApplyRunResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Malformed JSON body"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Missing or invalid API key"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Resource not found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Payload too large"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Request validation failed"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Internal server error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Report Apply Fill"
       }
     },
     "/api/apply-runs/{run_id}/redraft": {

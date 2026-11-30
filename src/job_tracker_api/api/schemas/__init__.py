@@ -12,12 +12,16 @@ from job_tracker_api.api.schemas.applications import (
 )
 from job_tracker_api.api.schemas.apply_runs import (
     ApplyArtifactResponse,
+    ApplyFillFieldReport,
+    ApplyFillPlanResponse,
+    ApplyFillReport,
     ApplyFormFieldResponse,
     ApplyRunListResponse,
     ApplyRunRedraft,
     ApplyRunResponse,
     ApplyRunReview,
     ProposedAnswerResponse,
+    fill_report_from_wire,
 )
 from job_tracker_api.api.schemas.common import (
     ApiModel,
@@ -133,6 +137,9 @@ __all__ = [
     "ApplicationPatch",
     "ApplicationResponse",
     "ApplyArtifactResponse",
+    "ApplyFillFieldReport",
+    "ApplyFillPlanResponse",
+    "ApplyFillReport",
     "ApplyFormFieldResponse",
     "ApplyRunListResponse",
     "ApplyRunRedraft",
@@ -210,4 +217,5 @@ __all__ = [
     "TailoredResumeResponse",
     "TailoringSuggestionsResponse",
     "error_response_docs",
+    "fill_report_from_wire",
 ]
