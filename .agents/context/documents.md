@@ -1,7 +1,7 @@
 ---
 area: documents
 paths: src/job_tracker_api/api/routes/resumes.py src/job_tracker_api/api/routes/portfolio.py src/job_tracker_api/api/routes/cover_letters.py src/job_tracker_api/api/routes/resume_tailoring.py src/job_tracker_api/domain/resumes.py src/job_tracker_api/domain/resume_entries.py src/job_tracker_api/domain/resume_schema.py src/job_tracker_api/domain/resume_tailoring.py src/job_tracker_api/domain/portfolio*.py src/job_tracker_api/domain/job_documents.py src/job_tracker_api/services/resumes.py src/job_tracker_api/services/portfolio.py src/job_tracker_api/services/cover_letters.py src/job_tracker_api/services/resume_tailoring*.py
-last-reviewed: 5bbb09755883418a26f1f3ef23ea3bbbab5019ab
+last-reviewed: f0de485fc55d377f0f9ffbc1036ba85630de2716
 ---
 
 # Resumes, portfolio, cover letters
