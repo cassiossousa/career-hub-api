@@ -1,7 +1,7 @@
 ---
 area: jobs-and-matching
 paths: src/job_tracker_api/api/routes/jobs.py src/job_tracker_api/api/routes/matching.py src/job_tracker_api/api/routes/filter_presets.py src/job_tracker_api/api/routes/export.py src/job_tracker_api/domain/jobs.py src/job_tracker_api/domain/job_filters.py src/job_tracker_api/domain/matching*.py src/job_tracker_api/services/jobs.py src/job_tracker_api/services/matching.py src/job_tracker_api/services/filter_presets.py src/job_tracker_api/services/export.py
-last-reviewed: f0de485fc55d377f0f9ffbc1036ba85630de2716
+last-reviewed: 1b1ffc9b67d2f730ac8a0476ccebf3184587e1e9
 ---
 
 # Jobs, matching, presets, export
@@ -21,7 +21,8 @@ The job-search side of the tracker: scraped/manual job postings the user filters
 
 ## Match scoring (`/api/jobs/{id}/match`, `/api/applications/{id}/match`, `POST /api/match`)
 
-- Deterministic runtime scores via `domain.matching.score_match` — algorithms `keyword`/`tfidf`/`hybrid` (default `hybrid`). **Scores are computed per request and NEVER stored** (ADR 0015).
+- Deterministic runtime scores via `domain.matching.score_match` — algorithms `keyword`/`tfidf`/`hybrid` (default `hybrid`). **Scores are computed per request and NEVER stored** (ADR 0015; match-aware ingestion only prioritizes fetch/enrichment order — see automation.md).
+- Engine v2 (ADR 0038, research in `docs/ats-match-research.md`): the job side is a section-aware model — title/short-requirements/description/benefits sections with boilerplate stripping and per-field weighting; `hybrid` blends four components `keyword` 0.45 / `tfidf` 0.20 / `skill_coverage` 0.15 / `phrases` 0.20 (contiguous-phrase n-gram coverage). Requirement coverage is the dominant signal, which is why ingestion now populates `Job.requirements` on every scraped job (deterministic PT/EN section extractor in `domain/requirement_extract.py` — see automation.md). Lexicon is pt-BR aware with plural stemming (`matching_lexicon.py` + `matching_stopwords.py`, split for the module cap). `MatchResult.components` is an additive `Mapping[str, int]` of the four component scores — contract otherwise unchanged.
 - Baseline resolution is unchanged: application resume → portfolio documents fallback; `MatchService` resolves candidate docs then scores.
 - Matching internals are split for the module-size gate: `matching_engine.py` owns the score primitives, `matching_extract.py` turns jobs/candidate docs into section and token blobs, `matching_text.py` tokenizes through the curated alias/stopword tables in `matching_lexicon.py`, and `matching_types.py` holds the public score types. Keep all of it deterministic (no wall-clock, no randomness); the extract/lexicon split landed for the module-size gate — preserve the split rather than re-merging.
 - Candidate text folds in basics/experience/projects/`skill_groups` (category + items) plus `doc.summary` — the summary now counts for BOTH portfolio and resume baselines (previously resume-only). Within projects only title/summary/highlights and `technologies` feed scoring: `category`, `topics`, `featured`, `stars` stay in the stored document contract but are inert — the job-tracker editors no longer expose them, so they must not influence scores (acf30f9). `skill_groups[].category` is an open slug string (any `[a-z0-9-]` via `clean_skill_group_name`), not a closed enum — see skills.md.
@@ -39,3 +40,5 @@ The job-search side of the tracker: scraped/manual job postings the user filters
 
 - Query-count budgets are asserted in tests (`QueryCounter`): e.g. `GET /api/jobs` ≤ 3 DML, stats ≤ 2 — new list endpoints need equivalent assertions (see AGENTS.md §9).
 - `remoteOnly`, `maxAgeDays`, `preset=profile` interact — check `domain/job_filters.py` `evaluate_filter_result` before assuming filter semantics; ingestion re-evaluates stored results via `POST /api/ingestion/reevaluate` (bounded 10k jobs).
+- `scripts/match_eval.py` scores the portfolio baseline against newest ingested jobs per source and prints score histograms + matched/missing term reports — the before/after measurement tool for engine changes. Dev tool only (needs a live DB, non-deterministic); deliberately NOT wired into `verify_all`.
+- Parser loss masqueraded as low scores before engine v2 — when a score looks wrong, check whether the job's stored `description`/`requirements` are thin (parser problem) before suspecting the engine. `match_eval.py` per-source histograms are the triage tool.

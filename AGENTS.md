@@ -41,6 +41,15 @@ backend → `openapi.json` sync → frontend sequencing. The file is mirrored
 byte-identically in `career-hub/.agents/skills/multi-part-change/SKILL.md` —
 edit both copies in the same change.
 
+Four writing skills live alongside it, mirrored byte-identically in
+`career-hub/.agents/` (skills + the `pr-writer` subagent under
+`.agents/agents/`): `pr-description-writing` for every PR body create/draft/
+rewrite, `pr-thread-replies` for answering review comments on the user's own
+PR, `pr-review-lens` for reviewing someone else's PR/branch/diff, and
+`code-comment-style` whenever adding or tightening code comments. They
+govern GitHub-facing prose only — nothing they produce is published without
+explicit user approval.
+
 ## 2. Hard Forbidden Anti-Patterns (Instant Rejection)
 
 - **NO type escape hatches:** never write `Any`, `# type: ignore`,

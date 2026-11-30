@@ -1,7 +1,7 @@
 ---
 area: platform
 paths: src/job_tracker_api/infrastructure/ src/job_tracker_api/api/ src/job_tracker_api/main.py alembic/ scripts/ schemathesis.toml schemathesis-baseline.json pyproject.toml
-last-reviewed: f0de485fc55d377f0f9ffbc1036ba85630de2716
+last-reviewed: 1b1ffc9b67d2f730ac8a0476ccebf3184587e1e9
 ---
 
 # Platform: config, persistence, gates, deploy
@@ -14,7 +14,7 @@ The runtime shell every feature sits on: env config, Postgres engine/session, Al
 
 - `Settings` (pydantic-settings) is the ONLY module allowed to read `os.environ`/`os.getenv`. `get_settings()` is `lru_cache`d; `get_database_url()` exists solely so Alembic runs without `API_KEY`.
 - `API_KEY` is a required `SecretStr` ≥ 32 chars — fail closed. Bearer auth uses constant-time `compare_digest` (interim anti-abuse only, not confidentiality).
-- Notable knobs: `INGESTION_LIVE_FETCH=false` makes ingestion fetchers record honest `failed` runs instead of live scraping (fuzz_api uses this); board/API-key source config (`INGESTION_GREENHOUSE_BOARDS`, `INGESTION_LEVER_COMPANIES`, `INGESTION_GOOGLE_JOBS_*` — the last is a SerpApi `SecretStr`) is read by `build_ingestion_service(session, settings)` so API and worker can never drift; `DB_CONNECT_TIMEOUT_SECONDS` + `tcp_user_timeout` make a severed DB fail fast; `UVICORN_MAX_REQUESTS`(+jitter) recycles workers.
+- Notable knobs: `INGESTION_LIVE_FETCH=false` makes ingestion fetchers record honest `failed` runs instead of live scraping (fuzz_api uses this); board/API-key source config (`INGESTION_GREENHOUSE_BOARDS`, `INGESTION_LEVER_COMPANIES`, `INGESTION_GOOGLE_JOBS_*` — the last is a SerpApi `SecretStr`) is read by `build_ingestion_service(session, settings)` so API and worker can never drift; match-aware ingestion knobs (`INGESTION_EMPREGOS_KEYWORDS`, `INGESTION_GOOGLE_JOBS_MATCH_QUERY`, `INGESTION_SOLIDES_PROFILE_CONTEXT`, `INGESTION_SOLIDES_SEARCH_QUERIES`) and opt-in `llm_requirement_extraction_enabled` feed the same builder (see automation.md); `DB_CONNECT_TIMEOUT_SECONDS` + `tcp_user_timeout` make a severed DB fail fast; `UVICORN_MAX_REQUESTS`(+jitter) recycles workers.
 - `normalize_database_url` rewrites `postgres://`/`postgresql://` to `postgresql+psycopg://` (psycopg 3).
 
 ## Engine & session (`infrastructure/database.py`)
@@ -38,7 +38,7 @@ The runtime shell every feature sits on: env config, Postgres engine/session, Al
 
 ## Gates (see AGENTS.md §4 for the full list — don't duplicate)
 
-`uv run python scripts/verify_all.py` is the deterministic gate: ruff, black, strict mypy (pydantic plugin), import-linter, AST arch check, case check, alembic lint, single-migration, vulture, deptry, semgrep, all pytest suites with ≥90% branch coverage, bandit, pip-audit, clone detection, 250-line module cap + pylint design checkers, `openapi.json` snapshot, `uv lock --check`. After runtime-behavior changes also run `scripts/audit_deep.py` (Docker compose smoke + backup/restore drill). `scripts/check_mutation_diff.py` runs mutmut on changed `src/` (POSIX/CI only). The API fuzz gate (`scripts/fuzz_api.py`, CI `api-fuzz`) runs Schemathesis against a booted API; repo-root `schemathesis-baseline.json` holds accepted known-false-positive failures (currently one cascade-delete false positive) — triage new hits with `--baseline-update`, never `--baseline-prune` (random seeds mean accepted flakes don't reproduce every run). In `schemathesis.toml`, `baseline` must stay a top-level key before any `[section]`; TOML keys after a section header belong to that section and the fuzz job fails at config load. `docs/guardrail-effectiveness.md` logs what each gate caught — update it when a gate catches a real defect.
+`uv run python scripts/verify_all.py` is the deterministic gate: ruff, black, strict mypy (pydantic plugin), import-linter, AST arch check, case check, alembic lint, single-migration, vulture, deptry, semgrep, all pytest suites with ≥90% branch coverage, bandit, pip-audit, clone detection, 250-line module cap + pylint design checkers, `openapi.json` snapshot, `uv lock --check`. After runtime-behavior changes also run `scripts/audit_deep.py` (Docker compose smoke + backup/restore drill). `scripts/check_mutation_diff.py` runs mutmut on changed `src/` (POSIX/CI only). The API fuzz gate (`scripts/fuzz_api.py`, CI `api-fuzz`) runs Schemathesis against a booted API; repo-root `schemathesis-baseline.json` holds accepted known-false-positive failures (currently one cascade-delete false positive) — triage new hits with `--baseline-update`, never `--baseline-prune` (random seeds mean accepted flakes don't reproduce every run). In `schemathesis.toml`, `baseline` must stay a top-level key before any `[section]`; TOML keys after a section header belong to that section and the fuzz job fails at config load. `docs/guardrail-effectiveness.md` logs what each gate caught — update it when a gate catches a real defect. Non-gate measurement tooling: `scripts/match_eval.py` (match-score distributions, needs a live DB — see jobs-and-matching.md).
 
 ## Deploy topology
 
@@ -48,7 +48,7 @@ The runtime shell every feature sits on: env config, Postgres engine/session, Al
 
 ## Pointers
 
-- ADRs: `.agents/context/0001`–`0036` (`adr-index.md` indexes them); config/validation rationale in 0003, pool sizing in 0009, module-length cap in 0028, apply-worker deploy/politeness in 0032/0034, resume schema v2 in 0035, board fetchers/dedup in 0036.
+- ADRs: `.agents/context/0001`–`0038` (`adr-index.md` indexes them); config/validation rationale in 0003, pool sizing in 0009, module-length cap in 0028, apply-worker deploy/politeness in 0032/0034, resume schema v2 in 0035, board fetchers/dedup in 0036, ATS-grade scoring/requirement extraction in 0038 (research: `docs/ats-match-research.md`).
 - Agent context hooks: `scripts/context_hook.py` is the thin entry; handlers/git helpers live in `scripts/context_hook_lib.py` — stdlib-only, must keep working when the project env isn't active (module-cap split, port of career-hub's `context-hook.mjs`).
-- Skills: `.agents/skills/{ci-gates,clean-backend-change,migration-safety,multi-part-change,test-falsification}`.
+- Skills: `.agents/skills/{ci-gates,clean-backend-change,migration-safety,multi-part-change,test-falsification}` plus four GitHub-prose skills mirrored byte-identically with career-hub (`pr-description-writing`, `pr-thread-replies`, `pr-review-lens`, `code-comment-style`) and the `pr-writer` subagent profile under `.agents/agents/` — uncommitted at last review, see `AGENTS.md` §1.
 - Instrumentation: structlog JSON + `x-request-id`; OpenTelemetry no-op unless `OTEL_EXPORTER_OTLP_ENDPOINT` set.
