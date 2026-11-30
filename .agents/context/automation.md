@@ -1,7 +1,7 @@
 ---
 area: automation
 paths: src/job_tracker_api/api/routes/ingestion.py src/job_tracker_api/api/routes/apply_runs.py src/job_tracker_api/api/routes/facts.py src/job_tracker_api/services/ingestion.py src/job_tracker_api/services/apply_*.py src/job_tracker_api/services/profile_facts.py src/job_tracker_api/domain/apply_generic_form.py src/job_tracker_api/domain/apply_fill.py src/job_tracker_api/domain/apply_urls.py src/job_tracker_api/domain/apply_run_status.py src/job_tracker_api/domain/apply_answers.py src/job_tracker_api/infrastructure/ingestion_*.py src/job_tracker_api/infrastructure/ats/ src/job_tracker_api/infrastructure/llm.py src/job_tracker_api/apply_worker.py src/job_tracker_api/ingestion_worker.py
-last-reviewed: a5ac7e0d115f461e9079bc24fa127450359786dc
+last-reviewed: c4fbbcef3d9ef46ffc2aed84edc1005b01869137
 ---
 
 # Automation: ingestion, apply runs, LLM drafts, facts
@@ -35,7 +35,7 @@ The pipeline that does the busywork: scrape job boards into the jobs table, insp
 - Deploy: `render.yaml` cron service runs the worker every 15 min (drain-once); compose profile for local. Both entrypoints run `run_pending_migrations` at start (see platform.md).
 - Routes: list/get/patch runs, `POST /{id}/redraft` (re-run LLM draft), `GET /{id}/artifacts/{name}` (resume/cover-letter files for manual upload).
 
-## Extension fill — "Almost Apply" (ADR 0039, staged/in progress at last review)
+## Extension fill — "Almost Apply" (ADR 0039)
 
 - A browser extension in a **separate repo** (`almost-apply`, WXT+React+TS, Firefox-first) drives the employer's JS-wizard form inside the user's own logged-in browser up to — never including — the submit button. The API stays the source of truth for runs/answers/facts; the extension is just a client holding the same interim `API_KEY` (same caveat as the web app).
 - New statuses `awaiting_fill → filling → filled` are all ACTIVE (block a second enqueue — migration `0012_apply_fill` extended the partial unique-index predicate; status is a free-text column, no CHECK). `mark_submitted` accepts `filled` alongside `approved`.
