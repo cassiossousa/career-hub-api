@@ -189,12 +189,14 @@ class TestPortfolioDomain:
         assert minimal.headline is None
         assert minimal.subtitle is None
         assert minimal.location is None
+        assert minimal.pronouns is None
         data = minimal.to_dict()
-        del data["headline"], data["subtitle"], data["location"]
+        del data["headline"], data["subtitle"], data["location"], data["pronouns"]
         assert port_domain.PortfolioBasics.from_dict(data) == minimal
-        blanked = replace(minimal, headline="  ", subtitle="", location=None)
+        blanked = replace(minimal, headline="  ", subtitle="", location=None, pronouns="  ")
         assert blanked.headline is None
         assert blanked.subtitle is None
+        assert blanked.pronouns is None
         with pytest.raises(val.DomainValidationError):
             replace(minimal, headline="x" * 2001)
         with pytest.raises(val.DomainValidationError):

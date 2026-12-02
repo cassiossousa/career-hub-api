@@ -27,6 +27,10 @@ STEPS: list[Step] = [
     Step("migration lint", [sys.executable, "scripts/check_migrations.py"]),
     Step("single-migration gate", [sys.executable, "scripts/check_single_migration.py"]),
     Step("dead code (vulture)", [sys.executable, "scripts/check_dead_code.py"]),
+    Step(
+        "lint suppressions",
+        [sys.executable, "scripts/check_lint_suppressions.py"],
+    ),
     Step("deptry", ["deptry", "src", "alembic", "tests"]),
     # semgrep runs via `uvx` (ephemeral env) instead of a project dependency:
     # its pinned transitive deps (mcp, opentelemetry) carry unfixable CVEs
@@ -48,9 +52,10 @@ STEPS: list[Step] = [
             "alembic",
         ],
     ),
-    # Coverage spans unit+contract+integration in one run: persistence-layer
-    # code is exercised by the Docker-backed integration suite, so measuring
-    # coverage without it under-reports the real tested surface.
+    # Coverage spans unit+contract+integration+script-gate tests in one run:
+    # persistence-layer code is exercised by the Docker-backed integration
+    # suite, so measuring coverage without it under-reports the real tested
+    # surface; tests/scripts keeps every check_*.py gate falsification-tested.
     Step(
         "tests (coverage, all suites)",
         [
@@ -62,6 +67,7 @@ STEPS: list[Step] = [
             "tests/unit",
             "tests/contract",
             "tests/integration",
+            "tests/scripts",
             "--cov=src/job_tracker_api",
             "--cov-branch",
             "--cov-report=term-missing",

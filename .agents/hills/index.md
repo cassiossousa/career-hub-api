@@ -19,6 +19,7 @@ break-score, and product-source coverage.
 | `file-length`           | repo-wide (global LOC)            | global non-generated line count + pylint cap       | cap ratchets down; global LOC reduced | passing  | 2026-12-02  |
 | `mutation-testing`      | changed/core business logic       | `check_mutation_diff.py` / mutmut                    | break-score floors held          | deferred | 2026-12-02  |
 | `ingestion-sources`     | `infrastructure/ingestion_*`      | scout → ONE change: unblock buggy parser > new source > targeting | +1 working source per loop | passing  | 2026-12-02  |
+| `portfolio-quality`     | portfolio + profile-facts data    | gap diff → ONE truthful improvement per loop (needs prod API)      | ≥1 tailored resume first, then climb | registered | 2026-12-02  |
 
 † mutmut is POSIX-only — on Windows it needs WSL or CI (`check_mutation_diff.py`
 is the sanctioned path; core runs are dedicated-session work).

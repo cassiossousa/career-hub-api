@@ -78,6 +78,13 @@ scout never writes there.
 - **NO secrets or default credentials committed:** `.env` is gitignored;
   `.env.example` carries names/placeholders only. `API_KEY` is a required
   `SecretStr` ≥ 32 chars — fail closed.
+- **NO personal/sensitive data versioned:** CPF, RG, CNH (driver's license),
+  birth date, phone, email, full home address (CEP, street, neighborhood,
+  number), marital status, and demographic/personal answers are PII — they
+  live only in the database (profile facts, resume, portfolio PUTs) and
+  runtime API responses, NEVER in tracked files, fixtures, snapshots, tests,
+  docs, or commit messages. Tests/fixtures use synthetic values only. Contact
+  happens via public profiles (LinkedIn/GitHub), not a committed email.
 - **NO tautological tests:** no snapshot-only tests, no mocks that assert
   their own configuration, no tests that pass when the logic is broken.
   Assert behavior and state.
@@ -184,6 +191,12 @@ scout never writes there.
   preview (opt-in `LLM_RESUME_TAILORING_ENABLED`, shared monthly token
   budget, anti-fabrication guard report) that persists NOTHING — the
   human saves via `PUT /resume` (ADR 0035).
+- **Tailoring provenance (standing rule):** ANY resume or cover-letter
+  tailoring — agent-driven, manual, dry-run, or test — MUST be registered
+  on the application via `PATCH /api/applications/{id}` `notes` (emits
+  `note_added`) describing what changed and why BEFORE the session ends.
+  Silent tailoring is a violation; the notes are the audit trail when the
+  LLM pipeline is bypassed.
 - `GET|PUT /api/portfolio` — Bearer auth; singleton JSONB holding
   `documents` (one content doc per locale) + shared `filters`. PUT body is
   `{locale, ...content, filters?}` — merges that locale's document;

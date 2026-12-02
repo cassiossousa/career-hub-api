@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from dataclasses import replace
+
 from job_tracker_api.domain.apply_answers import (
     llm_candidate_fields,
     resolve_answers,
@@ -175,6 +177,11 @@ class TestSlotValues:
         assert values["location"] == "London"
         assert values["linkedin"] == "https://linkedin.com/in/ada"
         assert values["email"] == "ada@example.com"
+
+    def test_pronouns_slot_from_basics(self) -> None:
+        basics = replace(_basics(), pronouns="elu/delu")
+        values = slot_values(facts=[], basics=basics)
+        assert values["pronouns"] == "elu/delu"
 
     def test_unresolvable_slots_absent(self) -> None:
         values = slot_values(facts=[], basics=None)

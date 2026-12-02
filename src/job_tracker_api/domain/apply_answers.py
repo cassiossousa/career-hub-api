@@ -15,9 +15,9 @@ from __future__ import annotations
 import re
 from collections.abc import Container, Sequence
 
+from job_tracker_api.domain.apply_answer_basics import builtin_answer
 from job_tracker_api.domain.apply_answer_slots import (
     CANONICAL_SLOTS,
-    _builtin_answer,
     _fact_for_text,
     _field_text,
     _find_fact,
@@ -59,7 +59,7 @@ def slot_values(
             continue
         if basics is None:
             continue
-        builtin = _builtin_answer(slot, basics=basics)
+        builtin = builtin_answer(slot, basics=basics)
         if builtin is not None and builtin.value:
             values[slot] = builtin.value
     return values
@@ -158,7 +158,7 @@ def _answer_for_field(
         fact = _find_fact(facts, slot)
         if fact is not None:
             return ProposedAnswer(fact.value, ApplyAnswerSource.FACT, _SLOT_FACT_CONFIDENCE)
-        return _builtin_answer(slot, basics=basics)
+        return builtin_answer(slot, basics=basics)
     return None
 
 

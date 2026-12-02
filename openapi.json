@@ -3776,6 +3776,18 @@
             ],
             "title": "Location"
           },
+          "pronouns": {
+            "anyOf": [
+              {
+                "maxLength": 2000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pronouns"
+          },
           "subtitle": {
             "anyOf": [
               {

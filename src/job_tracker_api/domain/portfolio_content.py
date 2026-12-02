@@ -98,6 +98,7 @@ class PortfolioBasics:
     headline: str | None = None
     subtitle: str | None = None
     location: str | None = None
+    pronouns: str | None = None
     links: tuple[PortfolioLink, ...] = ()
 
     def __post_init__(self) -> None:
@@ -121,6 +122,11 @@ class PortfolioBasics:
             "location",
             clean_optional_text(self.location, field="location", max_length=TEXT_MAX_LENGTH),
         )
+        object.__setattr__(
+            self,
+            "pronouns",
+            clean_optional_text(self.pronouns, field="pronouns", max_length=TEXT_MAX_LENGTH),
+        )
         if len(self.links) > MAX_LINKS:
             raise DomainValidationError(f"links must have at most {MAX_LINKS} items")
         object.__setattr__(self, "links", tuple(self.links))
@@ -131,6 +137,7 @@ class PortfolioBasics:
             "headline": self.headline,
             "subtitle": self.subtitle,
             "location": self.location,
+            "pronouns": self.pronouns,
             "links": [link.to_dict() for link in self.links],
         }
 
@@ -139,11 +146,13 @@ class PortfolioBasics:
         raw_headline = data.get("headline")
         raw_subtitle = data.get("subtitle")
         raw_location = data.get("location")
+        raw_pronouns = data.get("pronouns")
         return cls(
             full_name=str(data["full_name"]),
             headline=str(raw_headline) if raw_headline is not None else None,
             subtitle=str(raw_subtitle) if raw_subtitle is not None else None,
             location=str(raw_location) if raw_location is not None else None,
+            pronouns=str(raw_pronouns) if raw_pronouns is not None else None,
             links=entries_from(data.get("links"), PortfolioLink.from_dict),
         )
 

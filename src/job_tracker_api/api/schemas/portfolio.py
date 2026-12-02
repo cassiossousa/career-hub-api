@@ -72,6 +72,7 @@ class PortfolioBasicsSchema(ApiModel):
     headline: str | None = Field(default=None, max_length=TEXT_MAX_LENGTH)
     subtitle: str | None = Field(default=None, max_length=TEXT_MAX_LENGTH)
     location: str | None = Field(default=None, max_length=TEXT_MAX_LENGTH)
+    pronouns: str | None = Field(default=None, max_length=TEXT_MAX_LENGTH)
     links: list[PortfolioLinkSchema] = Field(default_factory=list, max_length=MAX_LINKS)
 
 
