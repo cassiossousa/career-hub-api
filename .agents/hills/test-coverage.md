@@ -1,7 +1,7 @@
 ---
 hill: test-coverage
 area: src/job_tracker_api
-last-measured: pending — first loop establishes
+last-measured: 931090d — 2026-12-02
 ---
 
 # Test strength & coverage
@@ -53,3 +53,5 @@ Docker for the integration suite; otherwise local.
 | Date | HEAD | Metric before→after | Change | Outcome |
 | ---- | ---- | ------------------- | ------ | ------- |
 | 2026-12-02 | 2a885a0 | 91.59% branch, 1051 tests | verify_all green; margin over 90% floor = 1.59% | passing |
+| 2026-12-02 | 931090d | 91.59% branch, 1051 tests | verify_all step 12 green in 195.6s; margin unchanged at 1.59% | passing |
+| 2026-12-02 | 931090d+ | 91.68% branch, 1059 tests | +8 tests (Remotive parser + split suites); margin over 90% floor = 1.68% | passing |

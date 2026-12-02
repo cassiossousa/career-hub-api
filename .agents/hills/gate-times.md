@@ -1,7 +1,7 @@
 ---
 hill: gate-times
 area: scripts/verify_all.py + git hooks
-last-measured: pending — first loop establishes
+last-measured: 931090d — 2026-12-02
 ---
 
 # Gate & hook execution times
@@ -50,3 +50,5 @@ Local; Docker-backed steps (integration coverage) need the daemon.
 | Date | HEAD | Metric before→after | Change | Outcome |
 | ---- | ---- | ------------------- | ------ | ------- |
 | 2026-12-02 | 2a885a0 | verify_all = 482.9s | first per-step timing; tests 218.9s dominant, clones 76.0s, pip-audit 46.8s, module-length 46.5s | measured |
+| 2026-12-02 | 931090d | verify_all = 314.3s | warm-cache run; tests ~196s still dominant, module-length 33.1s, clones 16.8s. Delta is environmental (cached uvx/semgrep, warm .venv) — no gate change made | measured |
+| 2026-12-02 | 931090d+ | verify_all = 429.7s | real code diff this loop (splits + Remotive); tests 274.7s dominant, semgrep 37.5s, module-length 44.5s. Slower than loop-2 warm run — suite grew, caches cold | measured |

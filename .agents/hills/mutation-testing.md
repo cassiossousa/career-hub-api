@@ -1,7 +1,7 @@
 ---
 hill: mutation-testing
 area: changed + pure-logic core
-last-measured: pending — first loop establishes
+last-measured: 931090d — 2026-12-02
 ---
 
 # Mutation testing (mutmut)
@@ -50,3 +50,5 @@ WSL or CI on Windows (POSIX-only tool); otherwise local.
 | Date | HEAD | Metric before→after | Change | Outcome |
 | ---- | ---- | ------------------- | ------ | ------- |
 | 2026-12-02 | 2a885a0 | not run | no business-logic diff this loop; mutmut needs WSL on Windows | deferred |
+| 2026-12-02 | 931090d | not run | loop-2 diff is docs/registry-only (no Python business logic); mutmut still needs WSL on Windows | needs-env: wsl-required-for-mutmut |
+| 2026-12-02 | 931090d+ | not run | loop-3 diff includes business-logic-adjacent changes (Remotive parser, repository/service splits) but mutmut still needs WSL on Windows | needs-env: wsl-required-for-mutmut |

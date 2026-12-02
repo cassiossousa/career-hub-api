@@ -32,10 +32,14 @@ Each `*.md` hill file (except `index.md`/`README.md`) carries:
   for contract sync) or `local`.
 - **Loop log** — append-only entries: `date | HEAD SHA | metric
   before→after | change | outcome` (`improved`, `at-ceiling`,
-  `attempt-failed`, `needs-env`).
+  `no-gain`, `attempt-failed`, `needs-env: <reason>` — the reason tag is
+  mandatory so transient setup gaps are distinguishable from permanent
+  platform limits).
 
 `index.md` is the summary table across all hills; keep it in sync after
-every loop.
+every loop. Hill files, `index.md`, and the loop file must agree before
+a run is called done — and any gate catch or false positive worth
+tracking gets flagged for `docs/guardrail-effectiveness.md`.
 
 ## Loop-run documentation
 
@@ -63,11 +67,29 @@ files; the loop file is the run-level narrative.
   changes that require crossing a boundary need an ADR, not a workaround.
 - **One commit per hill.** A loop may touch several hills but each hill's
   changes land in their own conventional commit.
-- **Revert failed attempts.** If an improvement fails `verify_all.py`,
-  revert it and log `attempt-failed`.
+- **Revert failed and zero-gain attempts.** If an improvement fails its
+  fast per-hill verification, yields no net metric improvement, or fails
+  the final `verify_all.py`, revert it and log `attempt-failed` /
+  `no-gain`. `verify_all.py` runs ONCE per loop on the combined result —
+  not per hill; per-hill verification is the fitness command plus
+  targeted checks (ruff/black/mypy on touched files, `test_changed.py`).
+- **Ratchet at-ceiling hills.** A hill sitting at its target is not
+  done — tighten the target one notch (raise a floor, lower a cap,
+  shrink a budget) as a visible gate-config diff so the next loop is
+  forced to produce real code changes. Record `ratcheted`. Ratchets are
+  reviewed gate changes: explicit user approval, diffed visibly, and
+  never used to make a failing hill pass (only to keep a passing hill
+  honest). Hills with standing reduction rules attempt the improvement
+  directly instead of ratcheting.
+- **Bounded retries.** At most 1–2 fix-and-reverify cycles per hill per
+  loop. Watch for plateaus: a hill whose metric barely moves across
+  consecutive loop files gets flagged for design review, not another
+  speculative attempt.
 
 ## Running a loop
 
 Invoke the `hill-climb` skill. One invocation = one loop per registered
-hill: measure → at most one bounded improvement → record. Hills whose
-environment is missing are logged `needs-env` and skipped.
+hill: measure → at most one bounded improvement → record. Start from a
+clean tree (`git status --porcelain`) so every hill commit is cleanly
+attributable and revertible. Hills whose environment is missing are
+logged `needs-env: <reason>` and skipped.
