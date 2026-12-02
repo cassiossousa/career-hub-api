@@ -1,7 +1,7 @@
 ---
 area: platform
 paths: src/job_tracker_api/infrastructure/ src/job_tracker_api/api/ src/job_tracker_api/main.py alembic/ scripts/ schemathesis.toml schemathesis-baseline.json pyproject.toml
-last-reviewed: 5f48e05d41f3f231d74fc6c7b4289af9cdf81bf1
+last-reviewed: 7bbc7931c059743f9b4f0db2ccae703947858335
 ---
 
 # Platform: config, persistence, gates, deploy

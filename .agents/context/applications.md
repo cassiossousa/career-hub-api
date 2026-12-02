@@ -1,7 +1,7 @@
 ---
 area: applications
 paths: src/job_tracker_api/api/routes/applications.py src/job_tracker_api/api/routes/interviews.py src/job_tracker_api/api/routes/contacts.py src/job_tracker_api/api/routes/application_contacts.py src/job_tracker_api/api/routes/offers.py src/job_tracker_api/api/routes/cover_letters.py src/job_tracker_api/domain/applications.py src/job_tracker_api/domain/application_events.py src/job_tracker_api/services/applications.py
-last-reviewed: 5f48e05d41f3f231d74fc6c7b4289af9cdf81bf1
+last-reviewed: 7bbc7931c059743f9b4f0db2ccae703947858335
 ---
 
 # Applications pipeline
