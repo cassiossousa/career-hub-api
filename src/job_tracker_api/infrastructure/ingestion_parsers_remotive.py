@@ -1,0 +1,65 @@
+"""Parser for the Remotive public remote-jobs JSON API.
+
+``GET https://remotive.com/api/remote-jobs`` returns all current
+postings (``total-job-count`` equals the returned ``jobs`` length — no
+pagination), so it can join the ``JobSource.REMOTE`` full enumeration.
+Free public API, no key. Pure function — no I/O.
+"""
+
+from __future__ import annotations
+
+from job_tracker_api.domain.ingestion import IngestedJob
+from job_tracker_api.infrastructure.ingestion_parsers import (
+    _as_str,
+    _parse_iso_datetime,
+    html_to_text,
+    slugify_tag,
+)
+
+REMOTIVE_API_URL = "https://remotive.com/api/remote-jobs"
+
+
+def parse_remotive(payload: object) -> tuple[IngestedJob, ...]:
+    """Parse the Remotive ``{"jobs": [...]}`` payload into IngestedJob tuples.
+
+    Each job carries ``id``, ``url``, ``title``, ``company_name``,
+    ``candidate_required_location``, ``description`` (HTML),
+    ``publication_date`` (ISO-8601), ``category``, and ``tags``.
+    """
+    if not isinstance(payload, dict):
+        raise ValueError("remotive payload is not an object")
+    raw_jobs = payload.get("jobs")
+    if not isinstance(raw_jobs, list):
+        raise ValueError("remotive payload has no jobs list")
+    jobs: list[IngestedJob] = []
+    for item in raw_jobs:
+        if not isinstance(item, dict):
+            continue
+        job_id = item.get("id")
+        title = _as_str(item.get("title"))
+        company = _as_str(item.get("company_name"))
+        url = _as_str(item.get("url"))
+        if job_id is None or not title or not company or not url:
+            continue
+        category = _as_str(item.get("category"))
+        raw_tags = item.get("tags")
+        tag_labels = (
+            [t for t in raw_tags if isinstance(t, str)] if isinstance(raw_tags, list) else []
+        )
+        if category:
+            tag_labels.append(category)
+        tags = tuple(slug for slug in (slugify_tag(t) for t in tag_labels) if slug)
+        jobs.append(
+            IngestedJob(
+                url=url,
+                title=title,
+                company=company,
+                location=_as_str(item.get("candidate_required_location")) or "Remote",
+                external_id=f"remotive-{job_id}",
+                description=html_to_text(_as_str(item.get("description"))),
+                remote=True,
+                posted_at=_parse_iso_datetime(item.get("publication_date")),
+                tags=tags,
+            )
+        )
+    return tuple(jobs)

@@ -1,6 +1,7 @@
 """Source fetchers: HTTP + parsing -> IngestedJob tuples.
 
-Implemented for real: RemoteOK + WeWorkRemotely (``JobSource.REMOTE``),
+Implemented for real: RemoteOK + WeWorkRemotely + Remotive
+(``JobSource.REMOTE``),
 Sólides (official public MCP server), Empregos.com.br (public search
 API), Cate SP (Prefeitura de São Paulo vacancies board, backing
 ``JobSource.CASA_DO_TRABALHADOR``), and Gupy (public job portal). The
@@ -40,12 +41,16 @@ from job_tracker_api.infrastructure.ingestion_parsers import (
     parse_remoteok,
     parse_weworkremotely,
 )
+from job_tracker_api.infrastructure.ingestion_parsers_remotive import (
+    REMOTIVE_API_URL,
+    parse_remotive,
+)
 
 
 class RemoteBoardsFetcher:
-    """Aggregates RemoteOK + WeWorkRemotely under ``JobSource.REMOTE``.
+    """Aggregates RemoteOK + WeWorkRemotely + Remotive under ``JobSource.REMOTE``.
 
-    Strict: if either feed fails the whole fetch fails. A partial remote
+    Strict: if any feed fails the whole fetch fails. A partial remote
     listing cannot prove a posting closed, so ``full_enumeration`` must
     never be claimed on incomplete data.
     """
@@ -59,6 +64,7 @@ class RemoteBoardsFetcher:
     def fetch(self) -> tuple[IngestedJob, ...]:
         items = list(parse_remoteok(self._http.get_json(REMOTEOK_API_URL)))
         items.extend(parse_weworkremotely(self._http.get_text(WEWORKREMOTELY_PROGRAMMING_RSS)))
+        items.extend(parse_remotive(self._http.get_json(REMOTIVE_API_URL)))
         return tuple(items)
 
 

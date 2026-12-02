@@ -22,7 +22,12 @@ from job_tracker_api.infrastructure.ingestion_fetchers_google import (
     GoogleJobsFetcher,
 )
 from job_tracker_api.infrastructure.ingestion_fetchers_solides import SolidesFetcher
+from job_tracker_api.infrastructure.ingestion_parsers import (
+    REMOTEOK_API_URL,
+    WEWORKREMOTELY_PROGRAMMING_RSS,
+)
 from job_tracker_api.infrastructure.ingestion_parsers_empregos import EMPREGOS_SEARCH_URL
+from job_tracker_api.infrastructure.ingestion_parsers_remotive import REMOTIVE_API_URL
 
 from .fetcher_fakes import FakeHttp
 
@@ -55,6 +60,16 @@ def test_empregos_fetcher_paginates_until_short_page() -> None:
     assert len(jobs) == 201
     assert jobs[-1].external_id == "empregos-999"
     assert len(http.posts) == 2
+
+
+def test_remote_boards_fetcher_aggregates_all_feeds() -> None:
+    http = FakeHttp()
+    http.queue_get(REMOTEOK_API_URL, "[]")
+    empty_rss = '<?xml version="1.0"?><rss><channel></channel></rss>'
+    http.queue_get(WEWORKREMOTELY_PROGRAMMING_RSS, empty_rss)
+    http.queue_get(REMOTIVE_API_URL, json.dumps({"jobs": []}))
+    assert RemoteBoardsFetcher(http).fetch() == ()
+    assert http.get_calls == [REMOTEOK_API_URL, WEWORKREMOTELY_PROGRAMMING_RSS, REMOTIVE_API_URL]
 
 
 def test_build_fetchers_registry() -> None:
