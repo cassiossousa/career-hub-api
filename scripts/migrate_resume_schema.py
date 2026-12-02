@@ -28,7 +28,7 @@ from job_tracker_api.domain.resume_schema import (
 )
 from job_tracker_api.domain.validation import DomainValidationError
 from job_tracker_api.infrastructure.config import get_database_url, normalize_database_url
-from job_tracker_api.infrastructure.models.applications import ResumeModel
+from job_tracker_api.infrastructure.models.application_documents import ResumeModel
 from scripts.db_utils import load_env_file
 
 

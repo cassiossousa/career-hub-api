@@ -6,7 +6,6 @@ from datetime import UTC, datetime, timedelta
 
 import sqlalchemy as sa
 from sqlalchemy import func, or_, select
-from sqlalchemy.engine import CursorResult
 from sqlalchemy.orm import Session
 
 from job_tracker_api.domain.jobs import (
@@ -31,6 +30,7 @@ from job_tracker_api.infrastructure.repositories._job_rows import (
     requirements_from_json,
     requirements_to_json,
 )
+from job_tracker_api.infrastructure.repositories.jobs_close import close_unseen_jobs
 from job_tracker_api.infrastructure.repositories.jobs_stats import job_stats
 from job_tracker_api.infrastructure.resilience import retry_read
 
@@ -130,33 +130,14 @@ class SqlAlchemyJobRepository:
         seen_urls: tuple[str, ...],
         seen_external_ids: tuple[str, ...],
     ) -> int:
-        still_listed: list[sa.ColumnElement[bool]] = []
-        if seen_urls:
-            still_listed.append(JobModel.url.in_(seen_urls))
-        if seen_external_ids:
-            # ``external_id IN (...)`` is NULL — not false — for NULL
-            # external_ids, which would wrongly shield them from closing.
-            still_listed.append(
-                sa.and_(
-                    JobModel.external_id.is_not(None),
-                    JobModel.external_id.in_(seen_external_ids),
-                )
-            )
-        clauses: list[sa.ColumnElement[bool]] = [
-            JobModel.source == source.value,
-            JobModel.last_seen_at.is_not(None),
-            JobModel.closed_at.is_(None),
-        ]
-        if refreshed_ids:
-            clauses.append(JobModel.id.not_in([int(i) for i in refreshed_ids]))
-        if still_listed:
-            clauses.append(~or_(*still_listed))
-        result = self._session.execute(
-            sa.update(JobModel).where(*clauses).values(closed_at=closed_at)
+        return close_unseen_jobs(
+            self._session,
+            source=source,
+            closed_at=closed_at,
+            refreshed_ids=refreshed_ids,
+            seen_urls=seen_urls,
+            seen_external_ids=seen_external_ids,
         )
-        if not isinstance(result, CursorResult):
-            return 0
-        return int(result.rowcount)
 
     @staticmethod
     def _new_model(draft: JobDraft) -> JobModel:

@@ -28,7 +28,7 @@ from job_tracker_api.infrastructure.ingestion_http import PoliteHttpClient
 from job_tracker_api.infrastructure.logging import configure_logging, get_logger
 from job_tracker_api.infrastructure.migrations import run_pending_migrations
 from job_tracker_api.services.apply_politeness import ApplyInspectLimiter
-from job_tracker_api.services.factory import build_apply_run_processor
+from job_tracker_api.services.factory_apply import build_apply_run_processor
 from job_tracker_api.services.factory_llm import build_llm_answer_drafter
 
 logger = get_logger(__name__)

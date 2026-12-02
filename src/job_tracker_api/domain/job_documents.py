@@ -9,18 +9,17 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from datetime import datetime
-from enum import StrEnum
 
+from job_tracker_api.domain.job_requirements import (
+    Requirement,
+    RequirementClassification,
+)
 from job_tracker_api.domain.job_types import (
     COMPANY_MAX_LENGTH,
     CONTRACT_TYPE_MAX_LENGTH,
-    DEFAULT_REQUIREMENT_WEIGHT,
     DESCRIPTION_MAX_LENGTH,
     EXTERNAL_ID_MAX_LENGTH,
     LOCATION_MAX_LENGTH,
-    REQUIREMENT_TEXT_MAX_LENGTH,
-    REQUIREMENT_WEIGHT_MAX,
-    REQUIREMENT_WEIGHT_MIN,
     REQUIREMENTS_MAX_COUNT,
     TITLE_MAX_LENGTH,
     URL_MAX_LENGTH,
@@ -40,39 +39,12 @@ from job_tracker_api.domain.validation import (
     clean_text,
 )
 
-
-class RequirementClassification(StrEnum):
-    """Wilson's 4-tier adherence classification."""
-
-    PROVEN = "proven"
-    EQUIVALENT = "equivalent"
-    PARTIAL = "partial"
-    UNPROVEN = "unproven"
-
-
-@dataclass(frozen=True, slots=True)
-class Requirement:
-    """A single job requirement with classification and weight."""
-
-    text: str
-    classification: RequirementClassification
-    weight: int = DEFAULT_REQUIREMENT_WEIGHT
-
-    def __post_init__(self) -> None:
-        object.__setattr__(
-            self,
-            "text",
-            clean_text(self.text, field="requirement text", max_length=REQUIREMENT_TEXT_MAX_LENGTH),
-        )
-        if not isinstance(self.classification, RequirementClassification):
-            object.__setattr__(
-                self, "classification", RequirementClassification(self.classification)
-            )
-        if not REQUIREMENT_WEIGHT_MIN <= self.weight <= REQUIREMENT_WEIGHT_MAX:
-            raise DomainValidationError(
-                f"requirement weight must be between "
-                f"{REQUIREMENT_WEIGHT_MIN} and {REQUIREMENT_WEIGHT_MAX}"
-            )
+__all__ = [
+    "JobDraft",
+    "JobPatch",
+    "Requirement",
+    "RequirementClassification",
+]
 
 
 @dataclass(frozen=True, slots=True)

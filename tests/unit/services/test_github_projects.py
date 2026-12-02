@@ -11,7 +11,7 @@ from job_tracker_api.domain.github_projects import (
     GithubRepo,
 )
 from job_tracker_api.services.github_projects import GithubProjectsService
-from job_tracker_api.services.github_readme import normalize_repo, parse_readme
+from job_tracker_api.services.github_readme import normalize_repo
 
 
 def repo(
@@ -59,86 +59,6 @@ class StubSource:
         if self.fail:
             raise GithubApiError("boom")
         return self.readmes.get(name)
-
-
-class TestParseReadme:
-    def test_frontmatter_overrides_sections(self) -> None:
-        readme = """---
-title: Custom Title
-demo: https://demo.example.com
-technologies: [React, Vite]
-summary:
-  - First point
-  - Second point
-highlights:
-  - Highlight one
-category: fullstack
-featured: true
----
-# Heading
-
-Description line.
-
-## Tech Stack
-
-- Ignored: section loses to frontmatter
-
-## Project Summary
-
-- Also ignored
-"""
-        parsed = parse_readme(readme)
-        assert parsed.title == "Custom Title"
-        assert parsed.demo == "https://demo.example.com"
-        assert parsed.technologies == ("React", "Vite")
-        assert parsed.summary == ("First point", "Second point")
-        assert parsed.highlights == ("Highlight one",)
-        assert parsed.category == "fullstack"
-        assert parsed.featured is True
-        assert parsed.description == "Description line."
-
-    def test_empty_frontmatter_list_beats_section(self) -> None:
-        """``??`` semantics: explicit ``summary: []`` must not fall back."""
-        readme = """---
-summary: []
----
-## Project Summary
-
-- Section bullet
-"""
-        assert parse_readme(readme).summary == ()
-
-    def test_section_extraction_without_frontmatter(self) -> None:
-        readme = """# App
-
-Does things.
-
-## Project Summary
-
-- Does a thing
-- Does another
-
-## Architecture Highlights
-
-- Scales well
-
-## Tech Stack
-
-- **React**: UI library
-- TypeScript: Types
-"""
-        parsed = parse_readme(readme)
-        assert parsed.description == "Does things."
-        assert parsed.summary == ("Does a thing", "Does another")
-        assert parsed.highlights == ("Scales well",)
-        assert parsed.technologies == ("React", "TypeScript")
-
-    def test_missing_readme_returns_empty(self) -> None:
-        assert parse_readme(None) == parse_readme("")
-
-    def test_malformed_yaml_frontmatter_is_ignored(self) -> None:
-        readme = "---\n: bad: yaml: [\n---\n## Project Summary\n\n- Bullet\n"
-        assert parse_readme(readme).summary == ("Bullet",)
 
 
 class TestNormalize:

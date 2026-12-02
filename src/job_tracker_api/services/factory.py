@@ -8,7 +8,6 @@ if TYPE_CHECKING:
     from sqlalchemy.orm import Session
 
 from job_tracker_api.domain.applications import ApplicationRepository
-from job_tracker_api.domain.apply_forms import AtsGateway
 from job_tracker_api.domain.portfolio import PortfolioRepository
 from job_tracker_api.domain.resumes import ResumeRepository
 from job_tracker_api.infrastructure.config import Settings
@@ -18,7 +17,6 @@ from job_tracker_api.infrastructure.ingestion_http import PoliteHttpClient
 from job_tracker_api.infrastructure.repositories import (
     SqlAlchemyApplicationEventRepository,
     SqlAlchemyApplicationRepository,
-    SqlAlchemyApplyRunRepository,
     SqlAlchemyContactRepository,
     SqlAlchemyCoverLetterRepository,
     SqlAlchemyFilterPresetRepository,
@@ -32,12 +30,6 @@ from job_tracker_api.infrastructure.repositories import (
     SqlAlchemySkillRepository,
 )
 from job_tracker_api.services.applications import ApplicationService
-from job_tracker_api.services.apply_fill import ApplyFillService
-from job_tracker_api.services.apply_llm import ApplyAnswerDrafter
-from job_tracker_api.services.apply_llm_cover import ApplyCoverLetterDrafter
-from job_tracker_api.services.apply_politeness import ApplyInspectLimiter
-from job_tracker_api.services.apply_processor import ApplyRunProcessor
-from job_tracker_api.services.apply_runs import ApplyRunService
 from job_tracker_api.services.contacts import ContactService
 from job_tracker_api.services.cover_letters import CoverLetterService
 from job_tracker_api.services.export import ExportService
@@ -146,20 +138,6 @@ def build_profile_fact_service(session: Session) -> ProfileFactService:
     return ProfileFactService(SqlAlchemyProfileFactRepository(session))
 
 
-def build_apply_run_service(
-    session: Session, *, answer_drafter: ApplyAnswerDrafter | None = None
-) -> ApplyRunService:
-    return ApplyRunService(
-        SqlAlchemyApplyRunRepository(session),
-        _application_repo(session),
-        SqlAlchemyJobRepository(session),
-        _resume_repo(session),
-        SqlAlchemyApplicationEventRepository(session),
-        facts=SqlAlchemyProfileFactRepository(session),
-        answer_drafter=answer_drafter,
-    )
-
-
 def build_resume_tailoring_service(session: Session, settings: Settings) -> ResumeTailoringService:
     return ResumeTailoringService(
         build_match_service(session),
@@ -168,38 +146,6 @@ def build_resume_tailoring_service(session: Session, settings: Settings) -> Resu
         SqlAlchemyJobRepository(session),
         SqlAlchemyApplicationEventRepository(session),
         drafter=build_resume_tailoring_drafter(session, settings),
-    )
-
-
-def build_apply_fill_service(session: Session) -> ApplyFillService:
-    return ApplyFillService(
-        SqlAlchemyApplyRunRepository(session),
-        SqlAlchemyJobRepository(session),
-        SqlAlchemyProfileFactRepository(session),
-        _resume_repo(session),
-        _portfolio_repo(session),
-        SqlAlchemyApplicationEventRepository(session),
-    )
-
-
-def build_apply_run_processor(
-    session: Session,
-    *,
-    ats: AtsGateway,
-    answer_drafter: ApplyCoverLetterDrafter | None = None,
-    inspect_limiter: ApplyInspectLimiter | None = None,
-) -> ApplyRunProcessor:
-    return ApplyRunProcessor(
-        SqlAlchemyApplyRunRepository(session),
-        SqlAlchemyJobRepository(session),
-        _resume_repo(session),
-        SqlAlchemyCoverLetterRepository(session),
-        SqlAlchemyProfileFactRepository(session),
-        _portfolio_repo(session),
-        SqlAlchemyApplicationEventRepository(session),
-        ats,
-        answer_drafter=answer_drafter,
-        inspect_limiter=inspect_limiter,
     )
 
 

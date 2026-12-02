@@ -121,4 +121,23 @@ def _job() -> JobDraft:
     )
 
 
+def _pt_job(
+    description: str,
+    *,
+    title: str = "Vaga",
+    requirements: tuple[Requirement, ...] = (),
+) -> JobDraft:
+    return JobDraft(
+        source=JobSource.GUPY,
+        url="https://example.com/pt",
+        title=title,
+        company="Acme",
+        location="Remote",
+        area=JobArea.BACKEND,
+        level=JobLevel.MID,
+        description=description,
+        requirements=requirements,
+    )
+
+
 BASELINE = MatchBaseline(kind=MatchBaselineKind.RESUME, locale="en")

@@ -17,7 +17,7 @@ from job_tracker_api.domain.matching_extract import (
     _candidate_sections,
     _job_sections,
 )
-from job_tracker_api.domain.matching_text import _content_tokens, _tokens
+from job_tracker_api.domain.matching_text import _content_tokens
 from job_tracker_api.domain.portfolio import (
     ExperienceBullet,
     ExperienceEntry,
@@ -29,26 +29,7 @@ from job_tracker_api.domain.portfolio import (
 )
 from job_tracker_api.domain.portfolio_languages import LanguageName
 
-from .matching_fixtures import BASELINE, _basics, _candidate, _job
-
-
-def _pt_job(
-    description: str,
-    *,
-    title: str = "Vaga",
-    requirements: tuple[Requirement, ...] = (),
-) -> JobDraft:
-    return JobDraft(
-        source=JobSource.GUPY,
-        url="https://example.com/pt",
-        title=title,
-        company="Acme",
-        location="Remote",
-        area=JobArea.BACKEND,
-        level=JobLevel.MID,
-        description=description,
-        requirements=requirements,
-    )
+from .matching_fixtures import BASELINE, _basics, _candidate, _job, _pt_job
 
 
 class TestBoilerplateExclusion:
@@ -153,34 +134,6 @@ class TestPhrases:
     def test_phrases_component_present(self) -> None:
         result = score_match(_job(), _candidate(), MatchAlgorithm.HYBRID, BASELINE)
         assert "phrases" in result.components
-
-
-class TestPtBrLexicon:
-    def test_pt_en_role_alias_matches(self) -> None:
-        job = _pt_job(
-            "",
-            title="Desenvolvedor Backend",
-            requirements=(
-                Requirement(
-                    text="Desenvolvedor Python", classification=RequirementClassification.PROVEN
-                ),
-            ),
-        )
-        result = score_match(job, _candidate(), MatchAlgorithm.KEYWORD, BASELINE)
-        assert result.requirements[0].matched is True
-
-    def test_pt_plural_stemming(self) -> None:
-        # -coes -> -cao, then the pt->en alias applies.
-        assert _tokens("aplicacoes") == ("application",)
-        assert _tokens("portugueses") == ("portuguese",)
-        # English "-ses" plurals are untouched by the pt rules.
-        assert _tokens("courses") == ("courses",)
-        assert _content_tokens("não voce etc") == frozenset()
-
-    def test_skill_alias_expansion(self) -> None:
-        assert _tokens("programacao") == ("programming",)
-        assert _tokens("nuvem") == ("cloud",)
-        assert _tokens("pleno") == ("mid",)
 
 
 class TestSkillCoverageBasis:

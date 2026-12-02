@@ -9,28 +9,17 @@ See ``.agents/context/0029-apply-runs.md`` and ``.agents/context/0032-manual-sub
 
 from __future__ import annotations
 
-from collections.abc import Sequence
-
 from job_tracker_api.domain.application_events import (
     ApplicationEventDraft,
     ApplicationEventKind,
     ApplicationEventRepository,
 )
-from job_tracker_api.domain.apply_answers import (
-    TEMPLATE_ANSWER_CONFIDENCE,
-    is_cover_letter_upload,
-    propose_cover_letter_uploads,
-    resolve_answers,
-)
+from job_tracker_api.domain.apply_answers import resolve_answers
 from job_tracker_api.domain.apply_artifacts import (
     COVER_LETTER_FILENAME,
     RESUME_CONTENT_TYPE,
-    cover_letter_template,
-    submission_files,
 )
 from job_tracker_api.domain.apply_forms import (
-    ApplyAnswerSource,
-    ApplyFormField,
     AtsGateway,
     AtsInspection,
     ProposedAnswer,
@@ -44,12 +33,12 @@ from job_tracker_api.domain.apply_runs import (
     ApplyRunStatus,
     AtsUnsupportedError,
 )
-from job_tracker_api.domain.cover_letters import CoverLetter, CoverLetterRepository
-from job_tracker_api.domain.jobs import Job, JobRepository
+from job_tracker_api.domain.cover_letters import CoverLetterRepository
+from job_tracker_api.domain.jobs import JobRepository
 from job_tracker_api.domain.portfolio import PortfolioRepository
 from job_tracker_api.domain.portfolio_content import PortfolioBasics
 from job_tracker_api.domain.profile_facts import ProfileFactRepository
-from job_tracker_api.domain.resumes import ResumeContent, ResumeRepository
+from job_tracker_api.domain.resumes import ResumeRepository
 from job_tracker_api.domain.validation import (
     MAX_PAGE_SIZE,
     JobNotFoundError,
@@ -61,6 +50,10 @@ from job_tracker_api.services.apply_llm_cover import ApplyCoverLetterDrafter
 from job_tracker_api.services.apply_politeness import (
     ApplyInspectDeferred,
     ApplyInspectLimiter,
+)
+from job_tracker_api.services.apply_proposals import (
+    artifact_previews,
+    template_cover_letter,
 )
 
 
@@ -156,7 +149,7 @@ class ApplyRunProcessor:
             has_resume=resume is not None,
             has_cover_letter=cover_letter is not None,
         )
-        artifacts = self._artifact_previews(resume.content if resume else None, cover_letter)
+        artifacts = artifact_previews(resume.content if resume else None, cover_letter)
         job = self._jobs.get(run.job_id)
         letter = None
         if job is not None:
@@ -178,7 +171,7 @@ class ApplyRunProcessor:
                     resume=resume.content if resume else None,
                 )
             if letter is None and cover_letter is None:
-                letter = self._template_cover_letter(
+                letter = template_cover_letter(
                     job=job,
                     fields=inspection.fields,
                     answers=answers,
@@ -191,37 +184,6 @@ class ApplyRunProcessor:
                 "text": letter,
             }
         return answers, artifacts
-
-    @staticmethod
-    def _template_cover_letter(
-        *,
-        job: Job,
-        fields: Sequence[ApplyFormField],
-        answers: dict[str, ProposedAnswer],
-        resume_content: ResumeContent | None,
-        basics: PortfolioBasics,
-    ) -> str | None:
-        """Deterministic letter when the form asks for one and no LLM draft exists."""
-        if not any(is_cover_letter_upload(field) and field.key not in answers for field in fields):
-            return None
-        letter = cover_letter_template(job=job, resume=resume_content, basics=basics)
-        propose_cover_letter_uploads(
-            fields,
-            answers,
-            source=ApplyAnswerSource.TEMPLATE,
-            confidence=TEMPLATE_ANSWER_CONFIDENCE,
-        )
-        return letter
-
-    @staticmethod
-    def _artifact_previews(
-        resume: ResumeContent | None, cover_letter: CoverLetter | None
-    ) -> dict[str, dict[str, str]]:
-        """Snapshot the attachment previews the reviewer approves."""
-        return {
-            name: {"contentType": RESUME_CONTENT_TYPE, "text": data.decode("utf-8")}
-            for name, data in submission_files(resume=resume, cover_letter=cover_letter).items()
-        }
 
     def _basics(self, *, resume_basics: PortfolioBasics | None) -> PortfolioBasics:
         if resume_basics is not None:

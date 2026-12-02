@@ -20,8 +20,6 @@ from job_tracker_api.services.cover_letters import CoverLetterService
 from job_tracker_api.services.export import ExportService
 from job_tracker_api.services.factory import (
     build_application_service,
-    build_apply_fill_service,
-    build_apply_run_service,
     build_contact_service,
     build_cover_letter_service,
     build_export_service,
@@ -36,6 +34,10 @@ from job_tracker_api.services.factory import (
     build_resume_service,
     build_resume_tailoring_service,
     build_skill_service,
+)
+from job_tracker_api.services.factory_apply import (
+    build_apply_fill_service,
+    build_apply_run_service,
 )
 from job_tracker_api.services.factory_llm import build_llm_answer_drafter
 from job_tracker_api.services.filter_presets import FilterPresetService
