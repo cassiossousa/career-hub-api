@@ -50,6 +50,13 @@ PR, `pr-review-lens` for reviewing someone else's PR/branch/diff, and
 govern GitHub-facing prose only — nothing they produce is published without
 explicit user approval.
 
+`hill-climb` runs one measure→improve→record loop per registered hill in
+`.agents/hills/` (the metrics registry — test coverage, gate times,
+dead code, file length, clones, mutation testing, architecture,
+migration policy, OpenAPI contract, security scanners). It is not one of
+the mirrored skills; its registry is agent/human-maintained and the
+scout never writes there.
+
 ## 2. Hard Forbidden Anti-Patterns (Instant Rejection)
 
 - **NO type escape hatches:** never write `Any`, `# type: ignore`,
@@ -491,3 +498,6 @@ suite:
 - These files orient; they never replace the rules in this file or the
   ADR bodies (`NNNN-*.md` in `.agents/context/`). No secrets or env values
   belong in them.
+- `.agents/hills/` is the sibling metrics registry (climbable hills,
+  baselines, loop logs) — agent/human-maintained, NOT scout-owned; the
+  `hill-climb` skill is its primary writer.

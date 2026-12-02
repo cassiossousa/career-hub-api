@@ -18,4 +18,5 @@ FastAPI + SQLAlchemy 2 + PostgreSQL backend for a personal job-application track
 - Before editing an area, read its file here — it captures product purpose, architecture, invariants, and pitfalls that the AGENTS.md rules don't.
 - After meaningful changes, run `/context-scout` (scout subagent, `.agents/agents/SCOUT.md`) or let the stop-hook nudge handle it. The scout may only write under `.agents/context/`.
 - These files orient; they never replace `AGENTS.md` rules, `.agents/skills/`, or the ADRs (`NNNN-*.md`, indexed by `adr-index.md`). No secrets or env values belong here.
+- `.agents/hills/` is the agent-maintained metrics registry (climbable hills, baselines, loop logs) — a companion to this store, NOT scout-owned; the `hill-climb` skill writes it.
 - The `NNNN-*.md` files in this directory are the architecture decision records (formerly `docs/adr/`). They are authored with the change that makes the decision — the scout maintains only the named area files (`platform.md`, `jobs-and-matching.md`, etc.) and must not rewrite ADR bodies.
