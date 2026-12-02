@@ -36,9 +36,10 @@ JSON APIs (RemoteOK) or RSS feeds (WeWorkRemotely).
   caching (fetched via httpx + `robotparser.parse`, never
   `robotparser.read` which has no timeout), and `FetchError` on
   network/HTTP/robots failures.
-- **Parsers are pure functions** (`parsers*.py`): RemoteOK JSON API and
-  WeWorkRemotely RSS (programming category) are implemented for real,
-  surfaced under `JobSource.REMOTE`. Additionally implemented: Sólides
+- **Parsers are pure functions** (`parsers*.py`): RemoteOK JSON API,
+  WeWorkRemotely RSS (programming category), and the Remotive public
+  job-board API (amended 2026-12) are implemented for real, surfaced
+  under `JobSource.REMOTE` via `RemoteBoardsFetcher`. Additionally implemented: Sólides
   via its official public MCP server (`mcp.solides.com.br`, JSON-RPC
   over streamable HTTP — `infrastructure/ingestion/mcp.py`, no auth),
   Empregos.com.br via its public elasticsearch-backed search API
@@ -61,7 +62,7 @@ JSON APIs (RemoteOK) or RSS feeds (WeWorkRemotely).
   Empregos.com.br gateway rate-limited whole runs on page 1).
 - **Closure detection**: postings disappear when they close, so
   `JobFetcher.full_enumeration` declares whether `fetch()` returns the
-  source's complete current listing (RemoteOK+WWR aggregate — strict,
+  source's complete current listing (RemoteOK+WWR+Remotive aggregate — strict,
   any feed failure fails the run; Cate — all listing pages). After a
   successful full-enumeration run, `JobRepository.close_unseen` stamps
   `jobs.closed_at` on previously-seen jobs that were neither refreshed

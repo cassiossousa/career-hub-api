@@ -1,7 +1,7 @@
 ---
 area: platform
 paths: src/job_tracker_api/infrastructure/ src/job_tracker_api/api/ src/job_tracker_api/main.py alembic/ scripts/ schemathesis.toml schemathesis-baseline.json pyproject.toml
-last-reviewed: 7bbc7931c059743f9b4f0db2ccae703947858335
+last-reviewed: a5cb0b3ccadf75784d6eb10c577e67b25516144d
 ---
 
 # Platform: config, persistence, gates, deploy
@@ -25,7 +25,7 @@ The runtime shell every feature sits on: env config, Postgres engine/session, Al
 
 ## Layered architecture (enforced by import-linter + `scripts/check_architecture.py`)
 
-`api/ → services/ → infrastructure/ → domain/`, strictly downward, no cycles. `api/` never imports models/repositories/sqlalchemy; `services/` depends on domain Protocols only (wired via `services/factory.py`; LLM-backed builders in `services/factory_llm.py`); `domain/` is pure stdlib Python. ORM↔domain translation happens inside `infrastructure/repositories/` — never leak `JobModel`/`ApplicationModel`/etc. into schemas or domain types. `check_architecture.py` also mirrors unit tests to source modules: `test_<module>.py` may carry ONE topic suffix (`test_<module>_<topic>.py`) for split suites — deeper suffixes fail the check.
+`api/ → services/ → infrastructure/ → domain/`, strictly downward, no cycles. `api/` never imports models/repositories/sqlalchemy; `services/` depends on domain Protocols only (wired via `services/factory.py` + `services/factory_apply.py` (apply-run builders, module-cap split); LLM-backed builders in `services/factory_llm.py`); `domain/` is pure stdlib Python. ORM↔domain translation happens inside `infrastructure/repositories/` — never leak `JobModel`/`ApplicationModel`/etc. into schemas or domain types. `check_architecture.py` also mirrors unit tests to source modules: `test_<module>.py` may carry ONE topic suffix (`test_<module>_<topic>.py`) for split suites — deeper suffixes fail the check.
 
 ## Alembic discipline
 
@@ -38,7 +38,7 @@ The runtime shell every feature sits on: env config, Postgres engine/session, Al
 
 ## Gates (see AGENTS.md §4 for the full list — don't duplicate)
 
-`uv run python scripts/verify_all.py` is the deterministic gate: ruff, black, strict mypy (pydantic plugin), import-linter, AST arch check, case check, alembic lint, single-migration, vulture, deptry, semgrep, all pytest suites with ≥90% branch coverage, bandit, pip-audit, clone detection, 250-line module cap + pylint design checkers, `openapi.json` snapshot, `uv lock --check`. After runtime-behavior changes also run `scripts/audit_deep.py` (Docker compose smoke + backup/restore drill). `scripts/check_mutation_diff.py` runs mutmut on changed `src/` (POSIX/CI only). The API fuzz gate (`scripts/fuzz_api.py`, CI `api-fuzz`) runs Schemathesis against a booted API; repo-root `schemathesis-baseline.json` holds accepted known-false-positive failures (currently one cascade-delete false positive) — triage new hits with `--baseline-update`, never `--baseline-prune` (random seeds mean accepted flakes don't reproduce every run). In `schemathesis.toml`, `baseline` must stay a top-level key before any `[section]`; TOML keys after a section header belong to that section and the fuzz job fails at config load. `docs/guardrail-effectiveness.md` logs what each gate caught — update it when a gate catches a real defect. Non-gate measurement tooling: `scripts/match_eval.py` (match-score distributions, needs a live DB — see jobs-and-matching.md).
+`uv run python scripts/verify_all.py` is the deterministic gate: ruff, black, strict mypy (pydantic plugin), import-linter, AST arch check, case check, alembic lint, single-migration, vulture, deptry, semgrep, all pytest suites with ≥90% branch coverage, bandit, pip-audit, clone detection, 240-line module cap (ratcheted from 250 on 2026-12-02 — lower it, never raise) + pylint design checkers, `openapi.json` snapshot, `uv lock --check`. After runtime-behavior changes also run `scripts/audit_deep.py` (Docker compose smoke + backup/restore drill). `scripts/check_mutation_diff.py` runs mutmut on changed `src/` (POSIX/CI only). The API fuzz gate (`scripts/fuzz_api.py`, CI `api-fuzz`) runs Schemathesis against a booted API; repo-root `schemathesis-baseline.json` holds accepted known-false-positive failures (currently one cascade-delete false positive) — triage new hits with `--baseline-update`, never `--baseline-prune` (random seeds mean accepted flakes don't reproduce every run). In `schemathesis.toml`, `baseline` must stay a top-level key before any `[section]`; TOML keys after a section header belong to that section and the fuzz job fails at config load. `docs/guardrail-effectiveness.md` logs what each gate caught — update it when a gate catches a real defect. Non-gate measurement tooling: `scripts/match_eval.py` (match-score distributions, needs a live DB — see jobs-and-matching.md).
 
 ## Deploy topology
 
