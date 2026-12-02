@@ -1,7 +1,7 @@
 ---
 area: skills
 paths: src/job_tracker_api/api/routes/skills.py src/job_tracker_api/api/schemas/skills.py src/job_tracker_api/domain/skills.py src/job_tracker_api/domain/skill_derivation.py src/job_tracker_api/domain/skill_groups.py src/job_tracker_api/domain/portfolio_content.py src/job_tracker_api/domain/validation.py src/job_tracker_api/services/skills.py src/job_tracker_api/infrastructure/repositories/skills.py src/job_tracker_api/infrastructure/models/catalog.py
-last-reviewed: 2fe2f9b2d1aba5f129eac5db388065810cf30e82
+last-reviewed: 5f48e05d41f3f231d74fc6c7b4289af9cdf81bf1
 ---
 
 # Skills catalog
@@ -19,7 +19,7 @@ A canonical catalog mapping base technical skills (e.g. `react`) to user-managed
 ## Skill groups (`/api/skill-groups`)
 
 - The closed `SkillCategory` StrEnum was replaced by user-managed, open slug-based groups. `clean_skill_group_name` + `SKILL_GROUP_NAME_PATTERN`/`SKILL_GROUP_NAME_MAX_LENGTH` live in `domain/validation.py` (lowercase `[a-z0-9-]` slugs, max 50); `domain/portfolio_content.py` applies the cleaner to `SkillGroup.category`, while `domain/skill_groups.py` owns the group entities/errors/`clean_labels`. `TechnicalSkill.group`, `SkillDraft/Patch.group`, and `SkillGroupLabels.group` are plain `str`; `SkillCategory` is gone from `domain/portfolio.py`.
-- `skill_groups` table (`SkillGroupModel`: surrogate `id` PK, unique slug `name`, `position` ordering) — migration `alembic/versions/0011_skill_groups.py` seeds the six legacy groups in enum order (positions 0–5) and makes `technical_skills.group` an FK (`ON UPDATE CASCADE`, `ON DELETE RESTRICT`) and `skill_group_labels.group` an FK (`CASCADE` both ways). New groups append at `max(position) + 1`; renames keep the position.
+- `skill_groups` table (`SkillGroupModel`: surrogate `id` PK, unique slug `name`, `position` ordering) — migration `alembic/versions/0011_skill_groups.py` seeds the six legacy groups in enum order (positions 0–5) and makes `technical_skills.group` an FK (`ON UPDATE CASCADE`, `ON DELETE RESTRICT`) and `skill_group_labels.group` an FK (`CASCADE` both ways). New groups append at `max(position) + 1`; renames keep the position. Migration `0013_ai_tools_group.py` later added the `ai-tools` group (AI-assisted tools — `Cursor`, `Claude` catalog skills, en/pt-BR group labels) using conflict-safe upserts (`ON CONFLICT DO NOTHING`/`DO UPDATE`), since catalog rows may pre-exist via the API.
 - Routes: `GET|POST /api/skill-groups`, `PATCH|DELETE /api/skill-groups/{group}` (`SkillGroupResponse`/`SkillGroupSummary` = name + position + skill_count + timestamps). Rename cascades to skills/labels via FK (`ON UPDATE CASCADE`); delete of a group that still owns skills → 409 (`SkillGroupInUseError`, registered in `api/errors.py`). `POST /api/skills`/`PATCH` reject unknown groups with 422 `DomainValidationError` via `SkillService._require_group` — referential integrity lives in the service, not domain validators.
 - `domain/skill_groups.py` owns `SkillGroupDefinition`/`SkillGroupSummary`/`SkillGroupLabels` + `DuplicateSkillGroupError`/`SkillGroupNotFoundError`/`SkillGroupInUseError`; the `SkillRepository` protocol in `domain/skills.py` gained `list_groups`/`get_group`/`add_group`/`rename_group`/`delete_group`/`group_skill_counts` (fake in `tests/support/fakes/skill_repository.py` mirrors the migration seed order).
 - Group-label endpoints (`/api/skill-group-labels[/{group}]`) take any well-formed slug path param and 404 on unknown group; `list_group_labels` returns one entry per persisted group (not per enum member).

@@ -1,7 +1,7 @@
 ---
 area: platform
 paths: src/job_tracker_api/infrastructure/ src/job_tracker_api/api/ src/job_tracker_api/main.py alembic/ scripts/ schemathesis.toml schemathesis-baseline.json pyproject.toml
-last-reviewed: 2fe2f9b2d1aba5f129eac5db388065810cf30e82
+last-reviewed: 5f48e05d41f3f231d74fc6c7b4289af9cdf81bf1
 ---
 
 # Platform: config, persistence, gates, deploy
@@ -14,7 +14,7 @@ The runtime shell every feature sits on: env config, Postgres engine/session, Al
 
 - `Settings` (pydantic-settings) is the ONLY module allowed to read `os.environ`/`os.getenv`. `get_settings()` is `lru_cache`d; `get_database_url()` exists solely so Alembic runs without `API_KEY`.
 - `API_KEY` is a required `SecretStr` ≥ 32 chars — fail closed. Bearer auth uses constant-time `compare_digest` (interim anti-abuse only, not confidentiality).
-- Notable knobs: `INGESTION_LIVE_FETCH=false` makes ingestion fetchers record honest `failed` runs instead of live scraping (fuzz_api uses this); board/API-key source config (`INGESTION_GREENHOUSE_BOARDS`, `INGESTION_LEVER_COMPANIES`, `INGESTION_GOOGLE_JOBS_*` — the last is a SerpApi `SecretStr`) is read by `build_ingestion_service(session, settings)` so API and worker can never drift; match-aware ingestion knobs (`INGESTION_EMPREGOS_KEYWORDS`, `INGESTION_GOOGLE_JOBS_MATCH_QUERY`, `INGESTION_SOLIDES_PROFILE_CONTEXT`, `INGESTION_SOLIDES_SEARCH_QUERIES`) and opt-in `llm_requirement_extraction_enabled` feed the same builder (see automation.md); `DB_CONNECT_TIMEOUT_SECONDS` + `tcp_user_timeout` make a severed DB fail fast; `UVICORN_MAX_REQUESTS`(+jitter) recycles workers.
+- Notable knobs: `INGESTION_LIVE_FETCH=false` makes ingestion fetchers record honest `failed` runs instead of live scraping (fuzz_api uses this); board/API-key source config (`INGESTION_GREENHOUSE_BOARDS`, `INGESTION_LEVER_COMPANIES`, `INGESTION_GOOGLE_JOBS_*` — the last is a SerpApi `SecretStr`) is read by `build_ingestion_service(session, settings)` so API and worker can never drift; match-aware ingestion knobs (`INGESTION_EMPREGOS_KEYWORDS`, `INGESTION_GOOGLE_JOBS_MATCH_QUERY`, `INGESTION_SOLIDES_PROFILE_CONTEXT`, `INGESTION_SOLIDES_SEARCH_QUERIES`) and opt-in `llm_requirement_extraction_enabled` feed the same builder (see automation.md); `DB_CONNECT_TIMEOUT_SECONDS` + `tcp_user_timeout` make a severed DB fail fast; `UVICORN_MAX_REQUESTS`(+jitter) recycles workers. GitHub feed knobs (ADR 0041): `GITHUB_USERNAME` (empty disables the feed), `GITHUB_TOKEN` (`SecretStr`, optional → unauthenticated rate limits), `GITHUB_PROJECTS_CACHE_TTL_SECONDS` (default 1800).
 - `normalize_database_url` rewrites `postgres://`/`postgresql://` to `postgresql+psycopg://` (psycopg 3).
 
 ## Engine & session (`infrastructure/database.py`)
@@ -43,12 +43,12 @@ The runtime shell every feature sits on: env config, Postgres engine/session, Al
 ## Deploy topology
 
 - **Render**: `render.yaml`; `preDeployCommand` = alembic upgrade head; health check hits `/api/readyz` (deep: `SELECT 1` + schema-at-head) — NOT `/api/health`. `render.yaml` also defines a `job-tracker-apply-worker` **cron** service running `python -m job_tracker_api.apply_worker` every 15 min — the drain-once entrypoint (`--interval` unset/≤0) fits the politeness caps; no always-on worker instance.
-- **Compose**: `docker-compose.yml` (api + db; `ingestion` profile for the worker). Both api and ingestion services pass the `INGESTION_*` source env vars through; `render.yaml` declares them `sync: false` on the web service for dashboard-set values. `audit_deep.py` does `docker compose config`/`up --build`/health-poll/API round-trip/drift check/backup→wipe→restore drill. NEVER boot ad-hoc containers outside sanctioned gates — check `docker compose ps` first.
+- **Compose**: `docker-compose.yml` (api + db; `ingestion` profile for the worker). Both api and ingestion services pass the `INGESTION_*` source env vars through, plus the `GITHUB_*` feed vars on the api service; `render.yaml` declares them `sync: false` on the web service for dashboard-set values. `audit_deep.py` does `docker compose config`/`up --build`/health-poll/API round-trip/drift check/backup→wipe→restore drill. NEVER boot ad-hoc containers outside sanctioned gates — check `docker compose ps` first.
 - Docs (`/docs`) disabled in production unless `ENABLE_DOCS=true`; HSTS only in production; CORS exact origins.
 
 ## Pointers
 
-- ADRs: `.agents/context/0001`–`0039` (`adr-index.md` indexes them); config/validation rationale in 0003, pool sizing in 0009, module-length cap in 0028, apply-worker deploy/politeness in 0032/0034, resume schema v2 in 0035, board fetchers/dedup in 0036, ATS-grade scoring/requirement extraction in 0038 (research: `docs/ats-match-research.md`), extension fill-assist in 0039.
+- ADRs: `.agents/context/0001`–`0041` (`adr-index.md` indexes them); config/validation rationale in 0003, pool sizing in 0009, module-length cap in 0028, apply-worker deploy/politeness in 0032/0034, resume schema v2 in 0035, board fetchers/dedup in 0036, ATS-grade scoring/requirement extraction in 0038 (research: `docs/ats-match-research.md`), extension fill-assist in 0039, public portfolio site + GitHub projects feed in 0040/0041.
 - Agent context hooks: `scripts/context_hook.py` is the thin entry; handlers/git helpers live in `scripts/context_hook_lib.py` — stdlib-only, must keep working when the project env isn't active (module-cap split, port of career-hub's `context-hook.mjs`).
 - Skills: `.agents/skills/{ci-gates,clean-backend-change,migration-safety,multi-part-change,test-falsification}` plus four GitHub-prose skills mirrored byte-identically with career-hub (`pr-description-writing`, `pr-thread-replies`, `pr-review-lens`, `code-comment-style`) and the `pr-writer` subagent profile under `.agents/agents/` — see `AGENTS.md` §1.
 - Instrumentation: structlog JSON + `x-request-id`; OpenTelemetry no-op unless `OTEL_EXPORTER_OTLP_ENDPOINT` set.
