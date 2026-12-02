@@ -34,6 +34,7 @@ class TestSkills:
     def test_crud_roundtrip(
         self, integration_client: TestClient, auth_headers: dict[str, str]
     ) -> None:
+        baseline = integration_client.get("/api/skills", headers=auth_headers).json()["total"]
         created = integration_client.post(
             "/api/skills", json={"name": "python", "group": "backend"}, headers=auth_headers
         )
@@ -66,7 +67,8 @@ class TestSkills:
             ).status_code
             == 204
         )
-        assert integration_client.get("/api/skills", headers=auth_headers).json()["total"] == 0
+        total = integration_client.get("/api/skills", headers=auth_headers).json()["total"]
+        assert total == baseline
 
     def test_labels_persist(
         self, integration_client: TestClient, auth_headers: dict[str, str]
@@ -160,13 +162,14 @@ class TestSkills:
             "distributed",
             "cloud",
             "testing",
+            "ai-tools",
         ]
 
         created = integration_client.post(
             "/api/skill-groups", json={"name": "devops"}, headers=auth_headers
         )
         assert created.status_code == 201, created.text
-        assert created.json()["position"] == 6
+        assert created.json()["position"] == len(groups.json()["groups"])
 
         dup = integration_client.post(
             "/api/skill-groups", json={"name": "devops"}, headers=auth_headers

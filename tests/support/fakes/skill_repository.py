@@ -17,7 +17,8 @@ from job_tracker_api.domain.skills import (
 from job_tracker_api.domain.validation import SkillId
 from tests.support.fakes.builders import NOW
 
-# Mirrors the migration seed: the six legacy SkillCategory groups in order.
+# Mirrors the 0011 baseline seed: the six legacy SkillCategory groups in order.
+# Migration 0013's ai-tools seed is opt-in per test, not part of the default catalog.
 DEFAULT_GROUPS: tuple[tuple[str, int], ...] = (
     ("frontend", 0),
     ("backend", 1),
