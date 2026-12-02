@@ -195,3 +195,27 @@ class PortfolioLanguagePublicResponse(ApiModel):
 
 class PortfolioLanguagesResponse(ApiModel):
     languages: list[PortfolioLanguagePublicResponse]
+
+
+class PortfolioSiteDocumentSchema(ApiModel):
+    """Public site document: ``PortfolioContent`` minus ``projects``.
+
+    Projects are served by ``GET /api/github/projects`` (GitHub is their
+    source of truth — ADR 0041), and ``languages`` is display-resolved
+    per document locale instead of carrying raw labels.
+    """
+
+    basics: PortfolioBasicsSchema
+    summary: str = Field(default="", max_length=TEXT_MAX_LENGTH)
+    summary_skills: list[Annotated[str, Field(min_length=1, max_length=ITEM_MAX_LENGTH)]] = Field(
+        default_factory=list, max_length=MAX_ITEMS_PER_GROUP
+    )
+    experience: list[ExperienceEntrySchema] = Field(
+        default_factory=list, max_length=MAX_EXPERIENCE_ENTRIES
+    )
+    skill_groups: list[SkillGroupSchema] = Field(default_factory=list, max_length=MAX_SKILL_GROUPS)
+    languages: list[PortfolioLanguagePublicResponse] = Field(default_factory=list)
+
+
+class PortfolioSiteResponse(ApiModel):
+    documents: dict[str, PortfolioSiteDocumentSchema]

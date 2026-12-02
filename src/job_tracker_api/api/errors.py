@@ -20,6 +20,7 @@ from job_tracker_api.domain.apply_runs import (
 from job_tracker_api.domain.contacts import ContactNotFoundError
 from job_tracker_api.domain.cover_letters import CoverLetterNotFoundError
 from job_tracker_api.domain.filter_presets import FilterPresetNotFoundError
+from job_tracker_api.domain.github_projects import GithubProjectsUnavailableError
 from job_tracker_api.domain.ingestion import IngestionRunNotFoundError
 from job_tracker_api.domain.interviews import InterviewNotFoundError
 from job_tracker_api.domain.offers import OfferNotFoundError
@@ -195,6 +196,16 @@ async def resume_locked_handler(request: Request, exc: Exception) -> JSONRespons
     return _error_response(status.HTTP_409_CONFLICT, "resume_locked", str(exc))
 
 
+async def upstream_unavailable_handler(request: Request, exc: Exception) -> JSONResponse:
+    if not isinstance(exc, GithubProjectsUnavailableError):
+        raise exc
+    return _error_response(
+        status.HTTP_502_BAD_GATEWAY,
+        "upstream_unavailable",
+        "Upstream service unavailable",
+    )
+
+
 async def unhandled_exception_handler(request: Request, exc: Exception) -> JSONResponse:
     logger.error("Unhandled exception", exc_info=exc)
     return _error_response(
@@ -215,4 +226,5 @@ def register_exception_handlers(app: FastAPI) -> None:
     app.add_exception_handler(ApplyRunConflictError, conflict_handler)
     app.add_exception_handler(InvalidApplyRunTransitionError, conflict_handler)
     app.add_exception_handler(ResumeLockedError, resume_locked_handler)
+    app.add_exception_handler(GithubProjectsUnavailableError, upstream_unavailable_handler)
     app.add_exception_handler(Exception, unhandled_exception_handler)

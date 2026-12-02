@@ -13,6 +13,9 @@ services:
       INGESTION_GOOGLE_JOBS_QUERY: ${INGESTION_GOOGLE_JOBS_QUERY:-}
       INGESTION_GOOGLE_JOBS_LOCATION: ${INGESTION_GOOGLE_JOBS_LOCATION:-}
       INGESTION_GOOGLE_JOBS_GL: ${INGESTION_GOOGLE_JOBS_GL:-br}
+      GITHUB_USERNAME: ${GITHUB_USERNAME:-}
+      GITHUB_TOKEN: ${GITHUB_TOKEN:-}
+      GITHUB_PROJECTS_CACHE_TTL_SECONDS: ${GITHUB_PROJECTS_CACHE_TTL_SECONDS:-1800}
     command: sh -c "alembic upgrade head && uvicorn job_tracker_api.main:app --host 0.0.0.0 --port 8000 --limit-max-requests ${UVICORN_MAX_REQUESTS:-1000} --limit-max-requests-jitter ${UVICORN_MAX_REQUESTS_JITTER:-100}"
     depends_on:
       db:

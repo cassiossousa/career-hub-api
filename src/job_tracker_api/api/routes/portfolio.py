@@ -17,6 +17,8 @@ from job_tracker_api.api.schemas import (
     PortfolioLanguagePublicResponse,
     PortfolioLanguagesResponse,
     PortfolioResponse,
+    PortfolioSiteDocumentSchema,
+    PortfolioSiteResponse,
     error_response_docs,
 )
 from job_tracker_api.api.schemas.portfolio import LocaleSchema
@@ -106,3 +108,44 @@ def get_portfolio_languages(
                 )
             )
     return PortfolioLanguagesResponse(languages=resolved)
+
+
+def _site_document(content: PortfolioContent, locale: str) -> PortfolioSiteDocumentSchema:
+    """Public site shape: content minus ``projects``, languages display-resolved.
+
+    ``projects`` is excluded — GitHub owns project data (ADR 0041). Each
+    document's languages resolve against its own locale, matching the
+    per-document semantics of the stored labels.
+    """
+    data = content.to_dict()
+    data.pop("projects")
+    data["languages"] = [
+        {
+            "language": language.language,
+            "proficiency": language.proficiency,
+            "name": language.display_name(locale),
+            "proficiency_label": language.display_proficiency(locale),
+        }
+        for language in content.languages
+    ]
+    return PortfolioSiteDocumentSchema.model_validate(data)
+
+
+@public_router.get(
+    "/api/portfolio/site",
+    response_model=PortfolioSiteResponse,
+    responses=error_response_docs(404, 500),
+)
+def get_portfolio_site(service: PortfolioServiceDep) -> PortfolioSiteResponse:
+    """Public read: all locale documents shaped for the portfolio site.
+
+    Unlike ``GET /api/portfolio`` this is unauthenticated and strips
+    ``projects`` (served by ``/api/github/projects``), ``filters``, and
+    timestamps. 404 when no portfolio exists — the site falls back to its
+    bundled snapshot on any non-2xx.
+    """
+    portfolio = service.get_portfolio()
+    documents = {
+        locale: _site_document(content, locale) for locale, content in portfolio.documents.items()
+    }
+    return PortfolioSiteResponse(documents=documents)

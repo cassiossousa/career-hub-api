@@ -12,6 +12,7 @@ from job_tracker_api.domain.apply_forms import AtsGateway
 from job_tracker_api.domain.portfolio import PortfolioRepository
 from job_tracker_api.domain.resumes import ResumeRepository
 from job_tracker_api.infrastructure.config import Settings
+from job_tracker_api.infrastructure.github import GithubRestClient
 from job_tracker_api.infrastructure.ingestion_fetchers import build_fetchers
 from job_tracker_api.infrastructure.ingestion_http import PoliteHttpClient
 from job_tracker_api.infrastructure.repositories import (
@@ -45,6 +46,7 @@ from job_tracker_api.services.factory_llm import (
     build_resume_tailoring_drafter,
 )
 from job_tracker_api.services.filter_presets import FilterPresetService
+from job_tracker_api.services.github_projects import GithubProjectsService
 from job_tracker_api.services.ingestion import IngestionService
 from job_tracker_api.services.interviews import InterviewService
 from job_tracker_api.services.jobs import JobService
@@ -198,6 +200,19 @@ def build_apply_run_processor(
         ats,
         answer_drafter=answer_drafter,
         inspect_limiter=inspect_limiter,
+    )
+
+
+def build_github_projects_service(settings: Settings) -> GithubProjectsService:
+    """App-scoped GitHub projects feed (ADR 0041).
+
+    Built once per app so the TTL cache survives across requests; stored on
+    ``app.state`` by ``create_app`` — never per-request.
+    """
+    return GithubProjectsService(
+        GithubRestClient(token=settings.github_token.get_secret_value()),
+        username=settings.github_username,
+        ttl_seconds=settings.github_projects_cache_ttl_seconds,
     )
 
 

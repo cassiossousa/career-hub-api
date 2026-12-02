@@ -39,6 +39,7 @@ from job_tracker_api.services.factory import (
 )
 from job_tracker_api.services.factory_llm import build_llm_answer_drafter
 from job_tracker_api.services.filter_presets import FilterPresetService
+from job_tracker_api.services.github_projects import GithubProjectsService
 from job_tracker_api.services.ingestion import IngestionService
 from job_tracker_api.services.interviews import InterviewService
 from job_tracker_api.services.jobs import JobService
@@ -195,6 +196,14 @@ def get_resume_tailoring_service(
     settings: Annotated[Settings, Depends(get_app_settings)],
 ) -> ResumeTailoringService:
     return build_resume_tailoring_service(session, settings)
+
+
+def get_github_projects_service(request: Request) -> GithubProjectsService:
+    """App-scoped GitHub projects feed — the TTL cache must outlive requests."""
+    service = getattr(request.app.state, "github_projects_service", None)
+    if not isinstance(service, GithubProjectsService):
+        raise RuntimeError("GitHub projects service is not configured")
+    return service
 
 
 def get_ingestion_service(

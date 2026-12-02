@@ -98,6 +98,12 @@ class Settings(BaseSettings):
     apply_inspect_global_daily_limit: int = 100
     apply_inspect_domain_daily_limit: int = 20
     apply_inspect_jitter_seconds: float = 2.0
+    # Public portfolio GitHub projects feed (ADR 0041): the owner's login
+    # plus an optional token (empty = unauthenticated, 60 req/hr). The
+    # token stays server-side; the endpoint only exposes public repo data.
+    github_username: str = ""
+    github_token: SecretStr = SecretStr("")
+    github_projects_cache_ttl_seconds: int = 1800
     otel_exporter_otlp_endpoint: str = ""
     otel_service_name: str = "job-tracker-api"
 

@@ -123,6 +123,7 @@ _ERROR_DESCRIPTIONS = {
     413: "Payload too large",
     422: "Request validation failed",
     500: "Internal server error",
+    502: "Upstream service unavailable",
 }
 
 

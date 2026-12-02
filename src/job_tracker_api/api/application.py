@@ -18,6 +18,7 @@ from job_tracker_api.api.routes import (
     export,
     facts,
     filter_presets,
+    github,
     health,
     ingestion,
     interviews,
@@ -33,6 +34,7 @@ from job_tracker_api.infrastructure.config import Settings, get_settings
 from job_tracker_api.infrastructure.database import build_session_factory
 from job_tracker_api.infrastructure.logging import configure_logging
 from job_tracker_api.infrastructure.telemetry import configure_telemetry
+from job_tracker_api.services.factory import build_github_projects_service
 
 # Middleware order, docs gating, and error envelope: .agents/context/0007-api-design-contract.md
 
@@ -64,6 +66,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.state.settings = resolved
     app.state.engine = engine
     app.state.session_factory = session_factory
+    # App-scoped so the GitHub feed's TTL cache survives across requests.
+    app.state.github_projects_service = build_github_projects_service(resolved)
 
     configure_logging()
     configure_telemetry(app, engine, resolved)
@@ -103,4 +107,5 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(facts.router)
     app.include_router(apply_runs.router)
     app.include_router(ingestion.router)
+    app.include_router(github.router)
     return app

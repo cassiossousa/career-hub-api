@@ -46,3 +46,5 @@ justified it. When a decision changes, add a new ADR and mark the old one
 | [0037](0037-generic-apply-checklist.md) | Generic apply checklist for uninspectable forms |
 | [0038](0038-ats-match-engine-v2.md) | ATS-grade match scoring: ingestion truth + engine v2 |
 | [0039](0039-apply-fill-extension.md) | Browser-extension fill-assist ("Almost Apply") |
+| [0040](0040-public-portfolio-site.md) | Public portfolio site document endpoint |
+| [0041](0041-public-github-projects.md) | Public GitHub projects feed (repos + READMEs) |

@@ -50,6 +50,10 @@ from job_tracker_api.api.schemas.filter_presets import (
     FilterPresetPatch,
     FilterPresetResponse,
 )
+from job_tracker_api.api.schemas.github import (
+    GithubProjectSchema,
+    GithubProjectsResponse,
+)
 from job_tracker_api.api.schemas.ingestion import (
     FilterReevaluationRequest,
     FilterReevaluationResponse,
@@ -93,6 +97,8 @@ from job_tracker_api.api.schemas.portfolio import (
     PortfolioLanguagePublicResponse,
     PortfolioLanguagesResponse,
     PortfolioResponse,
+    PortfolioSiteDocumentSchema,
+    PortfolioSiteResponse,
 )
 from job_tracker_api.api.schemas.profile_facts import (
     ProfileFactListResponse,
@@ -164,6 +170,8 @@ __all__ = [
     "FilterPresetResponse",
     "FilterReevaluationRequest",
     "FilterReevaluationResponse",
+    "GithubProjectSchema",
+    "GithubProjectsResponse",
     "HealthResponse",
     "IngestionRunCreate",
     "IngestionRunListResponse",
@@ -191,6 +199,8 @@ __all__ = [
     "PortfolioLanguagePublicResponse",
     "PortfolioLanguagesResponse",
     "PortfolioResponse",
+    "PortfolioSiteDocumentSchema",
+    "PortfolioSiteResponse",
     "ProfileFactListResponse",
     "ProfileFactResponse",
     "ProfileFactUpsert",

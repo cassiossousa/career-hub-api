@@ -186,6 +186,17 @@ explicit user approval.
 - `GET /api/portfolio/languages?locale=` — PUBLIC (no auth); display-resolved
   union of languages across all documents for the public portfolio site;
   `200 {languages: []}` when empty (ADR 0026).
+- `GET /api/portfolio/site` — PUBLIC (no auth); `{documents: {locale: doc}}`
+  for the public portfolio SPA: `PortfolioContent` fields camelCased,
+  `projects` excluded (GitHub owns projects — ADR 0041), `languages`
+  display-resolved per document locale, no `filters`/timestamps; 404 when
+  no portfolio exists (ADR 0040).
+- `GET /api/github/projects` — PUBLIC (no auth); featured/resume-topic
+  repos of `GITHUB_USERNAME` normalized with README frontmatter/section
+  extraction (same rules as the retired career-hub sync script). Optional
+  `GITHUB_TOKEN` stays server-side; in-memory TTL cache serves stale on
+  GitHub outage, 502 `upstream_unavailable` only on cold-cache failure
+  (ADR 0041).
 - `GET|POST /api/skills`, `GET|PATCH|DELETE /api/skills/{id}` — Bearer
   auth; canonical technical-skill -> `SkillCategory` group catalog
   (`?group=` filter, 409 on duplicate normalized name). Skills carry a

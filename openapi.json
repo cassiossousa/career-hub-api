@@ -1862,6 +1862,137 @@
         "title": "FilterReevaluationResponse",
         "type": "object"
       },
+      "GithubProjectSchema": {
+        "additionalProperties": false,
+        "description": "One normalized project: repo facts merged with README frontmatter.",
+        "properties": {
+          "category": {
+            "anyOf": [
+              {
+                "maxLength": 80,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Category"
+          },
+          "demoUrl": {
+            "anyOf": [
+              {
+                "maxLength": 2000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Demourl"
+          },
+          "description": {
+            "default": "",
+            "maxLength": 2000,
+            "title": "Description",
+            "type": "string"
+          },
+          "featured": {
+            "default": false,
+            "title": "Featured",
+            "type": "boolean"
+          },
+          "highlights": {
+            "items": {
+              "maxLength": 2000,
+              "minLength": 1,
+              "type": "string"
+            },
+            "title": "Highlights",
+            "type": "array"
+          },
+          "repoUrl": {
+            "maxLength": 2000,
+            "minLength": 1,
+            "title": "Repourl",
+            "type": "string"
+          },
+          "slug": {
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Slug",
+            "type": "string"
+          },
+          "stars": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Stars"
+          },
+          "summary": {
+            "items": {
+              "maxLength": 2000,
+              "minLength": 1,
+              "type": "string"
+            },
+            "title": "Summary",
+            "type": "array"
+          },
+          "technologies": {
+            "items": {
+              "maxLength": 100,
+              "minLength": 1,
+              "type": "string"
+            },
+            "title": "Technologies",
+            "type": "array"
+          },
+          "title": {
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Title",
+            "type": "string"
+          },
+          "topics": {
+            "items": {
+              "maxLength": 80,
+              "minLength": 1,
+              "type": "string"
+            },
+            "title": "Topics",
+            "type": "array"
+          }
+        },
+        "required": [
+          "slug",
+          "title",
+          "repoUrl"
+        ],
+        "title": "GithubProjectSchema",
+        "type": "object"
+      },
+      "GithubProjectsResponse": {
+        "additionalProperties": false,
+        "properties": {
+          "projects": {
+            "items": {
+              "$ref": "#/components/schemas/GithubProjectSchema"
+            },
+            "title": "Projects",
+            "type": "array"
+          }
+        },
+        "required": [
+          "projects"
+        ],
+        "title": "GithubProjectsResponse",
+        "type": "object"
+      },
       "HealthResponse": {
         "additionalProperties": false,
         "properties": {
@@ -3994,6 +4125,76 @@
           "updatedAt"
         ],
         "title": "PortfolioResponse",
+        "type": "object"
+      },
+      "PortfolioSiteDocumentSchema": {
+        "additionalProperties": false,
+        "description": "Public site document: ``PortfolioContent`` minus ``projects``.\n\nProjects are served by ``GET /api/github/projects`` (GitHub is their\nsource of truth \u2014 ADR 0041), and ``languages`` is display-resolved\nper document locale instead of carrying raw labels.",
+        "properties": {
+          "basics": {
+            "$ref": "#/components/schemas/PortfolioBasicsSchema"
+          },
+          "experience": {
+            "items": {
+              "$ref": "#/components/schemas/ExperienceEntrySchema"
+            },
+            "maxItems": 100,
+            "title": "Experience",
+            "type": "array"
+          },
+          "languages": {
+            "items": {
+              "$ref": "#/components/schemas/PortfolioLanguagePublicResponse"
+            },
+            "title": "Languages",
+            "type": "array"
+          },
+          "skillGroups": {
+            "items": {
+              "$ref": "#/components/schemas/SkillGroupSchema"
+            },
+            "maxItems": 50,
+            "title": "Skillgroups",
+            "type": "array"
+          },
+          "summary": {
+            "default": "",
+            "maxLength": 2000,
+            "title": "Summary",
+            "type": "string"
+          },
+          "summarySkills": {
+            "items": {
+              "maxLength": 100,
+              "minLength": 1,
+              "type": "string"
+            },
+            "maxItems": 100,
+            "title": "Summaryskills",
+            "type": "array"
+          }
+        },
+        "required": [
+          "basics"
+        ],
+        "title": "PortfolioSiteDocumentSchema",
+        "type": "object"
+      },
+      "PortfolioSiteResponse": {
+        "additionalProperties": false,
+        "properties": {
+          "documents": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/PortfolioSiteDocumentSchema"
+            },
+            "title": "Documents",
+            "type": "object"
+          }
+        },
+        "required": [
+          "documents"
+        ],
+        "title": "PortfolioSiteResponse",
         "type": "object"
       },
       "ProfileFactListResponse": {
@@ -9500,6 +9701,44 @@
         "summary": "Update Filter Preset"
       }
     },
+    "/api/github/projects": {
+      "get": {
+        "operationId": "get_github_projects_api_github_projects_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GithubProjectsResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Internal server error"
+          },
+          "502": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Upstream service unavailable"
+          }
+        },
+        "summary": "Get Github Projects"
+      }
+    },
     "/api/health": {
       "get": {
         "operationId": "health_api_health_get",
@@ -11519,6 +11758,45 @@
           }
         },
         "summary": "Get Portfolio Languages"
+      }
+    },
+    "/api/portfolio/site": {
+      "get": {
+        "description": "Public read: all locale documents shaped for the portfolio site.\n\nUnlike ``GET /api/portfolio`` this is unauthenticated and strips\n``projects`` (served by ``/api/github/projects``), ``filters``, and\ntimestamps. 404 when no portfolio exists \u2014 the site falls back to its\nbundled snapshot on any non-2xx.",
+        "operationId": "get_portfolio_site_api_portfolio_site_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PortfolioSiteResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Resource not found"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Internal server error"
+          }
+        },
+        "summary": "Get Portfolio Site"
       }
     },
     "/api/readyz": {

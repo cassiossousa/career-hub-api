@@ -36,6 +36,13 @@ services:
         sync: false
       - key: INGESTION_GOOGLE_JOBS_LOCATION
         sync: false
+      # Public GitHub projects feed — set values in the Render dashboard.
+      - key: GITHUB_USERNAME
+        sync: false
+      - key: GITHUB_TOKEN
+        sync: false
+      - key: GITHUB_PROJECTS_CACHE_TTL_SECONDS
+        value: "1800"
 
   # Apply worker as a cron drain (ADR 0034): runs once per tick, exits.
   # Daily inspection caps bound volume, so a frequent cheap schedule is
