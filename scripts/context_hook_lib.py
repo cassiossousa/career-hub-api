@@ -32,11 +32,11 @@ def emit(obj: dict[str, object]) -> None:
     sys.stdout.write(json.dumps(obj) + "\n")
 
 
-def git(args: list[str]) -> str | None:
+def git(args: list[str], *, cwd: Path | None = None) -> str | None:
     try:
         proc = subprocess.run(
             ["git", *args],
-            cwd=project_dir,
+            cwd=cwd if cwd is not None else project_dir,
             capture_output=True,
             text=True,
             timeout=5,

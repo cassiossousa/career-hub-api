@@ -1,18 +1,16 @@
 """Shared fixture builders for context_hook subprocess tests."""
 
-# ruff: noqa: S603 — every subprocess call below is a fixed-argv test invocation.
-
 from __future__ import annotations
 
 import json
 import os
-import shutil
 import subprocess
 import sys
 from pathlib import Path
 
+from scripts.context_hook_lib import git as _lib_git
+
 SCRIPT = Path(__file__).resolve().parents[2] / "scripts" / "context_hook.py"
-GIT = shutil.which("git") or "git"
 
 INDEX_MD = "# Index\n\n| file | area |\n|---|---|\n| jobs.md | jobs |\n"
 JOBS_MD = (
@@ -43,7 +41,7 @@ def run_hook(
     env.update(extra_env or {})
     for key in drop_env:
         env.pop(key, None)
-    return subprocess.run(
+    return subprocess.run(  # noqa: S603 — fixed argv: sys.executable + script path
         [sys.executable, str(SCRIPT)],
         input=json.dumps(payload),
         capture_output=True,
@@ -69,14 +67,8 @@ def runtime_flag(project: Path) -> Path:
 
 
 def _git(project: Path, *args: str) -> None:
-    subprocess.run(
-        [GIT, *args],
-        cwd=project,
-        check=True,
-        capture_output=True,
-        text=True,
-        timeout=30,
-    )
+    if _lib_git(list(args), cwd=project) is None:
+        raise RuntimeError(f"git {' '.join(args)} failed in {project}")
 
 
 def make_git_project(tmp_path: Path) -> Path:
@@ -85,13 +77,7 @@ def make_git_project(tmp_path: Path) -> Path:
     The bare origin lives beside tmp_path so it never dirties the tree."""
     project = make_project(tmp_path)
     origin = tmp_path.parent / f"{tmp_path.name}-origin.git"
-    subprocess.run(
-        [GIT, "init", "--bare", str(origin)],
-        check=True,
-        capture_output=True,
-        text=True,
-        timeout=30,
-    )
+    _git(tmp_path.parent, "init", "--bare", str(origin))
     (project / ".gitignore").write_text(".agents/context/.runtime/\n", encoding="utf-8")
     _git(project, "init", "-b", "main")
     _git(project, "config", "user.email", "test@example.com")
