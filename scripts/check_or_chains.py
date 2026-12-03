@@ -16,6 +16,7 @@ from __future__ import annotations
 import ast
 import sys
 from pathlib import Path
+from typing import TypeGuard
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
@@ -31,22 +32,32 @@ SELF_EXCLUDE = {
 }
 
 
+def _is_oversized_or(node: ast.AST) -> TypeGuard[ast.BoolOp]:
+    return (
+        isinstance(node, ast.BoolOp)
+        and isinstance(node.op, ast.Or)
+        and len(node.values) > MAX_OR_OPERANDS
+    )
+
+
+def _file_violations(rel: str, path: Path) -> list[str]:
+    try:
+        tree = ast.parse(path.read_text(encoding="utf-8"), filename=rel)
+    except (SyntaxError, UnicodeDecodeError, ValueError):
+        # Unparseable files are other gates' problem, not ours.
+        return []
+    return [
+        f"{rel}:{node.lineno} ({len(node.values)} operands)"
+        for node in ast.walk(tree)
+        if _is_oversized_or(node)
+    ]
+
+
 def find_violations(root: Path) -> list[str]:
     """Return ``relpath:lineno (N operands)`` for every oversized or-chain."""
     violations: list[str] = []
     for rel, path in iter_python_files(root, SCAN_DIRS, SELF_EXCLUDE):
-        try:
-            tree = ast.parse(path.read_text(encoding="utf-8"), filename=rel)
-        except (SyntaxError, UnicodeDecodeError, ValueError):
-            # Unparseable files are other gates' problem, not ours.
-            continue
-        for node in ast.walk(tree):
-            if (
-                isinstance(node, ast.BoolOp)
-                and isinstance(node.op, ast.Or)
-                and len(node.values) > MAX_OR_OPERANDS
-            ):
-                violations.append(f"{rel}:{node.lineno} ({len(node.values)} operands)")
+        violations.extend(_file_violations(rel, path))
     return violations
 
 

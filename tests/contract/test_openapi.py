@@ -33,17 +33,25 @@ def test_openapi_properties_are_typed(client: TestClient) -> None:
     title-only schema means "any type" and silently hides contract drift.
     """
     spec = client.get("/openapi.json").json()
-    offenders: list[str] = []
-    for schema_name, schema in spec["components"]["schemas"].items():
-        properties = schema.get("properties")
-        if not isinstance(properties, dict):
-            continue
-        for prop_name, prop_schema in properties.items():
-            if not isinstance(prop_schema, dict):
-                continue
-            if prop_schema == {} or set(prop_schema) <= {"title"}:
-                offenders.append(f"{schema_name}.{prop_name}")
+    offenders = [
+        offender
+        for name, schema in spec["components"]["schemas"].items()
+        for offender in _untyped_properties(name, schema)
+    ]
     assert offenders == []
+
+
+def _untyped_properties(schema_name: str, schema: object) -> list[str]:
+    if not isinstance(schema, dict):
+        return []
+    properties = schema.get("properties")
+    if not isinstance(properties, dict):
+        return []
+    return [
+        f"{schema_name}.{prop_name}"
+        for prop_name, prop_schema in properties.items()
+        if isinstance(prop_schema, dict) and (prop_schema == {} or set(prop_schema) <= {"title"})
+    ]
 
 
 def test_match_rank_documents_not_found(client: TestClient) -> None:

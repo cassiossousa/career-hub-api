@@ -38,26 +38,8 @@ def _changed_source_files() -> list[str]:
     return sorted(p for p in changed if p.startswith(SRC_PREFIX))
 
 
-def main() -> int:
-    changed = _changed_source_files()
-    if not changed:
-        print("No changes under src/job_tracker_api; mutation check skipped.")
-        return 0
-
-    print(f"Changed source files: {', '.join(changed)}")
-
-    if sys.platform == "win32":
-        print(
-            "mutmut is POSIX-only; skipping on Windows. "
-            "The authoritative mutation run happens in CI (Linux) and WSL."
-        )
-        return 0
-
-    run = subprocess.run([sys.executable, "-m", "mutmut", "run"], cwd=ROOT)
-    if run.returncode != 0:
-        print("mutmut run failed", file=sys.stderr)
-        return run.returncode
-
+def _score_stats() -> int:
+    """Export mutmut stats and enforce the kill-rate floor."""
     subprocess.run(
         [sys.executable, "-m", "mutmut", "export-cicd-stats"],
         cwd=ROOT,
@@ -82,6 +64,28 @@ def main() -> int:
         )
         return 1
     return 0
+
+
+def main() -> int:
+    changed = _changed_source_files()
+    if not changed:
+        print("No changes under src/job_tracker_api; mutation check skipped.")
+        return 0
+
+    print(f"Changed source files: {', '.join(changed)}")
+
+    if sys.platform == "win32":
+        print(
+            "mutmut is POSIX-only; skipping on Windows. "
+            "The authoritative mutation run happens in CI (Linux) and WSL."
+        )
+        return 0
+
+    run = subprocess.run([sys.executable, "-m", "mutmut", "run"], cwd=ROOT)
+    if run.returncode != 0:
+        print("mutmut run failed", file=sys.stderr)
+        return run.returncode
+    return _score_stats()
 
 
 if __name__ == "__main__":

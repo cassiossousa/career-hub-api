@@ -12,6 +12,7 @@ from job_tracker_api.domain.interviews import (
 )
 from job_tracker_api.domain.validation import ApplicationId, InterviewId
 from tests.support.fakes.builders import NOW
+from tests.support.fakes.patching import pick, pick_clear
 
 
 class FakeInterviewRepository:
@@ -58,35 +59,17 @@ class FakeInterviewRepository:
             return None
         updated = replace(
             interview,
-            scheduled_at=(
-                interview.scheduled_at if patch.scheduled_at is None else patch.scheduled_at
+            scheduled_at=pick(patch.scheduled_at, interview.scheduled_at),
+            duration_minutes=pick_clear(
+                patch.duration_minutes, interview.duration_minutes, clear=patch.clear_duration
             ),
-            duration_minutes=(
-                None
-                if patch.clear_duration
-                else (
-                    interview.duration_minutes
-                    if patch.duration_minutes is None
-                    else patch.duration_minutes
-                )
+            mode=pick(patch.mode, interview.mode),
+            outcome=pick(patch.outcome, interview.outcome),
+            round_label=pick_clear(
+                patch.round_label, interview.round_label, clear=patch.clear_round_label
             ),
-            mode=interview.mode if patch.mode is None else patch.mode,
-            outcome=interview.outcome if patch.outcome is None else patch.outcome,
-            round_label=(
-                None
-                if patch.clear_round_label
-                else (interview.round_label if patch.round_label is None else patch.round_label)
-            ),
-            location=(
-                None
-                if patch.clear_location
-                else (interview.location if patch.location is None else patch.location)
-            ),
-            notes=(
-                None
-                if patch.clear_notes
-                else (interview.notes if patch.notes is None else patch.notes)
-            ),
+            location=pick_clear(patch.location, interview.location, clear=patch.clear_location),
+            notes=pick_clear(patch.notes, interview.notes, clear=patch.clear_notes),
             updated_at=NOW,
         )
         self.interviews = [updated if i.id == interview_id else i for i in self.interviews]

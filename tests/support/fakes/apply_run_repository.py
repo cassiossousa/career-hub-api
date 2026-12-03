@@ -14,6 +14,7 @@ from job_tracker_api.domain.apply_runs import (
 )
 from job_tracker_api.domain.validation import ApplicationId, ApplyRunId
 from tests.support.fakes.builders import NOW
+from tests.support.fakes.patching import pick, pick_clear
 
 
 class FakeApplyRunRepository:
@@ -81,16 +82,12 @@ class FakeApplyRunRepository:
         updated = replace(
             run,
             updated_at=NOW,
-            status=run.status if patch.status is None else patch.status,
-            form_fields=(run.form_fields if patch.form_fields is None else patch.form_fields),
-            proposed_answers=(
-                run.proposed_answers if patch.proposed_answers is None else patch.proposed_answers
-            ),
-            result=run.result if patch.result is None else patch.result,
-            artifacts=run.artifacts if patch.artifacts is None else patch.artifacts,
-            error=(
-                None if patch.clear_error else (run.error if patch.error is None else patch.error)
-            ),
+            status=pick(patch.status, run.status),
+            form_fields=pick(patch.form_fields, run.form_fields),
+            proposed_answers=pick(patch.proposed_answers, run.proposed_answers),
+            result=pick(patch.result, run.result),
+            artifacts=pick(patch.artifacts, run.artifacts),
+            error=pick_clear(patch.error, run.error, clear=patch.clear_error),
             submitted_at=NOW if patch.submitted else run.submitted_at,
         )
         self.runs = [updated if r.id == run_id else r for r in self.runs]

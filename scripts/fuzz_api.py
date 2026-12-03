@@ -92,6 +92,94 @@ def _wait_health_url(url: str) -> bool:
     return False
 
 
+def _external_mode(base_url: str) -> int:
+    """Fuzz an already-running API; key comes from the API_KEY env var."""
+    api_key = os.environ.get("API_KEY", "")
+    if len(api_key) < 32:
+        print("API_KEY env var (>=32 chars) is required with --base-url.", file=sys.stderr)
+        return 2
+    base = base_url.rstrip("/")
+    if not _wait_health_url(f"{base}/api/health"):
+        print(f"Fuzz target did not become healthy at {base}.", file=sys.stderr)
+        return 1
+    return _run_schemathesis(base, api_key)
+
+
+def _fuzz_env(db_url: str) -> dict[str, str]:
+    env = os.environ.copy()
+    env["DATABASE_URL"] = db_url
+    env["API_KEY"] = API_KEY
+    env["ENVIRONMENT"] = "test"
+    env["ENABLE_DOCS"] = "true"
+    # Fetchers must not hit live third-party boards: a single
+    # POST /api/ingestion/runs can scrape for minutes, far beyond the
+    # schemathesis request timeout. Disabled fetchers record honest
+    # failed runs, so the endpoint contract is still fully exercised.
+    env["INGESTION_LIVE_FETCH"] = "false"
+    return env
+
+
+def _upgrade_db(env: dict[str, str]) -> int:
+    upgrade = subprocess.run(
+        [sys.executable, "-m", "alembic", "upgrade", "head"],
+        cwd=ROOT,
+        env=env,
+        capture_output=True,
+        text=True,
+        timeout=300,
+    )
+    if upgrade.returncode != 0:
+        print(upgrade.stdout + upgrade.stderr, file=sys.stderr)
+    return upgrade.returncode
+
+
+def _serve_and_fuzz(port: int, env: dict[str, str]) -> int:
+    # pylint: disable-next=consider-using-with
+    # `with Popen()` only closes pipes — it does not terminate the child;
+    # the try/finally below owns the server lifecycle.
+    server = subprocess.Popen(
+        [
+            sys.executable,
+            "-m",
+            "uvicorn",
+            "job_tracker_api.main:app",
+            "--host",
+            "127.0.0.1",
+            "--port",
+            str(port),
+        ],
+        cwd=ROOT,
+        env=env,
+        stdout=subprocess.DEVNULL,
+        stderr=subprocess.DEVNULL,
+    )
+    try:
+        if not _wait_health(port):
+            print("Fuzz target did not become healthy.", file=sys.stderr)
+            return 1
+        return _run_schemathesis(f"http://127.0.0.1:{port}", API_KEY)
+    finally:
+        server.terminate()
+        try:
+            server.wait(timeout=15)
+        except subprocess.TimeoutExpired:
+            server.kill()
+
+
+def _ephemeral_mode() -> int:
+    """Spin up ephemeral Postgres + uvicorn, then run schemathesis."""
+    if shutil.which("docker") is None:
+        print("Docker is required for API fuzzing.", file=sys.stderr)
+        return 2
+    port = _free_port()
+    with PostgresContainer("postgres:16.16-alpine") as postgres:
+        env = _fuzz_env(plain_postgres_url(postgres.get_connection_url()))
+        upgrade_rc = _upgrade_db(env)
+        if upgrade_rc != 0:
+            return upgrade_rc
+        return _serve_and_fuzz(port, env)
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument(
@@ -102,77 +190,9 @@ def main() -> int:
         "API_KEY environment variable.",
     )
     args = parser.parse_args()
-
     if args.base_url:
-        api_key = os.environ.get("API_KEY", "")
-        if len(api_key) < 32:
-            print("API_KEY env var (>=32 chars) is required with --base-url.", file=sys.stderr)
-            return 2
-        base = args.base_url.rstrip("/")
-        if not _wait_health_url(f"{base}/api/health"):
-            print(f"Fuzz target did not become healthy at {base}.", file=sys.stderr)
-            return 1
-        return _run_schemathesis(base, api_key)
-
-    if shutil.which("docker") is None:
-        print("Docker is required for API fuzzing.", file=sys.stderr)
-        return 2
-    port = _free_port()
-    with PostgresContainer("postgres:16.16-alpine") as postgres:
-        db_url = plain_postgres_url(postgres.get_connection_url())
-        env = os.environ.copy()
-        env["DATABASE_URL"] = db_url
-        env["API_KEY"] = API_KEY
-        env["ENVIRONMENT"] = "test"
-        env["ENABLE_DOCS"] = "true"
-        # Fetchers must not hit live third-party boards: a single
-        # POST /api/ingestion/runs can scrape for minutes, far beyond the
-        # schemathesis request timeout. Disabled fetchers record honest
-        # failed runs, so the endpoint contract is still fully exercised.
-        env["INGESTION_LIVE_FETCH"] = "false"
-
-        upgrade = subprocess.run(
-            [sys.executable, "-m", "alembic", "upgrade", "head"],
-            cwd=ROOT,
-            env=env,
-            capture_output=True,
-            text=True,
-            timeout=300,
-        )
-        if upgrade.returncode != 0:
-            print(upgrade.stdout + upgrade.stderr, file=sys.stderr)
-            return upgrade.returncode
-
-        # pylint: disable-next=consider-using-with
-        # `with Popen()` only closes pipes — it does not terminate the child;
-        # the try/finally below owns the server lifecycle.
-        server = subprocess.Popen(
-            [
-                sys.executable,
-                "-m",
-                "uvicorn",
-                "job_tracker_api.main:app",
-                "--host",
-                "127.0.0.1",
-                "--port",
-                str(port),
-            ],
-            cwd=ROOT,
-            env=env,
-            stdout=subprocess.DEVNULL,
-            stderr=subprocess.DEVNULL,
-        )
-        try:
-            if not _wait_health(port):
-                print("Fuzz target did not become healthy.", file=sys.stderr)
-                return 1
-            return _run_schemathesis(f"http://127.0.0.1:{port}", API_KEY)
-        finally:
-            server.terminate()
-            try:
-                server.wait(timeout=15)
-            except subprocess.TimeoutExpired:
-                server.kill()
+        return _external_mode(args.base_url)
+    return _ephemeral_mode()
 
 
 if __name__ == "__main__":

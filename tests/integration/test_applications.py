@@ -11,6 +11,37 @@ from tests.integration.payloads import PORTFOLIO_PAYLOAD, create_job
 pytestmark = pytest.mark.integration
 
 
+def _assert_event_kinds(
+    client: TestClient,
+    auth_headers: dict[str, str],
+    app_id: object,
+    counter: QueryCounter,
+) -> None:
+    counter.count = 0
+    events = client.get(f"/api/applications/{app_id}/events", headers=auth_headers)
+    assert events.status_code == 200
+    payload = events.json()
+    assert payload["total"] == 4
+    assert [e["kind"] for e in payload["events"]] == [
+        "follow_up_set",
+        "note_added",
+        "status_changed",
+        "created",
+    ]
+    assert counter.count <= 3
+
+
+def _assert_tag_and_follow_up_filters(client: TestClient, auth_headers: dict[str, str]) -> None:
+    by_tag = client.get("/api/applications", params={"tag": "fintech"}, headers=auth_headers)
+    assert by_tag.json()["total"] == 1
+    due = client.get("/api/applications", params={"followUp": "due"}, headers=auth_headers)
+    assert due.json()["total"] == 0
+    upcoming = client.get(
+        "/api/applications", params={"followUp": "upcoming"}, headers=auth_headers
+    )
+    assert upcoming.json()["total"] == 1
+
+
 class TestApplications:
     def test_pipeline_and_constraints(
         self,
@@ -90,30 +121,5 @@ class TestApplications:
         assert patched.status_code == 200
         assert patched.json()["followUpAt"] == "2030-01-01T10:00:00Z"
 
-        query_counter.count = 0
-        events = integration_client.get(
-            f"/api/applications/{app['id']}/events", headers=auth_headers
-        )
-        assert events.status_code == 200
-        payload = events.json()
-        assert payload["total"] == 4
-        assert [e["kind"] for e in payload["events"]] == [
-            "follow_up_set",
-            "note_added",
-            "status_changed",
-            "created",
-        ]
-        assert query_counter.count <= 3
-
-        by_tag = integration_client.get(
-            "/api/applications", params={"tag": "fintech"}, headers=auth_headers
-        )
-        assert by_tag.json()["total"] == 1
-        due = integration_client.get(
-            "/api/applications", params={"followUp": "due"}, headers=auth_headers
-        )
-        assert due.json()["total"] == 0
-        upcoming = integration_client.get(
-            "/api/applications", params={"followUp": "upcoming"}, headers=auth_headers
-        )
-        assert upcoming.json()["total"] == 1
+        _assert_event_kinds(integration_client, auth_headers, app["id"], query_counter)
+        _assert_tag_and_follow_up_filters(integration_client, auth_headers)

@@ -14,24 +14,48 @@ def _create_application(api_client: TestClient, auth_headers: dict[str, str]) ->
     return app
 
 
+INTERVIEW_PAYLOAD = {
+    "scheduledAt": "2026-02-01T14:00:00Z",
+    "durationMinutes": 60,
+    "mode": "video",
+    "roundLabel": "Technical",
+    "location": "Google Meet",
+}
+
+
+def _create_interview(
+    api_client: TestClient, auth_headers: dict[str, str], app_id: object
+) -> dict[str, object]:
+    created = api_client.post(
+        f"/api/applications/{app_id}/interviews",
+        json=INTERVIEW_PAYLOAD,
+        headers=auth_headers,
+    )
+    assert created.status_code == 201, created.text
+    interview: dict[str, object] = created.json()
+    return interview
+
+
+def _assert_calendar_feed(api_client: TestClient, auth_headers: dict[str, str]) -> None:
+    ics = api_client.get(
+        "/api/calendar.ics",
+        params={"from": "2026-01-01T00:00:00Z", "to": "2026-03-01T00:00:00Z"},
+        headers=auth_headers,
+    )
+    assert ics.status_code == 200
+    assert ics.headers["content-type"].startswith("text/calendar")
+    body = ics.text
+    assert "BEGIN:VCALENDAR" in body
+    assert "UID:interview-" in body
+    assert "DTSTART:20260201T140000Z" in body
+
+
 class TestInterviews:
     def test_crud_and_calendar(self, api_client: TestClient, auth_headers: dict[str, str]) -> None:
         app = _create_application(api_client, auth_headers)
         app_id = app["id"]
 
-        created = api_client.post(
-            f"/api/applications/{app_id}/interviews",
-            json={
-                "scheduledAt": "2026-02-01T14:00:00Z",
-                "durationMinutes": 60,
-                "mode": "video",
-                "roundLabel": "Technical",
-                "location": "Google Meet",
-            },
-            headers=auth_headers,
-        )
-        assert created.status_code == 201, created.text
-        interview = created.json()
+        interview = _create_interview(api_client, auth_headers, app_id)
         assert interview["outcome"] == "pending"
         assert interview["mode"] == "video"
 
@@ -50,17 +74,7 @@ class TestInterviews:
         fetched = api_client.get(f"/api/interviews/{interview['id']}", headers=auth_headers)
         assert fetched.json()["roundLabel"] == "Technical"
 
-        ics = api_client.get(
-            "/api/calendar.ics",
-            params={"from": "2026-01-01T00:00:00Z", "to": "2026-03-01T00:00:00Z"},
-            headers=auth_headers,
-        )
-        assert ics.status_code == 200
-        assert ics.headers["content-type"].startswith("text/calendar")
-        body = ics.text
-        assert "BEGIN:VCALENDAR" in body
-        assert "UID:interview-" in body
-        assert "DTSTART:20260201T140000Z" in body
+        _assert_calendar_feed(api_client, auth_headers)
 
         deleted = api_client.delete(f"/api/interviews/{interview['id']}", headers=auth_headers)
         assert deleted.status_code == 204

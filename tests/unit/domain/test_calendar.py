@@ -3,32 +3,34 @@
 from __future__ import annotations
 
 from datetime import UTC, datetime
+from typing import TypedDict, Unpack
 
 from job_tracker_api.domain.calendar import CalendarItem, render_ics
 
 AT = datetime(2026, 1, 10, 14, 0, tzinfo=UTC)
 
 
-def _item(
-    *,
-    uid: str = "interview-1@job-tracker",
-    summary: str = "Interview: Backend Dev @ Acme",
-    dtstart: datetime = AT,
-    last_modified: datetime = AT,
-    description: str = "",
-    dtend: datetime | None = None,
-    url: str | None = None,
-    all_day: bool = False,
-) -> CalendarItem:
+class ItemOverrides(TypedDict, total=False):
+    uid: str
+    summary: str
+    dtstart: datetime
+    last_modified: datetime
+    description: str
+    dtend: datetime | None
+    url: str | None
+    all_day: bool
+
+
+def _item(**overrides: Unpack[ItemOverrides]) -> CalendarItem:
     return CalendarItem(
-        uid=uid,
-        summary=summary,
-        dtstart=dtstart,
-        last_modified=last_modified,
-        description=description,
-        dtend=dtend,
-        url=url,
-        all_day=all_day,
+        uid=overrides.get("uid", "interview-1@job-tracker"),
+        summary=overrides.get("summary", "Interview: Backend Dev @ Acme"),
+        dtstart=overrides.get("dtstart", AT),
+        last_modified=overrides.get("last_modified", AT),
+        description=overrides.get("description", ""),
+        dtend=overrides.get("dtend"),
+        url=overrides.get("url"),
+        all_day=overrides.get("all_day", False),
     )
 
 

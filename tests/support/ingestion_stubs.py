@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from typing import TypedDict, Unpack
+
 from job_tracker_api.domain.ingestion import IngestedJob
 from job_tracker_api.domain.job_types import JobArea, JobLevel, JobSource
 
@@ -35,25 +37,28 @@ class StubFetcher:
         return self.items
 
 
+class ItemOverrides(TypedDict, total=False):
+    external_id: str | None
+    title: str
+    level: JobLevel | None
+    area: JobArea | None
+    salary_min: int | None
+    salary_max: int | None
+
+
 def ingested_item(
     url: str = "https://remoteok.com/j/1",
-    *,
-    external_id: str | None = "ext-1",
-    title: str = "Backend Dev",
-    level: JobLevel | None = None,
-    area: JobArea | None = None,
-    salary_min: int | None = None,
-    salary_max: int | None = None,
+    **overrides: Unpack[ItemOverrides],
 ) -> IngestedJob:
     return IngestedJob(
         url=url,
-        title=title,
+        title=overrides.get("title", "Backend Dev"),
         company="Acme",
         location="Remote",
-        external_id=external_id,
+        external_id=overrides.get("external_id", "ext-1"),
         remote=True,
-        level=level,
-        area=area,
-        salary_min=salary_min,
-        salary_max=salary_max,
+        level=overrides.get("level"),
+        area=overrides.get("area"),
+        salary_min=overrides.get("salary_min"),
+        salary_max=overrides.get("salary_max"),
     )

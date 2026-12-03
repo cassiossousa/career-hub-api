@@ -30,6 +30,35 @@ _RESUME_WITH_SKILLS = {
 }
 
 
+def _seed_devops_skill(client: TestClient, auth_headers: dict[str, str]) -> object:
+    skill = client.post(
+        "/api/skills", json={"name": "kubernetes", "group": "devops"}, headers=auth_headers
+    )
+    assert skill.status_code == 201, skill.text
+    skill_id: object = skill.json()["id"]
+    return skill_id
+
+
+def _assert_group_rename_and_delete_guard(
+    client: TestClient, auth_headers: dict[str, str], skill_id: object
+) -> None:
+    renamed = client.patch(
+        "/api/skill-groups/devops", json={"name": "infrastructure"}, headers=auth_headers
+    )
+    assert renamed.status_code == 200, renamed.text
+    assert renamed.json()["skillCount"] == 1
+    moved = client.get(f"/api/skills/{skill_id}", headers=auth_headers).json()
+    assert moved["group"] == "infrastructure"
+
+    blocked = client.delete("/api/skill-groups/infrastructure", headers=auth_headers)
+    assert blocked.status_code == 409
+
+    assert client.delete(f"/api/skills/{skill_id}", headers=auth_headers).status_code == 204
+    assert (
+        client.delete("/api/skill-groups/infrastructure", headers=auth_headers).status_code == 204
+    )
+
+
 class TestSkills:
     def test_crud_roundtrip(
         self, integration_client: TestClient, auth_headers: dict[str, str]
@@ -176,38 +205,8 @@ class TestSkills:
         )
         assert dup.status_code == 409
 
-        skill = integration_client.post(
-            "/api/skills", json={"name": "kubernetes", "group": "devops"}, headers=auth_headers
-        )
-        assert skill.status_code == 201, skill.text
-
-        renamed = integration_client.patch(
-            "/api/skill-groups/devops", json={"name": "infrastructure"}, headers=auth_headers
-        )
-        assert renamed.status_code == 200, renamed.text
-        assert renamed.json()["skillCount"] == 1
-        moved = integration_client.get(
-            f"/api/skills/{skill.json()['id']}", headers=auth_headers
-        ).json()
-        assert moved["group"] == "infrastructure"
-
-        blocked = integration_client.delete(
-            "/api/skill-groups/infrastructure", headers=auth_headers
-        )
-        assert blocked.status_code == 409
-
-        assert (
-            integration_client.delete(
-                f"/api/skills/{skill.json()['id']}", headers=auth_headers
-            ).status_code
-            == 204
-        )
-        assert (
-            integration_client.delete(
-                "/api/skill-groups/infrastructure", headers=auth_headers
-            ).status_code
-            == 204
-        )
+        skill_id = _seed_devops_skill(integration_client, auth_headers)
+        _assert_group_rename_and_delete_guard(integration_client, auth_headers, skill_id)
 
     def test_derivation_without_resume_404(
         self, integration_client: TestClient, auth_headers: dict[str, str]

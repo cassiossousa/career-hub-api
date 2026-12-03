@@ -14,10 +14,10 @@ from job_tracker_api.domain.apply_runs import ApplyRun
 from job_tracker_api.domain.llm import LlmError
 from job_tracker_api.domain.profile_facts import FactSensitivity
 from job_tracker_api.services.apply_llm_cover import ApplyCoverLetterDrafter
-from tests.support.fakes import FakeApplicationEventRepository, job
+from tests.support.fakes import FakeApplicationEventRepository
 from tests.support.fakes.llm import FakeLlmGateway
 
-from .apply_llm_helpers import _fact
+from .apply_llm_helpers import _fact, _request
 
 
 class TestApplyAnswerDrafter:
@@ -30,7 +30,7 @@ class TestApplyAnswerDrafter:
     ) -> None:
         fake_llm.text = json.dumps({"answers": {"essay": "I love Acme's mission."}})
         fields = (ApplyFormField(key="essay", label="Why do you want to work here?"),)
-        answers = llm_drafter.draft(run=llm_run, job=job(7), fields=fields, answers={}, facts=[])
+        answers = llm_drafter.draft(_request(llm_run, fields, {}))
         answer = answers["essay"]
         assert answer.source is ApplyAnswerSource.AI
         assert answer.value == "I love Acme's mission."
@@ -51,7 +51,7 @@ class TestApplyAnswerDrafter:
         llm_events: FakeApplicationEventRepository,
     ) -> None:
         fields = (ApplyFormField(key="salary", label="Salary expectation"),)
-        answers = llm_drafter.draft(run=llm_run, job=job(7), fields=fields, answers={}, facts=[])
+        answers = llm_drafter.draft(_request(llm_run, fields, {}))
         assert answers == {}
         assert fake_llm.calls == []
         assert llm_events.events == []
@@ -64,7 +64,7 @@ class TestApplyAnswerDrafter:
         exhausted_llm_events: FakeApplicationEventRepository,
     ) -> None:
         fields = (ApplyFormField(key="essay", label="Why us?"),)
-        answers = llm_drafter.draft(run=llm_run, job=job(7), fields=fields, answers={}, facts=[])
+        answers = llm_drafter.draft(_request(llm_run, fields, {}))
         assert answers == {}
         assert fake_llm.calls == []
         assert "budget" in str(exhausted_llm_events.events[-1].payload.get("error"))
@@ -78,7 +78,7 @@ class TestApplyAnswerDrafter:
     ) -> None:
         fake_llm.error = LlmError("provider down")
         fields = (ApplyFormField(key="essay", label="Why us?"),)
-        answers = llm_drafter.draft(run=llm_run, job=job(7), fields=fields, answers={}, facts=[])
+        answers = llm_drafter.draft(_request(llm_run, fields, {}))
         assert answers == {}
         assert llm_events.events[-1].payload["error"] == "provider down"
 
@@ -91,7 +91,7 @@ class TestApplyAnswerDrafter:
     ) -> None:
         fake_llm.text = "not json at all"
         fields = (ApplyFormField(key="essay", label="Why us?"),)
-        answers = llm_drafter.draft(run=llm_run, job=job(7), fields=fields, answers={}, facts=[])
+        answers = llm_drafter.draft(_request(llm_run, fields, {}))
         assert answers == {}
         assert llm_events.events[-1].payload["drafted"] == 0
 
@@ -111,7 +111,7 @@ class TestApplyAnswerDrafter:
             }
         )
         fields = (ApplyFormField(key="essay", label="Why us?"),)
-        answers = llm_drafter.draft(run=llm_run, job=job(7), fields=fields, answers={}, facts=[])
+        answers = llm_drafter.draft(_request(llm_run, fields, {}))
         assert set(answers) == {"essay"}
 
     def test_existing_answers_are_not_overwritten(
@@ -123,9 +123,7 @@ class TestApplyAnswerDrafter:
         fake_llm.text = json.dumps({"answers": {"essay": "AI draft"}})
         fields = (ApplyFormField(key="essay", label="Why us?"),)
         existing = {"essay": ProposedAnswer("manual", ApplyAnswerSource.MANUAL, 1.0)}
-        answers = llm_drafter.draft(
-            run=llm_run, job=job(7), fields=fields, answers=existing, facts=[]
-        )
+        answers = llm_drafter.draft(_request(llm_run, fields, existing))
         assert answers["essay"].source is ApplyAnswerSource.MANUAL
         assert fake_llm.calls == []
 
@@ -137,5 +135,5 @@ class TestApplyAnswerDrafter:
     ) -> None:
         fields = (ApplyFormField(key="essay", label="Why us?"),)
         facts = [_fact("passport", sensitivity=FactSensitivity.PII)]
-        llm_drafter.draft(run=llm_run, job=job(7), fields=fields, answers={}, facts=facts)
+        llm_drafter.draft(_request(llm_run, fields, {}, facts))
         assert "passport-value" not in str(fake_llm.calls[0]["user"])

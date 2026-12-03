@@ -36,7 +36,7 @@ class TestRedraft:
             "essay": ProposedAnswer("Stale draft", ApplyAnswerSource.AI, 0.6),
             "email": ProposedAnswer("me@x.com", ApplyAnswerSource.MANUAL, 1.0),
         }
-        result = _redraft(llm_drafter, llm_run, fields, answers)
+        result = _redraft(llm_drafter, llm_run, (fields, answers))
         assert result["essay"].value == "Fresh draft"
         assert result["essay"].source is ApplyAnswerSource.AI
         assert result["notes"].value == "Also fresh"
@@ -58,7 +58,7 @@ class TestRedraft:
             "essay": ProposedAnswer("Old", ApplyAnswerSource.AI, 0.6),
             "notes": ProposedAnswer("Old notes", ApplyAnswerSource.AI, 0.6),
         }
-        result = _redraft(llm_drafter, llm_run, fields, answers)
+        result = _redraft(llm_drafter, llm_run, (fields, answers))
         assert result["essay"].value == "Only this"
         assert "notes" not in result
 
@@ -72,7 +72,7 @@ class TestRedraft:
         fake_llm.error = LlmError("provider down")
         fields = (ApplyFormField(key="essay", label="Why us?"),)
         answers = {"essay": ProposedAnswer("Keep me", ApplyAnswerSource.AI, 0.6)}
-        result = _redraft(llm_drafter, llm_run, fields, answers)
+        result = _redraft(llm_drafter, llm_run, (fields, answers))
         assert result == answers
         assert llm_events.events[-1].payload["error"] == "provider down"
 
@@ -85,7 +85,7 @@ class TestRedraft:
     ) -> None:
         fields = (ApplyFormField(key="email", label="Email"),)
         answers = {"email": ProposedAnswer("me@x.com", ApplyAnswerSource.MANUAL, 1.0)}
-        result = _redraft(llm_drafter, llm_run, fields, answers)
+        result = _redraft(llm_drafter, llm_run, (fields, answers))
         assert result == answers
         assert fake_llm.calls == []
         assert llm_events.events == []
@@ -105,7 +105,7 @@ class TestRedraft:
             "essay": ProposedAnswer("Old", ApplyAnswerSource.AI, 0.6),
             "notes": ProposedAnswer("Old notes", ApplyAnswerSource.AI, 0.6),
         }
-        result = _redraft(llm_drafter, llm_run, fields, answers, field_key="essay")
+        result = _redraft(llm_drafter, llm_run, (fields, answers), field_key="essay")
         assert result["essay"].value == "Fresh"
         assert result["notes"].value == "Old notes"
 
@@ -118,7 +118,7 @@ class TestRedraft:
     ) -> None:
         fields = (ApplyFormField(key="essay", label="Why us?"),)
         answers = {"essay": ProposedAnswer("Keep", ApplyAnswerSource.AI, 0.6)}
-        result = _redraft(llm_drafter, llm_run, fields, answers, field_key="missing")
+        result = _redraft(llm_drafter, llm_run, (fields, answers), field_key="missing")
         assert result == answers
         assert fake_llm.calls == []
         assert llm_events.events == []
@@ -138,6 +138,6 @@ class TestRedraft:
             "essay": ProposedAnswer("Old", ApplyAnswerSource.AI, 0.6),
             "cv": ProposedAnswer("resume.txt", ApplyAnswerSource.AI, 0.6),
         }
-        result = _redraft(llm_drafter, llm_run, fields, answers)
+        result = _redraft(llm_drafter, llm_run, (fields, answers))
         assert result["cv"].value == "resume.txt"
         assert result["essay"].value == "Draft"

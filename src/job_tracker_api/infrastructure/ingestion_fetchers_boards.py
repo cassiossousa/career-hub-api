@@ -36,6 +36,20 @@ _BOARD_TOKEN = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_-]{0,99}$")
 BoardParser = Callable[[object], tuple[IngestedJob, ...]]
 
 
+def _greenhouse_parser(board: str) -> BoardParser:
+    def parse(payload: object) -> tuple[IngestedJob, ...]:
+        return parse_greenhouse_board(payload, board=board)
+
+    return parse
+
+
+def _lever_parser(company: str) -> BoardParser:
+    def parse(payload: object) -> tuple[IngestedJob, ...]:
+        return parse_lever_board(payload, company=company)
+
+    return parse
+
+
 def _board_payload(http: PoliteHttpClient, url: str, label: str) -> object:
     try:
         return http.get_json(url)
@@ -75,9 +89,7 @@ class GreenhouseBoardsFetcher:
             label = f"greenhouse board {board}"
             url = GREENHOUSE_BOARD_URL.format(board=board)
             payload = _board_payload(self._http, url, label)
-            page_jobs = _board_jobs(
-                payload, label, lambda p, b=board: parse_greenhouse_board(p, board=b)
-            )
+            page_jobs = _board_jobs(payload, label, _greenhouse_parser(board))
             dedupe_jobs(items, seen, page_jobs)
         return tuple(items)
 
@@ -102,9 +114,7 @@ class LeverBoardsFetcher:
             label = f"lever company {company}"
             url = LEVER_BOARD_URL.format(company=company)
             payload = _board_payload(self._http, url, label)
-            page_jobs = _board_jobs(
-                payload, label, lambda p, c=company: parse_lever_board(p, company=c)
-            )
+            page_jobs = _board_jobs(payload, label, _lever_parser(company))
             dedupe_jobs(items, seen, page_jobs)
         return tuple(items)
 

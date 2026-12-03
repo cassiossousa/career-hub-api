@@ -80,15 +80,10 @@ class QueryCounter:
     def __init__(self) -> None:
         self.count = 0
 
-    def __call__(
-        self,
-        _conn: Connection,
-        _cursor: object,
-        statement: str,
-        _parameters: object,
-        _context: object,
-        _executemany: bool,
-    ) -> None:
+    def __call__(self, *_args: object) -> None:
+        statement = _args[2]
+        if not isinstance(statement, str):
+            return
         head = statement.lstrip().split(None, 1)[0].upper() if statement.strip() else ""
         if head in _DML_PREFIXES:
             self.count += 1

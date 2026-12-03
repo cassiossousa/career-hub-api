@@ -10,6 +10,32 @@ from tests.integration.payloads import PORTFOLIO_PAYLOAD, create_job
 
 pytestmark = pytest.mark.integration
 
+FIRST_OFFER = {
+    "currency": "brl",
+    "salaryMin": 100_000,
+    "salaryMax": 140_000,
+    "benefitsNotes": "health + bonus",
+}
+SECOND_OFFER = {"currency": "USD", "salaryMin": 50_000}
+
+
+def _seed_application(client: TestClient, auth_headers: dict[str, str]) -> dict[str, object]:
+    client.put("/api/portfolio", json=PORTFOLIO_PAYLOAD, headers=auth_headers)
+    job = create_job(client, auth_headers)
+    app: dict[str, object] = client.post(
+        "/api/applications", json={"jobId": job["id"]}, headers=auth_headers
+    ).json()
+    return app
+
+
+def _post_offer(
+    client: TestClient, auth_headers: dict[str, str], app_id: object, payload: dict[str, object]
+) -> dict[str, object]:
+    response = client.post(f"/api/applications/{app_id}/offers", json=payload, headers=auth_headers)
+    assert response.status_code == 201, response.text
+    offer: dict[str, object] = response.json()
+    return offer
+
 
 class TestOffers:
     def test_offer_lifecycle(
@@ -18,24 +44,9 @@ class TestOffers:
         auth_headers: dict[str, str],
         query_counter: QueryCounter,
     ) -> None:
-        integration_client.put("/api/portfolio", json=PORTFOLIO_PAYLOAD, headers=auth_headers)
-        job = create_job(integration_client, auth_headers)
-        app = integration_client.post(
-            "/api/applications", json={"jobId": job["id"]}, headers=auth_headers
-        ).json()
+        app = _seed_application(integration_client, auth_headers)
 
-        created = integration_client.post(
-            f"/api/applications/{app['id']}/offers",
-            json={
-                "currency": "brl",
-                "salaryMin": 100_000,
-                "salaryMax": 140_000,
-                "benefitsNotes": "health + bonus",
-            },
-            headers=auth_headers,
-        )
-        assert created.status_code == 201, created.text
-        offer = created.json()
+        offer = _post_offer(integration_client, auth_headers, app["id"], FIRST_OFFER)
         assert offer["status"] == "received"
         assert offer["currency"] == "BRL"
 
@@ -54,11 +65,7 @@ class TestOffers:
         )
         assert accepted.status_code == 200
 
-        second = integration_client.post(
-            f"/api/applications/{app['id']}/offers",
-            json={"currency": "USD", "salaryMin": 50_000},
-            headers=auth_headers,
-        ).json()
+        second = _post_offer(integration_client, auth_headers, app["id"], SECOND_OFFER)
         conflict = integration_client.patch(
             f"/api/offers/{second['id']}", json={"status": "accepted"}, headers=auth_headers
         )

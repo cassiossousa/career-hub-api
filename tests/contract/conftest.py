@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from collections.abc import Iterator
+from dataclasses import dataclass
 
 import pytest
 from fastapi import FastAPI
@@ -179,86 +180,120 @@ STUB_INGESTED_JOB = IngestedJob(
 )
 
 
-@pytest.fixture
-def api_client(settings: Settings) -> Iterator[TestClient]:
-    app: FastAPI = create_app(settings)
-    jobs = FakeJobRepository([job(1)])
-    apps = FakeApplicationRepository()
-    portfolio_repo = FakePortfolioRepository(portfolio())
-    resumes = FakeResumeRepository()
-    events = FakeApplicationEventRepository()
-    interviews = FakeInterviewRepository()
-    contacts = FakeContactRepository()
-    offers = FakeOfferRepository()
-    cover_letters = FakeCoverLetterRepository()
-    skills = FakeSkillRepository()
-    presets = FakeFilterPresetRepository()
-    facts = FakeProfileFactRepository()
-    apply_runs = FakeApplyRunRepository()
-    ingestion_runs = FakeIngestionRunRepository()
-    app.dependency_overrides[get_job_service] = lambda: JobService(jobs, portfolio_repo, apps)
+@dataclass
+class ContractFakes:
+    jobs: FakeJobRepository
+    apps: FakeApplicationRepository
+    portfolio: FakePortfolioRepository
+    resumes: FakeResumeRepository
+    events: FakeApplicationEventRepository
+    interviews: FakeInterviewRepository
+    contacts: FakeContactRepository
+    offers: FakeOfferRepository
+    cover_letters: FakeCoverLetterRepository
+    skills: FakeSkillRepository
+    presets: FakeFilterPresetRepository
+    facts: FakeProfileFactRepository
+    apply_runs: FakeApplyRunRepository
+    ingestion_runs: FakeIngestionRunRepository
+
+
+def _fakes() -> ContractFakes:
+    return ContractFakes(
+        jobs=FakeJobRepository([job(1)]),
+        apps=FakeApplicationRepository(),
+        portfolio=FakePortfolioRepository(portfolio()),
+        resumes=FakeResumeRepository(),
+        events=FakeApplicationEventRepository(),
+        interviews=FakeInterviewRepository(),
+        contacts=FakeContactRepository(),
+        offers=FakeOfferRepository(),
+        cover_letters=FakeCoverLetterRepository(),
+        skills=FakeSkillRepository(),
+        presets=FakeFilterPresetRepository(),
+        facts=FakeProfileFactRepository(),
+        apply_runs=FakeApplyRunRepository(),
+        ingestion_runs=FakeIngestionRunRepository(),
+    )
+
+
+def _wire_core_services(app: FastAPI, f: ContractFakes) -> None:
+    app.dependency_overrides[get_job_service] = lambda: JobService(f.jobs, f.portfolio, f.apps)
     app.dependency_overrides[get_application_service] = lambda: ApplicationService(
         ApplicationServiceDeps(
-            applications=apps,
-            jobs=jobs,
-            portfolio=portfolio_repo,
-            resumes=resumes,
-            events=events,
+            applications=f.apps,
+            jobs=f.jobs,
+            portfolio=f.portfolio,
+            resumes=f.resumes,
+            events=f.events,
         )
     )
-    app.dependency_overrides[get_portfolio_service] = lambda: PortfolioService(portfolio_repo)
-    app.dependency_overrides[get_resume_service] = lambda: ResumeService(resumes, apps)
-    match_service = MatchService(jobs, portfolio_repo, resumes, apps)
+    app.dependency_overrides[get_portfolio_service] = lambda: PortfolioService(f.portfolio)
+    app.dependency_overrides[get_resume_service] = lambda: ResumeService(f.resumes, f.apps)
+    match_service = MatchService(f.jobs, f.portfolio, f.resumes, f.apps)
     app.dependency_overrides[get_match_service] = lambda: match_service
     app.dependency_overrides[get_resume_tailoring_service] = lambda: ResumeTailoringService(
         ResumeTailoringDeps(
             match=match_service,
-            resumes=resumes,
-            applications=apps,
-            jobs=jobs,
-            events=events,
+            resumes=f.resumes,
+            applications=f.apps,
+            jobs=f.jobs,
+            events=f.events,
         )
     )
     app.dependency_overrides[get_interview_service] = lambda: InterviewService(
-        interviews, apps, jobs
+        f.interviews, f.apps, f.jobs
     )
-    app.dependency_overrides[get_contact_service] = lambda: ContactService(contacts, contacts, apps)
-    app.dependency_overrides[get_offer_service] = lambda: OfferService(offers, apps)
+    app.dependency_overrides[get_contact_service] = lambda: ContactService(
+        f.contacts, f.contacts, f.apps
+    )
+    app.dependency_overrides[get_offer_service] = lambda: OfferService(f.offers, f.apps)
     app.dependency_overrides[get_cover_letter_service] = lambda: CoverLetterService(
-        cover_letters, apps
+        f.cover_letters, f.apps
     )
-    app.dependency_overrides[get_skill_service] = lambda: SkillService(skills, resumes)
-    app.dependency_overrides[get_filter_preset_service] = lambda: FilterPresetService(presets)
-    app.dependency_overrides[get_export_service] = lambda: ExportService(apps, jobs)
-    app.dependency_overrides[get_profile_fact_service] = lambda: ProfileFactService(facts)
+    app.dependency_overrides[get_skill_service] = lambda: SkillService(f.skills, f.resumes)
+    app.dependency_overrides[get_filter_preset_service] = lambda: FilterPresetService(f.presets)
+    app.dependency_overrides[get_export_service] = lambda: ExportService(f.apps, f.jobs)
+    app.dependency_overrides[get_profile_fact_service] = lambda: ProfileFactService(f.facts)
+
+
+def _wire_apply_services(app: FastAPI, f: ContractFakes) -> None:
     app.dependency_overrides[get_apply_run_service] = lambda: ApplyRunService(
         ApplyRunServiceDeps(
-            runs=apply_runs,
-            applications=apps,
-            jobs=jobs,
-            resumes=resumes,
-            events=events,
-            facts=facts,
+            runs=f.apply_runs,
+            applications=f.apps,
+            jobs=f.jobs,
+            resumes=f.resumes,
+            events=f.events,
+            facts=f.facts,
         )
     )
     app.dependency_overrides[get_apply_fill_service] = lambda: ApplyFillService(
         ApplyFillDeps(
-            runs=apply_runs,
-            jobs=jobs,
-            facts=facts,
-            resumes=resumes,
-            portfolio=portfolio_repo,
-            events=events,
+            runs=f.apply_runs,
+            jobs=f.jobs,
+            facts=f.facts,
+            resumes=f.resumes,
+            portfolio=f.portfolio,
+            events=f.events,
         )
     )
     app.dependency_overrides[get_ingestion_service] = lambda: IngestionService(
         IngestionDeps(
-            jobs=jobs,
-            runs=ingestion_runs,
-            portfolio=portfolio_repo,
+            jobs=f.jobs,
+            runs=f.ingestion_runs,
+            portfolio=f.portfolio,
             fetchers={JobSource.REMOTE: StubFetcher(JobSource.REMOTE, (STUB_INGESTED_JOB,))},
         )
     )
+
+
+@pytest.fixture
+def api_client(settings: Settings) -> Iterator[TestClient]:
+    app: FastAPI = create_app(settings)
+    fakes = _fakes()
+    _wire_core_services(app, fakes)
+    _wire_apply_services(app, fakes)
     with TestClient(app) as client:
         yield client
     app.dependency_overrides.clear()

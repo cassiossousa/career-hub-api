@@ -3,8 +3,25 @@
 from __future__ import annotations
 
 from fastapi.testclient import TestClient
+from httpx import Response
 
 from tests.contract.resume_fixtures import RESUME_PAYLOAD, _create_application
+
+
+def _put_resume(
+    api_client: TestClient,
+    auth_headers: dict[str, str],
+    app_id: object,
+    payload: dict[str, object],
+) -> Response:
+    response: Response = api_client.put(
+        f"/api/applications/{app_id}/resume", json=payload, headers=auth_headers
+    )
+    return response
+
+
+def _resume_with_experience(entry: dict[str, object]) -> dict[str, object]:
+    return {**RESUME_PAYLOAD, "experience": [entry]}
 
 
 class TestResumeLifecycle:
@@ -60,67 +77,47 @@ class TestResumeLifecycle:
         app = _create_application(api_client, auth_headers)
 
         # Explicit present=true with no end date is stored and returned.
-        ongoing = api_client.put(
-            f"/api/applications/{app['id']}/resume",
-            json={
-                **RESUME_PAYLOAD,
-                "experience": [
-                    {
-                        "company": "Acme",
-                        "role": "Dev",
-                        "start": "2021-03",
-                        "present": True,
-                    }
-                ],
-            },
-            headers=auth_headers,
+        ongoing = _put_resume(
+            api_client,
+            auth_headers,
+            app["id"],
+            _resume_with_experience(
+                {"company": "Acme", "role": "Dev", "start": "2021-03", "present": True}
+            ),
         )
         assert ongoing.status_code == 200, ongoing.text
         assert ongoing.json()["experience"][0]["present"] is True
 
         # present=true together with an end date is contradictory -> 422.
-        contradictory = api_client.put(
-            f"/api/applications/{app['id']}/resume",
-            json={
-                **RESUME_PAYLOAD,
-                "experience": [
-                    {
-                        "company": "Acme",
-                        "role": "Dev",
-                        "start": "2019-01",
-                        "end": "2021-02",
-                        "present": True,
-                    }
-                ],
-            },
-            headers=auth_headers,
+        contradictory = _put_resume(
+            api_client,
+            auth_headers,
+            app["id"],
+            _resume_with_experience(
+                {
+                    "company": "Acme",
+                    "role": "Dev",
+                    "start": "2019-01",
+                    "end": "2021-02",
+                    "present": True,
+                }
+            ),
         )
         assert contradictory.status_code == 422
 
         # Legacy payloads omit ``present``; end=null still resolves to ongoing.
-        legacy = api_client.put(
-            f"/api/applications/{app['id']}/resume",
-            json=RESUME_PAYLOAD,
-            headers=auth_headers,
-        )
+        legacy = _put_resume(api_client, auth_headers, app["id"], RESUME_PAYLOAD)
         assert legacy.status_code == 200, legacy.text
         assert legacy.json()["experience"][0]["present"] is True
 
         # Explicit present=false is honored even with end=null.
-        unset = api_client.put(
-            f"/api/applications/{app['id']}/resume",
-            json={
-                **RESUME_PAYLOAD,
-                "experience": [
-                    {
-                        "company": "Acme",
-                        "role": "Dev",
-                        "start": "2021-03",
-                        "present": False,
-                    }
-                ],
-            },
-            headers=auth_headers,
+        unset = _put_resume(
+            api_client,
+            auth_headers,
+            app["id"],
+            _resume_with_experience(
+                {"company": "Acme", "role": "Dev", "start": "2021-03", "present": False}
+            ),
         )
         assert unset.status_code == 200, unset.text
         assert unset.json()["experience"][0]["present"] is False

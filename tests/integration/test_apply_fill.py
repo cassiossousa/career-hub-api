@@ -9,13 +9,50 @@ from sqlalchemy.engine import Connection
 from job_tracker_api.domain.apply_fill import FillFieldReport, FillReport
 from job_tracker_api.domain.apply_runs import (
     ApplyReviewAction,
+    ApplyRun,
     ApplyRunConflictError,
     ApplyRunStatus,
 )
+from job_tracker_api.domain.validation import ApplicationId
 from tests.integration.apply_harness import WorkerHarness, seed_apply_application
 from tests.integration.conftest import QueryCounter
 
 pytestmark = pytest.mark.integration
+
+
+def _seed_fill_facts(client: TestClient, auth_headers: dict[str, str]) -> None:
+    client.put(
+        "/api/facts/email",
+        json={"category": "contact", "value": "ada@example.com"},
+        headers=auth_headers,
+    )
+    client.put(
+        "/api/facts/work_authorization",
+        json={"category": "work_authorization", "value": "Yes"},
+        headers=auth_headers,
+    )
+
+
+def _assert_fill_report(run: ApplyRun) -> None:
+    result = run.result or {}
+    stored_report = result["fillReport"]
+    assert isinstance(stored_report, dict)
+    assert stored_report["pageCount"] == 2
+
+
+def _assert_manual_submit(harness: WorkerHarness, app_id: ApplicationId, filled: ApplyRun) -> None:
+    # A filled run still blocks a second enqueue for the application.
+    with pytest.raises(ApplyRunConflictError):
+        harness.service.enqueue(app_id)
+
+    submitted = harness.service.review(
+        filled.id, action=ApplyReviewAction.MARK_SUBMITTED, answers=None
+    )
+    assert submitted.status is ApplyRunStatus.SUBMITTED
+    assert submitted.result is not None
+    assert submitted.result["submittedBy"] == "manual"
+    # The fill report survives the terminal transition.
+    assert "fillReport" in submitted.result
 
 
 class TestApplyFillLifecycle:
@@ -32,16 +69,7 @@ class TestApplyFillLifecycle:
             auth_headers,
             "https://acme.vagas.solides.com.br/vaga/952113",
         )
-        integration_client.put(
-            "/api/facts/email",
-            json={"category": "contact", "value": "ada@example.com"},
-            headers=auth_headers,
-        )
-        integration_client.put(
-            "/api/facts/work_authorization",
-            json={"category": "work_authorization", "value": "Yes"},
-            headers=auth_headers,
-        )
+        _seed_fill_facts(integration_client, auth_headers)
 
         h = WorkerHarness(db_connection[0])
         h.service.enqueue(app_id)
@@ -73,26 +101,12 @@ class TestApplyFillLifecycle:
             ),
         )
         assert progress.status is ApplyRunStatus.FILLING
-        result = progress.result or {}
-        stored_report = result["fillReport"]
-        assert isinstance(stored_report, dict)
-        assert stored_report["pageCount"] == 2
+        _assert_fill_report(progress)
 
         filled = h.fill.report(awaiting.id, FillReport(done=True))
         assert filled.status is ApplyRunStatus.FILLED
 
-        # A filled run still blocks a second enqueue for the application.
-        with pytest.raises(ApplyRunConflictError):
-            h.service.enqueue(app_id)
-
-        submitted = h.service.review(
-            filled.id, action=ApplyReviewAction.MARK_SUBMITTED, answers=None
-        )
-        assert submitted.status is ApplyRunStatus.SUBMITTED
-        assert submitted.result is not None
-        assert submitted.result["submittedBy"] == "manual"
-        # The fill report survives the terminal transition.
-        assert "fillReport" in submitted.result
+        _assert_manual_submit(h, app_id, filled)
 
     def test_blocker_parks_run_at_needs_human(
         self,

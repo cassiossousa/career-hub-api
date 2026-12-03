@@ -93,22 +93,28 @@ def load_baseline(path: Path) -> dict[str, int]:
     return baseline
 
 
-def check(root: Path, baseline_path: Path) -> int:
-    found = find_violations(root)
-    baseline = load_baseline(baseline_path)
-
+def _added_lines(found: dict[str, int], baseline: dict[str, int]) -> list[str]:
     added: list[str] = []
     for rel, count in sorted(found.items()):
         allowed = baseline.get(rel, 0)
         if count > allowed:
             added.append(f"  {rel}: {count} found, {allowed} baselined")
+    return added
 
-    reduced = [
+
+def _reduced_lines(found: dict[str, int], baseline: dict[str, int]) -> list[str]:
+    return [
         f"  {rel}: {found.get(rel, 0)} found, {allowed} baselined"
         for rel, allowed in sorted(baseline.items())
         if found.get(rel, 0) < allowed
     ]
 
+
+def check(root: Path, baseline_path: Path) -> int:
+    found = find_violations(root)
+    baseline = load_baseline(baseline_path)
+
+    added = _added_lines(found, baseline)
     if added:
         print(
             "New oversized module-level data literals detected — "
@@ -119,6 +125,7 @@ def check(root: Path, baseline_path: Path) -> int:
             print(line, file=sys.stderr)
         return 1
 
+    reduced = _reduced_lines(found, baseline)
     if reduced:
         print("Data literals removed — shrink the baseline:")
         for line in reduced:

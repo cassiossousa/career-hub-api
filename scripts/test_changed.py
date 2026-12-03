@@ -34,19 +34,22 @@ def _git(*args: str) -> str:
     return out.stdout
 
 
+def _git_lines(*args: str) -> list[str]:
+    return [line for line in _git(*args).splitlines() if line]
+
+
 def changed_files(*, staged: bool, base: str | None) -> set[str]:
     files: set[str] = set()
     if staged:
-        out = _git("diff", "--cached", "--name-only", "HEAD")
-        files.update(line for line in out.splitlines() if line)
+        files.update(_git_lines("diff", "--cached", "--name-only", "HEAD"))
         return files
     ref = f"{base or _default_base()}...HEAD"
-    out = _git("diff", "--name-only", ref)
-    files.update(line for line in out.splitlines() if line)
-    out = _git("diff", "--name-only", "HEAD")
-    files.update(line for line in out.splitlines() if line)
-    out = _git("ls-files", "--others", "--exclude-standard")
-    files.update(line for line in out.splitlines() if line)
+    for args in (
+        ("diff", "--name-only", ref),
+        ("diff", "--name-only", "HEAD"),
+        ("ls-files", "--others", "--exclude-standard"),
+    ):
+        files.update(_git_lines(*args))
     return files
 
 
@@ -78,17 +81,36 @@ def _resolve_from(module: str, level: int, is_init: bool) -> str:
     return ".".join(package[: len(package) - up]) if up else ".".join(package)
 
 
-def _from_bases(node: ast.ImportFrom, module_name: str, is_init: bool) -> list[str]:
-    """Absolute module prefixes an ImportFrom can reach."""
-    if node.level:
-        pkg_base = _resolve_from(module_name, node.level, is_init)
-        if not pkg_base:
-            return []
-        # `from ..domain import jobs` -> package + ".domain".
-        return [f"{pkg_base}.{node.module}" if node.module else pkg_base]
-    if node.module and (node.module == PKG or node.module.startswith(PKG + ".")):
+def _absolute_bases(node: ast.ImportFrom) -> list[str]:
+    if node.module is None:
+        return []
+    if node.module == PKG or node.module.startswith(PKG + "."):
         return [node.module]
     return []
+
+
+def _from_bases(node: ast.ImportFrom, module_name: str, is_init: bool) -> list[str]:
+    """Absolute module prefixes an ImportFrom can reach."""
+    if not node.level:
+        return _absolute_bases(node)
+    pkg_base = _resolve_from(module_name, node.level, is_init)
+    if not pkg_base:
+        return []
+    # `from ..domain import jobs` -> package + ".domain".
+    return [f"{pkg_base}.{node.module}" if node.module else pkg_base]
+
+
+def _import_names(node: ast.Import) -> list[str]:
+    return [a.name for a in node.names if a.name == PKG or a.name.startswith(PKG + ".")]
+
+
+def _record_from_import(
+    node: ast.ImportFrom, found: set[str], module_name: str, is_init: bool
+) -> None:
+    for base in _from_bases(node, module_name, is_init):
+        found.add(base)
+        # `from pkg import submodule` — the alias may name a submodule.
+        found.update(f"{base}.{a.name}" for a in node.names)
 
 
 def imports_of(path: Path, module_name: str) -> set[str]:
@@ -98,14 +120,9 @@ def imports_of(path: Path, module_name: str) -> set[str]:
     found: set[str] = set()
     for node in ast.walk(tree):
         if isinstance(node, ast.Import):
-            found.update(
-                a.name for a in node.names if a.name == PKG or a.name.startswith(PKG + ".")
-            )
+            found.update(_import_names(node))
         elif isinstance(node, ast.ImportFrom):
-            for base in _from_bases(node, module_name, is_init):
-                found.add(base)
-                # `from pkg import submodule` — the alias may name a submodule.
-                found.update(f"{base}.{a.name}" for a in node.names)
+            _record_from_import(node, found, module_name, is_init)
     return found
 
 
@@ -143,26 +160,57 @@ def _classify_change(rel: str) -> str:
     return "fallback"
 
 
+def _closure_hits(modules: set[str], graph: dict[str, set[str]], test_path: Path, rel: str) -> bool:
+    """True when the test's transitive job_tracker_api imports hit ``modules``."""
+    pending = list(imports_of(test_path, rel))
+    seen: set[str] = set()
+    while pending:
+        mod = pending.pop()
+        if mod in modules:
+            return True
+        if mod in seen:
+            continue
+        seen.add(mod)
+        deps = graph.get(mod)
+        if deps:
+            pending.extend(deps)
+    return False
+
+
 def _related_specs(modules: set[str], dirs: tuple[str, ...]) -> set[str]:
     """Test files whose transitive import closure hits a changed module."""
     graph = build_src_graph()
     selected: set[str] = set()
     for test_path in test_files(dirs):
         rel = test_path.relative_to(ROOT).as_posix()
-        pending = list(imports_of(test_path, rel))
-        seen: set[str] = set()
-        while pending:
-            mod = pending.pop()
-            if mod in modules:
-                selected.add(rel)
-                break
-            if mod in seen:
-                continue
-            seen.add(mod)
-            deps = graph.get(mod)
-            if deps:
-                pending.extend(deps)
+        if _closure_hits(modules, graph, test_path, rel):
+            selected.add(rel)
     return selected
+
+
+def _collect_one(rel: str, direct: list[str], modules: set[str]) -> str | None:
+    """Record one changed path; returns the fallback reason when unscoped."""
+    kind = _classify_change(rel)
+    if kind == "fallback":
+        return rel
+    if kind == "test":
+        direct.append(rel)
+        return None
+    if kind == "module":
+        name = module_name_for(rel)
+        if name:
+            modules.add(name)
+    return None
+
+
+def _collect_targets(changed: set[str]) -> tuple[list[str], set[str], str | None]:
+    direct: list[str] = []
+    modules: set[str] = set()
+    for rel in sorted(changed):
+        fallback = _collect_one(rel, direct, modules)
+        if fallback is not None:
+            return direct, modules, fallback
+    return direct, modules, None
 
 
 def select_tests(changed: set[str], *, with_integration: bool) -> tuple[list[str] | None, str]:
@@ -172,24 +220,11 @@ def select_tests(changed: set[str], *, with_integration: bool) -> tuple[list[str
     nothing pytest-relevant changed.
     """
     dirs = ALL_TEST_DIRS if with_integration else BASE_TEST_DIRS
-    direct: list[str] = []
-    modules: set[str] = set()
-    for rel in sorted(changed):
-        kind = _classify_change(rel)
-        if kind == "fallback":
-            return None, f"unscoped change: {rel}"
-        if kind == "test":
-            direct.append(rel)
-        elif kind == "module":
-            name = module_name_for(rel)
-            if name:
-                modules.add(name)
-
+    direct, modules, fallback = _collect_targets(changed)
+    if fallback is not None:
+        return None, f"unscoped change: {fallback}"
     if not modules:
-        if direct:
-            return direct, ""
-        return [], "no pytest-relevant changes"
-
+        return (direct, "") if direct else ([], "no pytest-relevant changes")
     selected = set(direct) | _related_specs(modules, dirs)
     if not selected:
         return [], "no related tests"

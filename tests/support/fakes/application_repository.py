@@ -19,6 +19,7 @@ from job_tracker_api.domain.validation import (
     PortfolioId,
 )
 from tests.support.fakes.builders import NOW
+from tests.support.fakes.patching import pick, pick_clear
 
 
 def _follow_up_matches(
@@ -100,19 +101,16 @@ class FakeApplicationRepository:
         app = self.get(application_id)
         if app is None:
             return None
-        follow_up_at = app.follow_up_at
-        if patch.clear_follow_up:
-            follow_up_at = None
-        elif patch.follow_up_at is not None:
-            follow_up_at = patch.follow_up_at
         updated = replace(
             app,
             updated_at=NOW,
-            status=patch.status if patch.status is not None else app.status,
-            notes=app.notes if patch.notes is None else patch.notes,
-            applied_at=(app.applied_at if patch.applied_at is None else patch.applied_at),
-            follow_up_at=follow_up_at,
-            tags=app.tags if patch.tags is None else patch.tags,
+            status=pick(patch.status, app.status),
+            notes=pick(patch.notes, app.notes),
+            applied_at=pick(patch.applied_at, app.applied_at),
+            follow_up_at=pick_clear(
+                patch.follow_up_at, app.follow_up_at, clear=patch.clear_follow_up
+            ),
+            tags=pick(patch.tags, app.tags),
         )
         self.apps = [updated if a.id == application_id else a for a in self.apps]
         return updated

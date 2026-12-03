@@ -16,6 +16,8 @@ from job_tracker_api.services.apply_llm_cover import ApplyCoverLetterDrafter
 from tests.support.fakes import FakeApplicationEventRepository, job
 from tests.support.fakes.llm import FakeLlmGateway
 
+from .apply_llm_helpers import _request
+
 
 class TestDraftCoverLetter:
     def test_returns_letter_and_records_event(
@@ -107,11 +109,7 @@ class TestMaybeDraftCoverLetter:
         fake_llm.text = json.dumps({"letter": "Dear Acme"})
         answers: dict[str, ProposedAnswer] = {}
         letter = llm_drafter.maybe_draft_cover_letter(
-            run=llm_run,
-            job=job(7),
-            fields=(self._field(),),
-            answers=answers,
-            facts=[],
+            _request(llm_run, (self._field(),), answers),
             has_cover_letter=False,
             resume=None,
         )
@@ -126,11 +124,7 @@ class TestMaybeDraftCoverLetter:
         fake_llm: FakeLlmGateway,
     ) -> None:
         letter = llm_drafter.maybe_draft_cover_letter(
-            run=llm_run,
-            job=job(7),
-            fields=(self._field(),),
-            answers={},
-            facts=[],
+            _request(llm_run, (self._field(),), {}),
             has_cover_letter=True,
             resume=None,
         )
@@ -145,11 +139,7 @@ class TestMaybeDraftCoverLetter:
     ) -> None:
         fields = (ApplyFormField(key="essay", label="Why us?"),)
         letter = llm_drafter.maybe_draft_cover_letter(
-            run=llm_run,
-            job=job(7),
-            fields=fields,
-            answers={},
-            facts=[],
+            _request(llm_run, fields, {}),
             has_cover_letter=False,
             resume=None,
         )

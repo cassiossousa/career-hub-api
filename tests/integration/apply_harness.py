@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+from dataclasses import dataclass
 
 from fastapi.testclient import TestClient
 from sqlalchemy.engine import Connection
@@ -91,6 +92,81 @@ class StubLlm:
         )
 
 
+@dataclass
+class _Repos:
+    runs: SqlAlchemyApplyRunRepository
+    applications: SqlAlchemyApplicationRepository
+    jobs: SqlAlchemyJobRepository
+    events: SqlAlchemyApplicationEventRepository
+    facts: SqlAlchemyProfileFactRepository
+    resumes: SqlAlchemyResumeRepository
+    portfolio: SqlAlchemyPortfolioRepository
+    cover_letters: SqlAlchemyCoverLetterRepository
+
+
+def _repos(session: Session) -> _Repos:
+    return _Repos(
+        runs=SqlAlchemyApplyRunRepository(session),
+        applications=SqlAlchemyApplicationRepository(session),
+        jobs=SqlAlchemyJobRepository(session),
+        events=SqlAlchemyApplicationEventRepository(session),
+        facts=SqlAlchemyProfileFactRepository(session),
+        resumes=SqlAlchemyResumeRepository(session),
+        portfolio=SqlAlchemyPortfolioRepository(session),
+        cover_letters=SqlAlchemyCoverLetterRepository(session),
+    )
+
+
+def _drafter(
+    llm: StubLlm | None,
+    events: SqlAlchemyApplicationEventRepository,
+    llm_budget: int,
+) -> ApplyCoverLetterDrafter | None:
+    if llm is None:
+        return None
+    return ApplyCoverLetterDrafter(llm, events, model="stub-llm", monthly_token_budget=llm_budget)
+
+
+def _services(
+    repos: _Repos, ats: StubAts, drafter: ApplyCoverLetterDrafter | None
+) -> tuple[ApplyRunService, ApplyFillService, ApplyRunProcessor]:
+    service = ApplyRunService(
+        ApplyRunServiceDeps(
+            runs=repos.runs,
+            applications=repos.applications,
+            jobs=repos.jobs,
+            resumes=repos.resumes,
+            events=repos.events,
+            facts=repos.facts,
+            answer_drafter=drafter,
+        )
+    )
+    fill = ApplyFillService(
+        ApplyFillDeps(
+            runs=repos.runs,
+            jobs=repos.jobs,
+            facts=repos.facts,
+            resumes=repos.resumes,
+            portfolio=repos.portfolio,
+            events=repos.events,
+        )
+    )
+    processor = ApplyRunProcessor(
+        ApplyRunProcessorDeps(
+            runs=repos.runs,
+            jobs=repos.jobs,
+            resumes=repos.resumes,
+            cover_letters=repos.cover_letters,
+            facts=repos.facts,
+            portfolio=repos.portfolio,
+            events=repos.events,
+            ats=ats,
+        ),
+        answer_drafter=drafter,
+    )
+    return service, fill, processor
+
+
 class WorkerHarness:
     """API service + worker processor sharing one session/transaction."""
 
@@ -107,52 +183,8 @@ class WorkerHarness:
             expire_on_commit=False,
         )
         self.session: Session = factory()
-        session = self.session
         self.ats = StubAts()
-        runs = SqlAlchemyApplyRunRepository(session)
-        applications = SqlAlchemyApplicationRepository(session)
-        jobs = SqlAlchemyJobRepository(session)
-        events = SqlAlchemyApplicationEventRepository(session)
-        facts = SqlAlchemyProfileFactRepository(session)
-        drafter = (
-            ApplyCoverLetterDrafter(llm, events, model="stub-llm", monthly_token_budget=llm_budget)
-            if llm is not None
-            else None
-        )
-        resumes_repo = SqlAlchemyResumeRepository(session)
-        portfolio_repo = SqlAlchemyPortfolioRepository(session)
-        self.service = ApplyRunService(
-            ApplyRunServiceDeps(
-                runs=runs,
-                applications=applications,
-                jobs=jobs,
-                resumes=resumes_repo,
-                events=events,
-                facts=facts,
-                answer_drafter=drafter,
-            )
-        )
-        self.events = events
-        self.fill = ApplyFillService(
-            ApplyFillDeps(
-                runs=runs,
-                jobs=jobs,
-                facts=facts,
-                resumes=resumes_repo,
-                portfolio=portfolio_repo,
-                events=events,
-            )
-        )
-        self.processor = ApplyRunProcessor(
-            ApplyRunProcessorDeps(
-                runs=runs,
-                jobs=jobs,
-                resumes=resumes_repo,
-                cover_letters=SqlAlchemyCoverLetterRepository(session),
-                facts=facts,
-                portfolio=portfolio_repo,
-                events=events,
-                ats=self.ats,
-            ),
-            answer_drafter=drafter,
-        )
+        repos = _repos(self.session)
+        drafter = _drafter(llm, repos.events, llm_budget)
+        self.service, self.fill, self.processor = _services(repos, self.ats, drafter)
+        self.events = repos.events

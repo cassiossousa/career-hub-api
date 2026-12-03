@@ -196,7 +196,7 @@ class ApplyRunProcessor:
         inspection: AtsInspection,
         answers: dict[str, ProposedAnswer],
         docs: _ProposalInputs,
-    ) -> str:
+    ) -> str | None:
         return template_cover_letter(
             TemplateLetterRequest(
                 job=job,

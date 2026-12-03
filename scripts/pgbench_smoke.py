@@ -25,42 +25,21 @@ def _exec(*args: str, check: bool = True) -> subprocess.CompletedProcess[str]:
     )
 
 
-def main() -> int:
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--clients", type=int, default=10)
-    parser.add_argument("--threads", type=int, default=2)
-    parser.add_argument("--seconds", type=int, default=10)
-    parser.add_argument("--scale", type=int, default=1)
-    args = parser.parse_args()
+def _pgbench(*extra: str) -> subprocess.CompletedProcess[str]:
+    return _exec(
+        "pgbench", "-U", "postgres", "-h", "127.0.0.1", "-p", "5432", *extra, DB, check=False
+    )
 
+
+def _bench(args: argparse.Namespace) -> int:
     _exec("psql", "-U", "postgres", "-c", f"DROP DATABASE IF EXISTS {DB};")
     _exec("createdb", "-U", "postgres", DB)
     try:
-        init = _exec(
-            "pgbench",
-            "-U",
-            "postgres",
-            "-h",
-            "127.0.0.1",
-            "-p",
-            "5432",
-            "-i",
-            "-s",
-            str(args.scale),
-            DB,
-            check=False,
-        )
+        init = _pgbench("-i", "-s", str(args.scale))
         if init.returncode != 0:
             print(init.stderr[-1000:], file=sys.stderr)
             return init.returncode
-        result = _exec(
-            "pgbench",
-            "-U",
-            "postgres",
-            "-h",
-            "127.0.0.1",
-            "-p",
-            "5432",
+        result = _pgbench(
             "-c",
             str(args.clients),
             "-j",
@@ -69,8 +48,6 @@ def main() -> int:
             str(args.seconds),
             "-s",
             str(args.scale),
-            DB,
-            check=False,
         )
         print(result.stdout[-3000:])
         if result.stderr:
@@ -78,6 +55,16 @@ def main() -> int:
         return result.returncode
     finally:
         _exec("psql", "-U", "postgres", "-c", f"DROP DATABASE IF EXISTS {DB};")
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--clients", type=int, default=10)
+    parser.add_argument("--threads", type=int, default=2)
+    parser.add_argument("--seconds", type=int, default=10)
+    parser.add_argument("--scale", type=int, default=1)
+    args = parser.parse_args()
+    return _bench(args)
 
 
 if __name__ == "__main__":

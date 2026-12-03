@@ -11,6 +11,7 @@ from job_tracker_api.domain.contacts import (
 )
 from job_tracker_api.domain.validation import ApplicationId, ContactId
 from tests.support.fakes.builders import NOW
+from tests.support.fakes.patching import pick, pick_clear
 
 
 class FakeContactRepository:
@@ -49,33 +50,15 @@ class FakeContactRepository:
             return None
         updated = replace(
             contact,
-            name=contact.name if patch.name is None else patch.name,
-            role=None if patch.clear_role else (contact.role if patch.role is None else patch.role),
-            email=(
-                None
-                if patch.clear_email
-                else (contact.email if patch.email is None else patch.email)
+            name=pick(patch.name, contact.name),
+            role=pick_clear(patch.role, contact.role, clear=patch.clear_role),
+            email=pick_clear(patch.email, contact.email, clear=patch.clear_email),
+            phone=pick_clear(patch.phone, contact.phone, clear=patch.clear_phone),
+            linkedin_url=pick_clear(
+                patch.linkedin_url, contact.linkedin_url, clear=patch.clear_linkedin_url
             ),
-            phone=(
-                None
-                if patch.clear_phone
-                else (contact.phone if patch.phone is None else patch.phone)
-            ),
-            linkedin_url=(
-                None
-                if patch.clear_linkedin_url
-                else (contact.linkedin_url if patch.linkedin_url is None else patch.linkedin_url)
-            ),
-            company=(
-                None
-                if patch.clear_company
-                else (contact.company if patch.company is None else patch.company)
-            ),
-            notes=(
-                None
-                if patch.clear_notes
-                else (contact.notes if patch.notes is None else patch.notes)
-            ),
+            company=pick_clear(patch.company, contact.company, clear=patch.clear_company),
+            notes=pick_clear(patch.notes, contact.notes, clear=patch.clear_notes),
             updated_at=NOW,
         )
         self.contacts = [updated if c.id == contact_id else c for c in self.contacts]

@@ -47,8 +47,7 @@ def test_post_tool_use_flags_writes_outside_agents_context_only(tmp_path: Path) 
     assert read_only.stdout.strip() == ""
 
 
-def test_stop_blocks_once_per_prompt_when_flag_is_set(tmp_path: Path) -> None:
-    project = make_project(tmp_path)
+def _flag_unsurveyed_edit(project: Path) -> None:
     run_hook(
         project,
         {
@@ -57,57 +56,41 @@ def test_stop_blocks_once_per_prompt_when_flag_is_set(tmp_path: Path) -> None:
             "tool_input": {"file_path": str(project / "src" / "foo.py")},
         },
     )
-    first = run_hook(
+
+
+def _stop(project: Path, prompt_id: str, *, active: bool = False) -> str:
+    result = run_hook(
         project,
         {
             "hook_event_name": "Stop",
             "session_id": "s1",
-            "prompt_id": "p1",
-            "stop_hook_active": False,
+            "prompt_id": prompt_id,
+            "stop_hook_active": active,
         },
     )
-    out = parse_stdout(first.stdout)
+    return result.stdout
+
+
+def test_stop_blocks_once_per_prompt_when_flag_is_set(tmp_path: Path) -> None:
+    project = make_project(tmp_path)
+    _flag_unsurveyed_edit(project)
+
+    first = _stop(project, "p1")
+    out = parse_stdout(first)
     assert out is not None
     assert out["decision"] == "block"
     assert "context-scout" in str(out["reason"])
 
     # second stop attempt for the same prompt is allowed through
-    second = run_hook(
-        project,
-        {
-            "hook_event_name": "Stop",
-            "session_id": "s1",
-            "prompt_id": "p1",
-            "stop_hook_active": False,
-        },
-    )
-    assert second.stdout.strip() == ""
+    assert _stop(project, "p1").strip() == ""
 
     # a new prompt gets nudged again while the flag persists
-    third = run_hook(
-        project,
-        {
-            "hook_event_name": "Stop",
-            "session_id": "s1",
-            "prompt_id": "p2",
-            "stop_hook_active": False,
-        },
-    )
-    out3 = parse_stdout(third.stdout)
+    out3 = parse_stdout(_stop(project, "p2"))
     assert out3 is not None
     assert out3["decision"] == "block"
 
     # stop_hook_active always allows
-    active = run_hook(
-        project,
-        {
-            "hook_event_name": "Stop",
-            "session_id": "s1",
-            "prompt_id": "p3",
-            "stop_hook_active": True,
-        },
-    )
-    assert active.stdout.strip() == ""
+    assert _stop(project, "p3", active=True).strip() == ""
 
 
 def test_stop_is_silent_without_the_unsurveyed_edits_flag(tmp_path: Path) -> None:

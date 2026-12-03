@@ -23,27 +23,32 @@ VERSIONS = ROOT / "alembic" / "versions"
 ALLOW_MARKER = "migration-lint: allow"
 
 DANGEROUS_CALLS = {"drop_column", "drop_table", "execute"}
+OP_CALL_ATTRS = {
+    "add_column",
+    "drop_column",
+    "drop_table",
+    "alter_column",
+    "create_index",
+    "execute",
+}
 
 violations: list[str] = []
+
+
+def _is_op_value(value: ast.expr) -> bool:
+    return (isinstance(value, ast.Name) and value.id == "op") or (
+        isinstance(value, ast.Attribute) and value.attr == "op"
+    )
 
 
 def _is_op_call(node: ast.AST) -> tuple[str, ast.Call] | None:
     if not isinstance(node, ast.Call):
         return None
     func = node.func
-    if isinstance(func, ast.Attribute) and func.attr in {
-        "add_column",
-        "drop_column",
-        "drop_table",
-        "alter_column",
-        "create_index",
-        "execute",
-    }:
-        value = func.value
-        if isinstance(value, ast.Name) and value.id == "op":
-            return func.attr, node
-        if isinstance(value, ast.Attribute) and value.attr == "op":
-            return func.attr, node
+    if not (isinstance(func, ast.Attribute) and func.attr in OP_CALL_ATTRS):
+        return None
+    if _is_op_value(func.value):
+        return func.attr, node
     return None
 
 
@@ -71,35 +76,43 @@ def _is_false(node: ast.expr | None) -> bool:
     return isinstance(node, ast.Constant) and node.value is False
 
 
+def _check_add_column(rel: Path, lineno: int, call: ast.Call) -> None:
+    nullable = _kwarg(call, "nullable")
+    server_default = _kwarg(call, "server_default")
+    if _is_false(nullable) and server_default is None:
+        violations.append(
+            f"{rel}:{lineno}: add_column nullable=False without server_default "
+            f"requires {ALLOW_MARKER} justification"
+        )
+
+
+def _check_alter_column(rel: Path, lineno: int, call: ast.Call) -> None:
+    if _kwarg(call, "type_") is not None or _kwarg(call, "type") is not None:
+        violations.append(
+            f"{rel}:{lineno}: alter_column type change requires {ALLOW_MARKER} justification"
+        )
+
+
+def _check_create_index(rel: Path, lineno: int, call: ast.Call) -> None:
+    if not _is_true(_kwarg(call, "postgresql_concurrently")):
+        violations.append(
+            f"{rel}:{lineno}: create_index without postgresql_concurrently=True "
+            f"requires {ALLOW_MARKER} justification"
+        )
+
+
 def check_call(path: Path, name: str, call: ast.Call) -> None:
     rel = path.relative_to(ROOT)
     lineno = call.lineno
 
     if name in DANGEROUS_CALLS:
         violations.append(f"{rel}:{lineno}: op.{name} requires {ALLOW_MARKER} justification")
-        return
-
-    if name == "add_column":
-        nullable = _kwarg(call, "nullable")
-        server_default = _kwarg(call, "server_default")
-        if _is_false(nullable) and server_default is None:
-            violations.append(
-                f"{rel}:{lineno}: add_column nullable=False without server_default "
-                f"requires {ALLOW_MARKER} justification"
-            )
-
-    elif name == "alter_column" and (
-        _kwarg(call, "type_") is not None or _kwarg(call, "type") is not None
-    ):
-        violations.append(
-            f"{rel}:{lineno}: alter_column type change requires {ALLOW_MARKER} justification"
-        )
-
-    elif name == "create_index" and not _is_true(_kwarg(call, "postgresql_concurrently")):
-        violations.append(
-            f"{rel}:{lineno}: create_index without postgresql_concurrently=True "
-            f"requires {ALLOW_MARKER} justification"
-        )
+    elif name == "add_column":
+        _check_add_column(rel, lineno, call)
+    elif name == "alter_column":
+        _check_alter_column(rel, lineno, call)
+    elif name == "create_index":
+        _check_create_index(rel, lineno, call)
 
 
 def check_file(path: Path) -> None:

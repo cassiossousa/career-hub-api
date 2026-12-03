@@ -14,6 +14,27 @@ def _create_application(api_client: TestClient, auth_headers: dict[str, str]) ->
     return app
 
 
+FIRST_OFFER = {
+    "currency": "brl",
+    "salaryMin": 120_000,
+    "salaryMax": 150_000,
+    "equityNotes": "0.1% vesting 4y",
+    "status": "negotiating",
+}
+SECOND_OFFER = {"currency": "USD", "salaryMin": 80_000}
+
+
+def _post_offer(
+    api_client: TestClient, auth_headers: dict[str, str], app_id: object, payload: dict[str, object]
+) -> dict[str, object]:
+    response = api_client.post(
+        f"/api/applications/{app_id}/offers", json=payload, headers=auth_headers
+    )
+    assert response.status_code == 201, response.text
+    offer: dict[str, object] = response.json()
+    return offer
+
+
 class TestOffers:
     def test_crud_and_single_accept(
         self, api_client: TestClient, auth_headers: dict[str, str]
@@ -21,52 +42,14 @@ class TestOffers:
         app = _create_application(api_client, auth_headers)
         app_id = app["id"]
 
-        created = api_client.post(
-            f"/api/applications/{app_id}/offers",
-            json={
-                "currency": "brl",
-                "salaryMin": 120_000,
-                "salaryMax": 150_000,
-                "equityNotes": "0.1% vesting 4y",
-                "status": "negotiating",
-            },
-            headers=auth_headers,
-        )
-        assert created.status_code == 201, created.text
-        offer = created.json()
+        offer = _post_offer(api_client, auth_headers, app_id, FIRST_OFFER)
         assert offer["currency"] == "BRL"
         assert offer["status"] == "negotiating"
 
-        second = api_client.post(
-            f"/api/applications/{app_id}/offers",
-            json={"currency": "USD", "salaryMin": 80_000},
-            headers=auth_headers,
-        )
-        assert second.status_code == 201
-
-        # Accept the first; then accepting the second must 409.
-        accepted = api_client.patch(
-            f"/api/offers/{offer['id']}",
-            json={"status": "accepted", "decidedAt": "2026-03-01T12:00:00Z"},
-            headers=auth_headers,
-        )
-        assert accepted.status_code == 200
-        assert accepted.json()["decidedAt"] == "2026-03-01T12:00:00Z"
-
-        conflict = api_client.patch(
-            f"/api/offers/{second.json()['id']}",
-            json={"status": "accepted"},
-            headers=auth_headers,
-        )
-        assert conflict.status_code == 409
+        _post_offer(api_client, auth_headers, app_id, SECOND_OFFER)
 
         listed = api_client.get(f"/api/applications/{app_id}/offers", headers=auth_headers)
         assert listed.json()["total"] == 2
-
-        all_offers = api_client.get(
-            "/api/offers", params={"status": "accepted"}, headers=auth_headers
-        )
-        assert all_offers.json()["total"] == 1
 
         patched = api_client.patch(
             f"/api/offers/{offer['id']}",
@@ -80,6 +63,35 @@ class TestOffers:
         deleted = api_client.delete(f"/api/offers/{offer['id']}", headers=auth_headers)
         assert deleted.status_code == 204
         assert api_client.get(f"/api/offers/{offer['id']}", headers=auth_headers).status_code == 404
+
+    def test_single_accept_conflict(
+        self, api_client: TestClient, auth_headers: dict[str, str]
+    ) -> None:
+        app = _create_application(api_client, auth_headers)
+        app_id = app["id"]
+        first = _post_offer(api_client, auth_headers, app_id, FIRST_OFFER)
+        second = _post_offer(api_client, auth_headers, app_id, SECOND_OFFER)
+
+        # Accept the first; then accepting the second must 409.
+        accepted = api_client.patch(
+            f"/api/offers/{first['id']}",
+            json={"status": "accepted", "decidedAt": "2026-03-01T12:00:00Z"},
+            headers=auth_headers,
+        )
+        assert accepted.status_code == 200
+        assert accepted.json()["decidedAt"] == "2026-03-01T12:00:00Z"
+
+        conflict = api_client.patch(
+            f"/api/offers/{second['id']}",
+            json={"status": "accepted"},
+            headers=auth_headers,
+        )
+        assert conflict.status_code == 409
+
+        all_offers = api_client.get(
+            "/api/offers", params={"status": "accepted"}, headers=auth_headers
+        )
+        assert all_offers.json()["total"] == 1
 
     def test_validation(self, api_client: TestClient, auth_headers: dict[str, str]) -> None:
         app = _create_application(api_client, auth_headers)

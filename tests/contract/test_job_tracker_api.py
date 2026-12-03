@@ -8,6 +8,15 @@ from fastapi.testclient import TestClient
 from tests.contract.conftest import JOB_PAYLOAD
 
 
+def _assert_follow_up_filters(api_client: TestClient, auth_headers: dict[str, str]) -> None:
+    by_tag = api_client.get("/api/applications", params={"tag": "fintech"}, headers=auth_headers)
+    assert by_tag.json()["total"] == 1
+    by_follow_up = api_client.get(
+        "/api/applications", params={"followUp": "upcoming"}, headers=auth_headers
+    )
+    assert by_follow_up.json()["total"] == 0
+
+
 class TestAuth:
     @pytest.mark.parametrize(
         ("method", "path"),
@@ -211,15 +220,7 @@ class TestApplications:
         )
         assert cleared.status_code == 200
         assert cleared.json()["followUpAt"] is None
-
-        by_tag = api_client.get(
-            "/api/applications", params={"tag": "fintech"}, headers=auth_headers
-        )
-        assert by_tag.json()["total"] == 1
-        by_follow_up = api_client.get(
-            "/api/applications", params={"followUp": "upcoming"}, headers=auth_headers
-        )
-        assert by_follow_up.json()["total"] == 0
+        _assert_follow_up_filters(api_client, auth_headers)
 
     def test_events_endpoint_404(
         self, api_client: TestClient, auth_headers: dict[str, str]

@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import json
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
 
 import httpx
 
@@ -15,54 +15,80 @@ from .fetcher_fakes import (
 )
 
 
+def _session_ok() -> httpx.Response:
+    return httpx.Response(
+        200,
+        headers={"mcp-session-id": "sess-1"},
+        json={"jsonrpc": "2.0", "id": 1, "result": {"protocolVersion": "x"}},
+    )
+
+
+def _rpc_result(text: str) -> httpx.Response:
+    return httpx.Response(
+        200,
+        json={
+            "jsonrpc": "2.0",
+            "id": 1,
+            "result": {"content": [{"type": "text", "text": text}]},
+        },
+    )
+
+
+def _rpc_error(message: str) -> httpx.Response:
+    return httpx.Response(
+        200, json={"jsonrpc": "2.0", "id": 1, "error": {"code": -1, "message": message}}
+    )
+
+
+def _rpc_method(body: object) -> object:
+    return body.get("method") if isinstance(body, dict) else None
+
+
+def _tool_name(body: object) -> str | None:
+    if not isinstance(body, dict):
+        return None
+    params = body.get("params")
+    if not isinstance(params, dict):
+        return None
+    name = params.get("name")
+    return name if isinstance(name, str) else None
+
+
+def _mcp_handler(on_tool_call: Callable[[str | None], httpx.Response]) -> PostHandler:
+    """MCP session preamble; ``tools/call`` dispatches to ``on_tool_call``."""
+
+    def handler(url: str, body: object, headers: Mapping[str, str] | None) -> httpx.Response:
+        method = _rpc_method(body)
+        if method == "initialize":
+            return _session_ok()
+        if method == "notifications/initialized":
+            return httpx.Response(202)
+        if method == "tools/call":
+            return on_tool_call(_tool_name(body))
+        raise AssertionError(f"unexpected method {method}")
+
+    return handler
+
+
+def _profile_response(
+    profile_payload: str | None, search_payload: str, profile_error: bool
+) -> httpx.Response:
+    if profile_error:
+        return _rpc_error("boom")
+    return _rpc_result(profile_payload or search_payload)
+
+
 def _solides_handler(
     search_payload: str,
     profile_payload: str | None = None,
     profile_error: bool = False,
 ) -> PostHandler:
-    def handler(url: str, body: object, headers: Mapping[str, str] | None) -> httpx.Response:
-        method = body.get("method") if isinstance(body, dict) else None
-        if method == "initialize":
-            return httpx.Response(
-                200,
-                headers={"mcp-session-id": "sess-1"},
-                json={"jsonrpc": "2.0", "id": 1, "result": {"protocolVersion": "x"}},
-            )
-        if method == "notifications/initialized":
-            return httpx.Response(202)
-        if method == "tools/call":
-            params = body.get("params") if isinstance(body, dict) else {}
-            name = params.get("name") if isinstance(params, dict) else None
-            if name == "buscar_vagas_por_perfil":
-                if profile_error:
-                    return httpx.Response(
-                        200,
-                        json={
-                            "jsonrpc": "2.0",
-                            "id": 1,
-                            "error": {"code": -1, "message": "boom"},
-                        },
-                    )
-                text = profile_payload or search_payload
-                return httpx.Response(
-                    200,
-                    json={
-                        "jsonrpc": "2.0",
-                        "id": 1,
-                        "result": {"content": [{"type": "text", "text": text}]},
-                    },
-                )
-            return httpx.Response(
-                200,
-                json={
-                    "jsonrpc": "2.0",
-                    "id": 1,
-                    "result": {"content": [{"type": "text", "text": search_payload}]},
-                },
-            )
-        raise AssertionError(f"unexpected method {method}")
+    def on_tool_call(name: str | None) -> httpx.Response:
+        if name == "buscar_vagas_por_perfil":
+            return _profile_response(profile_payload, search_payload, profile_error)
+        return _rpc_result(search_payload)
 
-    return handler
+    return _mcp_handler(on_tool_call)
 
 
 def _solides_vaga(job_id: int, title: str, **extra: object) -> dict[str, object]:
@@ -82,28 +108,7 @@ def test_solides_fetcher_dedups_across_queries() -> None:
     vaga = _solides_vaga(1, "Dev")
     payload = json.dumps({"vagas": [vaga], "total_paginas": 1})
 
-    def handler(url: str, body: object, headers: Mapping[str, str] | None) -> httpx.Response:
-        method = body.get("method") if isinstance(body, dict) else None
-        if method == "initialize":
-            return httpx.Response(
-                200,
-                headers={"mcp-session-id": "sess-1"},
-                json={"jsonrpc": "2.0", "id": 1, "result": {"protocolVersion": "x"}},
-            )
-        if method == "notifications/initialized":
-            return httpx.Response(202)
-        if method == "tools/call":
-            return httpx.Response(
-                200,
-                json={
-                    "jsonrpc": "2.0",
-                    "id": 1,
-                    "result": {"content": [{"type": "text", "text": payload}]},
-                },
-            )
-        raise AssertionError(f"unexpected method {method}")
-
-    http.set_post_handler(handler)
+    http.set_post_handler(_mcp_handler(lambda _name: _rpc_result(payload)))
     jobs = SolidesFetcher(http).fetch()
     # The same vaga matches both the remoto and SP queries — deduped once.
     assert len(jobs) == 1
@@ -125,32 +130,12 @@ def test_solides_fetcher_fetches_full_description_for_truncated_vagas() -> None:
     detail_payload = json.dumps({"id": 10, "descricao": full_desc})
     calls: list[str] = []
 
-    def handler(url: str, body: object, headers: Mapping[str, str] | None) -> httpx.Response:
-        method = body.get("method") if isinstance(body, dict) else None
-        if method == "initialize":
-            return httpx.Response(
-                200,
-                headers={"mcp-session-id": "sess-1"},
-                json={"jsonrpc": "2.0", "id": 1, "result": {"protocolVersion": "x"}},
-            )
-        if method == "notifications/initialized":
-            return httpx.Response(202)
-        if method == "tools/call":
-            params = body.get("params") if isinstance(body, dict) else {}
-            name = params.get("name") if isinstance(params, dict) else None
-            calls.append(str(name))
-            text = detail_payload if name == "detalhar_vaga" else search_payload
-            return httpx.Response(
-                200,
-                json={
-                    "jsonrpc": "2.0",
-                    "id": 1,
-                    "result": {"content": [{"type": "text", "text": text}]},
-                },
-            )
-        raise AssertionError(f"unexpected method {method}")
+    def on_tool_call(name: str | None) -> httpx.Response:
+        calls.append(str(name))
+        text = detail_payload if name == "detalhar_vaga" else search_payload
+        return _rpc_result(text)
 
-    http.set_post_handler(handler)
+    http.set_post_handler(_mcp_handler(on_tool_call))
     jobs = SolidesFetcher(http).fetch()
     assert calls.count("detalhar_vaga") == 1
     by_id = {j.external_id: j for j in jobs}

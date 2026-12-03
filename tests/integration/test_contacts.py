@@ -4,11 +4,50 @@ from __future__ import annotations
 
 import pytest
 from fastapi.testclient import TestClient
+from httpx import Response
 
 from tests.integration.conftest import QueryCounter
 from tests.integration.payloads import PORTFOLIO_PAYLOAD, create_job
 
 pytestmark = pytest.mark.integration
+
+
+def _seed_application(client: TestClient, auth_headers: dict[str, str]) -> dict[str, object]:
+    client.put("/api/portfolio", json=PORTFOLIO_PAYLOAD, headers=auth_headers)
+    job = create_job(client, auth_headers)
+    app: dict[str, object] = client.post(
+        "/api/applications", json={"jobId": job["id"]}, headers=auth_headers
+    ).json()
+    return app
+
+
+def _create_contact(
+    client: TestClient, auth_headers: dict[str, str], name: str
+) -> dict[str, object]:
+    contact: dict[str, object] = client.post(
+        "/api/contacts", json={"name": name}, headers=auth_headers
+    ).json()
+    return contact
+
+
+def _assert_links(client: TestClient, auth_headers: dict[str, str], app_id: object) -> None:
+    pairs = client.get(f"/api/applications/{app_id}/contacts", headers=auth_headers).json()
+    assert len(pairs) == 2
+    primaries = [p for p in pairs if p["isPrimary"]]
+    assert len(primaries) == 1
+    assert primaries[0]["contact"]["name"] == "Second"
+
+
+def _post_link(
+    client: TestClient,
+    auth_headers: dict[str, str],
+    path: str,
+    *,
+    primary: bool = False,
+) -> Response:
+    params = {"primary": "true"} if primary else None
+    response: Response = client.post(path, params=params, headers=auth_headers)
+    return response
 
 
 class TestContacts:
@@ -66,42 +105,31 @@ class TestContacts:
         integration_client: TestClient,
         auth_headers: dict[str, str],
     ) -> None:
-        integration_client.put("/api/portfolio", json=PORTFOLIO_PAYLOAD, headers=auth_headers)
-        job = create_job(integration_client, auth_headers)
-        app = integration_client.post(
-            "/api/applications", json={"jobId": job["id"]}, headers=auth_headers
-        ).json()
+        app = _seed_application(integration_client, auth_headers)
+        first = _create_contact(integration_client, auth_headers, "First")
+        second = _create_contact(integration_client, auth_headers, "Second")
 
-        first = integration_client.post(
-            "/api/contacts", json={"name": "First"}, headers=auth_headers
-        ).json()
-        second = integration_client.post(
-            "/api/contacts", json={"name": "Second"}, headers=auth_headers
-        ).json()
-
-        r1 = integration_client.post(
+        r1 = _post_link(
+            integration_client,
+            auth_headers,
             f"/api/applications/{app['id']}/contacts/{first['id']}",
-            params={"primary": "true"},
-            headers=auth_headers,
+            primary=True,
         )
         assert r1.status_code == 201, r1.text
-        r2 = integration_client.post(
+        r2 = _post_link(
+            integration_client,
+            auth_headers,
             f"/api/applications/{app['id']}/contacts/{second['id']}",
-            params={"primary": "true"},
-            headers=auth_headers,
+            primary=True,
         )
         assert r2.status_code == 201, r2.text
 
-        pairs = integration_client.get(
-            f"/api/applications/{app['id']}/contacts", headers=auth_headers
-        ).json()
-        assert len(pairs) == 2
-        primaries = [p for p in pairs if p["isPrimary"]]
-        assert len(primaries) == 1
-        assert primaries[0]["contact"]["name"] == "Second"
+        _assert_links(integration_client, auth_headers, app["id"])
 
-        duplicate = integration_client.post(
-            f"/api/applications/{app['id']}/contacts/{first['id']}", headers=auth_headers
+        duplicate = _post_link(
+            integration_client,
+            auth_headers,
+            f"/api/applications/{app['id']}/contacts/{first['id']}",
         )
         assert duplicate.status_code == 409
 

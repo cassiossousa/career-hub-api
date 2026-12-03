@@ -12,6 +12,7 @@ from job_tracker_api.domain.filter_presets import (
 )
 from job_tracker_api.domain.validation import FilterPresetId
 from tests.support.fakes.builders import NOW
+from tests.support.fakes.patching import pick
 
 
 class FakeFilterPresetRepository:
@@ -51,9 +52,9 @@ class FakeFilterPresetRepository:
             raise FilterPresetConflictError("filter preset name already exists")
         updated = replace(
             preset,
-            name=preset.name if patch.name is None else patch.name,
-            scope=preset.scope if patch.scope is None else patch.scope,
-            payload=preset.payload if patch.payload is None else dict(patch.payload),
+            name=pick(patch.name, preset.name),
+            scope=pick(patch.scope, preset.scope),
+            payload=dict(pick(patch.payload, preset.payload)),
             updated_at=NOW,
         )
         self.presets = [updated if p.id == preset_id else p for p in self.presets]

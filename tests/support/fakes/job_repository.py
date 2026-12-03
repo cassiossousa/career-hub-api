@@ -16,6 +16,7 @@ from job_tracker_api.domain.jobs import (
 )
 from job_tracker_api.domain.validation import JobId
 from tests.support.fakes.builders import job as _job
+from tests.support.fakes.patching import pick
 
 
 def _still_listed(job: Job, source: JobSource, urls: set[str], ext_ids: set[str]) -> bool:
@@ -97,30 +98,24 @@ class FakeJobRepository:
             id=job.id,
             source=job.source,
             url=job.url,
-            title=patch.title if patch.title is not None else job.title,
-            company=patch.company if patch.company is not None else job.company,
-            location=patch.location if patch.location is not None else job.location,
-            area=patch.area if patch.area is not None else job.area,
-            level=patch.level if patch.level is not None else job.level,
+            title=pick(patch.title, job.title),
+            company=pick(patch.company, job.company),
+            location=pick(patch.location, job.location),
+            area=pick(patch.area, job.area),
+            level=pick(patch.level, job.level),
             external_id=job.external_id,
-            contract_type=(
-                patch.contract_type if patch.contract_type is not None else job.contract_type
-            ),
-            description=patch.description if patch.description is not None else job.description,
-            remote=patch.remote if patch.remote is not None else job.remote,
-            salary_min=patch.salary_min if patch.salary_min is not None else job.salary_min,
-            salary_max=patch.salary_max if patch.salary_max is not None else job.salary_max,
-            currency=patch.currency if patch.currency is not None else job.currency,
-            posted_at=patch.posted_at if patch.posted_at is not None else job.posted_at,
+            contract_type=pick(patch.contract_type, job.contract_type),
+            description=pick(patch.description, job.description),
+            remote=pick(patch.remote, job.remote),
+            salary_min=pick(patch.salary_min, job.salary_min),
+            salary_max=pick(patch.salary_max, job.salary_max),
+            currency=pick(patch.currency, job.currency),
+            posted_at=pick(patch.posted_at, job.posted_at),
             last_seen_at=job.last_seen_at,
             closed_at=job.closed_at,
-            requirements=(
-                patch.requirements if patch.requirements is not None else job.requirements
-            ),
-            filter_result=(
-                patch.filter_result if patch.filter_result is not None else job.filter_result
-            ),
-            tags=patch.tags if patch.tags is not None else job.tags,
+            requirements=pick(patch.requirements, job.requirements),
+            filter_result=pick(patch.filter_result, job.filter_result),
+            tags=pick(patch.tags, job.tags),
             created_at=job.created_at,
         )
         self.jobs = [updated if j.id == job_id else j for j in self.jobs]

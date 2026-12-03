@@ -47,6 +47,17 @@ def _as_payload(raw: str) -> dict[str, object]:
     return {str(key): value for key, value in parsed.items()}
 
 
+def _dispatch(event_name: str, payload: dict[str, object]) -> None:
+    if event_name in ("SessionStart", "PostCompaction"):
+        handle_inject(event_name)
+    elif event_name == "PostToolUse":
+        handle_post_tool_use(payload)
+    elif event_name == "Stop":
+        handle_stop(payload)
+    elif event_name == "SessionEnd":
+        handle_session_end()
+
+
 def main() -> None:
     try:
         raw = sys.stdin.read()
@@ -59,15 +70,7 @@ def main() -> None:
         bail()
     if defer_to_global():
         bail()
-
-    if event_name in ("SessionStart", "PostCompaction"):
-        handle_inject(event_name)
-    elif event_name == "PostToolUse":
-        handle_post_tool_use(payload)
-    elif event_name == "Stop":
-        handle_stop(payload)
-    elif event_name == "SessionEnd":
-        handle_session_end()
+    _dispatch(event_name, payload)
     bail()
 
 

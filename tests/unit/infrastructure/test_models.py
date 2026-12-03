@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from collections.abc import Iterable
+
 import sqlalchemy as sa
 from sqlalchemy import DateTime
 from sqlalchemy.sql.schema import Index as SchemaIndex
@@ -23,20 +25,30 @@ def _is_partial(index: SchemaIndex) -> bool:
     return "where" in index.dialect_options.get("postgresql", {})
 
 
+def _covered_columns(indexes: Iterable[SchemaIndex], constraints: Iterable[object]) -> set[str]:
+    covered = {index.columns[0].name for index in indexes if not _is_partial(index)}
+    for constraint in constraints:
+        if isinstance(constraint, sa.UniqueConstraint) and constraint.columns:
+            covered.add(constraint.columns[0].name)
+    return covered
+
+
+def _is_uncovered_fk(column: sa.Column[object], covered: set[str]) -> bool:
+    if not column.foreign_keys:
+        return False
+    return not (column.primary_key or column.unique or column.name in covered)
+
+
 def _unindexed_fk_violations(metadata: sa.MetaData) -> list[str]:
     """FK columns lacking a covering access path (PK/unique/leading index)."""
     violations: list[str] = []
     for table in metadata.tables.values():
-        covered = {index.columns[0].name for index in table.indexes if not _is_partial(index)}
-        for constraint in table.constraints:
-            if isinstance(constraint, sa.UniqueConstraint) and constraint.columns:
-                covered.add(constraint.columns[0].name)
-        for column in table.columns:
-            if not column.foreign_keys:
-                continue
-            if column.primary_key or column.unique or column.name in covered:
-                continue
-            violations.append(f"{table.name}.{column.name}")
+        covered = _covered_columns(table.indexes, table.constraints)
+        violations.extend(
+            f"{table.name}.{column.name}"
+            for column in table.columns
+            if _is_uncovered_fk(column, covered)
+        )
     return violations
 
 

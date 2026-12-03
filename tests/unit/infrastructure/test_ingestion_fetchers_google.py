@@ -64,11 +64,10 @@ def _fetcher(
     api_key: str = API_KEY,
     query: str = "desenvolvedor",
     location: str = "",
-    gl: str = "br",
 ) -> GoogleJobsFetcher:
     return GoogleJobsFetcher(
         http,
-        config=GoogleJobsConfig(api_key=api_key, query=query, location=location, gl=gl),
+        config=GoogleJobsConfig(api_key=api_key, query=query, location=location, gl="br"),
     )
 
 

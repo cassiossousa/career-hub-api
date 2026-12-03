@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from collections.abc import Sequence
+
 from job_tracker_api.domain.apply_forms import (
     ApplyFormField,
     ProposedAnswer,
@@ -12,6 +14,7 @@ from job_tracker_api.domain.profile_facts import (
     FactSensitivity,
     ProfileFact,
 )
+from job_tracker_api.services.apply_llm import AnswerDraftRequest
 from job_tracker_api.services.apply_llm_cover import ApplyCoverLetterDrafter
 from tests.support.fakes import job
 from tests.support.fakes.builders import NOW
@@ -29,13 +32,23 @@ def _fact(key: str, *, sensitivity: FactSensitivity = FactSensitivity.NORMAL) ->
     )
 
 
-def _redraft(
-    drafter: ApplyCoverLetterDrafter,
+def _request(
     run: ApplyRun,
     fields: tuple[ApplyFormField, ...],
     answers: dict[str, ProposedAnswer],
+    facts: Sequence[ProfileFact] = (),
+) -> AnswerDraftRequest:
+    return AnswerDraftRequest(run=run, job=job(7), fields=fields, answers=answers, facts=facts)
+
+
+RedraftCase = tuple[tuple[ApplyFormField, ...], dict[str, ProposedAnswer]]
+
+
+def _redraft(
+    drafter: ApplyCoverLetterDrafter,
+    run: ApplyRun,
+    case: RedraftCase,
     field_key: str | None = None,
 ) -> dict[str, ProposedAnswer]:
-    return drafter.redraft(
-        run=run, job=job(7), fields=fields, answers=answers, facts=[], field_key=field_key
-    )
+    fields, answers = case
+    return drafter.redraft(_request(run, fields, answers), field_key=field_key)

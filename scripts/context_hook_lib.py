@@ -52,9 +52,7 @@ def git(args: list[str]) -> str | None:
 # When the global dispatcher (%APPDATA%/devin/config.json) already routes to
 # this script, the per-repo .devin/hooks.v1.json copy must stay silent or the
 # context would be injected twice. DEVIN_CONTEXT_HOOK=global marks dispatch.
-def defer_to_global() -> bool:
-    if os.environ.get("DEVIN_CONTEXT_HOOK") == "global":
-        return False
+def _config_candidates() -> list[Path]:
     candidates: list[Path] = []
     appdata = os.environ.get("APPDATA")
     if appdata:
@@ -65,14 +63,24 @@ def defer_to_global() -> bool:
     home = os.environ.get("HOME")
     if home:
         candidates.append(Path(home) / ".config" / "devin" / "config.json")
-    for path in candidates:
+    return candidates
+
+
+def _mentions_context_hook(text: str) -> bool:
+    return "context-hook" in text or "context_hook" in text
+
+
+def defer_to_global() -> bool:
+    if os.environ.get("DEVIN_CONTEXT_HOOK") == "global":
+        return False
+    for path in _config_candidates():
         try:
             text = path.read_text(encoding="utf-8", errors="replace")
-            if "context-hook" in text or "context_hook" in text:
-                return True
         except OSError:
             # missing/unreadable config — keep checking
             continue
+        if _mentions_context_hook(text):
+            return True
     return False
 
 

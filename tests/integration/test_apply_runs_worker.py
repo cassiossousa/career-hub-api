@@ -10,8 +10,10 @@ from sqlalchemy.engine import Connection
 
 from job_tracker_api.domain.apply_runs import (
     ApplyReviewAction,
+    ApplyRun,
     ApplyRunStatus,
 )
+from job_tracker_api.domain.validation import ApplicationId
 from job_tracker_api.infrastructure.repositories import (
     SqlAlchemyApplicationRepository,
 )
@@ -24,6 +26,37 @@ from tests.integration.conftest import QueryCounter
 from tests.integration.payloads import RESUME_PAYLOAD
 
 pytestmark = pytest.mark.integration
+
+
+def _seed_apply_context(
+    client: TestClient, auth_headers: dict[str, str], app_id: ApplicationId
+) -> None:
+    client.put(
+        f"/api/applications/{app_id}/resume",
+        json=RESUME_PAYLOAD,
+        headers=auth_headers,
+    )
+    client.put(
+        "/api/facts/email",
+        json={"category": "contact", "value": "ada@example.com"},
+        headers=auth_headers,
+    )
+    client.put(
+        "/api/facts/work_authorization",
+        json={"category": "work_authorization", "value": "Yes"},
+        headers=auth_headers,
+    )
+
+
+def _assert_inspected_answers(inspected: ApplyRun) -> None:
+    assert inspected.form_fields
+    answers = inspected.proposed_answers
+    assert answers["email"].value == "ada@example.com"
+    assert answers["auth"].value == "Yes"
+    assert answers["resume"].value == "resume.txt"
+    assert "essay" not in answers
+    # Artifact snapshot stored for the reviewer.
+    assert "resume.txt" in inspected.artifacts
 
 
 class TestApplyWorkerFlow:
@@ -40,21 +73,7 @@ class TestApplyWorkerFlow:
             auth_headers,
             "https://boards.greenhouse.io/acme/jobs/77",
         )
-        integration_client.put(
-            f"/api/applications/{app_id}/resume",
-            json=RESUME_PAYLOAD,
-            headers=auth_headers,
-        )
-        integration_client.put(
-            "/api/facts/email",
-            json={"category": "contact", "value": "ada@example.com"},
-            headers=auth_headers,
-        )
-        integration_client.put(
-            "/api/facts/work_authorization",
-            json={"category": "work_authorization", "value": "Yes"},
-            headers=auth_headers,
-        )
+        _seed_apply_context(integration_client, auth_headers, app_id)
 
         h = WorkerHarness(db_connection[0])
         run = h.service.enqueue(app_id)
@@ -64,14 +83,7 @@ class TestApplyWorkerFlow:
         assert inspected is not None
         assert inspected.status is ApplyRunStatus.READY_FOR_REVIEW
         assert inspected.attempt == 1
-        assert inspected.form_fields
-        answers = inspected.proposed_answers
-        assert answers["email"].value == "ada@example.com"
-        assert answers["auth"].value == "Yes"
-        assert answers["resume"].value == "resume.txt"
-        assert "essay" not in answers
-        # Artifact snapshot stored for the reviewer.
-        assert "resume.txt" in inspected.artifacts
+        _assert_inspected_answers(inspected)
 
         # Round-trip: a fresh read sees the JSONB payloads.
         stored = h.service.get_run(inspected.id)

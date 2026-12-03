@@ -48,19 +48,23 @@ def _comment_kinds(comment: str) -> set[str]:
     return {kind for kind, marker in _KIND_MARKERS.items() if marker in text}
 
 
+def _file_suppressions(rel: str, path: Path) -> Counter[tuple[str, str]]:
+    counts: Counter[tuple[str, str]] = Counter()
+    tokens = tokenize.generate_tokens(io.StringIO(path.read_text(encoding="utf-8")).readline)
+    for token in tokens:
+        if token.type != tokenize.COMMENT:
+            continue
+        for kind in _comment_kinds(token.string):
+            counts[(rel, kind)] += 1
+    return counts
+
+
 def find_suppressions(root: Path) -> Counter[tuple[str, str]]:
     """Return {(relpath, kind): count} over every scanned .py file."""
     counts: Counter[tuple[str, str]] = Counter()
     for rel, path in iter_python_files(root, SCAN_DIRS, SELF_EXCLUDE):
         try:
-            tokens = tokenize.generate_tokens(
-                io.StringIO(path.read_text(encoding="utf-8")).readline
-            )
-            for token in tokens:
-                if token.type != tokenize.COMMENT:
-                    continue
-                for kind in _comment_kinds(token.string):
-                    counts[(rel, kind)] += 1
+            counts.update(_file_suppressions(rel, path))
         except (tokenize.TokenError, SyntaxError, UnicodeDecodeError):
             # Unparseable files are other gates' problem, not ours.
             continue
@@ -79,28 +83,39 @@ def load_baseline(path: Path) -> dict[tuple[str, str], int]:
     return baseline
 
 
-def check(root: Path, baseline_path: Path) -> int:
-    found = find_suppressions(root)
-    baseline = load_baseline(baseline_path)
-
+def _added_lines(
+    found: Counter[tuple[str, str]], baseline: dict[tuple[str, str], int]
+) -> list[str]:
     added: list[str] = []
     for (rel, kind), count in sorted(found.items()):
         allowed = baseline.get((rel, kind), 0)
         if count > allowed:
             added.append(f"  {rel} [{kind}]: {count} found, {allowed} baselined")
+    return added
 
-    reduced = [
+
+def _reduced_lines(
+    found: Counter[tuple[str, str]], baseline: dict[tuple[str, str], int]
+) -> list[str]:
+    return [
         f"  {rel} [{kind}]: {found.get((rel, kind), 0)} found, {allowed} baselined"
         for (rel, kind), allowed in sorted(baseline.items())
         if found.get((rel, kind), 0) < allowed
     ]
 
+
+def check(root: Path, baseline_path: Path) -> int:
+    found = find_suppressions(root)
+    baseline = load_baseline(baseline_path)
+
+    added = _added_lines(found, baseline)
     if added:
         print("New lint/type suppressions detected — fix the code instead:", file=sys.stderr)
         for line in added:
             print(line, file=sys.stderr)
         return 1
 
+    reduced = _reduced_lines(found, baseline)
     if reduced:
         print("Suppressions removed — shrink the baseline:")
         for line in reduced:

@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from typing import TypedDict, Unpack
+
 from job_tracker_api.domain.job_types import JobLevel
 from job_tracker_api.infrastructure.ingestion_parsers_cate import (
     CATE_JOB_URL,
@@ -10,15 +12,22 @@ from job_tracker_api.infrastructure.ingestion_parsers_cate import (
 )
 
 
-def _card(
-    job_id: str = "43153",
-    *,
-    company: str = "SO BATERIAS",
-    title: str = "Ajudante de motorista",
-    address: str = "Rua Hipócrates, Jardim da Saúde",
-    tags: str = "<span>R$1.925,37 por Mês</span><span>Presencial</span><span>CLT</span>",
-    published: str = "Publicada em: 23/11/2026",
-) -> str:
+class CardOverrides(TypedDict, total=False):
+    company: str
+    title: str
+    address: str
+    tags: str
+    published: str
+
+
+def _card(job_id: str = "43153", **overrides: Unpack[CardOverrides]) -> str:
+    company = overrides.get("company", "SO BATERIAS")
+    title = overrides.get("title", "Ajudante de motorista")
+    address = overrides.get("address", "Rua Hipócrates, Jardim da Saúde")
+    tags = overrides.get(
+        "tags", "<span>R$1.925,37 por Mês</span><span>Presencial</span><span>CLT</span>"
+    )
+    published = overrides.get("published", "Publicada em: 23/11/2026")
     return (
         f'<div class="card-vaga col-12" data-id="{job_id}">'
         '<div class="card-vaga-inner"><div class="descricao">'

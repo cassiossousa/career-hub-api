@@ -137,6 +137,24 @@ def _rollback_to_base(postgres: PostgresContainer, env: dict[str, str]) -> bool:
     return True
 
 
+def _verify_replay(
+    postgres: PostgresContainer, env: dict[str, str], head: str, schema_before: str
+) -> int:
+    """Replay upgrade + drift check; returns process-style exit code."""
+    schema_after = _upgrade_and_snapshot(postgres, env, head, "replay upgrade head")
+    if schema_after is None:
+        return 1
+    if schema_after != schema_before:
+        print("Schema dump changed after downgrade/replay cycle.", file=sys.stderr)
+        return 1
+
+    drift = _alembic(env, "check")
+    if drift.returncode != 0:
+        return _print_failure(drift, "alembic check")
+    print(drift.stdout + drift.stderr)
+    return 0
+
+
 def main() -> int:
     if shutil.which("docker") is None:
         print("Docker is required for the migration round-trip check.", file=sys.stderr)
@@ -150,18 +168,8 @@ def main() -> int:
         schema_before = _upgrade_and_snapshot(postgres, env, head, "initial upgrade head")
         if schema_before is None or not _rollback_to_base(postgres, env):
             return 1
-
-        schema_after = _upgrade_and_snapshot(postgres, env, head, "replay upgrade head")
-        if schema_after is None:
+        if _verify_replay(postgres, env, head, schema_before) != 0:
             return 1
-        if schema_after != schema_before:
-            print("Schema dump changed after downgrade/replay cycle.", file=sys.stderr)
-            return 1
-
-        drift = _alembic(env, "check")
-        if drift.returncode != 0:
-            return _print_failure(drift, "alembic check")
-        print(drift.stdout + drift.stderr)
 
     print("Migration round-trip check passed: upgrade, downgrade, replay, drift.")
     return 0

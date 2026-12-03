@@ -6,6 +6,7 @@ import csv
 import io
 import json
 from datetime import UTC, date, datetime
+from typing import TypedDict, Unpack
 
 from job_tracker_api.domain.export import (
     CSV_BOM,
@@ -19,29 +20,30 @@ from job_tracker_api.domain.export import (
 NOW = datetime(2026, 1, 15, 12, 0, 0, tzinfo=UTC)
 
 
-def _row(
-    *,
-    application_id: int = 7,
-    title: str = "Backend Dev",
-    applied_at: date | None = date(2026, 1, 10),
-    follow_up_at: datetime | None = NOW,
-    tags: tuple[str, ...] = ("remote", "priority"),
-    notes: str | None = 'line one\nline "two", with comma',
-) -> ApplicationExportRow:
+class RowOverrides(TypedDict, total=False):
+    application_id: int
+    title: str
+    applied_at: date | None
+    follow_up_at: datetime | None
+    tags: tuple[str, ...]
+    notes: str | None
+
+
+def _row(**overrides: Unpack[RowOverrides]) -> ApplicationExportRow:
     return ApplicationExportRow(
-        application_id=application_id,
+        application_id=overrides.get("application_id", 7),
         job_id=3,
         portfolio_id=1,
         status="applied",
-        title=title,
+        title=overrides.get("title", "Backend Dev"),
         company="Acme",
         location="Salvador",
         url="https://example.com/j/3",
         source="gupy",
-        applied_at=applied_at,
-        follow_up_at=follow_up_at,
-        tags=tags,
-        notes=notes,
+        applied_at=overrides.get("applied_at", date(2026, 1, 10)),
+        follow_up_at=overrides.get("follow_up_at", NOW),
+        tags=overrides.get("tags", ("remote", "priority")),
+        notes=overrides.get("notes", 'line one\nline "two", with comma'),
         status_changed_at=NOW,
         created_at=NOW,
         updated_at=NOW,
