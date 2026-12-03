@@ -7,6 +7,8 @@ from __future__ import annotations
 
 from pathlib import Path
 
+import pytest
+
 from scripts.check_complexity import BASELINE_PATH, check, find_violations
 
 
@@ -110,6 +112,17 @@ def test_baseline_growth_fails(tmp_path: Path) -> None:
     _write(tmp_path, "src/pkg/mod.py", f"def f(x):\n{body}\ndef g(y):\n{other}\n")
     baseline = _baseline(tmp_path, "src/pkg/mod.py cyclomatic=1\n")
     assert check(tmp_path, baseline) == 1
+
+
+def test_reduced_baseline_prints_shrink_hint(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    _write(tmp_path, "src/pkg/mod.py", "def f(x):\n    return x + 1\n")
+    baseline = _baseline(tmp_path, "src/pkg/mod.py cyclomatic=1\n")
+    assert check(tmp_path, baseline) == 0
+    out = capsys.readouterr().out
+    assert "shrink the baseline" in out
+    assert "src/pkg/mod.py cyclomatic: 0 found, 1 baselined" in out
 
 
 def test_unparseable_file_skipped(tmp_path: Path) -> None:
