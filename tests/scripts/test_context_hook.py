@@ -55,10 +55,11 @@ def test_post_compaction_reinjects_with_its_own_event_name(tmp_path: Path) -> No
     assert specific["hookEventName"] == "PostCompaction"
 
 
-def test_user_prompt_submit_silent_in_non_git_dir(tmp_path: Path) -> None:
+def test_user_prompt_submit_is_retired(tmp_path: Path) -> None:
     project = make_project(tmp_path)
-    # fixture dir is not a git repo -> staleness() finds no measurable
-    # behind count -> silent
+    # The per-prompt staleness nag was removed (2026-12): the Stop hook owns
+    # the end-of-change scout nudge. The event must stay silent even if a
+    # global dispatcher still routes it here.
     result = run_hook(project, {"hook_event_name": "UserPromptSubmit", "prompt": "hello"})
     assert result.stdout.strip() == ""
 

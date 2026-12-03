@@ -1,9 +1,11 @@
 #!/usr/bin/env python3
 """.agents/context lifecycle hook — job-tracker-api implementation.
 
-Handles SessionStart, PostCompaction, UserPromptSubmit, PostToolUse, Stop,
-and SessionEnd for the scout-maintained project context store. Always exits
-0; any internal failure is silent so hooks never break a session.
+Wired for SessionStart, PostCompaction, and SessionEnd only: the
+PostToolUse/Stop/UserPromptSubmit events fired on every edit, turn, and
+prompt and were pure noise. Their handlers remain in context_hook_lib.py
+(spec-covered) so the wiring can be restored deliberately. Always exits 0;
+any internal failure is silent so hooks never break a session.
 
 Stdlib only — this script runs inside agent hook shells where the project
 environment (uv/venv) may not be active. Port of career-hub's
@@ -26,7 +28,6 @@ from scripts.context_hook_lib import (
     defer_to_global,
     handle_inject,
     handle_post_tool_use,
-    handle_prompt_submit,
     handle_session_end,
     handle_stop,
 )
@@ -61,8 +62,6 @@ def main() -> None:
 
     if event_name in ("SessionStart", "PostCompaction"):
         handle_inject(event_name)
-    elif event_name == "UserPromptSubmit":
-        handle_prompt_submit()
     elif event_name == "PostToolUse":
         handle_post_tool_use(payload)
     elif event_name == "Stop":

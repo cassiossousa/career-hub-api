@@ -145,30 +145,11 @@ def handle_inject(event: str) -> None:
             (
                 "Protocol: read the relevant area file under .agents/context/ "
                 "before editing that area. The scout refreshes these files — "
-                "run /context-scout after meaningful changes; the agent is "
-                "nudged automatically at turn end."
+                "run /context-scout after meaningful changes."
             ),
         ]
     )
     emit({"hookSpecificOutput": {"hookEventName": event, "additionalContext": context}})
-
-
-def handle_prompt_submit() -> None:
-    _head, max_behind, _rows = staleness()
-    if max_behind <= 0:
-        return
-    emit(
-        {
-            "hookSpecificOutput": {
-                "hookEventName": "UserPromptSubmit",
-                "additionalContext": (
-                    f"Project context is ~{max_behind} commit(s) behind HEAD. "
-                    "If this task changes architecture or product behavior, "
-                    "run /context-scout when finished."
-                ),
-            }
-        }
-    )
 
 
 def _tool_file_path(payload: dict[str, object]) -> str:
