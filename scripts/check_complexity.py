@@ -22,6 +22,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from scripts.check_gate_lib import (
     baseline_main,
+    cli_paths,
     iter_baseline_lines,
     iter_python_files,
 )
@@ -96,6 +97,20 @@ def check(root: Path, baseline_path: Path) -> int:
     return 0
 
 
+def check_strict(root: Path, baseline_path: Path) -> int:
+    """Fail on ANY violation — used by CI once the baseline is burned down."""
+    found = find_violations(root)
+    if not found:
+        print("check_complexity: no violations")
+        return 0
+    print("Over-complex functions detected:", file=sys.stderr)
+    for rel, metrics in sorted(found.items()):
+        for metric, count in sorted(metrics.items()):
+            if count:
+                print(f"  {rel} {metric}: {count}", file=sys.stderr)
+    return 1
+
+
 def load_baseline(path: Path) -> dict[tuple[str, str], int]:
     baseline: dict[tuple[str, str], int] = {}
     for line in iter_baseline_lines(path):
@@ -109,6 +124,9 @@ def load_baseline(path: Path) -> dict[tuple[str, str], int]:
 
 
 def main() -> int:
+    if "--strict" in sys.argv:
+        root, _ = cli_paths(BASELINE_PATH)
+        return check_strict(root, BASELINE_PATH)
     return baseline_main(check, BASELINE_PATH)
 
 
