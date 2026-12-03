@@ -39,9 +39,16 @@ def _location(item: dict[str, object]) -> str:
         return ""
     city = _as_str(first.get("city"))
     state = _as_str(first.get("stateAbbreviation")) or _as_str(first.get("state"))
-    if city and state:
-        return f"{city}, {state}"
-    return city or state
+    return ", ".join(part for part in (city, state) if part)
+
+
+_LEVEL_KEYWORDS: tuple[tuple[tuple[str, ...], JobLevel], ...] = (
+    (("estagi", "aprendiz", "trainee"), JobLevel.INTERN),
+    (("auxil", "assistente", "junior"), JobLevel.JUNIOR),
+    (("senior", "sr"), JobLevel.SENIOR),
+    (("ger", "diretoria", "lider"), JobLevel.LEAD),
+    (("pleno", "analista", "especialista"), JobLevel.MID),
+)
 
 
 def _level(item: dict[str, object]) -> JobLevel | None:
@@ -51,16 +58,12 @@ def _level(item: dict[str, object]) -> JobLevel | None:
     label = _fold(_as_str(role.get("hierarchicalLevel")))
     if not label:
         return None
-    if "estagi" in label or "aprendiz" in label or "trainee" in label:
-        return JobLevel.INTERN
-    if "auxil" in label or "assistente" in label or "junior" in label:
-        return JobLevel.JUNIOR
-    if "senior" in label or "sr" in label.split():
+    words = label.split()
+    for keywords, level in _LEVEL_KEYWORDS:
+        if any(keyword in label for keyword in keywords):
+            return level
+    if "sr" in words:
         return JobLevel.SENIOR
-    if "ger" in label or "diretoria" in label or "lider" in label:
-        return JobLevel.LEAD
-    if "pleno" in label or "analista" in label or "especialista" in label:
-        return JobLevel.MID
     return None
 
 
@@ -85,23 +88,65 @@ def _source_score(item: dict[str, object]) -> float | None:
     return float(value) if value >= 0 else None
 
 
+def _positive_int(value: object) -> int | None:
+    if isinstance(value, bool) or not isinstance(value, (int, float)) or value <= 0:
+        return None
+    return int(value)
+
+
 def _salary(item: dict[str, object]) -> tuple[int | None, int | None]:
     """``salary: {min, max}`` — zeros mean undisclosed."""
     salary = item.get("salary")
     if not isinstance(salary, dict):
         return None, None
-    low, high = salary.get("min"), salary.get("max")
-    salary_min = (
-        int(low)
-        if isinstance(low, (int, float)) and not isinstance(low, bool) and low > 0
-        else None
+    return _positive_int(salary.get("min")), _positive_int(salary.get("max"))
+
+
+def _parse_job(item: dict[str, object]) -> IngestedJob | None:
+    fields = _required_fields(item)
+    if fields is None:
+        return None
+    reference_id, title, company = fields
+    workplace = _as_str(item.get("workplaceTypes")).lower()
+    description = "\n\n".join(
+        part
+        for part in (
+            html_to_text(_as_str(item.get("description"))),
+            _extra_sections(item),
+        )
+        if part
     )
-    salary_max = (
-        int(high)
-        if isinstance(high, (int, float)) and not isinstance(high, bool) and high > 0
-        else None
+    tags = ("pcd",) if item.get("pcd") is True else ()
+    salary_min, salary_max = _salary(item)
+    return IngestedJob(
+        url=EMPREGOS_JOB_URL.format(job_id=reference_id),
+        title=title,
+        company=company,
+        location=_location(item) or "Brasil",
+        external_id=f"empregos-{reference_id}",
+        description=description,
+        remote="remoto" in workplace,
+        posted_at=_parse_iso_datetime(item.get("createdAt")),
+        level=_level(item),
+        salary_min=salary_min,
+        salary_max=salary_max,
+        currency="BRL",
+        contract_type=_as_str(item.get("contractForm")) or None,
+        source_score=_source_score(item),
+        tags=tags,
     )
-    return salary_min, salary_max
+
+
+def _required_fields(item: dict[str, object]) -> tuple[int, str, str] | None:
+    reference_id = _as_int(item.get("referenceId"))
+    title = _as_str(item.get("title"))
+    company_obj = item.get("company")
+    company = _as_str(item.get("displayName")) or (
+        _as_str(company_obj.get("name")) if isinstance(company_obj, dict) else ""
+    )
+    if reference_id is None or not title or not company:
+        return None
+    return reference_id, title, company
 
 
 def parse_empregos_search(payload: object) -> tuple[IngestedJob, ...]:
@@ -111,46 +156,9 @@ def parse_empregos_search(payload: object) -> tuple[IngestedJob, ...]:
     collection = payload.get("jobPostingCollection")
     if not isinstance(collection, list):
         raise ValueError("empregos payload has no jobPostingCollection list")
-    jobs: list[IngestedJob] = []
-    for item in collection:
-        if not isinstance(item, dict):
-            continue
-        reference_id = _as_int(item.get("referenceId"))
-        title = _as_str(item.get("title"))
-        company_obj = item.get("company")
-        company = _as_str(item.get("displayName")) or (
-            _as_str(company_obj.get("name")) if isinstance(company_obj, dict) else ""
-        )
-        if reference_id is None or not title or not company:
-            continue
-        workplace = _as_str(item.get("workplaceTypes")).lower()
-        description = "\n\n".join(
-            part
-            for part in (
-                html_to_text(_as_str(item.get("description"))),
-                _extra_sections(item),
-            )
-            if part
-        )
-        tags = ("pcd",) if item.get("pcd") is True else ()
-        salary_min, salary_max = _salary(item)
-        jobs.append(
-            IngestedJob(
-                url=EMPREGOS_JOB_URL.format(job_id=reference_id),
-                title=title,
-                company=company,
-                location=_location(item) or "Brasil",
-                external_id=f"empregos-{reference_id}",
-                description=description,
-                remote="remoto" in workplace,
-                posted_at=_parse_iso_datetime(item.get("createdAt")),
-                level=_level(item),
-                salary_min=salary_min,
-                salary_max=salary_max,
-                currency="BRL",
-                contract_type=_as_str(item.get("contractForm")) or None,
-                source_score=_source_score(item),
-                tags=tags,
-            )
-        )
+    jobs = [
+        job
+        for item in collection
+        if isinstance(item, dict) and (job := _parse_job(item)) is not None
+    ]
     return tuple(jobs)

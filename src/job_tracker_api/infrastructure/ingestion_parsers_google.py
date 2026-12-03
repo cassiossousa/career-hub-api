@@ -47,15 +47,22 @@ def _jobs_list(payload: dict[str, object]) -> object:
     return results
 
 
+def _apply_link(options: object) -> str:
+    if not isinstance(options, list):
+        return ""
+    for option in options:
+        if isinstance(option, dict):
+            link = _as_str(option.get("link"))
+            if link:
+                return link
+    return ""
+
+
 def _job_url(job: dict[str, object]) -> str:
     """Prefer a direct apply link (stable, dedups with board sources)."""
-    options = job.get("apply_options")
-    if isinstance(options, list):
-        for option in options:
-            if isinstance(option, dict):
-                link = _as_str(option.get("link"))
-                if link:
-                    return link
+    link = _apply_link(job.get("apply_options"))
+    if link:
+        return link
     for key in ("share_link", "link"):
         value = _as_str(job.get(key))
         if value:
@@ -90,17 +97,7 @@ def _amount(raw: str) -> int | None:
         return None
     normalized = normalize_mixed_separators(token)
     if normalized is None:
-        last_dot = token.rfind(".")
-        last_comma = token.rfind(",")
-        if last_comma != -1:
-            # Lone comma: thousands when followed by exactly 3 digits, else decimal.
-            frac = len(token) - last_comma - 1
-            normalized = token.replace(",", "") if frac == 3 else token.replace(",", ".")
-        elif last_dot != -1:
-            frac = len(token) - last_dot - 1
-            normalized = token.replace(".", "") if frac == 3 else token
-        else:
-            normalized = token
+        normalized = _fallback_normalize(token)
     try:
         value = float(normalized) * multiplier
     except ValueError:
@@ -108,22 +105,33 @@ def _amount(raw: str) -> int | None:
     return int(value) if value > 0 else None
 
 
+def _fallback_normalize(token: str) -> str:
+    last_dot = token.rfind(".")
+    last_comma = token.rfind(",")
+    if last_comma != -1:
+        # Lone comma: thousands when followed by exactly 3 digits, else decimal.
+        frac = len(token) - last_comma - 1
+        return token.replace(",", "") if frac == 3 else token.replace(",", ".")
+    if last_dot != -1:
+        frac = len(token) - last_dot - 1
+        return token.replace(".", "") if frac == 3 else token
+    return token
+
+
 def _salary_text(text: str) -> tuple[int | None, int | None, str | None]:
     """Parse ``"R$ 5.000 - R$ 8.000"`` / ``"$50K-$70K"`` salary strings."""
     if not text:
         return None, None, None
     currency = "BRL" if "R$" in text else ("USD" if "$" in text else None)
-    amounts: list[int] = []
-    for match in _AMOUNT_RE.finditer(text):
-        amount = _amount(match.group(0))
-        if amount is not None:
-            amounts.append(amount)
+    amounts = [
+        amount
+        for match in _AMOUNT_RE.finditer(text)
+        if (amount := _amount(match.group(0))) is not None
+    ]
     if not amounts:
         return None, None, currency
     low, high = min(amounts), max(amounts)
-    if len(amounts) == 1:
-        return low, low, currency
-    return low, high, currency
+    return (low, low if len(amounts) == 1 else high, currency)
 
 
 def _detected_extensions(job: dict[str, object]) -> dict[str, object]:
