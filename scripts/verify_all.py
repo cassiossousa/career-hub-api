@@ -24,6 +24,7 @@ STEPS: list[Step] = [
     Step("import-linter", ["lint-imports"]),
     Step("architecture AST", [sys.executable, "scripts/check_architecture.py"]),
     Step("case sensitivity", [sys.executable, "scripts/check_case_sensitivity.py"]),
+    Step("new-code regression tests", [sys.executable, "scripts/check_new_code_tests.py"]),
     Step("or-chain gate", [sys.executable, "scripts/check_or_chains.py"]),
     Step("data-literal gate", [sys.executable, "scripts/check_data_literals.py"]),
     Step("complexity gate", [sys.executable, "scripts/check_complexity.py"]),

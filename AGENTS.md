@@ -252,11 +252,14 @@ error — do not claim completion on partial runs:
 uv run python scripts/verify_all.py
 ```
 
-`verify_all.py` runs 22 steps, aborting on first failure: Ruff lint, Black
+`verify_all.py` runs 23 steps, aborting on first failure: Ruff lint, Black
 format check (Black is the formatter — Ruff format is NOT used; Black/ruff-format
 are hardcoded to 4-space indent), strict mypy (with `pydantic.mypy` plugin),
 import-linter contracts, the AST architecture check, case-sensitivity check,
-the or-chain gate (`check_or_chains.py` — no `or` BoolOp with >5 operands;
+the new-code regression-test gate (`check_new_code_tests.py` — diff-scoped:
+every changed `src/`/`scripts/` file needs a mapped `tests/**/test_*.py`
+with a real assertion in the same diff; `.regression-gate-allowlist.json`
+exempts justified paths — ADR 0043), the or-chain gate (`check_or_chains.py` — no `or` BoolOp with >5 operands;
 lookup tables belong in data contracts like `apply_slot_rules.json`), the
 data-literal gate (`check_data_literals.py` — no new module-level collection
 literals >15 elements in `src/`; baselined counts may only shrink), the
@@ -448,6 +451,10 @@ suite:
 - `scripts/check_dead_code.py` — vulture, min-confidence 80.
 - `scripts/check_or_chains.py` — AST gate: no `ast.BoolOp`/`Or` with >5
   operands (long `or` chains hide lookup tables; use data contracts).
+- `scripts/check_new_code_tests.py` — diff-scoped gate (ADR 0043): changed
+  `src/job_tracker_api/**.py` (non-barrel) and `scripts/**.py` files need a
+  mapped `tests/**/test_*.py` containing a real assertion in the same diff;
+  `.regression-gate-allowlist.json` exempts paths with a mandatory `reason`.
 - `scripts/check_data_literals.py` — AST gate: no NEW module-level
   `Tuple`/`List`/`Set`/`Dict` literals >15 elements under `src/`
   (`scripts/data_literals_baseline.txt` counts may only shrink).

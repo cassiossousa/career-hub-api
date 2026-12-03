@@ -28,6 +28,7 @@ PRE_PUSH_ORDER = [
     "import-linter",
     "architecture AST",
     "case sensitivity",
+    "new-code regression tests",
     "or-chain gate",
     "data-literal gate",
     "complexity gate",

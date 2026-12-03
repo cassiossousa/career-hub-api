@@ -1,0 +1,18 @@
+[
+  {
+    "path": "scripts/backup_prod_db.py",
+    "reason": "Manual prod ops wrapper around pg_dump/pg_restore via scripts/db_utils; exercising it requires live PROD_DATABASE_URL credentials and a real dump — the testable logic lives in db_utils."
+  },
+  {
+    "path": "scripts/restore_prod_db.py",
+    "reason": "Manual destructive-restore wrapper around pg_restore via scripts/db_utils; requires live prod DB credentials and a real dump — meaningful logic lives in db_utils."
+  },
+  {
+    "path": "scripts/pgbench_smoke.py",
+    "reason": "Manual runbook tool shelling out to `docker compose exec pgbench` against a throwaway database; requires a live compose stack — not unit-testable."
+  },
+  {
+    "path": "scripts/chaos_db.py",
+    "reason": "Manual chaos tool using `docker network disconnect` against the live compose stack plus HTTP timing assertions; requires Docker and a running API — not unit-testable."
+  }
+]

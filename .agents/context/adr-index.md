@@ -49,3 +49,4 @@ justified it. When a decision changes, add a new ADR and mark the old one
 | [0040](0040-public-portfolio-site.md) | Public portfolio site document endpoint |
 | [0041](0041-public-github-projects.md) | Public GitHub projects feed (repos + READMEs) |
 | [0042](0042-complexity-gate-parity.md) | Complexity-gate parity with career-hub ESLint pack |
+| [0043](0043-regression-test-gate.md) | Diff-aware new-code regression-test gate |

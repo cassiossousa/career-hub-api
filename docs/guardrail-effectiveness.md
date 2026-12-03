@@ -5,7 +5,7 @@ Decisions about *which* tools to adopt live in `.agents/context/` (0009 evaluate
 the original stack, 0025 dispositions the 200-item catalog delta); this file
 records *what they caught*.
 
-- `last-reviewed: 2026-11-28`
+- `last-reviewed: 2026-12-03`
 - Gate locations: `verify_all.py` step numbers, CI job names in
   `.github/workflows/`, or script paths under `scripts/`.
 
@@ -71,6 +71,7 @@ their cost is low and their failure mode is silent:
 | pytest-randomly (`test-shuffle` CI job) | `.github/workflows/ci.yml` | Adopted (ADR 0028): randomizes unit+contract order to expose shared-state coupling; deterministic gates pin `-p no:randomly`. First run pending. |
 | Extended ruff families + pylint design checkers | `pyproject.toml` `select`, `verify_all.py` module-length step | Adopted (ADR 0028): 18 new zero-violation ruff families; pylint signature/return consistency checkers. Six real violations fixed in the same change (incl. `format` query-param shadowing → `export_format` alias, dead `baseline` param removal). |
 | OpenAPI `links` + `SessionCommitRoute` | `api/routes/*`, `api/session_route.py` | Fixed the Schemathesis ST302 "created resource not found" class: FastAPI ≥0.118 yield-dep teardown raced immediate reads; commit now happens inside the route handler before the response leaves. 9,941 fuzz cases clean post-fix. |
+| New-code regression-test gate | `verify_all.py` / `verify_pre_push.py` step; `scripts/check_new_code_tests.py` | Adopted (ADR 0043): diff-scoped — changed `src/`/`scripts/` files need a mapped `tests/**/test_*.py` with a real assertion in the same diff, plus `.regression-gate-allowlist.json` for live-infra ops scripts. First run pending. |
 
 ## N/A — catalog items ruled out
 
