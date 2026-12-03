@@ -99,7 +99,9 @@ class TestInterviewService:
         with pytest.raises(DomainValidationError):
             service.update_interview(
                 created.id,
-                InterviewPatch(scheduled_at=datetime(2026, 5, 1, 10, 0)),  # noqa: DTZ001
+                InterviewPatch(
+                    scheduled_at=datetime(2026, 5, 1, 10, 0, tzinfo=UTC).replace(tzinfo=None)
+                ),
             )
 
     def test_missing_interview_404s(self) -> None:

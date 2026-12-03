@@ -1,5 +1,7 @@
 """Shared fixture builders for context_hook subprocess tests."""
 
+# ruff: noqa: S603 — every subprocess call below is a fixed-argv test invocation.
+
 from __future__ import annotations
 
 import json
@@ -41,7 +43,7 @@ def run_hook(
     env.update(extra_env or {})
     for key in drop_env:
         env.pop(key, None)
-    return subprocess.run(  # noqa: S603 — fixed argv: sys.executable + script path
+    return subprocess.run(
         [sys.executable, str(SCRIPT)],
         input=json.dumps(payload),
         capture_output=True,
@@ -67,7 +69,7 @@ def runtime_flag(project: Path) -> Path:
 
 
 def _git(project: Path, *args: str) -> None:
-    subprocess.run(  # noqa: S603 — fixed argv: resolved git + test-controlled args
+    subprocess.run(
         [GIT, *args],
         cwd=project,
         check=True,
@@ -83,7 +85,7 @@ def make_git_project(tmp_path: Path) -> Path:
     The bare origin lives beside tmp_path so it never dirties the tree."""
     project = make_project(tmp_path)
     origin = tmp_path.parent / f"{tmp_path.name}-origin.git"
-    subprocess.run(  # noqa: S603 — fixed argv: resolved git init --bare
+    subprocess.run(
         [GIT, "init", "--bare", str(origin)],
         check=True,
         capture_output=True,
