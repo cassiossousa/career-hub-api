@@ -7,6 +7,8 @@ from __future__ import annotations
 
 from pathlib import Path
 
+import pytest
+
 from scripts.check_data_literals import check, find_violations
 
 
@@ -82,6 +84,17 @@ def test_reduced_count_still_passes(tmp_path: Path) -> None:
     _write(tmp_path, "src/pkg/mod.py", "x = 1\n")
     baseline = _baseline(tmp_path, ["src/pkg/mod.py=1"])
     assert check(tmp_path, baseline) == 0
+
+
+def test_reduced_baseline_prints_shrink_hint(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    _write(tmp_path, "src/pkg/mod.py", "x = 1\n")
+    baseline = _baseline(tmp_path, ["src/pkg/mod.py=1"])
+    assert check(tmp_path, baseline) == 0
+    out = capsys.readouterr().out
+    assert "shrink the baseline" in out
+    assert "src/pkg/mod.py: 0 found, 1 baselined" in out
 
 
 def test_only_src_scanned(tmp_path: Path) -> None:

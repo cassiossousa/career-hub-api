@@ -68,6 +68,15 @@ def test_or_nested_inside_and_counted_per_chain(tmp_path: Path) -> None:
     assert check(tmp_path) == 1
 
 
+def test_violation_line_reports_path_line_and_operand_count(tmp_path: Path) -> None:
+    _write(
+        tmp_path,
+        "src/pkg/mod.py",
+        "x = 1\nflag = a or b or c or d or e or f\n",
+    )
+    assert find_violations(tmp_path) == ["src/pkg/mod.py:2 (6 operands)"]
+
+
 def test_unparseable_file_skipped(tmp_path: Path) -> None:
     _write(tmp_path, "src/pkg/broken.py", "def broken(:\n")
     assert check(tmp_path) == 0

@@ -103,6 +103,13 @@ def test_defers_to_global_hook_when_unset_and_global_config_exists(
     assert result.stdout.strip() == ""
 
 
+def test_unknown_event_is_silent(tmp_path: Path) -> None:
+    project = make_project(tmp_path)
+    result = run_hook(project, {"hook_event_name": "BogusEvent", "session_id": "s1"})
+    assert result.returncode == 0
+    assert result.stdout.strip() == ""
+
+
 @pytest.fixture(autouse=True)
 def _script_exists() -> None:
     assert SCRIPT.is_file()

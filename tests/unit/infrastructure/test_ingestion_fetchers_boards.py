@@ -78,6 +78,17 @@ class TestGreenhouseBoardsFetcher:
             GREENHOUSE_BOARD_URL.format(board="initech"),
         ]
 
+    def test_parser_binds_each_board(self) -> None:
+        initech_job = {**GREENHOUSE_PAYLOAD["jobs"][0], "id": 201}
+        http = _StubHttp(
+            {
+                GREENHOUSE_BOARD_URL.format(board="acme"): GREENHOUSE_PAYLOAD,
+                GREENHOUSE_BOARD_URL.format(board="initech"): {"jobs": [initech_job]},
+            }
+        )
+        items = GreenhouseBoardsFetcher(http, ("acme", "initech")).fetch()
+        assert {item.external_id for item in items} == {"acme:101", "initech:201"}
+
     def test_rejects_invalid_board_token(self) -> None:
         fetcher = GreenhouseBoardsFetcher(_StubHttp({}), ("bad board!",))
         with pytest.raises(FetchError):

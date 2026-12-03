@@ -79,3 +79,20 @@ class TestCoverLetterTemplateFallback:
     def test_no_cover_field_no_letter_artifact(self, harness: ApplyHarness) -> None:
         run = harness.inspected()
         assert "cover_letter.txt" not in run.artifacts
+
+    def test_unrelated_file_field_gets_no_letter_artifact(self, harness: ApplyHarness) -> None:
+        harness.ats.inspection = AtsInspection(
+            fields=(
+                ApplyFormField(
+                    key="transcript",
+                    label="Upload transcript",
+                    kind=ApplyFormFieldKind.FILE,
+                ),
+            )
+        )
+        app_id = harness.application()
+        harness.service.enqueue(app_id)
+        run = harness.processor.inspect_next()
+        assert run is not None
+        assert "transcript" not in run.proposed_answers
+        assert "cover_letter.txt" not in run.artifacts

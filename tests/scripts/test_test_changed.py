@@ -121,3 +121,13 @@ class TestSelectTests:
         assert targets is not None
         assert "tests/unit/domain/test_jobs.py" in targets
         assert all(t.startswith("tests/") for t in targets)
+
+    def test_transitive_import_closure_selects_service_specs(self) -> None:
+        # test_apply_llm.py never imports domain.apply_answers directly; it is
+        # reached through services.apply_llm_cover -> domain.apply_answers.
+        targets, note = test_changed.select_tests(
+            {"src/job_tracker_api/domain/apply_answers.py"}, with_integration=False
+        )
+        assert note == ""
+        assert targets is not None
+        assert "tests/unit/services/test_apply_llm.py" in targets

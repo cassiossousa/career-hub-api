@@ -7,6 +7,8 @@ from __future__ import annotations
 
 from pathlib import Path
 
+import pytest
+
 from scripts.check_lint_suppressions import check, find_suppressions
 
 
@@ -64,6 +66,17 @@ def test_reduced_count_still_passes(tmp_path: Path) -> None:
     _write(tmp_path, "src/pkg/mod.py", "x = 1\n")
     baseline = _baseline(tmp_path, ["src/pkg/mod.py|noqa=2"])
     assert check(tmp_path, baseline) == 0
+
+
+def test_reduced_baseline_prints_shrink_hint(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    _write(tmp_path, "src/pkg/mod.py", "x = 1  # noqa: S101\n")
+    baseline = _baseline(tmp_path, ["src/pkg/mod.py|noqa=2"])
+    assert check(tmp_path, baseline) == 0
+    out = capsys.readouterr().out
+    assert "shrink the baseline" in out
+    assert "src/pkg/mod.py [noqa]: 1 found, 2 baselined" in out
 
 
 def test_suppression_inside_string_literal_not_counted(tmp_path: Path) -> None:
