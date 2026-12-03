@@ -60,13 +60,13 @@ class IngestionDeps:
 class _RunOutcome:
     """Counters + status for one recorded ingestion run."""
 
-    status: IngestionRunStatus
+    started: datetime
     fetched: int
     inserted: int
     updated: int
     failed: int
+    status: IngestionRunStatus
     error: str | None
-    started: datetime
 
 
 class IngestionService:

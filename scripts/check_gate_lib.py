@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import sys
 from collections.abc import Callable, Iterator
+from dataclasses import dataclass
 from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
@@ -50,6 +51,34 @@ def cli_paths(default_baseline: Path | None = None) -> tuple[Path, Path | None]:
         Path(argv[argv.index("--baseline") + 1]) if "--baseline" in argv else default_baseline
     )
     return root, baseline
+
+
+@dataclass(frozen=True, slots=True)
+class BaselineDiffMessages:
+    """Header/summary strings for ``report_baseline_diff``."""
+
+    added: str
+    reduced: str
+    summary: str
+
+
+def report_baseline_diff(
+    added: list[str],
+    reduced: list[str],
+    messages: BaselineDiffMessages,
+) -> int:
+    """Shared added/reduced reporting for baseline-backed ``check_*`` gates."""
+    if added:
+        print(messages.added, file=sys.stderr)
+        for line in added:
+            print(line, file=sys.stderr)
+        return 1
+    if reduced:
+        print(messages.reduced)
+        for line in reduced:
+            print(line)
+    print(messages.summary)
+    return 0
 
 
 def baseline_main(check: Callable[[Path, Path], int], default_baseline: Path) -> int:

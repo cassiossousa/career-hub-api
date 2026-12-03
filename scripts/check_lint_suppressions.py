@@ -21,7 +21,13 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from scripts.check_gate_lib import baseline_main, iter_baseline_lines, iter_python_files
+from scripts.check_gate_lib import (
+    BaselineDiffMessages,
+    baseline_main,
+    iter_baseline_lines,
+    iter_python_files,
+    report_baseline_diff,
+)
 
 SCAN_DIRS = ("src", "scripts", "tests", "alembic")
 BASELINE_PATH = Path(__file__).with_name("lint_suppressions_baseline.txt")
@@ -108,20 +114,18 @@ def check(root: Path, baseline_path: Path) -> int:
     found = find_suppressions(root)
     baseline = load_baseline(baseline_path)
 
-    added = _added_lines(found, baseline)
-    if added:
-        print("New lint/type suppressions detected — fix the code instead:", file=sys.stderr)
-        for line in added:
-            print(line, file=sys.stderr)
-        return 1
-
-    reduced = _reduced_lines(found, baseline)
-    if reduced:
-        print("Suppressions removed — shrink the baseline:")
-        for line in reduced:
-            print(line)
-    print(f"check_lint_suppressions: {sum(found.values())} baselined suppression(s), none added")
-    return 0
+    return report_baseline_diff(
+        _added_lines(found, baseline),
+        _reduced_lines(found, baseline),
+        BaselineDiffMessages(
+            added="New lint/type suppressions detected — fix the code instead:",
+            reduced="Suppressions removed — shrink the baseline:",
+            summary=(
+                f"check_lint_suppressions: {sum(found.values())} "
+                "baselined suppression(s), none added"
+            ),
+        ),
+    )
 
 
 def main() -> int:

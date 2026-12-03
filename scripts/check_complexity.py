@@ -21,10 +21,12 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from scripts.check_gate_lib import (
+    BaselineDiffMessages,
     baseline_main,
     cli_paths,
     iter_baseline_lines,
     iter_python_files,
+    report_baseline_diff,
 )
 from scripts.complexity_metrics import LIMITS, elif_nodes, function_nodes, metrics_for
 
@@ -98,25 +100,19 @@ def check(root: Path, baseline_path: Path) -> int:
     found = find_violations(root)
     baseline = load_baseline(baseline_path)
 
-    added = _added_lines(found, baseline)
-    if added:
-        print(
-            "New over-complex functions detected — split the function or "
-            "reduce nesting before adding more:",
-            file=sys.stderr,
-        )
-        for line in added:
-            print(line, file=sys.stderr)
-        return 1
-
-    reduced = _reduced_lines(found, baseline)
-    if reduced:
-        print("Complexity reduced — shrink the baseline:")
-        for line in reduced:
-            print(line)
     total = sum(sum(metrics.values()) for metrics in found.values())
-    print(f"check_complexity: {total} baselined violation(s), none added")
-    return 0
+    return report_baseline_diff(
+        _added_lines(found, baseline),
+        _reduced_lines(found, baseline),
+        BaselineDiffMessages(
+            added=(
+                "New over-complex functions detected — split the function or "
+                "reduce nesting before adding more:"
+            ),
+            reduced="Complexity reduced — shrink the baseline:",
+            summary=f"check_complexity: {total} baselined violation(s), none added",
+        ),
+    )
 
 
 def check_strict(root: Path, baseline_path: Path) -> int:

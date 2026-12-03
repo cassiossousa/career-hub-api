@@ -27,9 +27,11 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from scripts.check_gate_lib import (
+    BaselineDiffMessages,
     baseline_main,
     iter_baseline_lines,
     iter_python_files,
+    report_baseline_diff,
 )
 
 SCAN_DIRS = ("src",)
@@ -114,25 +116,19 @@ def check(root: Path, baseline_path: Path) -> int:
     found = find_violations(root)
     baseline = load_baseline(baseline_path)
 
-    added = _added_lines(found, baseline)
-    if added:
-        print(
-            "New oversized module-level data literals detected — "
-            "move the table to a data module or JSON contract:",
-            file=sys.stderr,
-        )
-        for line in added:
-            print(line, file=sys.stderr)
-        return 1
-
-    reduced = _reduced_lines(found, baseline)
-    if reduced:
-        print("Data literals removed — shrink the baseline:")
-        for line in reduced:
-            print(line)
     total = sum(found.values())
-    print(f"check_data_literals: {total} baselined literal(s), none added")
-    return 0
+    return report_baseline_diff(
+        _added_lines(found, baseline),
+        _reduced_lines(found, baseline),
+        BaselineDiffMessages(
+            added=(
+                "New oversized module-level data literals detected — "
+                "move the table to a data module or JSON contract:"
+            ),
+            reduced="Data literals removed — shrink the baseline:",
+            summary=f"check_data_literals: {total} baselined literal(s), none added",
+        ),
+    )
 
 
 def main() -> int:
