@@ -24,6 +24,9 @@ STEPS: list[Step] = [
     Step("import-linter", ["lint-imports"]),
     Step("architecture AST", [sys.executable, "scripts/check_architecture.py"]),
     Step("case sensitivity", [sys.executable, "scripts/check_case_sensitivity.py"]),
+    Step("or-chain gate", [sys.executable, "scripts/check_or_chains.py"]),
+    Step("data-literal gate", [sys.executable, "scripts/check_data_literals.py"]),
+    Step("complexity gate", [sys.executable, "scripts/check_complexity.py"]),
     Step("migration lint", [sys.executable, "scripts/check_migrations.py"]),
     Step("single-migration gate", [sys.executable, "scripts/check_single_migration.py"]),
     Step("dead code (vulture)", [sys.executable, "scripts/check_dead_code.py"]),
@@ -94,7 +97,8 @@ STEPS: list[Step] = [
             (
                 "--enable=too-many-lines,arguments-differ,arguments-renamed,"
                 "signature-differs,inconsistent-return-statements,unnecessary-pass,"
-                "too-many-branches,too-many-statements"
+                "too-many-branches,too-many-statements,"
+                "too-many-boolean-expressions"
             ),
             "src",
             "tests",

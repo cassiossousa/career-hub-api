@@ -19,7 +19,10 @@ import tokenize
 from collections import Counter
 from pathlib import Path
 
-REPO_ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+
+from scripts.check_gate_lib import baseline_main, iter_baseline_lines, iter_python_files
+
 SCAN_DIRS = ("src", "scripts", "tests", "alembic")
 BASELINE_PATH = Path(__file__).with_name("lint_suppressions_baseline.txt")
 
@@ -48,37 +51,25 @@ def _comment_kinds(comment: str) -> set[str]:
 def find_suppressions(root: Path) -> Counter[tuple[str, str]]:
     """Return {(relpath, kind): count} over every scanned .py file."""
     counts: Counter[tuple[str, str]] = Counter()
-    for scan_dir in SCAN_DIRS:
-        base = root / scan_dir
-        if not base.is_dir():
+    for rel, path in iter_python_files(root, SCAN_DIRS, SELF_EXCLUDE):
+        try:
+            tokens = tokenize.generate_tokens(
+                io.StringIO(path.read_text(encoding="utf-8")).readline
+            )
+            for token in tokens:
+                if token.type != tokenize.COMMENT:
+                    continue
+                for kind in _comment_kinds(token.string):
+                    counts[(rel, kind)] += 1
+        except (tokenize.TokenError, SyntaxError, UnicodeDecodeError):
+            # Unparseable files are other gates' problem, not ours.
             continue
-        for path in sorted(base.rglob("*.py")):
-            rel = path.relative_to(root).as_posix()
-            if rel in SELF_EXCLUDE:
-                continue
-            try:
-                tokens = tokenize.generate_tokens(
-                    io.StringIO(path.read_text(encoding="utf-8")).readline
-                )
-                for token in tokens:
-                    if token.type != tokenize.COMMENT:
-                        continue
-                    for kind in _comment_kinds(token.string):
-                        counts[(rel, kind)] += 1
-            except (tokenize.TokenError, SyntaxError, UnicodeDecodeError):
-                # Unparseable files are other gates' problem, not ours.
-                continue
     return counts
 
 
 def load_baseline(path: Path) -> dict[tuple[str, str], int]:
     baseline: dict[tuple[str, str], int] = {}
-    if not path.is_file():
-        return baseline
-    for line in path.read_text(encoding="utf-8").splitlines():
-        line = line.strip()
-        if not line or line.startswith("#"):
-            continue
+    for line in iter_baseline_lines(path):
         file_part, _, count_part = line.rpartition("=")
         file_kinds, _, kind = file_part.rpartition("|")
         try:
@@ -119,13 +110,7 @@ def check(root: Path, baseline_path: Path) -> int:
 
 
 def main() -> int:
-    root = Path(sys.argv[sys.argv.index("--root") + 1]) if "--root" in sys.argv else REPO_ROOT
-    baseline = (
-        Path(sys.argv[sys.argv.index("--baseline") + 1])
-        if "--baseline" in sys.argv
-        else BASELINE_PATH
-    )
-    return check(root, baseline)
+    return baseline_main(check, BASELINE_PATH)
 
 
 if __name__ == "__main__":

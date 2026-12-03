@@ -48,3 +48,4 @@ justified it. When a decision changes, add a new ADR and mark the old one
 | [0039](0039-apply-fill-extension.md) | Browser-extension fill-assist ("Almost Apply") |
 | [0040](0040-public-portfolio-site.md) | Public portfolio site document endpoint |
 | [0041](0041-public-github-projects.md) | Public GitHub projects feed (repos + READMEs) |
+| [0042](0042-complexity-gate-parity.md) | Complexity-gate parity with career-hub ESLint pack |

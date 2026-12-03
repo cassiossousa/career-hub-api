@@ -72,6 +72,11 @@ extend-exclude = [".venv", "mutants", ".mutmut"]
 # ARG (framework-mandated handler/fixture params), TRY/EM (192/185 style
 # rewrites), COM (569 trailing-comma churn), TCH (237 import-style churn),
 # PERF (11 append->extend suggestions, marginal value).
+# PLR families deferred per ADR 0028 disposition (measured 2026-12):
+# PLR0911 too-many-return-statements (5), PLR0913 too-many-arguments (24),
+# PLR0917 too-many-positional-arguments (6), PLR2004 magic-value-comparison
+# (572), mccabe max-complexity=6 (53) — FastAPI handlers and parsers
+# legitimately exceed pylint's defaults; revisit with the threshold pass.
 select = [
     "E", "F", "W", "I", "UP", "B", "SIM", "RUF", "S", "C90", "PT", "T20", "DTZ",
     "FAST", "FURB",

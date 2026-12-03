@@ -252,10 +252,17 @@ error — do not claim completion on partial runs:
 uv run python scripts/verify_all.py
 ```
 
-`verify_all.py` runs 18 steps, aborting on first failure: Ruff lint, Black
+`verify_all.py` runs 22 steps, aborting on first failure: Ruff lint, Black
 format check (Black is the formatter — Ruff format is NOT used; Black/ruff-format
 are hardcoded to 4-space indent), strict mypy (with `pydantic.mypy` plugin),
 import-linter contracts, the AST architecture check, case-sensitivity check,
+the or-chain gate (`check_or_chains.py` — no `or` BoolOp with >5 operands;
+lookup tables belong in data contracts like `apply_slot_rules.json`), the
+data-literal gate (`check_data_literals.py` — no new module-level collection
+literals >15 elements in `src/`; baselined counts may only shrink), the
+complexity gate (`check_complexity.py` — career-hub ESLint-pack parity:
+cyclomatic ≤6, cognitive ≤8, depth ≤3, length ≤45, params ≤4 per function;
+baselined counts may only shrink),
 Alembic revision lint, the single-migration gate, vulture dead-code, deptry,
 Semgrep (via `uvx` — keeps
 Semgrep's vulnerable transitive deps out of the project env so pip-audit stays
@@ -439,6 +446,16 @@ suite:
   add_column without default, no drops/type changes/non-concurrent indexes
   without `# migration-lint: allow <reason>`).
 - `scripts/check_dead_code.py` — vulture, min-confidence 80.
+- `scripts/check_or_chains.py` — AST gate: no `ast.BoolOp`/`Or` with >5
+  operands (long `or` chains hide lookup tables; use data contracts).
+- `scripts/check_data_literals.py` — AST gate: no NEW module-level
+  `Tuple`/`List`/`Set`/`Dict` literals >15 elements under `src/`
+  (`scripts/data_literals_baseline.txt` counts may only shrink).
+- `scripts/check_complexity.py` (+ `complexity_metrics.py`) — AST gate:
+  per-function cyclomatic ≤6, cognitive ≤8 (SonarSource-style), nesting
+  depth ≤3, length ≤45 lines, params ≤4 — the Python counterpart of the
+  career-hub ESLint complexity pack. `scripts/complexity_baseline.txt`
+  counts may only shrink.
 - `deptry src alembic tests` — dependency usage vs `pyproject.toml`.
 - `uvx --from semgrep semgrep scan --config .semgrep.yml` — 6 surgical rules incl. no
   `.commit()` outside `api/dependencies.py` (transaction boundary lives in

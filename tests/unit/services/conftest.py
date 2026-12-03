@@ -6,7 +6,6 @@ from datetime import UTC, datetime
 
 import pytest
 
-import job_tracker_api.services.apply_llm as apply_llm
 from job_tracker_api.domain.application_events import (
     ApplicationEventDraft,
     ApplicationEventKind,
@@ -24,6 +23,7 @@ from job_tracker_api.domain.validation import (
     ApplyRunId,
     JobId,
 )
+from job_tracker_api.services import apply_llm
 from job_tracker_api.services.apply_llm_cover import ApplyCoverLetterDrafter
 from tests.support.fakes import FakeApplicationEventRepository
 from tests.support.fakes.builders import NOW
