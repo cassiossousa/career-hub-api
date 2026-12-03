@@ -2,6 +2,7 @@
 """Deterministic local verification gate. Aborts on the first failure.
 
 Mirrors the CI `verify` job. Run: uv run python scripts/verify_all.py
+Pass ``--keep-going`` to run every step and report all failures at once.
 """
 
 from __future__ import annotations
@@ -113,7 +114,7 @@ STEPS: list[Step] = [
 
 
 def main() -> int:
-    return run_steps(STEPS, "verify_all")
+    return run_steps(STEPS, "verify_all", keep_going="--keep-going" in sys.argv)
 
 
 if __name__ == "__main__":

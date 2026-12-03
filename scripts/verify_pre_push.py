@@ -63,7 +63,11 @@ def pre_push_steps() -> list[Step]:
 
 
 def main() -> int:
-    return run_steps(pre_push_steps(), "verify_pre_push")
+    return run_steps(
+        pre_push_steps(),
+        "verify_pre_push",
+        keep_going="--keep-going" in sys.argv,
+    )
 
 
 if __name__ == "__main__":
