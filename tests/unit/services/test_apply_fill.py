@@ -17,7 +17,7 @@ from job_tracker_api.domain.apply_runs import (
 )
 from job_tracker_api.domain.jobs import Job
 from job_tracker_api.domain.validation import DomainValidationError, JobId
-from job_tracker_api.services.apply_fill import ApplyFillService
+from job_tracker_api.services.apply_fill import ApplyFillDeps, ApplyFillService
 from tests.support.fakes.builders import job
 
 from .apply_harness import make_inspection
@@ -28,12 +28,14 @@ if TYPE_CHECKING:
 
 def _service(harness: ApplyHarness) -> ApplyFillService:
     return ApplyFillService(
-        harness.runs,
-        harness.jobs,
-        harness.facts,
-        harness.resumes,
-        harness.portfolio,
-        harness.events,
+        ApplyFillDeps(
+            runs=harness.runs,
+            jobs=harness.jobs,
+            facts=harness.facts,
+            resumes=harness.resumes,
+            portfolio=harness.portfolio,
+            events=harness.events,
+        )
     )
 
 

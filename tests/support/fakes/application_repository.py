@@ -8,9 +8,9 @@ from datetime import datetime
 from job_tracker_api.domain.applications import (
     Application,
     ApplicationDraft,
+    ApplicationFilter,
     ApplicationFollowUpFilter,
     ApplicationPatch,
-    ApplicationStatus,
 )
 from job_tracker_api.domain.validation import (
     ApplicationId,
@@ -21,6 +21,25 @@ from job_tracker_api.domain.validation import (
 from tests.support.fakes.builders import NOW
 
 
+def _follow_up_matches(
+    follow_up_at: datetime | None, follow_up: ApplicationFollowUpFilter | None
+) -> bool:
+    if follow_up is ApplicationFollowUpFilter.DUE:
+        return follow_up_at is not None and follow_up_at <= NOW
+    if follow_up is ApplicationFollowUpFilter.UPCOMING:
+        return follow_up_at is not None and follow_up_at > NOW
+    return True
+
+
+def _app_matches(app: Application, filters: ApplicationFilter) -> bool:
+    checks = (
+        filters.status is None or app.status is filters.status,
+        filters.job_id is None or app.job_id == filters.job_id,
+        filters.tag is None or filters.tag in app.tags,
+    )
+    return all(checks) and _follow_up_matches(app.follow_up_at, filters.follow_up)
+
+
 class FakeApplicationRepository:
     def __init__(self) -> None:
         self.apps: list[Application] = []
@@ -29,24 +48,11 @@ class FakeApplicationRepository:
     def list_by(
         self,
         *,
-        status: ApplicationStatus | None,
-        job_id: JobId | None,
-        tag: str | None,
-        follow_up: ApplicationFollowUpFilter | None,
+        filters: ApplicationFilter,
         limit: int,
         offset: int,
     ) -> tuple[list[Application], int]:
-        rows = self.apps
-        if status is not None:
-            rows = [a for a in rows if a.status is status]
-        if job_id is not None:
-            rows = [a for a in rows if a.job_id == job_id]
-        if tag is not None:
-            rows = [a for a in rows if tag in a.tags]
-        if follow_up is ApplicationFollowUpFilter.DUE:
-            rows = [a for a in rows if a.follow_up_at is not None and a.follow_up_at <= NOW]
-        elif follow_up is ApplicationFollowUpFilter.UPCOMING:
-            rows = [a for a in rows if a.follow_up_at is not None and a.follow_up_at > NOW]
+        rows = [a for a in self.apps if _app_matches(a, filters)]
         return rows[offset : offset + limit], len(rows)
 
     def get(self, application_id: ApplicationId) -> Application | None:

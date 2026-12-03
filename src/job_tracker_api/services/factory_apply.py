@@ -24,12 +24,15 @@ from job_tracker_api.infrastructure.repositories import (
     SqlAlchemyProfileFactRepository,
     SqlAlchemyResumeRepository,
 )
-from job_tracker_api.services.apply_fill import ApplyFillService
+from job_tracker_api.services.apply_fill import ApplyFillDeps, ApplyFillService
 from job_tracker_api.services.apply_llm import ApplyAnswerDrafter
 from job_tracker_api.services.apply_llm_cover import ApplyCoverLetterDrafter
 from job_tracker_api.services.apply_politeness import ApplyInspectLimiter
-from job_tracker_api.services.apply_processor import ApplyRunProcessor
-from job_tracker_api.services.apply_runs import ApplyRunService
+from job_tracker_api.services.apply_processor import (
+    ApplyRunProcessor,
+    ApplyRunProcessorDeps,
+)
+from job_tracker_api.services.apply_runs import ApplyRunService, ApplyRunServiceDeps
 
 
 def _application_repo(session: Session) -> ApplicationRepository:
@@ -40,24 +43,28 @@ def build_apply_run_service(
     session: Session, *, answer_drafter: ApplyAnswerDrafter | None = None
 ) -> ApplyRunService:
     return ApplyRunService(
-        SqlAlchemyApplyRunRepository(session),
-        _application_repo(session),
-        SqlAlchemyJobRepository(session),
-        SqlAlchemyResumeRepository(session),
-        SqlAlchemyApplicationEventRepository(session),
-        facts=SqlAlchemyProfileFactRepository(session),
-        answer_drafter=answer_drafter,
+        ApplyRunServiceDeps(
+            runs=SqlAlchemyApplyRunRepository(session),
+            applications=_application_repo(session),
+            jobs=SqlAlchemyJobRepository(session),
+            resumes=SqlAlchemyResumeRepository(session),
+            events=SqlAlchemyApplicationEventRepository(session),
+            facts=SqlAlchemyProfileFactRepository(session),
+            answer_drafter=answer_drafter,
+        )
     )
 
 
 def build_apply_fill_service(session: Session) -> ApplyFillService:
     return ApplyFillService(
-        SqlAlchemyApplyRunRepository(session),
-        SqlAlchemyJobRepository(session),
-        SqlAlchemyProfileFactRepository(session),
-        SqlAlchemyResumeRepository(session),
-        SqlAlchemyPortfolioRepository(session),
-        SqlAlchemyApplicationEventRepository(session),
+        ApplyFillDeps(
+            runs=SqlAlchemyApplyRunRepository(session),
+            jobs=SqlAlchemyJobRepository(session),
+            facts=SqlAlchemyProfileFactRepository(session),
+            resumes=SqlAlchemyResumeRepository(session),
+            portfolio=SqlAlchemyPortfolioRepository(session),
+            events=SqlAlchemyApplicationEventRepository(session),
+        )
     )
 
 
@@ -69,14 +76,16 @@ def build_apply_run_processor(
     inspect_limiter: ApplyInspectLimiter | None = None,
 ) -> ApplyRunProcessor:
     return ApplyRunProcessor(
-        SqlAlchemyApplyRunRepository(session),
-        SqlAlchemyJobRepository(session),
-        SqlAlchemyResumeRepository(session),
-        SqlAlchemyCoverLetterRepository(session),
-        SqlAlchemyProfileFactRepository(session),
-        SqlAlchemyPortfolioRepository(session),
-        SqlAlchemyApplicationEventRepository(session),
-        ats,
+        ApplyRunProcessorDeps(
+            runs=SqlAlchemyApplyRunRepository(session),
+            jobs=SqlAlchemyJobRepository(session),
+            resumes=SqlAlchemyResumeRepository(session),
+            cover_letters=SqlAlchemyCoverLetterRepository(session),
+            facts=SqlAlchemyProfileFactRepository(session),
+            portfolio=SqlAlchemyPortfolioRepository(session),
+            events=SqlAlchemyApplicationEventRepository(session),
+            ats=ats,
+        ),
         answer_drafter=answer_drafter,
         inspect_limiter=inspect_limiter,
     )

@@ -18,6 +18,8 @@ recorded honestly as failed instead of fabricating data. See
 
 from __future__ import annotations
 
+from dataclasses import dataclass
+
 from job_tracker_api.domain.ingestion import (
     IngestedJob,
     IngestionUnsupportedError,
@@ -31,6 +33,7 @@ from job_tracker_api.infrastructure.ingestion_fetchers_br import (
     GupyFetcher,
 )
 from job_tracker_api.infrastructure.ingestion_fetchers_google import (
+    GoogleJobsConfig,
     GoogleJobsFetcher,
 )
 from job_tracker_api.infrastructure.ingestion_fetchers_solides import SolidesFetcher
@@ -114,20 +117,54 @@ _LIVE_FETCH_SOURCES = (
 )
 
 
+@dataclass(frozen=True, slots=True)
+class FetcherTuning:
+    """Optional per-source fetcher configuration; empty means defaults."""
+
+    greenhouse_boards: tuple[str, ...] = ()
+    lever_companies: tuple[str, ...] = ()
+    google_jobs_api_key: str = ""
+    google_jobs_query: str = ""
+    google_jobs_location: str = ""
+    google_jobs_gl: str = "br"
+    google_jobs_match_query: str = ""
+    empregos_keywords: tuple[str, ...] = ()
+    solides_profile_context: str = ""
+    solides_search_queries: tuple[str, ...] = ()
+
+
+def _configured_fetchers(
+    http: PoliteHttpClient, tuning: FetcherTuning
+) -> dict[JobSource, JobFetcher]:
+    return {
+        JobSource.REMOTE: RemoteBoardsFetcher(http),
+        JobSource.SOLIDES: SolidesFetcher(
+            http,
+            profile_context=tuning.solides_profile_context,
+            search_queries=tuning.solides_search_queries,
+        ),
+        JobSource.EMPREGOS_COM_BR: EmpregosComBrFetcher(http, keywords=tuning.empregos_keywords),
+        JobSource.CASA_DO_TRABALHADOR: CateFetcher(http),
+        JobSource.GUPY: GupyFetcher(http),
+        JobSource.GOOGLE_JOBS: GoogleJobsFetcher(
+            http,
+            config=GoogleJobsConfig(
+                api_key=tuning.google_jobs_api_key,
+                query=tuning.google_jobs_query,
+                location=tuning.google_jobs_location,
+                gl=tuning.google_jobs_gl,
+                match_query=tuning.google_jobs_match_query,
+            ),
+        ),
+        JobSource.MANUAL: EmptyFetcher(),
+    }
+
+
 def build_fetchers(
     http: PoliteHttpClient,
     *,
     live: bool = True,
-    greenhouse_boards: tuple[str, ...] = (),
-    lever_companies: tuple[str, ...] = (),
-    google_jobs_api_key: str = "",
-    google_jobs_query: str = "",
-    google_jobs_location: str = "",
-    google_jobs_gl: str = "br",
-    google_jobs_match_query: str = "",
-    empregos_keywords: tuple[str, ...] = (),
-    solides_profile_context: str = "",
-    solides_search_queries: tuple[str, ...] = (),
+    tuning: FetcherTuning | None = None,
 ) -> dict[JobSource, JobFetcher]:
     """Registry of fetchers keyed by JobSource.
 
@@ -136,31 +173,13 @@ def build_fetchers(
     honest failed runs instead of unbounded third-party scraping. Board
     fetchers activate only when their config lists are non-empty.
     """
-    fetchers: dict[JobSource, JobFetcher] = {
-        JobSource.REMOTE: RemoteBoardsFetcher(http),
-        JobSource.SOLIDES: SolidesFetcher(
-            http,
-            profile_context=solides_profile_context,
-            search_queries=solides_search_queries,
-        ),
-        JobSource.EMPREGOS_COM_BR: EmpregosComBrFetcher(http, keywords=empregos_keywords),
-        JobSource.CASA_DO_TRABALHADOR: CateFetcher(http),
-        JobSource.GUPY: GupyFetcher(http),
-        JobSource.GOOGLE_JOBS: GoogleJobsFetcher(
-            http,
-            api_key=google_jobs_api_key,
-            query=google_jobs_query,
-            location=google_jobs_location,
-            gl=google_jobs_gl,
-            match_query=google_jobs_match_query,
-        ),
-        JobSource.MANUAL: EmptyFetcher(),
-    }
+    resolved = tuning or FetcherTuning()
+    fetchers = _configured_fetchers(http, resolved)
     fetchers.update(
         board_fetchers(
             http,
-            greenhouse_boards=greenhouse_boards,
-            lever_companies=lever_companies,
+            greenhouse_boards=resolved.greenhouse_boards,
+            lever_companies=resolved.lever_companies,
         )
     )
     for source, reason in _UNSUPPORTED_REASONS.items():

@@ -19,7 +19,7 @@ from sqlalchemy.orm import Session
 from job_tracker_api import ingestion_worker
 from job_tracker_api.domain.job_types import JobSource
 from job_tracker_api.infrastructure.config import MIN_API_KEY_LENGTH, Settings
-from job_tracker_api.services.ingestion import IngestionService
+from job_tracker_api.services.ingestion import IngestionDeps, IngestionService
 from tests.support.fakes import (
     FakeIngestionRunRepository,
     FakeJobRepository,
@@ -62,10 +62,12 @@ def test_run_once_forwards_settings_to_service_builder(
         captured["session"] = svc_session
         captured["settings"] = svc_settings
         return IngestionService(
-            FakeJobRepository(),
-            FakeIngestionRunRepository(),
-            FakePortfolioRepository(),
-            {},
+            IngestionDeps(
+                jobs=FakeJobRepository(),
+                runs=FakeIngestionRunRepository(),
+                portfolio=FakePortfolioRepository(),
+                fetchers={},
+            )
         )
 
     monkeypatch.setattr(ingestion_worker, "get_settings", lambda: settings)

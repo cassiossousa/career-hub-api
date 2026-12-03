@@ -11,6 +11,7 @@ from sqlalchemy.orm import Session
 from job_tracker_api.domain.applications import (
     Application,
     ApplicationDraft,
+    ApplicationFilter,
     ApplicationFollowUpFilter,
     ApplicationPatch,
     ApplicationStatus,
@@ -35,14 +36,11 @@ class SqlAlchemyApplicationRepository:
     def list_by(
         self,
         *,
-        status: ApplicationStatus | None,
-        job_id: JobId | None,
-        tag: str | None,
-        follow_up: ApplicationFollowUpFilter | None,
+        filters: ApplicationFilter,
         limit: int,
         offset: int,
     ) -> tuple[list[Application], int]:
-        clauses = self._where_clauses(status, job_id, tag, follow_up)
+        clauses = self._where_clauses(filters)
         total = self._session.scalar(
             select(func.count()).select_from(ApplicationModel).where(*clauses)
         )
@@ -114,21 +112,29 @@ class SqlAlchemyApplicationRepository:
         flush_translating_errors(self._session, duplicate_message="job already has an application")
         return self._to_domain(model)
 
-    def update(self, application_id: ApplicationId, patch: ApplicationPatch) -> Application | None:
-        model = self._session.get(ApplicationModel, int(application_id))
-        if model is None:
-            return None
+    @staticmethod
+    def _apply_status(model: ApplicationModel, patch: ApplicationPatch) -> None:
         if patch.status is not None and patch.status.value != model.status:
             model.status = patch.status.value
             model.status_changed_at = datetime.now(UTC)
-        if patch.notes is not None:
-            model.notes = patch.notes
-        if patch.applied_at is not None:
-            model.applied_at = patch.applied_at
+
+    @staticmethod
+    def _apply_follow_up(model: ApplicationModel, patch: ApplicationPatch) -> None:
         if patch.clear_follow_up:
             model.follow_up_at = None
         elif patch.follow_up_at is not None:
             model.follow_up_at = patch.follow_up_at
+
+    def update(self, application_id: ApplicationId, patch: ApplicationPatch) -> Application | None:
+        model = self._session.get(ApplicationModel, int(application_id))
+        if model is None:
+            return None
+        self._apply_status(model, patch)
+        if patch.notes is not None:
+            model.notes = patch.notes
+        if patch.applied_at is not None:
+            model.applied_at = patch.applied_at
+        self._apply_follow_up(model, patch)
         if patch.tags is not None:
             model.tags = list(patch.tags)
         model.updated_at = datetime.now(UTC)
@@ -136,24 +142,19 @@ class SqlAlchemyApplicationRepository:
         return self._to_domain(model)
 
     @staticmethod
-    def _where_clauses(
-        status: ApplicationStatus | None,
-        job_id: JobId | None,
-        tag: str | None,
-        follow_up: ApplicationFollowUpFilter | None,
-    ) -> list[sa.ColumnElement[bool]]:
+    def _where_clauses(filters: ApplicationFilter) -> list[sa.ColumnElement[bool]]:
         clauses: list[sa.ColumnElement[bool]] = []
-        if status is not None:
-            clauses.append(ApplicationModel.status == status.value)
-        if job_id is not None:
-            clauses.append(ApplicationModel.job_id == int(job_id))
-        if tag is not None:
-            clauses.append(ApplicationModel.tags.contains([tag]))
-        if follow_up is ApplicationFollowUpFilter.DUE:
+        if filters.status is not None:
+            clauses.append(ApplicationModel.status == filters.status.value)
+        if filters.job_id is not None:
+            clauses.append(ApplicationModel.job_id == int(filters.job_id))
+        if filters.tag is not None:
+            clauses.append(ApplicationModel.tags.contains([filters.tag]))
+        if filters.follow_up is ApplicationFollowUpFilter.DUE:
             now = datetime.now(UTC)
             clauses.append(ApplicationModel.follow_up_at.is_not(None))
             clauses.append(ApplicationModel.follow_up_at <= now)
-        elif follow_up is ApplicationFollowUpFilter.UPCOMING:
+        elif filters.follow_up is ApplicationFollowUpFilter.UPCOMING:
             now = datetime.now(UTC)
             clauses.append(ApplicationModel.follow_up_at.is_not(None))
             clauses.append(ApplicationModel.follow_up_at > now)

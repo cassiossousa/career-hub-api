@@ -8,7 +8,7 @@ from __future__ import annotations
 from job_tracker_api.domain.ingestion import IngestedJob
 from job_tracker_api.domain.job_classification import classify_area
 from job_tracker_api.domain.job_documents import JobDraft
-from job_tracker_api.domain.job_filters import evaluate_filter_result
+from job_tracker_api.domain.job_filters import FilterSubject, evaluate_filter_result
 from job_tracker_api.domain.job_types import JobLevel, JobSource
 from job_tracker_api.domain.portfolio import PortfolioFilters
 from job_tracker_api.domain.requirement_extract import extract_requirements
@@ -20,10 +20,7 @@ def to_job_draft(source: JobSource, item: IngestedJob, filters: PortfolioFilters
     # not all collapse into OTHER and fail area whitelists.
     area = item.area or classify_area(item.title, item.description)
     result = evaluate_filter_result(
-        level=level,
-        area=area,
-        location=item.location,
-        remote=item.remote,
+        subject=FilterSubject(level=level, area=area, location=item.location, remote=item.remote),
         filters=filters,
     )
     return JobDraft(

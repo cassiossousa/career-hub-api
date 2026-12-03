@@ -7,7 +7,10 @@ label tweak cannot silently turn the checklist into blank fields.
 
 from __future__ import annotations
 
+from collections.abc import Sequence
+
 from job_tracker_api.domain.apply_answers import (
+    AnswerContext,
     llm_candidate_fields,
     resolve_answers,
 )
@@ -18,7 +21,9 @@ from job_tracker_api.domain.apply_artifacts import (
 from job_tracker_api.domain.apply_forms import (
     APPLY_MAX_FIELDS,
     ApplyAnswerSource,
+    ApplyFormField,
     ApplyFormFieldKind,
+    ProposedAnswer,
 )
 from job_tracker_api.domain.apply_generic_form import (
     GENERIC_FORM_FIELDS,
@@ -70,6 +75,24 @@ def _facts() -> list[ProfileFact]:
     ]
 
 
+def _resolve(
+    fields: Sequence[ApplyFormField],
+    *,
+    facts: Sequence[ProfileFact],
+    basics: PortfolioBasics,
+    **flags: bool,
+) -> dict[str, ProposedAnswer]:
+    return resolve_answers(
+        fields,
+        context=AnswerContext(
+            facts=facts,
+            basics=basics,
+            has_resume=flags["has_resume"],
+            has_cover_letter=flags["has_cover_letter"],
+        ),
+    )
+
+
 class TestGenericFormShape:
     def test_within_field_budget_and_unique_keys(self) -> None:
         assert len(GENERIC_FORM_FIELDS) <= APPLY_MAX_FIELDS
@@ -87,7 +110,7 @@ class TestGenericFormShape:
 
 class TestGenericAnswerResolution:
     def test_basics_backed_fields_resolve(self) -> None:
-        answers = resolve_answers(
+        answers = _resolve(
             GENERIC_FORM_FIELDS,
             facts=[],
             basics=_basics(),
@@ -105,7 +128,7 @@ class TestGenericAnswerResolution:
         assert answers["website"].value == "https://ada.dev"
 
     def test_fact_backed_fields_resolve(self) -> None:
-        answers = resolve_answers(
+        answers = _resolve(
             GENERIC_FORM_FIELDS,
             facts=_facts(),
             basics=_basics(),
@@ -118,7 +141,7 @@ class TestGenericAnswerResolution:
         assert answers["salary_expectation"].value == "Negotiable"
 
     def test_file_fields_map_to_attachments(self) -> None:
-        answers = resolve_answers(
+        answers = _resolve(
             GENERIC_FORM_FIELDS,
             facts=[],
             basics=_basics(),
@@ -131,7 +154,7 @@ class TestGenericAnswerResolution:
         assert answers["cover_letter"].source is ApplyAnswerSource.COVER_LETTER
 
     def test_free_text_fields_have_no_deterministic_answer(self) -> None:
-        answers = resolve_answers(
+        answers = _resolve(
             GENERIC_FORM_FIELDS,
             facts=_facts(),
             basics=_basics(),
@@ -144,7 +167,7 @@ class TestGenericAnswerResolution:
 
 class TestGenericLlmCandidates:
     def test_only_free_text_prompts_are_llm_eligible(self) -> None:
-        answers = resolve_answers(
+        answers = _resolve(
             GENERIC_FORM_FIELDS,
             facts=[],
             basics=_basics(),

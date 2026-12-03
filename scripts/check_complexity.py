@@ -28,7 +28,9 @@ from scripts.check_gate_lib import (
 )
 from scripts.complexity_metrics import LIMITS, elif_nodes, function_nodes, metrics_for
 
-SCAN_DIRS = ("src", "scripts", "tests", "alembic")
+# alembic/ is excluded: applied migration history is never refactored
+# (same precedent as the pylint too-many-lines disables on data migrations).
+SCAN_DIRS = ("src", "scripts", "tests")
 BASELINE_PATH = Path(__file__).with_name("complexity_baseline.txt")
 
 # Gate tooling contains the pattern strings by necessity.
@@ -38,46 +40,65 @@ SELF_EXCLUDE = {
 }
 
 
+def _file_counts(path: Path, rel: str) -> dict[str, int]:
+    source = path.read_text(encoding="utf-8")
+    tree = ast.parse(source, filename=rel)
+    lines = source.splitlines()
+    elifs = elif_nodes(tree)
+    counts = dict.fromkeys(LIMITS, 0)
+    for func in function_nodes(tree):
+        metrics = metrics_for(func, lines, elifs)
+        for metric, value in metrics.items():
+            if value > LIMITS[metric]:
+                counts[metric] += 1
+    return counts
+
+
+def _safe_file_counts(rel: str, path: Path) -> dict[str, int] | None:
+    try:
+        return _file_counts(path, rel)
+    except (SyntaxError, UnicodeDecodeError, ValueError):
+        # Unparseable files are other gates' problem, not ours.
+        return None
+
+
 def find_violations(root: Path) -> dict[str, dict[str, int]]:
     """Return ``{relpath: {metric: offending-function count}}``."""
     found: dict[str, dict[str, int]] = {}
     for rel, path in iter_python_files(root, SCAN_DIRS, SELF_EXCLUDE):
-        try:
-            source = path.read_text(encoding="utf-8")
-            tree = ast.parse(source, filename=rel)
-        except (SyntaxError, UnicodeDecodeError, ValueError):
-            # Unparseable files are other gates' problem, not ours.
-            continue
-        lines = source.splitlines()
-        elifs = elif_nodes(tree)
-        counts = dict.fromkeys(LIMITS, 0)
-        for func in function_nodes(tree):
-            metrics = metrics_for(func, lines, elifs)
-            for metric, value in metrics.items():
-                if value > LIMITS[metric]:
-                    counts[metric] += 1
-        if any(counts.values()):
+        counts = _safe_file_counts(rel, path)
+        if counts is not None and any(counts.values()):
             found[rel] = counts
     return found
 
 
-def check(root: Path, baseline_path: Path) -> int:
-    found = find_violations(root)
-    baseline = load_baseline(baseline_path)
-
+def _added_lines(
+    found: dict[str, dict[str, int]], baseline: dict[tuple[str, str], int]
+) -> list[str]:
     added: list[str] = []
     for rel, metrics in sorted(found.items()):
         for metric, count in sorted(metrics.items()):
             allowed = baseline.get((rel, metric), 0)
             if count > allowed:
                 added.append(f"  {rel} {metric}: {count} found, {allowed} baselined")
+    return added
 
-    reduced = [
+
+def _reduced_lines(
+    found: dict[str, dict[str, int]], baseline: dict[tuple[str, str], int]
+) -> list[str]:
+    return [
         f"  {rel} {metric}: {found.get(rel, {}).get(metric, 0)} found, {allowed} baselined"
         for (rel, metric), allowed in sorted(baseline.items())
         if found.get(rel, {}).get(metric, 0) < allowed
     ]
 
+
+def check(root: Path, baseline_path: Path) -> int:
+    found = find_violations(root)
+    baseline = load_baseline(baseline_path)
+
+    added = _added_lines(found, baseline)
     if added:
         print(
             "New over-complex functions detected — split the function or "
@@ -88,6 +109,7 @@ def check(root: Path, baseline_path: Path) -> int:
             print(line, file=sys.stderr)
         return 1
 
+    reduced = _reduced_lines(found, baseline)
     if reduced:
         print("Complexity reduced — shrink the baseline:")
         for line in reduced:

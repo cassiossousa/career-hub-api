@@ -5,7 +5,7 @@ from __future__ import annotations
 from job_tracker_api.domain.job_types import JobSource
 from job_tracker_api.domain.portfolio_filters import PortfolioFilters
 from job_tracker_api.domain.requirement_extract import RequirementExtractor
-from job_tracker_api.services.ingestion import IngestionService
+from job_tracker_api.services.ingestion import IngestionDeps, IngestionService
 from tests.support.fakes import (
     FakeIngestionRunRepository,
     FakeJobRepository,
@@ -25,10 +25,12 @@ def build_ingestion_service(
     runs = FakeIngestionRunRepository()
     portfolio_repo = FakePortfolioRepository(portfolio(filters=filters))
     service = IngestionService(
-        job_repo,
-        runs,
-        portfolio_repo,
-        fetchers,
-        requirement_extractor=requirement_extractor,
+        IngestionDeps(
+            jobs=job_repo,
+            runs=runs,
+            portfolio=portfolio_repo,
+            fetchers=fetchers,
+            requirement_extractor=requirement_extractor,
+        )
     )
     return service, runs, job_repo

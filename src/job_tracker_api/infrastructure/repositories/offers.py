@@ -96,6 +96,15 @@ class SqlAlchemyOfferRepository:
             return None
         if patch.currency is not None:
             model.currency = patch.currency
+        self._apply_nullable_fields(model, patch)
+        if patch.status is not None:
+            model.status = patch.status.value
+        model.updated_at = datetime.now(UTC)
+        self._session.flush()
+        return self._to_domain(model)
+
+    @staticmethod
+    def _apply_nullable_fields(model: OfferModel, patch: OfferPatch) -> None:
         for attr, clear, value in (
             ("salary_min", patch.clear_salary_min, patch.salary_min),
             ("salary_max", patch.clear_salary_max, patch.salary_max),
@@ -108,11 +117,6 @@ class SqlAlchemyOfferRepository:
                 setattr(model, attr, None)
             elif value is not None:
                 setattr(model, attr, value)
-        if patch.status is not None:
-            model.status = patch.status.value
-        model.updated_at = datetime.now(UTC)
-        self._session.flush()
-        return self._to_domain(model)
 
     def delete(self, offer_id: OfferId) -> bool:
         model = self._session.get(OfferModel, int(offer_id))

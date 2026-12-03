@@ -80,21 +80,27 @@ def _clean_item(item: object, weight: int) -> Requirement | None:
     )
 
 
+def _clean_list(items: object, weight: int) -> list[Requirement]:
+    if not isinstance(items, list):
+        return []
+    cleaned: list[Requirement] = []
+    for item in items[:LLM_REQ_MAX_ITEMS_PER_LIST]:
+        requirement = _clean_item(item, weight)
+        if requirement is not None:
+            cleaned.append(requirement)
+    return cleaned
+
+
 def _requirements_from_payload(payload: Mapping[str, object]) -> tuple[Requirement, ...]:
     requirements: list[Requirement] = []
     for key, weight in (
         ("required", REQUIRED_SECTION_WEIGHT),
         ("preferred", NICE_SECTION_WEIGHT),
     ):
-        items = payload.get(key)
-        if not isinstance(items, list):
-            continue
-        for item in items[:LLM_REQ_MAX_ITEMS_PER_LIST]:
-            requirement = _clean_item(item, weight)
-            if requirement is not None:
-                requirements.append(requirement)
-            if len(requirements) >= REQUIREMENTS_MAX_COUNT:
-                return tuple(requirements)
+        remaining = REQUIREMENTS_MAX_COUNT - len(requirements)
+        requirements.extend(_clean_list(payload.get(key), weight)[:remaining])
+        if len(requirements) >= REQUIREMENTS_MAX_COUNT:
+            return tuple(requirements)
     return tuple(requirements)
 
 
@@ -175,17 +181,16 @@ def enrich_requirements(
     # Native source scores (e.g. Empregos ES relevance) order the
     # bounded enrichment budget; unscored items keep fetch order.
     ordered = sorted(candidates, key=lambda c: (c[3] is None, -(c[3] or 0.0)))
-    for job_id, title, description, _score in ordered[:ENRICH_MAX_PER_RUN]:
-        _enrich_one(extractor, jobs, job_id, title, description)
+    for candidate in ordered[:ENRICH_MAX_PER_RUN]:
+        _enrich_one(extractor, jobs, candidate)
 
 
 def _enrich_one(
     extractor: RequirementExtractor,
     jobs: JobRepository,
-    job_id: JobId,
-    title: str,
-    description: str,
+    candidate: EnrichCandidate,
 ) -> None:
+    job_id, title, description, _score = candidate
     try:
         requirements = extractor.extract(title=title, description=description)
         if requirements:

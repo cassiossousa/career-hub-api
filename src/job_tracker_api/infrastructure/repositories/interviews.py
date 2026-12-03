@@ -101,19 +101,17 @@ class SqlAlchemyInterviewRepository:
         SqlAlchemyInterviewRepository._apply_text_fields(model, patch)
 
     @staticmethod
-    def _apply_text_fields(model: InterviewModel, patch: InterviewPatch) -> None:
-        if patch.clear_round_label:
-            model.round_label = None
-        elif patch.round_label is not None:
-            model.round_label = patch.round_label
-        if patch.clear_location:
-            model.location = None
-        elif patch.location is not None:
-            model.location = patch.location
-        if patch.clear_notes:
-            model.notes = None
-        elif patch.notes is not None:
-            model.notes = patch.notes
+    def _apply_text_field(model: InterviewModel, attr: str, clear: bool, value: str | None) -> None:
+        if clear:
+            setattr(model, attr, None)
+        elif value is not None:
+            setattr(model, attr, value)
+
+    @classmethod
+    def _apply_text_fields(cls, model: InterviewModel, patch: InterviewPatch) -> None:
+        cls._apply_text_field(model, "round_label", patch.clear_round_label, patch.round_label)
+        cls._apply_text_field(model, "location", patch.clear_location, patch.location)
+        cls._apply_text_field(model, "notes", patch.clear_notes, patch.notes)
 
     def delete(self, interview_id: InterviewId) -> bool:
         model = self._session.get(InterviewModel, int(interview_id))

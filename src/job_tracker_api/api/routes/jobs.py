@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from dataclasses import dataclass
 from typing import Annotated, Literal
 
 from fastapi import APIRouter, Depends, Path, Query, status
@@ -80,6 +81,65 @@ def _to_patch(body: JobPatch) -> DomainJobPatch:
 JobIdPath = Annotated[int, Path(ge=1, le=BIGINT_MAX)]
 
 
+@dataclass(frozen=True, slots=True)
+class JobListPage:
+    limit: int
+    offset: int
+    preset: Literal["profile"] | None
+
+
+@dataclass(frozen=True, slots=True)
+class JobListScope:
+    source: JobSource | None
+    level: JobLevel | None
+    area: JobArea | None
+    location: str | None
+
+
+@dataclass(frozen=True, slots=True)
+class JobListRefinements:
+    remote_only: bool | None
+    max_age_days: int | None
+    sort: JobSortOrder
+    tag: str | None
+
+
+def _job_list_page(
+    limit: Annotated[int, Query(ge=1, le=MAX_PAGE_SIZE)] = DEFAULT_PAGE_SIZE,
+    offset: Annotated[int, Query(ge=0, le=MAX_PAGE_OFFSET)] = 0,
+    preset: Literal["profile"] | None = None,
+) -> JobListPage:
+    return JobListPage(limit=limit, offset=offset, preset=preset)
+
+
+def _job_list_scope(
+    source: JobSource | None = None,
+    level: JobLevel | None = None,
+    area: JobArea | None = None,
+    location: str | None = None,
+) -> JobListScope:
+    return JobListScope(source=source, level=level, area=area, location=location)
+
+
+def _job_list_refinements(
+    remote_only: Annotated[bool | None, Query(alias="remoteOnly")] = None,
+    max_age_days: Annotated[int | None, Query(alias="maxAgeDays", ge=1, le=MAX_AGE_DAYS)] = None,
+    sort: JobSortOrder = JobSortOrder.POSTED_DESC,
+    tag: str | None = None,
+) -> JobListRefinements:
+    return JobListRefinements(
+        remote_only=remote_only,
+        max_age_days=max_age_days,
+        sort=sort,
+        tag=tag,
+    )
+
+
+JobListPageDep = Annotated[JobListPage, Depends(_job_list_page)]
+JobListScopeDep = Annotated[JobListScope, Depends(_job_list_scope)]
+JobListRefinementsDep = Annotated[JobListRefinements, Depends(_job_list_refinements)]
+
+
 @router.get(
     "/api/jobs/stats",
     response_model=JobStatsResponse,
@@ -114,29 +174,23 @@ def find_job_duplicates(
 )
 def list_jobs(
     service: JobServiceDep,
-    limit: Annotated[int, Query(ge=1, le=MAX_PAGE_SIZE)] = DEFAULT_PAGE_SIZE,
-    offset: Annotated[int, Query(ge=0, le=MAX_PAGE_OFFSET)] = 0,
-    source: JobSource | None = None,
-    level: JobLevel | None = None,
-    area: JobArea | None = None,
-    location: str | None = None,
-    remote_only: Annotated[bool | None, Query(alias="remoteOnly")] = None,
-    max_age_days: Annotated[int | None, Query(alias="maxAgeDays", ge=1, le=MAX_AGE_DAYS)] = None,
-    sort: JobSortOrder = JobSortOrder.POSTED_DESC,
-    preset: Literal["profile"] | None = None,
-    tag: str | None = None,
+    page: JobListPageDep,
+    scope: JobListScopeDep,
+    refinements: JobListRefinementsDep,
 ) -> JobListResponse:
     filters = JobFilter(
-        source=source,
-        level=level,
-        area=area,
-        location=location,
-        remote_only=remote_only,
-        max_age_days=max_age_days,
-        sort=sort,
-        tag=tag,
+        source=scope.source,
+        level=scope.level,
+        area=scope.area,
+        location=scope.location,
+        remote_only=refinements.remote_only,
+        max_age_days=refinements.max_age_days,
+        sort=refinements.sort,
+        tag=refinements.tag,
     )
-    jobs, total = service.list_jobs(filters=filters, limit=limit, offset=offset, preset=preset)
+    jobs, total = service.list_jobs(
+        filters=filters, limit=page.limit, offset=page.offset, preset=page.preset
+    )
     return JobListResponse(
         jobs=[JobResponse.model_validate(job) for job in jobs],
         total=total,

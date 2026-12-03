@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from dataclasses import dataclass
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, Path, Query
@@ -36,6 +37,24 @@ ApplicationIdQuery = Annotated[int | None, Query(alias="applicationId", ge=1, le
 LocaleQuery = Annotated[str | None, Query()]
 
 
+@dataclass(frozen=True, slots=True)
+class _MatchOptions:
+    algorithm: MatchAlgorithm
+    application_id: int | None
+    locale: str | None
+
+
+def _match_options(
+    algorithm: AlgorithmQuery = DEFAULT_MATCH_ALGORITHM,
+    application_id: ApplicationIdQuery = None,
+    locale: LocaleQuery = None,
+) -> _MatchOptions:
+    return _MatchOptions(algorithm=algorithm, application_id=application_id, locale=locale)
+
+
+MatchOptionsDep = Annotated[_MatchOptions, Depends(_match_options)]
+
+
 @router.get(
     "/api/jobs/{job_id:int}/match",
     response_model=MatchResponse,
@@ -44,15 +63,15 @@ LocaleQuery = Annotated[str | None, Query()]
 def match_job(
     job_id: JobIdPath,
     service: MatchServiceDep,
-    algorithm: AlgorithmQuery = DEFAULT_MATCH_ALGORITHM,
-    application_id: ApplicationIdQuery = None,
-    locale: LocaleQuery = None,
+    options: MatchOptionsDep,
 ) -> MatchResponse:
     result = service.match_job(
         JobId(job_id),
-        algorithm=algorithm,
-        application_id=ApplicationId(application_id) if application_id is not None else None,
-        locale=locale,
+        algorithm=options.algorithm,
+        application_id=(
+            ApplicationId(options.application_id) if options.application_id is not None else None
+        ),
+        locale=options.locale,
     )
     return MatchResponse.model_validate(result)
 

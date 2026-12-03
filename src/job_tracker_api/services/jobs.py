@@ -14,7 +14,7 @@ from job_tracker_api.domain.jobs import (
     JobRepository,
     JobStats,
 )
-from job_tracker_api.domain.portfolio import PortfolioRepository
+from job_tracker_api.domain.portfolio import PortfolioFilters, PortfolioRepository
 from job_tracker_api.domain.validation import (
     DomainValidationError,
     DuplicateJobError,
@@ -24,6 +24,21 @@ from job_tracker_api.domain.validation import (
 
 PRESET_PROFILE = "profile"
 MAX_DUPLICATE_SCAN = 500
+
+
+def _inherit[T](
+    items: tuple[T, ...], singular: object | None, fallback: tuple[T, ...]
+) -> tuple[T, ...]:
+    """Whitelist values apply only when neither the list nor singular param is set."""
+    if singular is None and not items:
+        return fallback
+    return items
+
+
+def _inherit_remote_only(filters: JobFilter, rules: PortfolioFilters) -> bool | None:
+    if filters.remote_only is None and rules.remote_only:
+        return True
+    return filters.remote_only
 
 
 class JobService:
@@ -106,35 +121,10 @@ class JobService:
         if portfolio is None:
             return filters
         rules = portfolio.filters
-        levels = filters.levels
-        if filters.level is None and not levels:
-            levels = rules.levels
-        areas = filters.areas
-        if filters.area is None and not areas:
-            areas = rules.areas
-        locations = filters.locations
-        if filters.location is None and not locations:
-            locations = rules.locations
-        remote_only = filters.remote_only
-        if remote_only is None and rules.remote_only:
-            remote_only = True
-        if (
-            levels == filters.levels
-            and areas == filters.areas
-            and locations == filters.locations
-            and remote_only == filters.remote_only
-        ):
-            return filters
-        return JobFilter(
-            source=filters.source,
-            level=filters.level,
-            levels=levels,
-            area=filters.area,
-            areas=areas,
-            location=filters.location,
-            locations=locations,
-            remote_only=remote_only,
-            max_age_days=filters.max_age_days,
-            tag=filters.tag,
-            sort=filters.sort,
+        return replace(
+            filters,
+            levels=_inherit(filters.levels, filters.level, rules.levels),
+            areas=_inherit(filters.areas, filters.area, rules.areas),
+            locations=_inherit(filters.locations, filters.location, rules.locations),
+            remote_only=_inherit_remote_only(filters, rules),
         )

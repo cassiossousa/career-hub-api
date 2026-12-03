@@ -25,6 +25,14 @@ def _is_str_list(value: object) -> bool:
     return isinstance(value, list) and all(isinstance(item, str) for item in value)
 
 
+def _opt_str(value: object) -> str | None:
+    return value if isinstance(value, str) else None
+
+
+def _opt_int(value: object) -> int:
+    return value if isinstance(value, int) else 0
+
+
 def _parse_repo(payload: object) -> GithubRepo | None:
     """Narrow one repo JSON object; malformed entries are skipped."""
     if not isinstance(payload, dict):
@@ -33,18 +41,14 @@ def _parse_repo(payload: object) -> GithubRepo | None:
     html_url = payload.get("html_url")
     if not isinstance(name, str) or not isinstance(html_url, str):
         return None
-    description = payload.get("description")
-    homepage = payload.get("homepage")
-    language = payload.get("language")
     topics = payload.get("topics", [])
-    stars = payload.get("stargazers_count", 0)
     return GithubRepo(
         name=name,
         html_url=html_url,
-        description=description if isinstance(description, str) else None,
-        homepage=homepage if isinstance(homepage, str) else None,
-        stargazers_count=stars if isinstance(stars, int) else 0,
-        language=language if isinstance(language, str) else None,
+        description=_opt_str(payload.get("description")),
+        homepage=_opt_str(payload.get("homepage")),
+        stargazers_count=_opt_int(payload.get("stargazers_count", 0)),
+        language=_opt_str(payload.get("language")),
         topics=tuple(topics) if _is_str_list(topics) else (),
     )
 

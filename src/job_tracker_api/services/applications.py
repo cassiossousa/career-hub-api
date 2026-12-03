@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from dataclasses import dataclass
+
 from job_tracker_api.domain.application_events import (
     ApplicationEvent,
     ApplicationEventDraft,
@@ -28,22 +30,26 @@ from job_tracker_api.domain.validation import (
 )
 
 
+@dataclass(frozen=True, slots=True)
+class ApplicationServiceDeps:
+    """Repositories wired into ``ApplicationService``."""
+
+    applications: ApplicationRepository
+    jobs: JobRepository
+    portfolio: PortfolioRepository
+    resumes: ResumeRepository
+    events: ApplicationEventRepository
+
+
 class ApplicationService:
     """Application service: validates job/portfolio existence on create."""
 
-    def __init__(
-        self,
-        applications: ApplicationRepository,
-        jobs: JobRepository,
-        portfolio: PortfolioRepository,
-        resumes: ResumeRepository,
-        events: ApplicationEventRepository,
-    ) -> None:
-        self._applications = applications
-        self._jobs = jobs
-        self._portfolio = portfolio
-        self._resumes = resumes
-        self._events = events
+    def __init__(self, deps: ApplicationServiceDeps) -> None:
+        self._applications = deps.applications
+        self._jobs = deps.jobs
+        self._portfolio = deps.portfolio
+        self._resumes = deps.resumes
+        self._events = deps.events
 
     def list_applications(
         self,
@@ -52,14 +58,7 @@ class ApplicationService:
         limit: int,
         offset: int,
     ) -> tuple[list[Application], int]:
-        return self._applications.list_by(
-            status=filters.status,
-            job_id=filters.job_id,
-            tag=filters.tag,
-            follow_up=filters.follow_up,
-            limit=limit,
-            offset=offset,
-        )
+        return self._applications.list_by(filters=filters, limit=limit, offset=offset)
 
     def list_events(
         self, application_id: ApplicationId, *, limit: int, offset: int

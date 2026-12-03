@@ -149,11 +149,19 @@ def _heading_key(line: str) -> str:
     return _fold(stripped)
 
 
+def _heading_key_valid(key: str) -> bool:
+    return bool(key) and len(key) <= _HEADING_MAX_CHARS and "." not in key and ";" not in key
+
+
+def _known_heading(key: str) -> bool:
+    return key in _REQUIRED_HEADINGS or key in _NICE_HEADINGS or key in _EXCLUDED_HEADINGS
+
+
 def _looks_like_heading(line: str, key: str) -> bool:
     """Short, unpunctuated, title-ish lines act as section boundaries."""
-    if not key or len(key) > _HEADING_MAX_CHARS or "." in key or ";" in key:
+    if not _heading_key_valid(key):
         return False
-    if key in _REQUIRED_HEADINGS or key in _NICE_HEADINGS or key in _EXCLUDED_HEADINGS:
+    if _known_heading(key):
         return True
     words = key.split()
     return len(words) <= 6 and (line[:1].isupper() or line[:1] == "#")
@@ -174,6 +182,41 @@ def _item_text(line: str) -> str:
     return _BULLET_RE.sub("", line.strip()).strip(" \t-‐‑‒–—―•·")  # noqa: RUF001
 
 
+def _active_section(
+    section: str | None,
+    per_section: dict[str, int],
+    total: int,
+) -> str | None:
+    """The section a line may contribute to, or None when collection stops."""
+    if section is None or section == "excluded":
+        return None
+    count = per_section.get(section, 0)
+    if count >= _MAX_ITEMS_PER_SECTION or total >= REQUIREMENTS_MAX_COUNT:
+        return None
+    return section
+
+
+def _requirement_for_line(
+    line: str,
+    section: str | None,
+    per_section: dict[str, int],
+    total: int,
+) -> tuple[str, Requirement] | None:
+    """Build the requirement for a non-heading line, or None when skipped."""
+    active = _active_section(section, per_section, total)
+    if active is None:
+        return None
+    text = _item_text(line)
+    if not (_MIN_ITEM_CHARS <= len(text) <= MAX_ITEM_CHARS):
+        return None
+    weight = REQUIRED_SECTION_WEIGHT if active == "required" else NICE_SECTION_WEIGHT
+    return active, Requirement(
+        text=clean_text(text, field="requirement text", max_length=MAX_ITEM_CHARS),
+        classification=RequirementClassification.UNPROVEN,
+        weight=weight,
+    )
+
+
 def extract_requirements(title: str, description: str) -> tuple[Requirement, ...]:
     """Extract requirement entries from a job title + description.
 
@@ -192,27 +235,14 @@ def extract_requirements(title: str, description: str) -> tuple[Requirement, ...
         key = _heading_key(line)
         kind = _section_kind(key)
         if kind is not None or _looks_like_heading(line, key):
-            section = kind if kind is not None else None
+            section = kind
             continue
-        if section is None or section == "excluded":
+        outcome = _requirement_for_line(line, section, per_section, len(requirements))
+        if outcome is None:
             continue
-        count = per_section.get(section, 0)
-        if count >= _MAX_ITEMS_PER_SECTION:
-            continue
-        text = _item_text(line)
-        if not (_MIN_ITEM_CHARS <= len(text) <= MAX_ITEM_CHARS):
-            continue
-        if len(requirements) >= REQUIREMENTS_MAX_COUNT:
-            break
-        weight = REQUIRED_SECTION_WEIGHT if section == "required" else NICE_SECTION_WEIGHT
-        requirements.append(
-            Requirement(
-                text=clean_text(text, field="requirement text", max_length=MAX_ITEM_CHARS),
-                classification=RequirementClassification.UNPROVEN,
-                weight=weight,
-            )
-        )
-        per_section[section] = count + 1
+        section_key, requirement = outcome
+        requirements.append(requirement)
+        per_section[section_key] = per_section.get(section_key, 0) + 1
     return tuple(requirements)
 
 

@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 import subprocess
 import sys
+import uuid
 
 from scripts.audit_deep_lib import (
     API_KEY,
@@ -16,60 +17,82 @@ from scripts.audit_deep_lib import (
 )
 
 
+def _tally(ok: bool) -> int:
+    return int(not ok)
+
+
+def _probe_checks() -> int:
+    """Public health, readiness, and 404-envelope probes."""
+    failures = 0
+    status, _, body = http_request("GET", "/api/health")
+    ok = status == 200 and json.loads(body).get("status") == "ok"
+    failures += _tally(check("public health", ok))
+    status, _, _ = http_request("GET", "/api/readyz")
+    failures += _tally(check("readiness endpoint (200)", status == 200))
+    status, _, body = http_request(
+        "GET", "/api/nope", headers={"Authorization": f"Bearer {API_KEY}"}
+    )
+    ok = status == 404 and json.loads(body).get("error", {}).get("code") == "not_found"
+    failures += _tally(check("unknown route returns 404 envelope", ok))
+    return failures
+
+
+def _jobs_smoke(auth: dict[str, str], json_headers: dict[str, str]) -> tuple[int, int | None]:
+    """POST a unique job, assert 201 + 409 dedup + list; return job id."""
+    failures = 0
+    # Unique URL per run: AUDIT_DEEP_KEEP_UP=1 leaves volumes alive, so a
+    # fixed URL would 409 on re-runs instead of exercising the 201 path.
+    job_payload = {
+        "source": "manual",
+        "url": f"https://audit.example.com/job/{uuid.uuid4().hex[:12]}",
+        "title": "Audit Job",
+        "company": "AuditCo",
+        "location": "Salvador",
+        "area": "backend",
+        "level": "mid",
+    }
+    job_body = json_body(job_payload)
+    status, _, body = http_request("POST", "/api/jobs", headers=json_headers, body=job_body)
+    raw_job_id = json.loads(body).get("id") if status == 201 else None
+    job_id = raw_job_id if isinstance(raw_job_id, int) else None
+    failures += _tally(check("authenticated POST /api/jobs", status == 201))
+    status, _, _ = http_request("POST", "/api/jobs", headers=json_headers, body=job_body)
+    failures += _tally(check("duplicate job returns 409", status == 409))
+    status, _, body = http_request("GET", "/api/jobs", headers=auth)
+    ok = status == 200 and json.loads(body).get("total", 0) >= 1
+    failures += _tally(check("authenticated GET /api/jobs", ok))
+    return failures, job_id
+
+
+def api_smoke() -> int:
+    """Probe endpoints, job round-trip, and the resume lifecycle."""
+    failures = _probe_checks()
+    auth, json_headers = auth_headers()
+    job_failures, job_id = _jobs_smoke(auth, json_headers)
+    return failures + job_failures + resume_smoke(json_headers, auth, job_id)
+
+
 def resume_smoke(json_headers: dict[str, str], auth: dict[str, str], job_id: int | None) -> int:
     """Exercise the resume lifecycle: upsert -> read -> submit -> lock."""
-    failures = 0
-    portfolio_body = json_body(
-        {
-            "locale": "en",
-            "basics": {
-                "fullName": "Audit User",
-                "headline": "Engineer",
-                "subtitle": "Builds things",
-                "location": "BR",
-            },
-        }
-    )
-    status, _, _ = http_request("PUT", "/api/portfolio", headers=json_headers, body=portfolio_body)
-    failures += 0 if check("PUT /api/portfolio (resume prereq)", status == 200) else 1
-
-    app_status, _, app_body = http_request(
-        "POST",
-        "/api/applications",
-        headers=json_headers,
-        body=json_body({"jobId": job_id}),
-    )
-    app_id = json.loads(app_body).get("id") if app_status == 201 else None
-    failures += 0 if check("POST /api/applications (resume prereq)", app_id is not None) else 1
-
-    resume_doc = {
-        "locale": "en",
-        "summary": "Audit resume summary",
-        "basics": {
-            "fullName": "Audit User",
-            "headline": "Engineer",
-            "subtitle": "Builds things",
-            "location": "BR",
-        },
-    }
-    resume_body = json_body(resume_doc)
+    failures, app_id = _resume_prereqs(json_headers, job_id)
+    resume_body = json_body(_RESUME_DOC)
     status, _, _ = http_request(
         "PUT",
         f"/api/applications/{app_id}/resume",
         headers=json_headers,
         body=resume_body,
     )
-    failures += 0 if check("PUT application resume", status == 200) else 1
+    failures += _tally(check("PUT application resume", status == 200))
     status, _, resume_resp = http_request("GET", f"/api/applications/{app_id}/resume", headers=auth)
     ok = status == 200 and bool(json.loads(resume_resp).get("summary"))
-    failures += 0 if check("GET application resume", ok) else 1
+    failures += _tally(check("GET application resume", ok))
     status, _, _ = http_request(
         "PATCH",
         f"/api/applications/{app_id}",
         headers=json_headers,
         body=json_body({"status": "applied"}),
     )
-    failures += 0 if check("submit application", status == 200) else 1
+    failures += _tally(check("submit application", status == 200))
     status, _, locked = http_request(
         "PUT",
         f"/api/applications/{app_id}/resume",
@@ -77,8 +100,43 @@ def resume_smoke(json_headers: dict[str, str], auth: dict[str, str], job_id: int
         body=resume_body,
     )
     ok = status == 409 and json.loads(locked).get("error", {}).get("code") == "resume_locked"
-    failures += 0 if check("submitted resume locked (409)", ok) else 1
+    failures += _tally(check("submitted resume locked (409)", ok))
     return failures
+
+
+_PORTFOLIO_BODY = {
+    "locale": "en",
+    "basics": {
+        "fullName": "Audit User",
+        "headline": "Engineer",
+        "subtitle": "Builds things",
+        "location": "BR",
+    },
+}
+
+_RESUME_DOC = {
+    "locale": "en",
+    "summary": "Audit resume summary",
+    "basics": _PORTFOLIO_BODY["basics"],
+}
+
+
+def _resume_prereqs(json_headers: dict[str, str], job_id: int | None) -> tuple[int, int | None]:
+    """PUT portfolio + POST application; returns (failures, app_id)."""
+    failures = 0
+    status, _, _ = http_request(
+        "PUT", "/api/portfolio", headers=json_headers, body=json_body(_PORTFOLIO_BODY)
+    )
+    failures += _tally(check("PUT /api/portfolio (resume prereq)", status == 200))
+    app_status, _, app_body = http_request(
+        "POST",
+        "/api/applications",
+        headers=json_headers,
+        body=json_body({"jobId": job_id}),
+    )
+    app_id = json.loads(app_body).get("id") if app_status == 201 else None
+    failures += _tally(check("POST /api/applications (resume prereq)", app_id is not None))
+    return failures, app_id
 
 
 def deploy_config_checks() -> int:
@@ -86,18 +144,16 @@ def deploy_config_checks() -> int:
     failures = 0
     render = (ROOT / "render.yaml").read_text(encoding="utf-8")
     has_migrate = "preDeployCommand" in render and "alembic upgrade head" in render
-    failures += 0 if check("render.yaml has preDeployCommand", has_migrate) else 1
-    failures += (
-        0 if check("render.yaml marks API_KEY secret (sync: false)", "sync: false" in render) else 1
+    failures += _tally(check("render.yaml has preDeployCommand", has_migrate))
+    failures += _tally(
+        check("render.yaml marks API_KEY secret (sync: false)", "sync: false" in render)
     )
     dockerfile = (ROOT / "Dockerfile").read_text(encoding="utf-8")
-    failures += (
-        0 if check("Dockerfile uses locked uv sync", "uv sync --locked" in dockerfile) else 1
-    )
+    failures += _tally(check("Dockerfile uses locked uv sync", "uv sync --locked" in dockerfile))
     no_flask = "gunicorn" not in dockerfile and "flask" not in dockerfile.lower()
-    failures += 0 if check("no Flask/gunicorn leftovers in Dockerfile", no_flask) else 1
+    failures += _tally(check("no Flask/gunicorn leftovers in Dockerfile", no_flask))
     for gone in ("app.py", "requirements.txt", "schema.sql"):
-        failures += 0 if check(f"{gone} removed", not (ROOT / gone).exists()) else 1
+        failures += _tally(check(f"{gone} removed", not (ROOT / gone).exists()))
     return failures
 
 

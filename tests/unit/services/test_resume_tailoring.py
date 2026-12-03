@@ -24,7 +24,10 @@ from job_tracker_api.domain.validation import (
     PortfolioId,
 )
 from job_tracker_api.services.matching import MatchService
-from job_tracker_api.services.resume_tailoring import ResumeTailoringService
+from job_tracker_api.services.resume_tailoring import (
+    ResumeTailoringDeps,
+    ResumeTailoringService,
+)
 from job_tracker_api.services.resume_tailoring_llm import ResumeTailoringDrafter
 from tests.support.fakes import (
     FakeApplicationEventRepository,
@@ -66,12 +69,14 @@ class _Harness:
 
     def service(self, drafter: ResumeTailoringDrafter | None = None) -> ResumeTailoringService:
         return ResumeTailoringService(
-            self.match,
-            self.resumes,
-            self.apps,
-            self.jobs,
-            self.events,
-            drafter=drafter,
+            ResumeTailoringDeps(
+                match=self.match,
+                resumes=self.resumes,
+                applications=self.apps,
+                jobs=self.jobs,
+                events=self.events,
+                drafter=drafter,
+            )
         )
 
 

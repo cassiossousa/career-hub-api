@@ -32,15 +32,19 @@ def _normalize(text: str) -> str:
     return "".join(ch for ch in decomposed if not unicodedata.combining(ch)).casefold()
 
 
-def _stem(token: str) -> str:
-    # pt-BR plural classes, applied before the generic "s" rule:
-    # -ções -> -ção ("aplicacoes"->"aplicacao"), -eses/-ises/-oses ->
-    # singular ("portugueses"->"portugues", "paises"->"pais"). The suffix
-    # guards keep English "-ses" plurals ("courses", "uses") intact.
+def _coes_stem(token: str) -> str | None:
     if len(token) > 5 and token.endswith("coes"):
         return token[:-4] + "cao"
+    return None
+
+
+def _ses_stem(token: str) -> str | None:
     if len(token) > 5 and token.endswith(("eses", "ises", "oses")):
         return token[:-2]
+    return None
+
+
+def _plural_s_stem(token: str) -> str | None:
     # Plural "s" only after a consonant: "skills"->"skill" but
     # "kubernetes"/"typescript" stay intact.
     if (
@@ -50,6 +54,18 @@ def _stem(token: str) -> str:
         and not token.endswith(("ss", "us", "is"))
     ):
         return token[:-1]
+    return None
+
+
+def _stem(token: str) -> str:
+    # pt-BR plural classes run before the generic "s" rule:
+    # -ções -> -ção ("aplicacoes"->"aplicacao"), -eses/-ises/-oses ->
+    # singular ("portugueses"->"portugues", "paises"->"pais"). The suffix
+    # guards keep English "-ses" plurals ("courses", "uses") intact.
+    for stemmer in (_coes_stem, _ses_stem, _plural_s_stem):
+        result = stemmer(token)
+        if result is not None:
+            return result
     return token
 
 

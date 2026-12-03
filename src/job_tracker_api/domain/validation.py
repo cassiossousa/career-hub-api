@@ -99,6 +99,17 @@ def clean_locale(value: str, *, field: str = "locale") -> str:
     return cleaned
 
 
+def _clean_tag(raw: str, *, field: str) -> str | None:
+    tag = _strip_nul(raw).strip().lower()
+    if not tag:
+        return None
+    if len(tag) > TAG_MAX_LENGTH or not TAG_PATTERN.match(tag):
+        raise DomainValidationError(
+            f"{field} entries must be lowercase slugs of at most {TAG_MAX_LENGTH} characters"
+        )
+    return tag
+
+
 def clean_tags(
     value: tuple[str, ...] | list[str] | None, *, field: str = "tags"
 ) -> tuple[str, ...]:
@@ -110,22 +121,11 @@ def clean_tags(
     """
     if value is None:
         return ()
-    cleaned: list[str] = []
-    seen: set[str] = set()
-    for raw in value:
-        tag = _strip_nul(raw).strip().lower()
-        if not tag:
-            continue
-        if len(tag) > TAG_MAX_LENGTH or not TAG_PATTERN.match(tag):
-            raise DomainValidationError(
-                f"{field} entries must be lowercase slugs of at most {TAG_MAX_LENGTH} characters"
-            )
-        if tag not in seen:
-            seen.add(tag)
-            cleaned.append(tag)
-    if len(cleaned) > TAG_MAX_COUNT:
+    tags = [tag for tag in (_clean_tag(raw, field=field) for raw in value) if tag is not None]
+    unique = list(dict.fromkeys(tags))
+    if len(unique) > TAG_MAX_COUNT:
         raise DomainValidationError(f"{field} must have at most {TAG_MAX_COUNT} entries")
-    return tuple(sorted(cleaned))
+    return tuple(sorted(unique))
 
 
 def clean_skill_group_name(value: str) -> str:

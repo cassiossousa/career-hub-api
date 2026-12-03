@@ -63,12 +63,18 @@ class SkillService:
         self._require_group(draft.group)
         return self._skills.add(draft)
 
+    def _require_name_available(
+        self, skill_id: SkillId, patch_name: str | None, existing_name: str
+    ) -> None:
+        if patch_name is None or skill_name_key(patch_name) == skill_name_key(existing_name):
+            return
+        clash = self._skills.get_by_name_key(skill_name_key(patch_name))
+        if clash is not None and clash.id != skill_id:
+            raise DuplicateSkillError(f"skill '{patch_name}' already exists")
+
     def update_skill(self, skill_id: SkillId, patch: SkillPatch) -> TechnicalSkill:
         existing = self.get_skill(skill_id)
-        if patch.name is not None and skill_name_key(patch.name) != skill_name_key(existing.name):
-            clash = self._skills.get_by_name_key(skill_name_key(patch.name))
-            if clash is not None and clash.id != skill_id:
-                raise DuplicateSkillError(f"skill '{patch.name}' already exists")
+        self._require_name_available(skill_id, patch.name, existing.name)
         if patch.group is not None:
             self._require_group(patch.group)
         updated = self._skills.update(skill_id, patch)

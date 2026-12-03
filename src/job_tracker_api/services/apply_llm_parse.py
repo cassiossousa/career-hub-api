@@ -21,6 +21,17 @@ LLM_ANSWER_CONFIDENCE = 0.6
 LLM_COVER_LETTER_MAX_CHARS = 10_000
 
 
+def _draft_answer(
+    key: object, value: object, wanted: set[str]
+) -> tuple[str, ProposedAnswer] | None:
+    if not isinstance(key, str) or key not in wanted or not isinstance(value, str):
+        return None
+    cleaned = value.strip()[:ANSWER_VALUE_MAX_LENGTH]
+    if not cleaned:
+        return None
+    return key, ProposedAnswer(cleaned, ApplyAnswerSource.AI, LLM_ANSWER_CONFIDENCE)
+
+
 def parse_answer_drafts(
     text: str, candidates: tuple[ApplyFormField, ...]
 ) -> dict[str, ProposedAnswer]:
@@ -37,11 +48,9 @@ def parse_answer_drafts(
     wanted = {field.key for field in candidates}
     parsed: dict[str, ProposedAnswer] = {}
     for key, value in raw.items():
-        if key not in wanted or not isinstance(value, str):
-            continue
-        cleaned = value.strip()[:ANSWER_VALUE_MAX_LENGTH]
-        if cleaned:
-            parsed[key] = ProposedAnswer(cleaned, ApplyAnswerSource.AI, LLM_ANSWER_CONFIDENCE)
+        entry = _draft_answer(key, value, wanted)
+        if entry is not None:
+            parsed[entry[0]] = entry[1]
     return parsed
 
 

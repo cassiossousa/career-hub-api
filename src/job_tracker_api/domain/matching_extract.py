@@ -16,6 +16,7 @@ from job_tracker_api.domain.matching_text import (
     _content_tokens,
 )
 from job_tracker_api.domain.portfolio import PortfolioContent
+from job_tracker_api.domain.portfolio_experience import ExperienceEntry
 from job_tracker_api.domain.requirement_extract import (
     _LEGAL_HEADINGS,
     _heading_key,
@@ -57,6 +58,20 @@ _BOILERPLATE_HEADINGS = _LEGAL_HEADINGS | frozenset(
 )
 
 
+def _body_line_keep(line: str, skipping: bool) -> tuple[bool, str | None]:
+    """Next ``skipping`` state plus the line to keep (None = drop it)."""
+    if not line:
+        return skipping, None
+    key = _heading_key(line)
+    if key in _BOILERPLATE_HEADINGS:
+        return True, None
+    if _looks_like_heading(line, key):
+        return False, None
+    if skipping:
+        return True, None
+    return False, line
+
+
 def _job_body_text(description: str) -> str:
     """Description with boilerplate sections and heading lines removed.
 
@@ -68,18 +83,49 @@ def _job_body_text(description: str) -> str:
     skipping = False
     for raw_line in description.splitlines():
         line = raw_line.strip()
-        if not line:
-            continue
-        key = _heading_key(line)
-        if key in _BOILERPLATE_HEADINGS:
-            skipping = True
-            continue
-        if _looks_like_heading(line, key):
-            skipping = False
-            continue
-        if not skipping:
-            keep.append(line)
+        skipping, kept = _body_line_keep(line, skipping)
+        if kept is not None:
+            keep.append(kept)
     return "\n".join(keep)
+
+
+def _experience_sections(doc: PortfolioContent | ResumeContent) -> list[str]:
+    return [
+        _join([entry.role, entry.company, entry.location or "", _bullet_text(entry)])
+        for entry in doc.experience
+    ]
+
+
+def _bullet_text(entry: ExperienceEntry) -> str:
+    return " ".join(bullet.text for bullet in entry.bullets)
+
+
+def _project_sections(doc: PortfolioContent | ResumeContent) -> list[str]:
+    return [
+        _join(
+            [
+                project.title,
+                project.summary,
+                " ".join(project.highlights),
+                " ".join(project.topics),
+            ]
+        )
+        for project in doc.projects
+    ]
+
+
+def _resume_tail_sections(doc: ResumeContent) -> list[str]:
+    sections = [
+        _join([edu.institution, edu.degree, edu.field_of_study or "", edu.details or ""])
+        for edu in doc.education
+    ]
+    sections.extend(_join([cert.name, cert.issuer or ""]) for cert in doc.certifications)
+    sections.extend(_join([lang.name, lang.proficiency or ""]) for lang in doc.languages)
+    return sections
+
+
+def _portfolio_language_sections(doc: PortfolioContent) -> list[str]:
+    return [_join([lang.language.value, lang.proficiency]) for lang in doc.languages]
 
 
 def _candidate_sections(doc: PortfolioContent | ResumeContent) -> list[str]:
@@ -87,43 +133,15 @@ def _candidate_sections(doc: PortfolioContent | ResumeContent) -> list[str]:
     basics = doc.basics
     sections = [
         _join([basics.headline, basics.subtitle, basics.location]),
+        *_experience_sections(doc),
+        *(_join([group.category, *group.items]) for group in doc.skill_groups),
+        *_project_sections(doc),
+        doc.summary,
     ]
-    for entry in doc.experience:
-        bullets = " ".join(bullet.text for bullet in entry.bullets)
-        sections.append(_join([entry.role, entry.company, entry.location or "", bullets]))
-    for group in doc.skill_groups:
-        sections.append(_join([group.category, *group.items]))
-    for project in doc.projects:
-        sections.append(
-            _join(
-                [
-                    project.title,
-                    project.summary,
-                    " ".join(project.highlights),
-                    " ".join(project.topics),
-                ]
-            )
-        )
-    sections.append(doc.summary)
     if isinstance(doc, ResumeContent):
-        for edu in doc.education:
-            sections.append(
-                _join(
-                    [
-                        edu.institution,
-                        edu.degree,
-                        edu.field_of_study or "",
-                        edu.details or "",
-                    ]
-                )
-            )
-        for cert in doc.certifications:
-            sections.append(_join([cert.name, cert.issuer or ""]))
-        for lang in doc.languages:
-            sections.append(_join([lang.name, lang.proficiency or ""]))
+        sections.extend(_resume_tail_sections(doc))
     else:
-        for portfolio_lang in doc.languages:
-            sections.append(_join([portfolio_lang.language.value, portfolio_lang.proficiency]))
+        sections.extend(_portfolio_language_sections(doc))
     return [section for section in sections if section]
 
 

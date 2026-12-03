@@ -6,6 +6,7 @@ cap; re-exported there so ``domain.jobs`` import paths stay stable.
 
 from __future__ import annotations
 
+from dataclasses import dataclass
 from datetime import datetime
 from typing import TYPE_CHECKING, Protocol
 
@@ -15,6 +16,15 @@ from job_tracker_api.domain.validation import JobId
 if TYPE_CHECKING:
     from job_tracker_api.domain.job_documents import JobDraft, JobPatch
     from job_tracker_api.domain.jobs import Job, JobFilter, JobStats
+
+
+@dataclass(frozen=True, slots=True)
+class SeenSnapshot:
+    """What one complete source enumeration observed, for close detection."""
+
+    refreshed_ids: tuple[JobId, ...]
+    seen_urls: tuple[str, ...]
+    seen_external_ids: tuple[str, ...]
 
 
 class JobRepository(Protocol):
@@ -60,9 +70,7 @@ class JobRepository(Protocol):
         *,
         source: JobSource,
         closed_at: datetime,
-        refreshed_ids: tuple[JobId, ...],
-        seen_urls: tuple[str, ...],
-        seen_external_ids: tuple[str, ...],
+        seen: SeenSnapshot,
     ) -> int:
         """Mark jobs absent from a complete source enumeration as closed.
 
@@ -70,10 +78,10 @@ class JobRepository(Protocol):
         returned successfully. A job is closed when it was previously
         seen by ingestion (``last_seen_at`` set — manual jobs are never
         closed), is not already closed, was not refreshed in this run
-        (``refreshed_ids``), and matches no fetched item's ``url`` or
-        ``(source, external_id)`` — the last clause keeps postings that
-        failed draft validation from being wrongly closed. Returns the
-        number of jobs marked.
+        (``seen.refreshed_ids``), and matches no fetched item's ``url``
+        or ``(source, external_id)`` — the last clause keeps postings
+        that failed draft validation from being wrongly closed. Returns
+        the number of jobs marked.
         """
         ...
 

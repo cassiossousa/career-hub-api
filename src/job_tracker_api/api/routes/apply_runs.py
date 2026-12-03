@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from dataclasses import dataclass
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, Path, Query, status
@@ -11,6 +12,7 @@ from job_tracker_api.api.dependencies import (
     get_apply_run_service,
     require_api_key,
 )
+from job_tracker_api.api.query_params import PageParamsDep
 from job_tracker_api.api.schemas import (
     ApplyArtifactResponse,
     ApplyFillPlanResponse,
@@ -33,9 +35,6 @@ from job_tracker_api.domain.apply_runs import (
 )
 from job_tracker_api.domain.validation import (
     BIGINT_MAX,
-    DEFAULT_PAGE_SIZE,
-    MAX_PAGE_OFFSET,
-    MAX_PAGE_SIZE,
     ApplicationId,
     ApplyRunId,
 )
@@ -49,6 +48,22 @@ ApplyFillServiceDep = Annotated[ApplyFillService, Depends(get_apply_fill_service
 RunIdPath = Annotated[int, Path(ge=1, le=BIGINT_MAX)]
 ApplicationIdPath = Annotated[int, Path(ge=1, le=BIGINT_MAX)]
 ApplicationIdQuery = Annotated[int | None, Query(ge=1, le=BIGINT_MAX)]
+
+
+@dataclass(frozen=True, slots=True)
+class _ApplyRunFilters:
+    status: ApplyRunStatus | None
+    application_id: int | None
+
+
+def _apply_run_filters(
+    status_filter: Annotated[ApplyRunStatus | None, Query(alias="status")] = None,
+    application_id: ApplicationIdQuery = None,
+) -> _ApplyRunFilters:
+    return _ApplyRunFilters(status=status_filter, application_id=application_id)
+
+
+ApplyRunFiltersDep = Annotated[_ApplyRunFilters, Depends(_apply_run_filters)]
 
 
 def _field_response(field: ApplyFormField) -> ApplyFormFieldResponse:
@@ -108,16 +123,16 @@ def enqueue_apply(
 )
 def list_apply_runs(
     service: ApplyRunServiceDep,
-    status_filter: Annotated[ApplyRunStatus | None, Query(alias="status")] = None,
-    application_id: ApplicationIdQuery = None,
-    limit: Annotated[int, Query(ge=1, le=MAX_PAGE_SIZE)] = DEFAULT_PAGE_SIZE,
-    offset: Annotated[int, Query(ge=0, le=MAX_PAGE_OFFSET)] = 0,
+    page: PageParamsDep,
+    filters: ApplyRunFiltersDep,
 ) -> ApplyRunListResponse:
     runs, total = service.list_runs(
-        status=status_filter,
-        application_id=ApplicationId(application_id) if application_id is not None else None,
-        limit=limit,
-        offset=offset,
+        status=filters.status,
+        application_id=(
+            ApplicationId(filters.application_id) if filters.application_id is not None else None
+        ),
+        limit=page.limit,
+        offset=page.offset,
     )
     return ApplyRunListResponse(runs=[_to_response(run) for run in runs], total=total)
 

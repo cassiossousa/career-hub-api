@@ -110,20 +110,29 @@ class OfferPatch:
         if self.currency is not None:
             object.__setattr__(self, "currency", _clean_currency(self.currency))
         object.__setattr__(self, "decided_at", _validate_decided_at(self.decided_at))
-        if self.equity_notes is not None:
-            object.__setattr__(
-                self, "equity_notes", _clean_notes(self.equity_notes, field="equity_notes")
-            )
-        if self.benefits_notes is not None:
-            object.__setattr__(
-                self,
-                "benefits_notes",
-                _clean_notes(self.benefits_notes, field="benefits_notes"),
-            )
-        if self.notes is not None:
-            object.__setattr__(self, "notes", _clean_notes(self.notes, field="notes"))
-        if self.status is not None and not isinstance(self.status, OfferStatus):
-            object.__setattr__(self, "status", OfferStatus(self.status))
+        _clean_offer_notes(self)
+        object.__setattr__(self, "status", _coerce_offer_status(self.status))
+
+
+def _clean_offer_notes(patch: OfferPatch) -> None:
+    if patch.equity_notes is not None:
+        object.__setattr__(
+            patch, "equity_notes", _clean_notes(patch.equity_notes, field="equity_notes")
+        )
+    if patch.benefits_notes is not None:
+        object.__setattr__(
+            patch,
+            "benefits_notes",
+            _clean_notes(patch.benefits_notes, field="benefits_notes"),
+        )
+    if patch.notes is not None:
+        object.__setattr__(patch, "notes", _clean_notes(patch.notes, field="notes"))
+
+
+def _coerce_offer_status(value: OfferStatus | None) -> OfferStatus | None:
+    if value is None or isinstance(value, OfferStatus):
+        return value
+    return OfferStatus(value)
 
 
 def _check_offer_clears(patch: OfferPatch) -> None:

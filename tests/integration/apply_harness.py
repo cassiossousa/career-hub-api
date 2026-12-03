@@ -27,10 +27,13 @@ from job_tracker_api.infrastructure.repositories import (
     SqlAlchemyProfileFactRepository,
     SqlAlchemyResumeRepository,
 )
-from job_tracker_api.services.apply_fill import ApplyFillService
+from job_tracker_api.services.apply_fill import ApplyFillDeps, ApplyFillService
 from job_tracker_api.services.apply_llm_cover import ApplyCoverLetterDrafter
-from job_tracker_api.services.apply_processor import ApplyRunProcessor
-from job_tracker_api.services.apply_runs import ApplyRunService
+from job_tracker_api.services.apply_processor import (
+    ApplyRunProcessor,
+    ApplyRunProcessorDeps,
+)
+from job_tracker_api.services.apply_runs import ApplyRunService, ApplyRunServiceDeps
 from tests.integration.payloads import PORTFOLIO_PAYLOAD, create_job
 
 
@@ -119,24 +122,37 @@ class WorkerHarness:
         resumes_repo = SqlAlchemyResumeRepository(session)
         portfolio_repo = SqlAlchemyPortfolioRepository(session)
         self.service = ApplyRunService(
-            runs,
-            applications,
-            jobs,
-            resumes_repo,
-            events,
-            facts=facts,
-            answer_drafter=drafter,
+            ApplyRunServiceDeps(
+                runs=runs,
+                applications=applications,
+                jobs=jobs,
+                resumes=resumes_repo,
+                events=events,
+                facts=facts,
+                answer_drafter=drafter,
+            )
         )
         self.events = events
-        self.fill = ApplyFillService(runs, jobs, facts, resumes_repo, portfolio_repo, events)
+        self.fill = ApplyFillService(
+            ApplyFillDeps(
+                runs=runs,
+                jobs=jobs,
+                facts=facts,
+                resumes=resumes_repo,
+                portfolio=portfolio_repo,
+                events=events,
+            )
+        )
         self.processor = ApplyRunProcessor(
-            runs,
-            jobs,
-            resumes_repo,
-            SqlAlchemyCoverLetterRepository(session),
-            facts,
-            portfolio_repo,
-            events,
-            self.ats,
+            ApplyRunProcessorDeps(
+                runs=runs,
+                jobs=jobs,
+                resumes=resumes_repo,
+                cover_letters=SqlAlchemyCoverLetterRepository(session),
+                facts=facts,
+                portfolio=portfolio_repo,
+                events=events,
+                ats=self.ats,
+            ),
             answer_drafter=drafter,
         )

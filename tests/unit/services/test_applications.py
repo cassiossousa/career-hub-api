@@ -19,7 +19,7 @@ from job_tracker_api.domain.validation import (
     PortfolioId,
     PortfolioNotFoundError,
 )
-from job_tracker_api.services.applications import ApplicationService
+from job_tracker_api.services.applications import ApplicationService, ApplicationServiceDeps
 from tests.support.fakes import (
     NOW,
     FakeApplicationEventRepository,
@@ -39,7 +39,15 @@ class TestApplicationService:
         portfolio_repo = FakePortfolioRepository(portfolio() if with_portfolio else None)
         self.resumes = FakeResumeRepository()
         self.events = FakeApplicationEventRepository()
-        return ApplicationService(apps, jobs, portfolio_repo, self.resumes, self.events)
+        return ApplicationService(
+            ApplicationServiceDeps(
+                applications=apps,
+                jobs=jobs,
+                portfolio=portfolio_repo,
+                resumes=self.resumes,
+                events=self.events,
+            )
+        )
 
     def test_create_requires_existing_job(self) -> None:
         service = self._setup()
@@ -103,11 +111,13 @@ class TestApplicationEvents:
         jobs = FakeJobRepository([job(7)])
         self.events = FakeApplicationEventRepository()
         return ApplicationService(
-            FakeApplicationRepository(),
-            jobs,
-            FakePortfolioRepository(portfolio()),
-            FakeResumeRepository(),
-            self.events,
+            ApplicationServiceDeps(
+                applications=FakeApplicationRepository(),
+                jobs=jobs,
+                portfolio=FakePortfolioRepository(portfolio()),
+                resumes=FakeResumeRepository(),
+                events=self.events,
+            )
         )
 
     def test_create_emits_created_event(self) -> None:

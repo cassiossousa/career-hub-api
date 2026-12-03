@@ -99,16 +99,27 @@ def _require_aware_datetime(
     return value
 
 
-def _validate_salary(min_value: int | None, max_value: int | None) -> None:
-    if min_value is not None and min_value < 0:
-        raise DomainValidationError("salary_min must be non-negative")
-    if max_value is not None and max_value < 0:
-        raise DomainValidationError("salary_max must be non-negative")
+def _require_nonneg_salary(value: int | None, name: str) -> None:
+    if value is not None and value < 0:
+        raise DomainValidationError(f"{name} must be non-negative")
+
+
+def _require_salary_order(min_value: int | None, max_value: int | None) -> None:
     if min_value is not None and max_value is not None and min_value > max_value:
         raise DomainValidationError("salary_min must not exceed salary_max")
-    for label, value in (("salary_min", min_value), ("salary_max", max_value)):
-        if value is not None and value > MAX_SALARY_VALUE:
-            raise DomainValidationError(f"{label} must not exceed {MAX_SALARY_VALUE}")
+
+
+def _require_salary_bounds(value: int | None, label: str) -> None:
+    if value is not None and value > MAX_SALARY_VALUE:
+        raise DomainValidationError(f"{label} must not exceed {MAX_SALARY_VALUE}")
+
+
+def _validate_salary(min_value: int | None, max_value: int | None) -> None:
+    _require_nonneg_salary(min_value, "salary_min")
+    _require_nonneg_salary(max_value, "salary_max")
+    _require_salary_order(min_value, max_value)
+    _require_salary_bounds(min_value, "salary_min")
+    _require_salary_bounds(max_value, "salary_max")
 
 
 def _as_enum[EnumT: StrEnum](value: EnumT | None, enum_cls: type[EnumT]) -> EnumT | None:

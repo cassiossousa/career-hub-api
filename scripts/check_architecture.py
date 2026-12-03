@@ -114,22 +114,28 @@ LAYER_CHECKS: dict[str, Callable[[Path, str], None]] = {
 }
 
 
+def _is_environ_access(node: ast.AST) -> bool:
+    return (
+        isinstance(node, ast.Attribute)
+        and node.attr == "environ"
+        and isinstance(node.value, ast.Name)
+        and node.value.id == "os"
+    )
+
+
+def _is_getenv_call(node: ast.AST) -> bool:
+    return (
+        isinstance(node, ast.Call)
+        and isinstance(node.func, ast.Attribute)
+        and node.func.attr == "getenv"
+        and isinstance(node.func.value, ast.Name)
+        and node.func.value.id == "os"
+    )
+
+
 def _check_env_access(rel: Path, tree: ast.AST) -> None:
     for node in ast.walk(tree):
-        is_environ = (
-            isinstance(node, ast.Attribute)
-            and node.attr == "environ"
-            and isinstance(node.value, ast.Name)
-            and node.value.id == "os"
-        )
-        is_getenv = (
-            isinstance(node, ast.Call)
-            and isinstance(node.func, ast.Attribute)
-            and node.func.attr == "getenv"
-            and isinstance(node.func.value, ast.Name)
-            and node.func.value.id == "os"
-        )
-        if is_environ or is_getenv:
+        if _is_environ_access(node) or _is_getenv_call(node):
             lineno = node.lineno if isinstance(node, ast.expr) else 0
             violations.append(
                 f"{rel}: os.environ/os.getenv outside config boundary (line {lineno})"
@@ -166,25 +172,54 @@ def _allowed(module: str, prefixes: tuple[str, ...]) -> bool:
     return any(module == p or module.startswith(f"{p}.") for p in prefixes)
 
 
-def _check_unit_test(rel: Path, layer: str, path: Path, modules: list[str]) -> None:
+def _check_unit_imports(rel: Path, layer: str, modules: list[str]) -> None:
     for module in modules:
         if module.startswith("job_tracker_api.") and not _allowed(
             module, UNIT_ALLOWED_PREFIXES[layer]
         ):
             violations.append(f"{rel}: tests/unit/{layer} may not import '{module}'")
-    if path.name.startswith("test_"):
-        stem = path.name.removeprefix("test_").removesuffix(".py")
-        # Test files mirror a src module: test_<module>.py, optionally with a
-        # single topic suffix (test_<module>_<topic>.py) for split suites.
-        candidates = [stem]
-        if "_" in stem:
-            candidates.append(stem.rsplit("_", 1)[0])
-        if not any(
-            (SRC / layer / f"{candidate}.py").is_file()
-            or (SRC / layer / candidate / "__init__.py").is_file()
-            for candidate in candidates
-        ):
-            violations.append(f"{rel}: no matching src/job_tracker_api/{layer}/{stem} module")
+
+
+def _has_src_module(layer: str, stem: str) -> bool:
+    # Test files mirror a src module: test_<module>.py, optionally with a
+    # single topic suffix (test_<module>_<topic>.py) for split suites.
+    candidates = [stem]
+    if "_" in stem:
+        candidates.append(stem.rsplit("_", 1)[0])
+    return any(
+        (SRC / layer / f"{candidate}.py").is_file()
+        or (SRC / layer / candidate / "__init__.py").is_file()
+        for candidate in candidates
+    )
+
+
+def _check_unit_test(rel: Path, layer: str, path: Path, modules: list[str]) -> None:
+    _check_unit_imports(rel, layer, modules)
+    if not path.name.startswith("test_"):
+        return
+    stem = path.name.removeprefix("test_").removesuffix(".py")
+    if not _has_src_module(layer, stem):
+        violations.append(f"{rel}: no matching src/job_tracker_api/{layer}/{stem} module")
+
+
+def _unit_layer(parts: tuple[str, ...], path: Path) -> str | None:
+    """Layer name for tests/unit/<layer>/<file>.py paths, else ``None``."""
+    if len(parts) != 3 or parts[0] != "unit" or path.suffix != ".py":
+        return None
+    layer = parts[1]
+    return layer if layer in UNIT_LAYERS else None
+
+
+def _check_test_imports(rel: Path, modules: list[str]) -> None:
+    for module in modules:
+        if module.startswith("tests.unit."):
+            violations.append(f"{rel}: test imports private unit module '{module}'")
+
+
+def _check_support_imports(rel: Path, modules: list[str]) -> None:
+    for module in modules:
+        if module.startswith("job_tracker_api.") and not _allowed(module, SUPPORT_ALLOWED_PREFIXES):
+            violations.append(f"{rel}: tests.support may only import domain")
 
 
 def check_test_file(path: Path) -> None:
@@ -193,24 +228,16 @@ def check_test_file(path: Path) -> None:
     parts = path.relative_to(TESTS).parts
     tree = ast.parse(path.read_text(encoding="utf-8"), filename=str(path))
     modules = _imports(tree)
-    for module in modules:
-        if module.startswith("tests.unit."):
-            violations.append(f"{rel}: test imports private unit module '{module}'")
+    _check_test_imports(rel, modules)
 
-    in_layer = (
-        len(parts) == 3 and parts[0] == "unit" and parts[1] in UNIT_LAYERS and path.suffix == ".py"
-    )
-    if parts[0] == "unit" and not in_layer and path.name != "__init__.py":
+    layer = _unit_layer(parts, path)
+    if parts[0] == "unit" and layer is None and path.name != "__init__.py":
         violations.append(f"{rel}: unit tests must live at tests/unit/<layer>/")
         return
-    if in_layer:
-        _check_unit_test(rel, parts[1], path, modules)
+    if layer is not None:
+        _check_unit_test(rel, layer, path, modules)
     elif parts[0] == "support":
-        for module in modules:
-            if module.startswith("job_tracker_api.") and not _allowed(
-                module, SUPPORT_ALLOWED_PREFIXES
-            ):
-                violations.append(f"{rel}: tests.support may only import domain")
+        _check_support_imports(rel, modules)
 
 
 def main() -> int:

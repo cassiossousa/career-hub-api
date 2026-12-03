@@ -6,7 +6,6 @@ from job_tracker_api.domain.applications import (
     Application,
     ApplicationDraft,
     ApplicationFilter,
-    ApplicationFollowUpFilter,
     ApplicationStatus,
 )
 from job_tracker_api.domain.export import EXPORT_MAX_ROWS
@@ -78,21 +77,11 @@ class _OvercountingApplicationRepository(FakeApplicationRepository):
     def list_by(
         self,
         *,
-        status: ApplicationStatus | None,
-        job_id: JobId | None,
-        tag: str | None,
-        follow_up: ApplicationFollowUpFilter | None,
+        filters: ApplicationFilter,
         limit: int,
         offset: int,
     ) -> tuple[list[Application], int]:
-        rows, _ = super().list_by(
-            status=status,
-            job_id=job_id,
-            tag=tag,
-            follow_up=follow_up,
-            limit=limit,
-            offset=offset,
-        )
+        rows, _ = super().list_by(filters=filters, limit=limit, offset=offset)
         return rows, EXPORT_MAX_ROWS + 1
 
 

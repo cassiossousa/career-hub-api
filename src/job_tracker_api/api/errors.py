@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import logging
 from collections.abc import Iterable, Iterator, Mapping
+from dataclasses import dataclass
 
 from fastapi import FastAPI, Request, status
 from fastapi.exceptions import RequestValidationError
@@ -49,18 +50,25 @@ _STATUS_CODES = {
 }
 
 
-def _error_response(
-    status_code: int,
-    code: str,
-    message: str,
-    details: list[ErrorDetail] | None = None,
-    headers: Mapping[str, str] | None = None,
-) -> JSONResponse:
-    body = ErrorResponse(error=ErrorBody(code=code, message=message, details=details))
+@dataclass(frozen=True, slots=True)
+class ErrorSpec:
+    """One error-envelope response to emit."""
+
+    status_code: int
+    code: str
+    message: str
+    details: list[ErrorDetail] | None = None
+    headers: Mapping[str, str] | None = None
+
+
+def _error_response(spec: ErrorSpec) -> JSONResponse:
+    body = ErrorResponse(
+        error=ErrorBody(code=spec.code, message=spec.message, details=spec.details)
+    )
     return JSONResponse(
-        status_code=status_code,
+        status_code=spec.status_code,
         content=body.model_dump(mode="json", by_alias=True, exclude_none=True),
-        headers=headers,
+        headers=spec.headers,
     )
 
 
@@ -76,6 +84,25 @@ def _iter_app_routes(routes: Iterable[object]) -> Iterator[object]:
             yield from _iter_app_routes(sub)
 
 
+def _candidate_routes(routes: list[object], path: str) -> list[object]:
+    # Literal paths win: "/api/jobs/stats" must not inherit methods from the
+    # "{job_id}" template even though its regex also matches "stats".
+    literal = [r for r in routes if getattr(r, "path", None) == path]
+    if literal:
+        return literal
+    return [
+        r for r in routes if (rx := getattr(r, "path_regex", None)) is not None and rx.match(path)
+    ]
+
+
+def _route_methods(routes: list[object]) -> set[str]:
+    methods: set[str] = set()
+    for route in routes:
+        methods.update(getattr(route, "methods", None) or set())
+    methods.discard("HEAD")  # implicit on GET routes
+    return methods
+
+
 def _allowed_methods(request: Request) -> str | None:
     """Union of HTTP methods across all routes matching the request path.
 
@@ -83,39 +110,35 @@ def _allowed_methods(request: Request) -> str | None:
     route when a path hosts several methods, so `Allow` can be incomplete.
     Recompute it from the app's route table instead.
     """
-    methods: set[str] = set()
-    path = request.url.path
     routes = [
         route
         for route in _iter_app_routes(getattr(request.app, "routes", []))
         if getattr(route, "path", None) is not None
     ]
-    # Literal paths win: "/api/jobs/stats" must not inherit methods from the
-    # "{job_id}" template even though its regex also matches "stats".
-    literal = [r for r in routes if getattr(r, "path", None) == path]
-    candidates = literal or [
-        r for r in routes if (rx := getattr(r, "path_regex", None)) is not None and rx.match(path)
-    ]
-    for route in candidates:
-        methods.update(getattr(route, "methods", None) or set())
-    methods.discard("HEAD")  # implicit on GET routes
+    methods = _route_methods(_candidate_routes(routes, request.url.path))
     return ", ".join(sorted(methods)) or None
+
+
+def _response_headers(request: Request, exc: StarletteHTTPException) -> dict[str, str] | None:
+    headers = dict(exc.headers) if exc.headers else {}
+    if exc.status_code == status.HTTP_405_METHOD_NOT_ALLOWED:
+        allowed = _allowed_methods(request)
+        if allowed:
+            headers["allow"] = allowed
+    return headers or None
 
 
 async def http_exception_handler(request: Request, exc: Exception) -> JSONResponse:
     if not isinstance(exc, StarletteHTTPException):
         raise exc
     detail = exc.detail if isinstance(exc.detail, str) else "Request failed"
-    headers = dict(exc.headers) if exc.headers else {}
-    if exc.status_code == status.HTTP_405_METHOD_NOT_ALLOWED:
-        allowed = _allowed_methods(request)
-        if allowed:
-            headers["allow"] = allowed
     return _error_response(
-        exc.status_code,
-        _STATUS_CODES.get(exc.status_code, "http_error"),
-        detail,
-        headers=headers or None,
+        ErrorSpec(
+            exc.status_code,
+            _STATUS_CODES.get(exc.status_code, "http_error"),
+            detail,
+            headers=_response_headers(request, exc),
+        )
     )
 
 
@@ -124,7 +147,9 @@ async def request_validation_handler(request: Request, exc: Exception) -> JSONRe
         raise exc
     errors = exc.errors()
     if any(error.get("type") == "json_invalid" for error in errors):
-        return _error_response(status.HTTP_400_BAD_REQUEST, "bad_request", "Malformed JSON body")
+        return _error_response(
+            ErrorSpec(status.HTTP_400_BAD_REQUEST, "bad_request", "Malformed JSON body")
+        )
 
     details = [
         ErrorDetail(
@@ -135,10 +160,12 @@ async def request_validation_handler(request: Request, exc: Exception) -> JSONRe
         for error in errors
     ]
     return _error_response(
-        status.HTTP_422_UNPROCESSABLE_CONTENT,
-        "validation_error",
-        "Request validation failed",
-        details=details,
+        ErrorSpec(
+            status.HTTP_422_UNPROCESSABLE_CONTENT,
+            "validation_error",
+            "Request validation failed",
+            details=details,
+        )
     )
 
 
@@ -146,9 +173,7 @@ async def domain_validation_handler(request: Request, exc: Exception) -> JSONRes
     if not isinstance(exc, DomainValidationError):
         raise exc
     return _error_response(
-        status.HTTP_422_UNPROCESSABLE_CONTENT,
-        "validation_error",
-        str(exc),
+        ErrorSpec(status.HTTP_422_UNPROCESSABLE_CONTENT, "validation_error", str(exc))
     )
 
 
@@ -173,7 +198,7 @@ _NOT_FOUND_ERRORS = (
 async def not_found_handler(request: Request, exc: Exception) -> JSONResponse:
     if not isinstance(exc, _NOT_FOUND_ERRORS):
         raise exc
-    return _error_response(status.HTTP_404_NOT_FOUND, "not_found", str(exc))
+    return _error_response(ErrorSpec(status.HTTP_404_NOT_FOUND, "not_found", str(exc)))
 
 
 async def conflict_handler(request: Request, exc: Exception) -> JSONResponse:
@@ -187,31 +212,35 @@ async def conflict_handler(request: Request, exc: Exception) -> JSONResponse:
         ),
     ):
         raise exc
-    return _error_response(status.HTTP_409_CONFLICT, "conflict", str(exc))
+    return _error_response(ErrorSpec(status.HTTP_409_CONFLICT, "conflict", str(exc)))
 
 
 async def resume_locked_handler(request: Request, exc: Exception) -> JSONResponse:
     if not isinstance(exc, ResumeLockedError):
         raise exc
-    return _error_response(status.HTTP_409_CONFLICT, "resume_locked", str(exc))
+    return _error_response(ErrorSpec(status.HTTP_409_CONFLICT, "resume_locked", str(exc)))
 
 
 async def upstream_unavailable_handler(request: Request, exc: Exception) -> JSONResponse:
     if not isinstance(exc, GithubProjectsUnavailableError):
         raise exc
     return _error_response(
-        status.HTTP_502_BAD_GATEWAY,
-        "upstream_unavailable",
-        "Upstream service unavailable",
+        ErrorSpec(
+            status.HTTP_502_BAD_GATEWAY,
+            "upstream_unavailable",
+            "Upstream service unavailable",
+        )
     )
 
 
 async def unhandled_exception_handler(request: Request, exc: Exception) -> JSONResponse:
     logger.error("Unhandled exception", exc_info=exc)
     return _error_response(
-        status.HTTP_500_INTERNAL_SERVER_ERROR,
-        "internal_error",
-        "Internal server error",
+        ErrorSpec(
+            status.HTTP_500_INTERNAL_SERVER_ERROR,
+            "internal_error",
+            "Internal server error",
+        )
     )
 
 

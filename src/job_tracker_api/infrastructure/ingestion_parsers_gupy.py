@@ -46,29 +46,40 @@ def parse_gupy_jobs(payload: object) -> tuple[IngestedJob, ...]:
     for job in data:
         if not isinstance(job, dict):
             continue
-        job_id = job.get("id")
-        title = _as_str(job.get("name"))
-        url = _as_str(job.get("jobUrl"))
-        if job_id is None or not title or not url:
-            continue
-        workplace = _as_str(job.get("workplaceType"))
-        remote = workplace.casefold() == "remote"
-        location = _location(_as_str(job.get("city")), _as_str(job.get("state")))
-        vacancy_type = _as_str(job.get("type"))
-        tags = ("pcd",) if job.get("disabilities") in (True, "true", "1") else ()
-        items.append(
-            IngestedJob(
-                url=url,
-                title=title,
-                # Confidential postings carry no employer name on the portal.
-                company=_as_str(job.get("careerPageName")) or "Confidencial",
-                location=location or ("Remote" if remote else "Brazil"),
-                external_id=f"gupy:{job_id}",
-                description=html_to_text(_as_str(job.get("description"))),
-                remote=remote,
-                posted_at=_parse_iso_datetime(job.get("publishedDate")),
-                level=_level(vacancy_type),
-                tags=tags,
-            )
-        )
+        ingested = _gupy_job(job)
+        if ingested is not None:
+            items.append(ingested)
     return tuple(items)
+
+
+def _gupy_location(job: dict[str, object], remote: bool) -> str:
+    location = _location(_as_str(job.get("city")), _as_str(job.get("state")))
+    return location or ("Remote" if remote else "Brazil")
+
+
+def _gupy_tags(job: dict[str, object]) -> tuple[str, ...]:
+    return ("pcd",) if job.get("disabilities") in (True, "true", "1") else ()
+
+
+def _gupy_job(job: dict[str, object]) -> IngestedJob | None:
+    job_id = job.get("id")
+    title = _as_str(job.get("name"))
+    url = _as_str(job.get("jobUrl"))
+    if job_id is None or not title or not url:
+        return None
+    workplace = _as_str(job.get("workplaceType"))
+    remote = workplace.casefold() == "remote"
+    vacancy_type = _as_str(job.get("type"))
+    return IngestedJob(
+        url=url,
+        title=title,
+        # Confidential postings carry no employer name on the portal.
+        company=_as_str(job.get("careerPageName")) or "Confidencial",
+        location=_gupy_location(job, remote),
+        external_id=f"gupy:{job_id}",
+        description=html_to_text(_as_str(job.get("description"))),
+        remote=remote,
+        posted_at=_parse_iso_datetime(job.get("publishedDate")),
+        level=_level(vacancy_type),
+        tags=_gupy_tags(job),
+    )

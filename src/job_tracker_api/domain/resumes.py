@@ -71,6 +71,24 @@ def _require_aware(value: datetime | None, *, field: str) -> None:
         raise DomainValidationError(f"{field} must be timezone-aware")
 
 
+def _require_resume_bounds(content: ResumeContent) -> None:
+    for value, limit, name, unit in (
+        (content.experience, MAX_EXPERIENCE_ENTRIES, "experience", "entries"),
+        (content.education, MAX_EDUCATION_ENTRIES, "education", "entries"),
+        (content.skill_groups, MAX_SKILL_GROUPS, "skill_groups", "groups"),
+        (content.certifications, MAX_CERTIFICATIONS, "certifications", "entries"),
+        (content.projects, MAX_PROJECTS, "projects", "entries"),
+        (content.languages, MAX_LANGUAGES, "languages", "entries"),
+    ):
+        if len(value) > limit:
+            raise DomainValidationError(f"{name} must have at most {limit} {unit}")
+
+
+def _require_schema_version(value: int) -> None:
+    if isinstance(value, bool) or not isinstance(value, int) or value < 0:
+        raise DomainValidationError("schema_version must be a non-negative integer")
+
+
 @dataclass(frozen=True, slots=True)
 class ResumeContent:
     """The JSONB document: one locale's resume, minus row identity/timestamps.
@@ -98,30 +116,8 @@ class ResumeContent:
             "summary",
             clean_text(self.summary, field="summary", max_length=TEXT_MAX_LENGTH),
         )
-        if len(self.experience) > MAX_EXPERIENCE_ENTRIES:
-            raise DomainValidationError(
-                f"experience must have at most {MAX_EXPERIENCE_ENTRIES} entries"
-            )
-        if len(self.education) > MAX_EDUCATION_ENTRIES:
-            raise DomainValidationError(
-                f"education must have at most {MAX_EDUCATION_ENTRIES} entries"
-            )
-        if len(self.skill_groups) > MAX_SKILL_GROUPS:
-            raise DomainValidationError(f"skill_groups must have at most {MAX_SKILL_GROUPS} groups")
-        if len(self.certifications) > MAX_CERTIFICATIONS:
-            raise DomainValidationError(
-                f"certifications must have at most {MAX_CERTIFICATIONS} entries"
-            )
-        if len(self.projects) > MAX_PROJECTS:
-            raise DomainValidationError(f"projects must have at most {MAX_PROJECTS} entries")
-        if len(self.languages) > MAX_LANGUAGES:
-            raise DomainValidationError(f"languages must have at most {MAX_LANGUAGES} entries")
-        if (
-            isinstance(self.schema_version, bool)
-            or not isinstance(self.schema_version, int)
-            or self.schema_version < 0
-        ):
-            raise DomainValidationError("schema_version must be a non-negative integer")
+        _require_resume_bounds(self)
+        _require_schema_version(self.schema_version)
 
     def to_dict(self) -> dict[str, object]:
         return {

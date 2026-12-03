@@ -43,19 +43,22 @@ def missing_required_answers(
     ]
 
 
+def _check_option_answer(key: str, options: tuple[str, ...], answer: ProposedAnswer | None) -> None:
+    if answer is None or answer.source is ApplyAnswerSource.NONE:
+        return
+    parts = [part.strip() for part in answer.value.split(",")]
+    invalid = [part for part in parts if part not in options]
+    if invalid:
+        raise DomainValidationError(f"answer for {key!r} is not one of the allowed options")
+
+
 def require_option_membership(
     fields: tuple[ApplyFormField, ...], answers: Mapping[str, ProposedAnswer]
 ) -> None:
     """Reject answers outside a select field's declared options."""
     options_by_key = {field.key: field.options for field in fields if field.options}
     for key, options in options_by_key.items():
-        answer = answers.get(key)
-        if answer is None or answer.source is ApplyAnswerSource.NONE:
-            continue
-        parts = [part.strip() for part in answer.value.split(",")]
-        invalid = [part for part in parts if part not in options]
-        if invalid:
-            raise DomainValidationError(f"answer for {key!r} is not one of the allowed options")
+        _check_option_answer(key, options, answers.get(key))
 
 
 def request_extension_fill(

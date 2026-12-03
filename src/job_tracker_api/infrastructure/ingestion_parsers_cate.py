@@ -13,6 +13,7 @@ import re
 from datetime import UTC, datetime
 
 from bs4 import BeautifulSoup
+from bs4.element import Tag
 
 from job_tracker_api.domain.ingestion import IngestedJob
 from job_tracker_api.domain.job_types import JobLevel
@@ -57,19 +58,62 @@ def _salary(tags: list[str]) -> tuple[int | None, int | None]:
     return None, None
 
 
+_LEVEL_RULES: tuple[tuple[JobLevel, tuple[str, ...]], ...] = (
+    (JobLevel.INTERN, ("estagi", "jovem aprendiz", "aprendiz")),
+    (JobLevel.JUNIOR, ("auxiliar", "assistente", "junior")),
+    (JobLevel.SENIOR, ("senior", "sr.")),
+    (JobLevel.LEAD, ("gerente", "gerência", "coordenador")),
+    (JobLevel.MID, ("analista", "especialista", "pleno")),
+)
+
+
 def _level(tags: list[str], title: str) -> JobLevel | None:
     label = _fold(" ".join([title, *tags]))
-    if "estagi" in label or "jovem aprendiz" in label or "aprendiz" in label:
-        return JobLevel.INTERN
-    if "auxiliar" in label or "assistente" in label or "junior" in label:
-        return JobLevel.JUNIOR
-    if "senior" in label or "sr." in label:
-        return JobLevel.SENIOR
-    if "gerente" in label or "gerência" in label or "coordenador" in label:
-        return JobLevel.LEAD
-    if "analista" in label or "especialista" in label or "pleno" in label:
-        return JobLevel.MID
+    for level, needles in _LEVEL_RULES:
+        if any(needle in label for needle in needles):
+            return level
     return None
+
+
+def _el_text(card: Tag, selector: str, separator: str = "") -> str:
+    el = card.select_one(selector)
+    return el.get_text(separator, strip=True) if el is not None else ""
+
+
+def _card_tags(card: Tag) -> list[str]:
+    return [text for span in card.select(".tags span") if (text := span.get_text(strip=True))]
+
+
+def _modality(tags: list[str]) -> str:
+    return next((tag.lower() for tag in tags if tag.lower() in _MODALITY_TAGS), "")
+
+
+def _cate_card(card: Tag) -> IngestedJob | None:
+    job_id = card.get("data-id")
+    company = _el_text(card, ".empresa-vaga")
+    title = _el_text(card, ".titulo-vaga")
+    if not job_id or not company or not title:
+        return None
+    address = _el_text(card, ".endereco-vaga")
+    tags = _card_tags(card)
+    salary_min, salary_max = _salary(tags)
+    modality = _modality(tags)
+    published_text = _el_text(card, ".data-publicacao", " ")
+    description_parts = [part for part in (address, " | ".join(tags)) if part]
+    return IngestedJob(
+        url=CATE_JOB_URL.format(job_id=job_id),
+        title=title,
+        company=company,
+        location="São Paulo, SP",
+        external_id=f"cate-{job_id}",
+        description="\n".join(description_parts),
+        remote="remoto" in modality,
+        posted_at=_published_at(published_text),
+        level=_level(tags, title),
+        salary_min=salary_min,
+        salary_max=salary_max,
+        currency="BRL",
+    )
 
 
 def parse_cate_vagas(html: str) -> tuple[IngestedJob, ...]:
@@ -77,41 +121,9 @@ def parse_cate_vagas(html: str) -> tuple[IngestedJob, ...]:
     soup = BeautifulSoup(html, "html.parser")
     jobs: list[IngestedJob] = []
     for card in soup.select(".card-vaga"):
-        job_id = card.get("data-id")
-        company_el = card.select_one(".empresa-vaga")
-        title_el = card.select_one(".titulo-vaga")
-        company = company_el.get_text(strip=True) if company_el else ""
-        title = title_el.get_text(strip=True) if title_el else ""
-        if not job_id or not company or not title:
-            continue
-        address_el = card.select_one(".endereco-vaga")
-        address = address_el.get_text(strip=True) if address_el else ""
-        tags = [
-            span.get_text(strip=True)
-            for span in card.select(".tags span")
-            if span.get_text(strip=True)
-        ]
-        salary_min, salary_max = _salary(tags)
-        modality = next((tag.lower() for tag in tags if tag.lower() in _MODALITY_TAGS), "")
-        published_el = card.select_one(".data-publicacao")
-        published_text = published_el.get_text(" ", strip=True) if published_el else ""
-        description_parts = [part for part in (address, " | ".join(tags)) if part]
-        jobs.append(
-            IngestedJob(
-                url=CATE_JOB_URL.format(job_id=job_id),
-                title=title,
-                company=company,
-                location="São Paulo, SP",
-                external_id=f"cate-{job_id}",
-                description="\n".join(description_parts),
-                remote="remoto" in modality,
-                posted_at=_published_at(published_text),
-                level=_level(tags, title),
-                salary_min=salary_min,
-                salary_max=salary_max,
-                currency="BRL",
-            )
-        )
+        job = _cate_card(card)
+        if job is not None:
+            jobs.append(job)
     return tuple(jobs)
 
 

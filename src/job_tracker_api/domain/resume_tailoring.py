@@ -66,36 +66,44 @@ def _job_requirement_corpus(job: Job | JobDraft) -> str:
     return _normalize(" ".join(parts))
 
 
+def _unmet_requirements(match: MatchResult) -> tuple[RequirementMatch, ...]:
+    return tuple(req for req in match.requirements if not req.matched)[:MAX_SUGGESTION_REQUIREMENTS]
+
+
+def _skill_terms(missing: tuple[str, ...], corpus: str) -> tuple[str, ...]:
+    return tuple(term for term in missing if _normalize(term) and _normalize(term) in corpus)[
+        :MAX_SUGGESTION_TERMS
+    ]
+
+
+def _guidance_for(match: MatchResult) -> tuple[TailoringGuidance, ...]:
+    guidance: list[TailoringGuidance] = []
+    if match.matched_terms:
+        guidance.append(TailoringGuidance.EMPHASIZE_MATCHED_TERMS)
+    if match.missing_terms:
+        guidance.append(TailoringGuidance.ADDRESS_MISSING_TERMS)
+    if match.baseline.kind is MatchBaselineKind.RESUME:
+        guidance.append(TailoringGuidance.STRENGTHEN_SUMMARY)
+    return (
+        *guidance,
+        TailoringGuidance.TAG_BULLETS_WITH_SKILLS,
+        TailoringGuidance.KEEP_FACTS_UNCHANGED,
+        TailoringGuidance.REVIEW_BEFORE_SUBMIT,
+    )
+
+
 def suggest_tailoring(
     job: Job | JobDraft,
     match: MatchResult,
 ) -> TailoringSuggestions:
     """Derive suggestions from the match breakdown — never invents facts."""
     missing = tuple(sorted(set(match.missing_terms)))[:MAX_SUGGESTION_TERMS]
-    unmet = tuple(req for req in match.requirements if not req.matched)[
-        :MAX_SUGGESTION_REQUIREMENTS
-    ]
     corpus = _job_requirement_corpus(job)
-    skill_terms = tuple(
-        term for term in missing if _normalize(term) and _normalize(term) in corpus
-    )[:MAX_SUGGESTION_TERMS]
-
-    guidance: list[TailoringGuidance] = []
-    if match.matched_terms:
-        guidance.append(TailoringGuidance.EMPHASIZE_MATCHED_TERMS)
-    if missing:
-        guidance.append(TailoringGuidance.ADDRESS_MISSING_TERMS)
-    if match.baseline.kind is MatchBaselineKind.RESUME:
-        guidance.append(TailoringGuidance.STRENGTHEN_SUMMARY)
-    guidance.append(TailoringGuidance.TAG_BULLETS_WITH_SKILLS)
-    guidance.append(TailoringGuidance.KEEP_FACTS_UNCHANGED)
-    guidance.append(TailoringGuidance.REVIEW_BEFORE_SUBMIT)
-
     return TailoringSuggestions(
         missing_terms=missing,
-        unmet_requirements=unmet,
-        suggested_skill_terms=skill_terms,
-        guidance=tuple(guidance),
+        unmet_requirements=_unmet_requirements(match),
+        suggested_skill_terms=_skill_terms(missing, corpus),
+        guidance=_guidance_for(match),
     )
 
 
@@ -179,21 +187,22 @@ def validate_tailored_resume(
         violations.append("locale_changed")
     if _normalize(candidate.basics.full_name) != _normalize(base.basics.full_name):
         violations.append("name_changed")
-    if _fingerprint_links(candidate) != _fingerprint_links(base):
-        violations.append("links_changed")
-    if _fingerprint_experience(candidate) != _fingerprint_experience(base):
-        violations.append("experience_entries_changed")
-    if _fingerprint_education(candidate) != _fingerprint_education(base):
-        violations.append("education_changed")
-    if _fingerprint_certifications(candidate) != _fingerprint_certifications(base):
-        violations.append("certifications_changed")
-    if _fingerprint_languages(candidate) != _fingerprint_languages(base):
-        violations.append("languages_changed")
-    if _fingerprint_projects(candidate) != _fingerprint_projects(base):
-        violations.append("projects_changed")
+    violations.extend(_fingerprint_violations(base, candidate))
     if not candidate.summary.strip() and base.summary.strip():
         violations.append("summary_removed")
     return tuple(sorted(set(violations)))[:MAX_TAILORING_VIOLATIONS]
+
+
+def _fingerprint_violations(base: ResumeContent, candidate: ResumeContent) -> list[str]:
+    checks = (
+        ("links_changed", _fingerprint_links),
+        ("experience_entries_changed", _fingerprint_experience),
+        ("education_changed", _fingerprint_education),
+        ("certifications_changed", _fingerprint_certifications),
+        ("languages_changed", _fingerprint_languages),
+        ("projects_changed", _fingerprint_projects),
+    )
+    return [code for code, fingerprint in checks if fingerprint(candidate) != fingerprint(base)]
 
 
 def guard_report(

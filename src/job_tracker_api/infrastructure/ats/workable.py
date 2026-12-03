@@ -42,18 +42,19 @@ def shortcode(url: str) -> str:
     raise AtsUnsupportedError(f"cannot parse Workable job URL: {url}")
 
 
-def _kind(raw: Mapping[str, object]) -> ApplyFormFieldKind:
-    field_type = str(raw.get("type") or "").lower()
-    if "file" in field_type:
-        return ApplyFormFieldKind.FILE
-    if "boolean" in field_type:
-        return ApplyFormFieldKind.BOOLEAN
-    if "date" in field_type:
-        return ApplyFormFieldKind.DATE
-    if any(t in field_type for t in ("paragraph", "free_text", "textarea")):
-        return ApplyFormFieldKind.TEXTAREA
-    if "dropdown" in field_type or "select" in field_type:
-        return ApplyFormFieldKind.SELECT
+_KIND_RULES: tuple[tuple[str, ApplyFormFieldKind], ...] = (
+    ("file", ApplyFormFieldKind.FILE),
+    ("boolean", ApplyFormFieldKind.BOOLEAN),
+    ("date", ApplyFormFieldKind.DATE),
+    ("paragraph", ApplyFormFieldKind.TEXTAREA),
+    ("free_text", ApplyFormFieldKind.TEXTAREA),
+    ("textarea", ApplyFormFieldKind.TEXTAREA),
+    ("dropdown", ApplyFormFieldKind.SELECT),
+    ("select", ApplyFormFieldKind.SELECT),
+)
+
+
+def _fallback_kind(raw: Mapping[str, object], field_type: str) -> ApplyFormFieldKind:
     if "multiple" in field_type or "multi" in field_type:
         if raw.get("singleOption"):
             return ApplyFormFieldKind.SELECT
@@ -63,19 +64,28 @@ def _kind(raw: Mapping[str, object]) -> ApplyFormFieldKind:
     return ApplyFormFieldKind.UNKNOWN
 
 
+def _kind(raw: Mapping[str, object]) -> ApplyFormFieldKind:
+    field_type = str(raw.get("type") or "").lower()
+    for needle, kind in _KIND_RULES:
+        if needle in field_type:
+            return kind
+    return _fallback_kind(raw, field_type)
+
+
+def _option_label(item: object) -> str | None:
+    if isinstance(item, dict):
+        value = item.get("value") or item.get("name")
+        return str(value) if value is not None else None
+    return str(item) if item is not None else None
+
+
 def _options(raw: Mapping[str, object]) -> tuple[str, ...]:
     options = raw.get("options")
     if not isinstance(options, list):
         return ()
-    values: list[str] = []
-    for item in options[:_MAX_OPTIONS]:
-        if isinstance(item, dict):
-            value = item.get("value") or item.get("name")
-            if value is not None:
-                values.append(str(value))
-        elif item is not None:
-            values.append(str(item))
-    return tuple(values)
+    return tuple(
+        label for item in options[:_MAX_OPTIONS] if (label := _option_label(item)) is not None
+    )
 
 
 def _key(raw: Mapping[str, object], prefix: str) -> str:
@@ -83,66 +93,91 @@ def _key(raw: Mapping[str, object], prefix: str) -> str:
     return f"{prefix}{field_id}" if field_id is not None else f"{prefix}field"
 
 
-def _walk(
-    raw_fields: object,
+def _child_section(raw: Mapping[str, object], section: str | None) -> str | None:
+    group_label = raw.get("label")
+    combined = f"{section} / {group_label}" if section and group_label else section or group_label
+    return str(combined) if combined is not None else None
+
+
+def _leaf_field(
+    raw: Mapping[str, object],
     *,
     section: str | None,
     prefix: str,
-    ancestors_required: bool,
-    out: list[ApplyFormField],
-) -> None:
-    if not isinstance(raw_fields, list):
-        return
-    for raw in raw_fields:
-        if not isinstance(raw, dict) or len(out) >= APPLY_MAX_FIELDS:
-            continue
+    required: bool,
+) -> ApplyFormField:
+    key = _key(raw, prefix)
+    label = raw.get("label")
+    label_text = str(label).strip() if label is not None else ""
+    return ApplyFormField(
+        key=key,
+        label=label_text or key,
+        kind=_kind(raw),
+        required=required,
+        options=_options(raw),
+        section=section,
+    )
+
+
+class _FieldWalker:
+    """Depth-first collector for Workable's nested group/field payloads."""
+
+    def __init__(self) -> None:
+        self.fields: list[ApplyFormField] = []
+
+    def walk(
+        self,
+        raw_fields: object,
+        *,
+        section: str | None,
+        prefix: str,
+        ancestors_required: bool,
+    ) -> None:
+        if not isinstance(raw_fields, list):
+            return
+        for raw in raw_fields:
+            if not isinstance(raw, dict) or len(self.fields) >= APPLY_MAX_FIELDS:
+                continue
+            self._walk_item(
+                raw, section=section, prefix=prefix, ancestors_required=ancestors_required
+            )
+
+    def _walk_item(
+        self,
+        raw: dict[str, object],
+        *,
+        section: str | None,
+        prefix: str,
+        ancestors_required: bool,
+    ) -> None:
         field_type = str(raw.get("type") or "").lower()
         required = ancestors_required and bool(raw.get("required"))
         if field_type in _GROUP_TYPES:
-            group_label = raw.get("label")
-            child_section = (
-                f"{section} / {group_label}" if section and group_label else section or group_label
-            )
-            child_section = str(child_section) if child_section is not None else None
-            _walk(
+            self.walk(
                 raw.get("fields"),
-                section=child_section,
+                section=_child_section(raw, section),
                 prefix=f"{_key(raw, '')}.",
                 ancestors_required=required,
-                out=out,
             )
-            continue
-        key = _key(raw, prefix)
-        label = raw.get("label")
-        label_text = str(label).strip() if label is not None else ""
-        out.append(
-            ApplyFormField(
-                key=key,
-                label=label_text or key,
-                kind=_kind(raw),
-                required=required,
-                options=_options(raw),
-                section=section,
-            )
-        )
+            return
+        self.fields.append(_leaf_field(raw, section=section, prefix=prefix, required=required))
 
 
 def _fields_from_sections(payload: object) -> tuple[ApplyFormField, ...]:
     if not isinstance(payload, list):
         raise AtsFetchError("workable inspect returned a non-list payload")
-    fields: list[ApplyFormField] = []
+    walker = _FieldWalker()
     for section in payload:
         if not isinstance(section, dict):
             continue
         name = section.get("name")
-        _walk(
+        walker.walk(
             section.get("fields"),
             section=str(name) if name is not None else None,
             prefix="",
             ancestors_required=True,
-            out=fields,
         )
-    return tuple(fields[:APPLY_MAX_FIELDS])
+    return tuple(walker.fields[:APPLY_MAX_FIELDS])
 
 
 def inspect(client: PoliteHttpClient, url: str) -> AtsInspection:

@@ -11,6 +11,8 @@ and ``.agents/context/0039-apply-fill-extension.md``.
 
 from __future__ import annotations
 
+from dataclasses import dataclass
+
 from job_tracker_api.domain.application_events import (
     ApplicationEventDraft,
     ApplicationEventKind,
@@ -40,24 +42,49 @@ from job_tracker_api.services.apply_basics import (
 )
 
 
+def _report_patch(
+    report: FillReport, merged_result: dict[str, object]
+) -> tuple[ApplyRunPatch, ApplicationEventKind | None]:
+    """Map a fill report to its run patch + audit event kind."""
+    if report.blocker is not None:
+        return (
+            ApplyRunPatch(
+                status=ApplyRunStatus.NEEDS_HUMAN,
+                result=merged_result,
+                error=report.blocker,
+            ),
+            ApplicationEventKind.APPLY_FILL_BLOCKED,
+        )
+    if report.done:
+        return (
+            ApplyRunPatch(status=ApplyRunStatus.FILLED, result=merged_result, clear_error=True),
+            ApplicationEventKind.APPLY_FILL_COMPLETED,
+        )
+    return ApplyRunPatch(result=merged_result), None
+
+
+@dataclass(frozen=True, slots=True)
+class ApplyFillDeps:
+    """Repositories wired into ``ApplyFillService``."""
+
+    runs: ApplyRunRepository
+    jobs: JobRepository
+    facts: ProfileFactRepository
+    resumes: ResumeRepository
+    portfolio: PortfolioRepository
+    events: ApplicationEventRepository
+
+
 class ApplyFillService:
     """API-facing fill queue: plans, claims, and progress for the extension."""
 
-    def __init__(
-        self,
-        runs: ApplyRunRepository,
-        jobs: JobRepository,
-        facts: ProfileFactRepository,
-        resumes: ResumeRepository,
-        portfolio: PortfolioRepository,
-        events: ApplicationEventRepository,
-    ) -> None:
-        self._runs = runs
-        self._jobs = jobs
-        self._facts = facts
-        self._resumes = resumes
-        self._portfolio = portfolio
-        self._events = events
+    def __init__(self, deps: ApplyFillDeps) -> None:
+        self._runs = deps.runs
+        self._jobs = deps.jobs
+        self._facts = deps.facts
+        self._resumes = deps.resumes
+        self._portfolio = deps.portfolio
+        self._events = deps.events
 
     def fill_plan(self, run_id: ApplyRunId) -> ApplyFillPlan:
         """Return the run's fill payload; readable in any status."""
@@ -98,25 +125,8 @@ class ApplyFillService:
                 f"apply run cannot report fill progress while {run.status.value}"
             )
         merged_result = {**dict(run.result or {}), "fillReport": report.to_json()}
-        if report.blocker is not None:
-            updated = self._runs.update(
-                run.id,
-                ApplyRunPatch(
-                    status=ApplyRunStatus.NEEDS_HUMAN,
-                    result=merged_result,
-                    error=report.blocker,
-                ),
-            )
-            kind = ApplicationEventKind.APPLY_FILL_BLOCKED
-        elif report.done:
-            updated = self._runs.update(
-                run.id,
-                ApplyRunPatch(status=ApplyRunStatus.FILLED, result=merged_result, clear_error=True),
-            )
-            kind = ApplicationEventKind.APPLY_FILL_COMPLETED
-        else:
-            updated = self._runs.update(run.id, ApplyRunPatch(result=merged_result))
-            kind = None
+        patch, kind = _report_patch(report, merged_result)
+        updated = self._runs.update(run.id, patch)
         if updated is None:
             raise ApplyRunNotFoundError(f"apply run {run_id} not found")
         if kind is not None:

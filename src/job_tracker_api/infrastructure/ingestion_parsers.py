@@ -9,6 +9,7 @@ from __future__ import annotations
 import hashlib
 import re
 import unicodedata
+from collections.abc import Iterable
 from datetime import UTC, datetime
 from email.utils import parsedate_to_datetime
 from xml.etree.ElementTree import Element
@@ -71,19 +72,27 @@ def _fold(text: str) -> str:
     return "".join(ch for ch in decomposed if not unicodedata.combining(ch)).lower()
 
 
+def _int_from_str(value: str) -> int | None:
+    try:
+        return int(value)
+    except ValueError:
+        return None
+
+
+def _coerce_number(value: object) -> int | None:
+    if isinstance(value, float):
+        return int(value) if value.is_integer() else None
+    if isinstance(value, str):
+        return _int_from_str(value)
+    return None
+
+
 def _as_int(value: object) -> int | None:
     if isinstance(value, bool):
         return None
     if isinstance(value, int):
         return value
-    if isinstance(value, float) and value.is_integer():
-        return int(value)
-    if isinstance(value, str):
-        try:
-            return int(value)
-        except ValueError:
-            return None
-    return None
+    return _coerce_number(value)
 
 
 def _parse_iso_datetime(value: object) -> datetime | None:
@@ -122,35 +131,46 @@ def parse_remoteok(payload: object) -> tuple[IngestedJob, ...]:
     for item in payload:
         if not isinstance(item, dict):
             continue
-        job_id = item.get("id")
-        position = _as_str(item.get("position"))
-        company = _as_str(item.get("company"))
-        url = _as_str(item.get("url"))
-        if job_id is None or not position or not company or not url:
-            continue
-        absolute_url = url if url.startswith("http") else f"https://remoteok.com{url}"
-        raw_tags = item.get("tags")
-        tags = (
-            tuple(slug for slug in (slugify_tag(t) for t in raw_tags if isinstance(t, str)) if slug)
-            if isinstance(raw_tags, list)
-            else ()
-        )
-        jobs.append(
-            IngestedJob(
-                url=absolute_url,
-                title=position,
-                company=company,
-                location=_as_str(item.get("location")) or "Remote",
-                external_id=f"remoteok-{job_id}",
-                description=html_to_text(_as_str(item.get("description"))),
-                remote=True,
-                posted_at=_epoch_to_dt(item.get("date")),
-                salary_min=_as_int(item.get("salary_min")),
-                salary_max=_as_int(item.get("salary_max")),
-                tags=tags,
-            )
-        )
+        job = _remoteok_job(item)
+        if job is not None:
+            jobs.append(job)
     return tuple(jobs)
+
+
+def _remoteok_tags(raw_tags: object) -> tuple[str, ...]:
+    if not isinstance(raw_tags, list):
+        return ()
+    return tuple(slug for slug in (slugify_tag(t) for t in raw_tags if isinstance(t, str)) if slug)
+
+
+def _remoteok_url(url: str) -> str:
+    return url if url.startswith("http") else f"https://remoteok.com{url}"
+
+
+def _remoteok_location(item: dict[str, object]) -> str:
+    return _as_str(item.get("location")) or "Remote"
+
+
+def _remoteok_job(item: dict[str, object]) -> IngestedJob | None:
+    job_id = item.get("id")
+    position = _as_str(item.get("position"))
+    company = _as_str(item.get("company"))
+    url = _as_str(item.get("url"))
+    if job_id is None or not position or not company or not url:
+        return None
+    return IngestedJob(
+        url=_remoteok_url(url),
+        title=position,
+        company=company,
+        location=_remoteok_location(item),
+        external_id=f"remoteok-{job_id}",
+        description=html_to_text(_as_str(item.get("description"))),
+        remote=True,
+        posted_at=_epoch_to_dt(item.get("date")),
+        salary_min=_as_int(item.get("salary_min")),
+        salary_max=_as_int(item.get("salary_max")),
+        tags=_remoteok_tags(item.get("tags")),
+    )
 
 
 def parse_rfc822_date(value: str) -> datetime | None:
@@ -181,31 +201,52 @@ def parse_weworkremotely(rss_xml: str) -> tuple[IngestedJob, ...]:
         raise ValueError(f"invalid RSS XML: {exc}") from exc
     jobs: list[IngestedJob] = []
     for item in root.iter("item"):
-        title = _item_text(item, "title")
-        link = _item_text(item, "link")
-        if not title or not link:
-            continue
-        company, sep, role = title.partition(": ")
-        if not sep or not company.strip():
-            # ``IngestedJob.company`` is required; titles without the
-            # "Company: Role" convention cannot be represented — skip them.
-            continue
-        description = _item_text(item, _CONTENT_NS) or _item_text(item, "description")
-        region = (
-            _item_text(item, _REGION_NS)
-            or _item_text(item, "region")
-            or _item_text(item, "category")
-        )
-        jobs.append(
-            IngestedJob(
-                url=link,
-                title=role.strip(),
-                company=company.strip(),
-                location=region or "Remote",
-                external_id=f"wwr-{hashlib.sha256(link.encode()).hexdigest()[:16]}",
-                description=html_to_text(description),
-                remote=True,
-                posted_at=parse_rfc822_date(_item_text(item, "pubDate")),
-            )
-        )
+        job = _wwr_job(item)
+        if job is not None:
+            jobs.append(job)
     return tuple(jobs)
+
+
+def _wwr_region(item: Element) -> str:
+    return (
+        _item_text(item, _REGION_NS) or _item_text(item, "region") or _item_text(item, "category")
+    )
+
+
+def _wwr_description(item: Element) -> str:
+    return _item_text(item, _CONTENT_NS) or _item_text(item, "description")
+
+
+def _wwr_location(item: Element) -> str:
+    return _wwr_region(item) or "Remote"
+
+
+def _wwr_job(item: Element) -> IngestedJob | None:
+    title = _item_text(item, "title")
+    link = _item_text(item, "link")
+    if not title or not link:
+        return None
+    company, sep, role = title.partition(": ")
+    if not sep or not company.strip():
+        # ``IngestedJob.company`` is required; titles without the
+        # "Company: Role" convention cannot be represented — skip them.
+        return None
+    return IngestedJob(
+        url=link,
+        title=role.strip(),
+        company=company.strip(),
+        location=_wwr_location(item),
+        external_id=f"wwr-{hashlib.sha256(link.encode()).hexdigest()[:16]}",
+        description=html_to_text(_wwr_description(item)),
+        remote=True,
+        posted_at=parse_rfc822_date(_item_text(item, "pubDate")),
+    )
+
+
+def dedupe_jobs(items: list[IngestedJob], seen: set[str], page_jobs: Iterable[IngestedJob]) -> None:
+    """Append ``page_jobs`` to ``items`` skipping external_id/url repeats."""
+    for item in page_jobs:
+        key = item.external_id or item.url
+        if key not in seen:
+            seen.add(key)
+            items.append(item)

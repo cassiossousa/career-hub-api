@@ -14,8 +14,8 @@ from sqlalchemy import or_
 from sqlalchemy.engine import CursorResult
 from sqlalchemy.orm import Session
 
+from job_tracker_api.domain.job_repository import SeenSnapshot
 from job_tracker_api.domain.job_types import JobSource
-from job_tracker_api.domain.validation import JobId
 from job_tracker_api.infrastructure.models import JobModel
 
 
@@ -24,29 +24,28 @@ def close_unseen_jobs(
     *,
     source: JobSource,
     closed_at: datetime,
-    refreshed_ids: tuple[JobId, ...],
-    seen_urls: tuple[str, ...],
-    seen_external_ids: tuple[str, ...],
+    seen: SeenSnapshot,
 ) -> int:
     """Mark jobs absent from a complete source enumeration as closed.
 
     A job is closed when it was previously seen by ingestion
     (``last_seen_at`` set — manual jobs are never closed), is not
-    already closed, was not refreshed in this run (``refreshed_ids``),
-    and matches no fetched item's ``url`` or ``(source, external_id)`` —
-    the last clause keeps postings that failed draft validation from
-    being wrongly closed. Returns the number of jobs marked.
+    already closed, was not refreshed in this run
+    (``seen.refreshed_ids``), and matches no fetched item's ``url`` or
+    ``(source, external_id)`` — the last clause keeps postings that
+    failed draft validation from being wrongly closed. Returns the
+    number of jobs marked.
     """
     still_listed: list[sa.ColumnElement[bool]] = []
-    if seen_urls:
-        still_listed.append(JobModel.url.in_(seen_urls))
-    if seen_external_ids:
+    if seen.seen_urls:
+        still_listed.append(JobModel.url.in_(seen.seen_urls))
+    if seen.seen_external_ids:
         # ``external_id IN (...)`` is NULL — not false — for NULL
         # external_ids, which would wrongly shield them from closing.
         still_listed.append(
             sa.and_(
                 JobModel.external_id.is_not(None),
-                JobModel.external_id.in_(seen_external_ids),
+                JobModel.external_id.in_(seen.seen_external_ids),
             )
         )
     clauses: list[sa.ColumnElement[bool]] = [
@@ -54,8 +53,8 @@ def close_unseen_jobs(
         JobModel.last_seen_at.is_not(None),
         JobModel.closed_at.is_(None),
     ]
-    if refreshed_ids:
-        clauses.append(JobModel.id.not_in([int(i) for i in refreshed_ids]))
+    if seen.refreshed_ids:
+        clauses.append(JobModel.id.not_in([int(i) for i in seen.refreshed_ids]))
     if still_listed:
         clauses.append(~or_(*still_listed))
     result = session.execute(sa.update(JobModel).where(*clauses).values(closed_at=closed_at))

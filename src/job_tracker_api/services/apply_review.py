@@ -69,17 +69,31 @@ class ApplyRunReviewer:
     ) -> ApplyRun:
         """Dispatch one review action against ``run``."""
         merged = self._merge_answers(run, answers) if answers else run.proposed_answers
+        handled = self._dispatch(run, action, merged, had_answers=answers is not None)
+        if handled is not None:
+            return handled
+        return self._retry(run)
+
+    def _dispatch(
+        self,
+        run: ApplyRun,
+        action: ApplyReviewAction,
+        merged: Mapping[str, ProposedAnswer],
+        *,
+        had_answers: bool,
+    ) -> ApplyRun | None:
+        """Route non-retry actions; ``None`` falls through to ``_retry``."""
         if action is ApplyReviewAction.APPROVE:
             return self._approve(run, merged)
         if action is ApplyReviewAction.REJECT:
             return self._reject(run)
         if action is ApplyReviewAction.EDIT:
-            return self._edit(run, merged, had_answers=answers is not None)
+            return self._edit(run, merged, had_answers=had_answers)
         if action is ApplyReviewAction.MARK_SUBMITTED:
             return self._mark_submitted(run)
         if action is ApplyReviewAction.FILL_WITH_EXTENSION:
             return request_extension_fill(self._runs, self._events, run, merged)
-        return self._retry(run)
+        return None
 
     def _merge_answers(
         self, run: ApplyRun, answers: Mapping[str, str]

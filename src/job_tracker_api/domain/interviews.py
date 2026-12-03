@@ -135,46 +135,58 @@ class InterviewPatch:
             _require_aware(self.scheduled_at, field="scheduled_at")
         if self.duration_minutes is not None:
             object.__setattr__(self, "duration_minutes", _validate_duration(self.duration_minutes))
-        if self.mode is not None and not isinstance(self.mode, InterviewMode):
-            object.__setattr__(self, "mode", InterviewMode(self.mode))
-        if self.outcome is not None and not isinstance(self.outcome, InterviewOutcome):
-            object.__setattr__(self, "outcome", InterviewOutcome(self.outcome))
-        if self.round_label is not None:
-            object.__setattr__(
-                self,
-                "round_label",
-                clean_optional_text(
-                    self.round_label, field="round_label", max_length=INTERVIEW_LABEL_MAX_LENGTH
-                ),
-            )
-        if self.location is not None:
-            object.__setattr__(
-                self,
-                "location",
-                clean_optional_text(
-                    self.location, field="location", max_length=INTERVIEW_LOCATION_MAX_LENGTH
-                ),
-            )
-        if self.notes is not None:
-            object.__setattr__(
-                self,
-                "notes",
-                clean_optional_text(
-                    self.notes, field="notes", max_length=INTERVIEW_NOTES_MAX_LENGTH
-                ),
-            )
+        object.__setattr__(self, "mode", _coerce_mode(self.mode))
+        object.__setattr__(self, "outcome", _coerce_outcome(self.outcome))
+        _clean_patch_text(self)
+
+
+def _coerce_mode(value: InterviewMode | None) -> InterviewMode | None:
+    if value is None or isinstance(value, InterviewMode):
+        return value
+    return InterviewMode(value)
+
+
+def _coerce_outcome(value: InterviewOutcome | None) -> InterviewOutcome | None:
+    if value is None or isinstance(value, InterviewOutcome):
+        return value
+    return InterviewOutcome(value)
+
+
+def _clean_patch_text(patch: InterviewPatch) -> None:
+    if patch.round_label is not None:
+        object.__setattr__(
+            patch,
+            "round_label",
+            clean_optional_text(
+                patch.round_label, field="round_label", max_length=INTERVIEW_LABEL_MAX_LENGTH
+            ),
+        )
+    if patch.location is not None:
+        object.__setattr__(
+            patch,
+            "location",
+            clean_optional_text(
+                patch.location, field="location", max_length=INTERVIEW_LOCATION_MAX_LENGTH
+            ),
+        )
+    if patch.notes is not None:
+        object.__setattr__(
+            patch,
+            "notes",
+            clean_optional_text(patch.notes, field="notes", max_length=INTERVIEW_NOTES_MAX_LENGTH),
+        )
 
 
 def _validate_patch_invariants(patch: InterviewPatch) -> None:
     """Reject clear flags combined with an explicit value (forward ref safe)."""
-    if patch.clear_duration and patch.duration_minutes is not None:
-        raise DomainValidationError("clear_duration cannot be combined with duration_minutes")
-    if patch.clear_round_label and patch.round_label is not None:
-        raise DomainValidationError("clear_round_label cannot be combined with round_label")
-    if patch.clear_location and patch.location is not None:
-        raise DomainValidationError("clear_location cannot be combined with location")
-    if patch.clear_notes and patch.notes is not None:
-        raise DomainValidationError("clear_notes cannot be combined with notes")
+    for flag, value, field in (
+        (patch.clear_duration, patch.duration_minutes, "duration_minutes"),
+        (patch.clear_round_label, patch.round_label, "round_label"),
+        (patch.clear_location, patch.location, "location"),
+        (patch.clear_notes, patch.notes, "notes"),
+    ):
+        if flag and value is not None:
+            raise DomainValidationError(f"clear_{field} cannot be combined with {field}")
 
 
 @dataclass(frozen=True, slots=True)

@@ -10,6 +10,7 @@ import pytest
 from job_tracker_api.domain.ingestion import IngestionUnsupportedError
 from job_tracker_api.domain.job_types import JobSource
 from job_tracker_api.infrastructure.ingestion_fetchers_google import (
+    GoogleJobsConfig,
     GoogleJobsFetcher,
 )
 from job_tracker_api.infrastructure.ingestion_http import FetchError, PoliteHttpClient
@@ -65,7 +66,10 @@ def _fetcher(
     location: str = "",
     gl: str = "br",
 ) -> GoogleJobsFetcher:
-    return GoogleJobsFetcher(http, api_key=api_key, query=query, location=location, gl=gl)
+    return GoogleJobsFetcher(
+        http,
+        config=GoogleJobsConfig(api_key=api_key, query=query, location=location, gl=gl),
+    )
 
 
 class TestGoogleJobsFetcher:

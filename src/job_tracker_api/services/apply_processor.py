@@ -9,12 +9,15 @@ See ``.agents/context/0029-apply-runs.md`` and ``.agents/context/0032-manual-sub
 
 from __future__ import annotations
 
+from collections.abc import Sequence
+from dataclasses import dataclass, replace
+
 from job_tracker_api.domain.application_events import (
     ApplicationEventDraft,
     ApplicationEventKind,
     ApplicationEventRepository,
 )
-from job_tracker_api.domain.apply_answers import resolve_answers
+from job_tracker_api.domain.apply_answers import AnswerContext, resolve_answers
 from job_tracker_api.domain.apply_artifacts import (
     COVER_LETTER_FILENAME,
     RESUME_CONTENT_TYPE,
@@ -33,12 +36,12 @@ from job_tracker_api.domain.apply_runs import (
     ApplyRunStatus,
     AtsUnsupportedError,
 )
-from job_tracker_api.domain.cover_letters import CoverLetterRepository
-from job_tracker_api.domain.jobs import JobRepository
+from job_tracker_api.domain.cover_letters import CoverLetter, CoverLetterRepository
+from job_tracker_api.domain.jobs import Job, JobRepository
 from job_tracker_api.domain.portfolio import PortfolioRepository
 from job_tracker_api.domain.portfolio_content import PortfolioBasics
-from job_tracker_api.domain.profile_facts import ProfileFactRepository
-from job_tracker_api.domain.resumes import ResumeRepository
+from job_tracker_api.domain.profile_facts import ProfileFact, ProfileFactRepository
+from job_tracker_api.domain.resumes import Resume, ResumeRepository
 from job_tracker_api.domain.validation import (
     MAX_PAGE_SIZE,
     JobNotFoundError,
@@ -46,15 +49,41 @@ from job_tracker_api.domain.validation import (
 from job_tracker_api.services.apply_basics import (
     portfolio_basics,
 )
+from job_tracker_api.services.apply_llm import AnswerDraftRequest
 from job_tracker_api.services.apply_llm_cover import ApplyCoverLetterDrafter
 from job_tracker_api.services.apply_politeness import (
     ApplyInspectDeferred,
     ApplyInspectLimiter,
 )
 from job_tracker_api.services.apply_proposals import (
+    TemplateLetterRequest,
     artifact_previews,
     template_cover_letter,
 )
+
+
+@dataclass(frozen=True)
+class ApplyRunProcessorDeps:
+    """Repositories + ATS gateway wired into ``ApplyRunProcessor``."""
+
+    runs: ApplyRunRepository
+    jobs: JobRepository
+    resumes: ResumeRepository
+    cover_letters: CoverLetterRepository
+    facts: ProfileFactRepository
+    portfolio: PortfolioRepository
+    events: ApplicationEventRepository
+    ats: AtsGateway
+
+
+@dataclass(frozen=True)
+class _ProposalInputs:
+    """Per-run documents shared by answer resolution and letter drafting."""
+
+    facts: Sequence[ProfileFact]
+    resume: Resume | None
+    cover_letter: CoverLetter | None
+    basics: PortfolioBasics
 
 
 class ApplyRunProcessor:
@@ -62,26 +91,19 @@ class ApplyRunProcessor:
 
     def __init__(
         self,
-        runs: ApplyRunRepository,
-        jobs: JobRepository,
-        resumes: ResumeRepository,
-        cover_letters: CoverLetterRepository,
-        facts: ProfileFactRepository,
-        portfolio: PortfolioRepository,
-        events: ApplicationEventRepository,
-        ats: AtsGateway,
+        deps: ApplyRunProcessorDeps,
         *,
         answer_drafter: ApplyCoverLetterDrafter | None = None,
         inspect_limiter: ApplyInspectLimiter | None = None,
     ) -> None:
-        self._runs = runs
-        self._jobs = jobs
-        self._resumes = resumes
-        self._cover_letters = cover_letters
-        self._facts = facts
-        self._portfolio = portfolio
-        self._events = events
-        self._ats = ats
+        self._runs = deps.runs
+        self._jobs = deps.jobs
+        self._resumes = deps.resumes
+        self._cover_letters = deps.cover_letters
+        self._facts = deps.facts
+        self._portfolio = deps.portfolio
+        self._events = deps.events
+        self._ats = deps.ats
         self._answer_drafter = answer_drafter
         self._inspect_limiter = inspect_limiter
 
@@ -135,49 +157,73 @@ class ApplyRunProcessor:
         """Return a claimed run to ``queued`` when the budget is exhausted."""
         self._runs.update(run.id, ApplyRunPatch(status=ApplyRunStatus.QUEUED, clear_error=True))
 
-    def _propose(
-        self, run: ApplyRun, inspection: AtsInspection
-    ) -> tuple[dict[str, ProposedAnswer], dict[str, dict[str, str]]]:
+    def _docs(self, run: ApplyRun) -> _ProposalInputs:
         facts, _total = self._facts.list_all(category=None, limit=MAX_PAGE_SIZE, offset=0)
         resume = self._resumes.get_by_application(run.application_id)
         cover_letter = self._cover_letters.get_by_application(run.application_id)
         basics = self._basics(resume_basics=resume.content.basics if resume else None)
+        return _ProposalInputs(facts=facts, resume=resume, cover_letter=cover_letter, basics=basics)
+
+    def _letter(
+        self,
+        run: ApplyRun,
+        inspection: AtsInspection,
+        answers: dict[str, ProposedAnswer],
+        docs: _ProposalInputs,
+    ) -> tuple[dict[str, ProposedAnswer], str | None]:
+        job = self._jobs.get(run.job_id)
+        if job is None:
+            return answers, None
+        request = AnswerDraftRequest(
+            run=run, job=job, fields=inspection.fields, answers=answers, facts=docs.facts
+        )
+        letter = None
+        if self._answer_drafter is not None:
+            answers = self._answer_drafter.draft(request)
+            request = replace(request, answers=answers)
+            letter = self._answer_drafter.maybe_draft_cover_letter(
+                request,
+                has_cover_letter=docs.cover_letter is not None,
+                resume=docs.resume.content if docs.resume else None,
+            )
+        if letter is None and docs.cover_letter is None:
+            letter = self._template_letter(job, inspection, answers, docs)
+        return answers, letter
+
+    @staticmethod
+    def _template_letter(
+        job: Job,
+        inspection: AtsInspection,
+        answers: dict[str, ProposedAnswer],
+        docs: _ProposalInputs,
+    ) -> str:
+        return template_cover_letter(
+            TemplateLetterRequest(
+                job=job,
+                fields=inspection.fields,
+                answers=answers,
+                resume_content=docs.resume.content if docs.resume else None,
+                basics=docs.basics,
+            )
+        )
+
+    def _propose(
+        self, run: ApplyRun, inspection: AtsInspection
+    ) -> tuple[dict[str, ProposedAnswer], dict[str, dict[str, str]]]:
+        docs = self._docs(run)
         answers = resolve_answers(
             inspection.fields,
-            facts=facts,
-            basics=basics,
-            has_resume=resume is not None,
-            has_cover_letter=cover_letter is not None,
+            context=AnswerContext(
+                facts=docs.facts,
+                basics=docs.basics,
+                has_resume=docs.resume is not None,
+                has_cover_letter=docs.cover_letter is not None,
+            ),
         )
-        artifacts = artifact_previews(resume.content if resume else None, cover_letter)
-        job = self._jobs.get(run.job_id)
-        letter = None
-        if job is not None:
-            if self._answer_drafter is not None:
-                answers = self._answer_drafter.draft(
-                    run=run,
-                    job=job,
-                    fields=inspection.fields,
-                    answers=answers,
-                    facts=facts,
-                )
-                letter = self._answer_drafter.maybe_draft_cover_letter(
-                    run=run,
-                    job=job,
-                    fields=inspection.fields,
-                    answers=answers,
-                    facts=facts,
-                    has_cover_letter=cover_letter is not None,
-                    resume=resume.content if resume else None,
-                )
-            if letter is None and cover_letter is None:
-                letter = template_cover_letter(
-                    job=job,
-                    fields=inspection.fields,
-                    answers=answers,
-                    resume_content=resume.content if resume else None,
-                    basics=basics,
-                )
+        artifacts = artifact_previews(
+            docs.resume.content if docs.resume else None, docs.cover_letter
+        )
+        answers, letter = self._letter(run, inspection, answers, docs)
         if letter is not None:
             artifacts[COVER_LETTER_FILENAME] = {
                 "contentType": RESUME_CONTENT_TYPE,

@@ -60,18 +60,57 @@ def _field_kind(raw_type: object) -> ApplyFormFieldKind:
     return ApplyFormFieldKind.UNKNOWN
 
 
+def _option_label(item: object) -> str | None:
+    if isinstance(item, dict):
+        label = item.get("label") or item.get("value")
+        return str(label) if label is not None else None
+    return str(item) if item is not None else None
+
+
 def _options(raw_values: object) -> tuple[str, ...]:
     if not isinstance(raw_values, list):
         return ()
-    options: list[str] = []
-    for item in raw_values[:_MAX_OPTIONS]:
-        if isinstance(item, dict):
-            label = item.get("label") or item.get("value")
-            if label is not None:
-                options.append(str(label))
-        elif item is not None:
-            options.append(str(item))
-    return tuple(options)
+    return tuple(
+        label for item in raw_values[:_MAX_OPTIONS] if (label := _option_label(item)) is not None
+    )
+
+
+def _subfield(
+    raw: dict[str, object],
+    *,
+    label: str,
+    required: bool,
+    fallback_key: str,
+) -> ApplyFormField:
+    name = raw.get("name")
+    key = str(name) if name else fallback_key
+    return ApplyFormField(
+        key=key,
+        label=label,
+        kind=_field_kind(raw.get("type")),
+        required=required,
+        options=_options(raw.get("values")),
+    )
+
+
+def _question_fields(question: dict[str, object], q_index: int) -> list[ApplyFormField]:
+    label = str(question.get("label") or f"Question {q_index + 1}")
+    required = bool(question.get("required"))
+    raw_fields = question.get("fields")
+    if not isinstance(raw_fields, list) or not raw_fields:
+        return [
+            ApplyFormField(
+                key=f"question_{q_index}",
+                label=label,
+                kind=ApplyFormFieldKind.TEXT,
+                required=required,
+            )
+        ]
+    return [
+        _subfield(raw, label=label, required=required, fallback_key=f"question_{q_index}_{f_index}")
+        for f_index, raw in enumerate(raw_fields)
+        if isinstance(raw, dict)
+    ]
 
 
 def _fields_from_questions(payload: object) -> tuple[ApplyFormField, ...]:
@@ -80,37 +119,12 @@ def _fields_from_questions(payload: object) -> tuple[ApplyFormField, ...]:
     questions = payload.get("questions")
     if not isinstance(questions, list):
         return ()
-    fields: list[ApplyFormField] = []
-    for q_index, question in enumerate(questions):
-        if not isinstance(question, dict):
-            continue
-        label = str(question.get("label") or f"Question {q_index + 1}")
-        required = bool(question.get("required"))
-        raw_fields = question.get("fields")
-        if not isinstance(raw_fields, list) or not raw_fields:
-            fields.append(
-                ApplyFormField(
-                    key=f"question_{q_index}",
-                    label=label,
-                    kind=ApplyFormFieldKind.TEXT,
-                    required=required,
-                )
-            )
-            continue
-        for f_index, raw in enumerate(raw_fields):
-            if not isinstance(raw, dict):
-                continue
-            name = raw.get("name")
-            key = str(name) if name else f"question_{q_index}_{f_index}"
-            fields.append(
-                ApplyFormField(
-                    key=key,
-                    label=label,
-                    kind=_field_kind(raw.get("type")),
-                    required=required,
-                    options=_options(raw.get("values")),
-                )
-            )
+    fields = [
+        field
+        for q_index, question in enumerate(questions)
+        if isinstance(question, dict)
+        for field in _question_fields(question, q_index)
+    ]
     return tuple(fields[:200])
 
 

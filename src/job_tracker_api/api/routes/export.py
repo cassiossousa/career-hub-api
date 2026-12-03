@@ -8,20 +8,12 @@ from typing import Annotated, Literal
 from fastapi import APIRouter, Depends, Query, Response
 
 from job_tracker_api.api.dependencies import get_export_service, require_api_key
+from job_tracker_api.api.query_params import ApplicationFiltersDep
 from job_tracker_api.api.schemas import error_response_docs
 from job_tracker_api.api.session_route import SessionCommitRoute
-from job_tracker_api.domain.applications import (
-    ApplicationFilter,
-    ApplicationFollowUpFilter,
-    ApplicationStatus,
-)
 from job_tracker_api.domain.export import (
     applications_to_csv,
     applications_to_json,
-)
-from job_tracker_api.domain.validation import (
-    BIGINT_MAX,
-    JobId,
 )
 from job_tracker_api.services.export import ExportService
 
@@ -29,10 +21,6 @@ router = APIRouter(dependencies=[Depends(require_api_key)], route_class=SessionC
 
 ExportServiceDep = Annotated[ExportService, Depends(get_export_service)]
 ExportFormat = Literal["csv", "json"]
-
-JobIdQuery = Annotated[int | None, Query(alias="jobId", ge=1, le=BIGINT_MAX)]
-TagQuery = Annotated[str | None, Query()]
-FollowUpQuery = Annotated[ApplicationFollowUpFilter | None, Query(alias="followUp")]
 
 
 def _filename(suffix: str) -> str:
@@ -57,18 +45,9 @@ def _filename(suffix: str) -> str:
 )
 def export_applications(
     service: ExportServiceDep,
+    filters: ApplicationFiltersDep,
     export_format: Annotated[ExportFormat, Query(alias="format")] = "csv",
-    status_filter: Annotated[ApplicationStatus | None, Query(alias="status")] = None,
-    job_id: JobIdQuery = None,
-    tag: TagQuery = None,
-    follow_up: FollowUpQuery = None,
 ) -> Response:
-    filters = ApplicationFilter(
-        status=status_filter,
-        job_id=JobId(job_id) if job_id is not None else None,
-        tag=tag,
-        follow_up=follow_up,
-    )
     result = service.export_applications(filters=filters)
     headers = {"X-Export-Truncated": "true"} if result.truncated else {}
     if export_format == "json":

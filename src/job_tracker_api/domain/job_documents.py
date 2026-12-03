@@ -71,54 +71,8 @@ class JobDraft:
     tags: tuple[str, ...] = ()
 
     def __post_init__(self) -> None:
-        if not isinstance(self.source, JobSource):
-            object.__setattr__(self, "source", JobSource(self.source))
-        if not isinstance(self.area, JobArea):
-            object.__setattr__(self, "area", JobArea(self.area))
-        if not isinstance(self.level, JobLevel):
-            object.__setattr__(self, "level", JobLevel(self.level))
-        if not isinstance(self.filter_result, JobFilterResult):
-            object.__setattr__(self, "filter_result", JobFilterResult(self.filter_result))
-        object.__setattr__(
-            self, "url", clean_text(self.url, field="url", max_length=URL_MAX_LENGTH)
-        )
-        object.__setattr__(
-            self, "title", clean_text(self.title, field="title", max_length=TITLE_MAX_LENGTH)
-        )
-        object.__setattr__(
-            self,
-            "company",
-            clean_text(self.company, field="company", max_length=COMPANY_MAX_LENGTH),
-        )
-        object.__setattr__(
-            self,
-            "location",
-            clean_text(self.location, field="location", max_length=LOCATION_MAX_LENGTH),
-        )
-        object.__setattr__(
-            self,
-            "description",
-            (
-                clean_optional_text(
-                    self.description, field="description", max_length=DESCRIPTION_MAX_LENGTH
-                )
-                or ""
-            ),
-        )
-        object.__setattr__(
-            self,
-            "external_id",
-            clean_optional_text(
-                self.external_id, field="external_id", max_length=EXTERNAL_ID_MAX_LENGTH
-            ),
-        )
-        object.__setattr__(
-            self,
-            "contract_type",
-            clean_optional_text(
-                self.contract_type, field="contract_type", max_length=CONTRACT_TYPE_MAX_LENGTH
-            ),
-        )
+        _coerce_draft_enums(self)
+        _clean_draft_text(self)
         _validate_salary(self.salary_min, self.salary_max)
         object.__setattr__(self, "currency", _validate_currency(self.currency))
         object.__setattr__(
@@ -131,6 +85,54 @@ class JobDraft:
         object.__setattr__(self, "tags", clean_tags(self.tags))
 
 
+def _coerce_draft_enums(draft: JobDraft) -> None:
+    object.__setattr__(draft, "source", _as_enum(draft.source, JobSource))
+    object.__setattr__(draft, "area", _as_enum(draft.area, JobArea))
+    object.__setattr__(draft, "level", _as_enum(draft.level, JobLevel))
+    object.__setattr__(draft, "filter_result", _as_enum(draft.filter_result, JobFilterResult))
+
+
+def _clean_draft_text(draft: JobDraft) -> None:
+    object.__setattr__(draft, "url", clean_text(draft.url, field="url", max_length=URL_MAX_LENGTH))
+    object.__setattr__(
+        draft, "title", clean_text(draft.title, field="title", max_length=TITLE_MAX_LENGTH)
+    )
+    object.__setattr__(
+        draft,
+        "company",
+        clean_text(draft.company, field="company", max_length=COMPANY_MAX_LENGTH),
+    )
+    object.__setattr__(
+        draft,
+        "location",
+        clean_text(draft.location, field="location", max_length=LOCATION_MAX_LENGTH),
+    )
+    object.__setattr__(
+        draft,
+        "description",
+        (
+            clean_optional_text(
+                draft.description, field="description", max_length=DESCRIPTION_MAX_LENGTH
+            )
+            or ""
+        ),
+    )
+    object.__setattr__(
+        draft,
+        "external_id",
+        clean_optional_text(
+            draft.external_id, field="external_id", max_length=EXTERNAL_ID_MAX_LENGTH
+        ),
+    )
+    object.__setattr__(
+        draft,
+        "contract_type",
+        clean_optional_text(
+            draft.contract_type, field="contract_type", max_length=CONTRACT_TYPE_MAX_LENGTH
+        ),
+    )
+
+
 def _check_requirements_count(requirements: tuple[Requirement, ...]) -> None:
     if len(requirements) > REQUIREMENTS_MAX_COUNT:
         raise DomainValidationError(
@@ -138,7 +140,7 @@ def _check_requirements_count(requirements: tuple[Requirement, ...]) -> None:
         )
 
 
-def _clean_patch_text(patch: JobPatch) -> None:
+def _clean_patch_required_text(patch: JobPatch) -> None:
     if patch.title is not None:
         object.__setattr__(
             patch, "title", clean_text(patch.title, field="title", max_length=TITLE_MAX_LENGTH)
@@ -155,6 +157,9 @@ def _clean_patch_text(patch: JobPatch) -> None:
             "location",
             clean_text(patch.location, field="location", max_length=LOCATION_MAX_LENGTH),
         )
+
+
+def _clean_patch_optional_text(patch: JobPatch) -> None:
     if patch.description is not None:
         object.__setattr__(
             patch,
@@ -176,6 +181,11 @@ def _clean_patch_text(patch: JobPatch) -> None:
                 max_length=CONTRACT_TYPE_MAX_LENGTH,
             ),
         )
+
+
+def _clean_patch_text(patch: JobPatch) -> None:
+    _clean_patch_required_text(patch)
+    _clean_patch_optional_text(patch)
 
 
 @dataclass(frozen=True, slots=True)
@@ -203,18 +213,26 @@ class JobPatch:
         object.__setattr__(self, "level", _as_enum(self.level, JobLevel))
         object.__setattr__(self, "filter_result", _as_enum(self.filter_result, JobFilterResult))
         _clean_patch_text(self)
-        if self.salary_min is not None or self.salary_max is not None:
-            _validate_salary(self.salary_min, self.salary_max)
-        if self.currency is not None:
-            object.__setattr__(self, "currency", _validate_currency(self.currency))
-        if self.posted_at is not None:
-            object.__setattr__(
-                self,
-                "posted_at",
-                _require_aware_datetime(self.posted_at, field="posted_at", reject_future=True),
-            )
-        if self.requirements is not None:
-            _check_requirements_count(self.requirements)
-            object.__setattr__(self, "requirements", tuple(self.requirements))
-        if self.tags is not None:
-            object.__setattr__(self, "tags", clean_tags(self.tags))
+        _validate_patch_compensation(self)
+        _validate_patch_collections(self)
+
+
+def _validate_patch_compensation(patch: JobPatch) -> None:
+    if patch.salary_min is not None or patch.salary_max is not None:
+        _validate_salary(patch.salary_min, patch.salary_max)
+    if patch.currency is not None:
+        object.__setattr__(patch, "currency", _validate_currency(patch.currency))
+    if patch.posted_at is not None:
+        object.__setattr__(
+            patch,
+            "posted_at",
+            _require_aware_datetime(patch.posted_at, field="posted_at", reject_future=True),
+        )
+
+
+def _validate_patch_collections(patch: JobPatch) -> None:
+    if patch.requirements is not None:
+        _check_requirements_count(patch.requirements)
+        object.__setattr__(patch, "requirements", tuple(patch.requirements))
+    if patch.tags is not None:
+        object.__setattr__(patch, "tags", clean_tags(patch.tags))

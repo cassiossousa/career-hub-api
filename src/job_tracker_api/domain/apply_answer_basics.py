@@ -29,34 +29,34 @@ def _split_name(full_name: str) -> tuple[str | None, str | None]:
     return parts[0], " ".join(parts[1:])
 
 
-def builtin_answer(slot: str, *, basics: PortfolioBasics) -> ProposedAnswer | None:
-    """Answers derivable from resume basics without a profile fact."""
-    if slot == "first_name":
-        first, _last = _split_name(basics.full_name)
-        return (
-            ProposedAnswer(first or "", ApplyAnswerSource.RESUME, _BUILTIN_CONFIDENCE)
-            if first
-            else None
-        )
-    if slot == "last_name":
-        _first, last = _split_name(basics.full_name)
-        return (
-            ProposedAnswer(last or "", ApplyAnswerSource.RESUME, _BUILTIN_CONFIDENCE)
-            if last
-            else None
-        )
+def _proposed(value: str | None) -> ProposedAnswer | None:
+    if not value:
+        return None
+    return ProposedAnswer(value, ApplyAnswerSource.RESUME, _BUILTIN_CONFIDENCE)
+
+
+def _name_answer(slot: str, basics: PortfolioBasics) -> ProposedAnswer | None:
     if slot == "full_name":
         return ProposedAnswer(basics.full_name, ApplyAnswerSource.RESUME, _BUILTIN_CONFIDENCE)
-    if slot == "location" and basics.location:
-        return ProposedAnswer(basics.location, ApplyAnswerSource.RESUME, _BUILTIN_CONFIDENCE)
-    if slot == "pronouns" and basics.pronouns:
-        return ProposedAnswer(basics.pronouns, ApplyAnswerSource.RESUME, _BUILTIN_CONFIDENCE)
-    if slot == "email":
-        email = _link_url(basics, "email")
-        if email:
-            return ProposedAnswer(email, ApplyAnswerSource.RESUME, _BUILTIN_CONFIDENCE)
-    if slot in {"linkedin", "github", "website"}:
-        url = _link_url(basics, slot)
-        if url:
-            return ProposedAnswer(url, ApplyAnswerSource.RESUME, _BUILTIN_CONFIDENCE)
+    first, last = _split_name(basics.full_name)
+    return _proposed({"first_name": first, "last_name": last}.get(slot))
+
+
+def _attribute_answer(slot: str, basics: PortfolioBasics) -> ProposedAnswer | None:
+    return _proposed({"location": basics.location, "pronouns": basics.pronouns}.get(slot))
+
+
+def _link_answer(slot: str, basics: PortfolioBasics) -> ProposedAnswer | None:
+    kinds = {"email", "linkedin", "github", "website"}
+    if slot not in kinds:
+        return None
+    return _proposed(_link_url(basics, slot))
+
+
+def builtin_answer(slot: str, *, basics: PortfolioBasics) -> ProposedAnswer | None:
+    """Answers derivable from resume basics without a profile fact."""
+    for resolver in (_name_answer, _attribute_answer, _link_answer):
+        answer = resolver(slot, basics)
+        if answer is not None:
+            return answer
     return None

@@ -9,16 +9,25 @@ See ``.agents/context/0024-ingestion-pipeline.md``.
 
 from __future__ import annotations
 
+from dataclasses import dataclass
+
 from job_tracker_api.domain.job_types import JobArea, JobFilterResult, JobLevel
 from job_tracker_api.domain.portfolio_filters import PortfolioFilters
 
 
+@dataclass(frozen=True, slots=True)
+class FilterSubject:
+    """Categorical job attributes a filter rule evaluates."""
+
+    level: JobLevel
+    area: JobArea
+    location: str
+    remote: bool
+
+
 def evaluate_filter_result(
     *,
-    level: JobLevel,
-    area: JobArea,
-    location: str,
-    remote: bool,
+    subject: FilterSubject,
     filters: PortfolioFilters,
 ) -> JobFilterResult:
     """Evaluate a job against portfolio filters; first failing rule wins.
@@ -29,15 +38,30 @@ def evaluate_filter_result(
     whitelist is set, undetermined seniority is filtered like any other
     non-matching level unless ``unknown`` is explicitly whitelisted.
     """
-    if filters.levels and level not in filters.levels:
-        return JobFilterResult.FILTERED_LEVEL
-    if filters.areas and area not in filters.areas:
-        return JobFilterResult.FILTERED_AREA
-    if filters.locations and not _location_matches(location, filters.locations):
-        return JobFilterResult.FILTERED_LOCATION
-    if filters.remote_only and not remote:
-        return JobFilterResult.FILTERED_REMOTE
+    for failed, result in _failure_rules(subject, filters):
+        if failed:
+            return result
     return JobFilterResult.PASSED
+
+
+def _failure_rules(
+    subject: FilterSubject, filters: PortfolioFilters
+) -> tuple[tuple[bool, JobFilterResult], ...]:
+    return (
+        (
+            bool(filters.levels) and subject.level not in filters.levels,
+            JobFilterResult.FILTERED_LEVEL,
+        ),
+        (
+            bool(filters.areas) and subject.area not in filters.areas,
+            JobFilterResult.FILTERED_AREA,
+        ),
+        (
+            bool(filters.locations) and not _location_matches(subject.location, filters.locations),
+            JobFilterResult.FILTERED_LOCATION,
+        ),
+        (filters.remote_only and not subject.remote, JobFilterResult.FILTERED_REMOTE),
+    )
 
 
 def _location_matches(location: str, needles: tuple[str, ...]) -> bool:

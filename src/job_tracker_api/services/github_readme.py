@@ -144,26 +144,38 @@ def _extract_stack(repo: GithubRepo) -> tuple[str, ...]:
     return tuple(dict.fromkeys(stack))
 
 
+def _coalesce[T](value: T | None, fallback: T) -> T:
+    return fallback if value is None else value
+
+
+def _strip_or_none(value: str | None) -> str | None:
+    return value.strip() if value else None
+
+
+def _present_or_none(value: str | None) -> str | None:
+    return value or None
+
+
+def _repo_description(repo: GithubRepo) -> str:
+    return repo.description or ""
+
+
 def normalize_repo(repo: GithubRepo, readme: str | None) -> GithubProject:
     """Port of ``normalizeGithubRepo`` in githubMapper.ts."""
     parsed = parse_readme(readme)
-    topics = parsed.topics if parsed.topics is not None else repo.topics
-    homepage = repo.homepage.strip() if repo.homepage else None
+    topics = _coalesce(parsed.topics, repo.topics)
+    homepage = _strip_or_none(repo.homepage)
     return GithubProject(
         slug=repo.name,
-        title=parsed.title if parsed.title is not None else repo.name,
-        description=(
-            parsed.description if parsed.description is not None else (repo.description or "")
-        ),
+        title=_coalesce(parsed.title, repo.name),
+        description=_coalesce(parsed.description, _repo_description(repo)),
         repo_url=repo.html_url,
-        demo_url=parsed.demo if parsed.demo is not None else (homepage or None),
+        demo_url=_coalesce(parsed.demo, _present_or_none(homepage)),
         stars=repo.stargazers_count or None,
-        technologies=(
-            parsed.technologies if parsed.technologies is not None else _extract_stack(repo)
-        ),
-        summary=parsed.summary or (),
-        highlights=parsed.highlights or (),
+        technologies=_coalesce(parsed.technologies, _extract_stack(repo)),
+        summary=_coalesce(parsed.summary, ()),
+        highlights=_coalesce(parsed.highlights, ()),
         topics=topics,
         category=parsed.category,
-        featured=parsed.featured if parsed.featured is not None else "featured" in topics,
+        featured=_coalesce(parsed.featured, "featured" in topics),
     )

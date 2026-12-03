@@ -5,6 +5,7 @@ from __future__ import annotations
 from dataclasses import replace
 from datetime import datetime
 
+from job_tracker_api.domain.job_repository import SeenSnapshot
 from job_tracker_api.domain.jobs import (
     Job,
     JobDraft,
@@ -15,6 +16,27 @@ from job_tracker_api.domain.jobs import (
 )
 from job_tracker_api.domain.validation import JobId
 from tests.support.fakes.builders import job as _job
+
+
+def _still_listed(job: Job, source: JobSource, urls: set[str], ext_ids: set[str]) -> bool:
+    return job.url in urls or (
+        job.external_id is not None and job.source == source and job.external_id in ext_ids
+    )
+
+
+def _closable(
+    job: Job,
+    source: JobSource,
+    refreshed: set[JobId],
+    still_listed: bool,
+) -> bool:
+    return (
+        job.source == source
+        and job.last_seen_at is not None
+        and job.id not in refreshed
+        and job.closed_at is None
+        and not still_listed
+    )
 
 
 class FakeJobRepository:
@@ -141,26 +163,16 @@ class FakeJobRepository:
         *,
         source: JobSource,
         closed_at: datetime,
-        refreshed_ids: tuple[JobId, ...],
-        seen_urls: tuple[str, ...],
-        seen_external_ids: tuple[str, ...],
+        seen: SeenSnapshot,
     ) -> int:
-        urls = set(seen_urls)
-        ext_ids = set(seen_external_ids)
-        refreshed = set(refreshed_ids)
+        urls = set(seen.seen_urls)
+        ext_ids = set(seen.seen_external_ids)
+        refreshed = set(seen.refreshed_ids)
         closed = 0
         updated_jobs: list[Job] = []
         for j in self.jobs:
-            still_listed = j.url in urls or (
-                j.external_id is not None and j.source == source and j.external_id in ext_ids
-            )
-            if (
-                j.source == source
-                and j.last_seen_at is not None
-                and j.id not in refreshed
-                and j.closed_at is None
-                and not still_listed
-            ):
+            still_listed = _still_listed(j, source, urls, ext_ids)
+            if _closable(j, source, refreshed, still_listed):
                 updated_jobs.append(replace(j, closed_at=closed_at))
                 closed += 1
             else:

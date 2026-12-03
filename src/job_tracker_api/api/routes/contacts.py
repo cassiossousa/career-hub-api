@@ -7,6 +7,7 @@ from typing import Annotated
 from fastapi import APIRouter, Depends, Path, Query, Response, status
 
 from job_tracker_api.api.dependencies import get_contact_service, require_api_key
+from job_tracker_api.api.patch_fields import apply_patch_clears
 from job_tracker_api.api.schemas import (
     ContactCreate,
     ContactListResponse,
@@ -37,9 +38,7 @@ ContactServiceDep = Annotated[ContactService, Depends(get_contact_service)]
 ContactIdPath = Annotated[int, Path(ge=1, le=BIGINT_MAX)]
 
 
-def _blank_to_none(value: str | None) -> bool:
-    """A provided blank string clears the field, same as explicit null."""
-    return value is None or not value.strip()
+_BLANK_CLEAR_FIELDS = ("role", "email", "phone", "linkedin_url", "company", "notes")
 
 
 @router.get(
@@ -126,28 +125,9 @@ def get_contact(contact_id: ContactIdPath, service: ContactServiceDep) -> Contac
 def update_contact(
     contact_id: ContactIdPath, body: ContactPatch, service: ContactServiceDep
 ) -> ContactResponse:
-    fields = body.model_fields_set
-    patch = DomainContactPatch(
-        name=body.name if "name" in fields else None,
-        role=body.role if "role" in fields and not _blank_to_none(body.role) else None,
-        clear_role="role" in fields and _blank_to_none(body.role),
-        email=body.email if "email" in fields and not _blank_to_none(body.email) else None,
-        clear_email="email" in fields and _blank_to_none(body.email),
-        phone=body.phone if "phone" in fields and not _blank_to_none(body.phone) else None,
-        clear_phone="phone" in fields and _blank_to_none(body.phone),
-        linkedin_url=(
-            body.linkedin_url
-            if "linkedin_url" in fields and not _blank_to_none(body.linkedin_url)
-            else None
-        ),
-        clear_linkedin_url=("linkedin_url" in fields and _blank_to_none(body.linkedin_url)),
-        company=(
-            body.company if "company" in fields and not _blank_to_none(body.company) else None
-        ),
-        clear_company="company" in fields and _blank_to_none(body.company),
-        notes=body.notes if "notes" in fields and not _blank_to_none(body.notes) else None,
-        clear_notes="notes" in fields and _blank_to_none(body.notes),
-    )
+    data = {name: getattr(body, name) for name in body.model_fields_set}
+    apply_patch_clears(data, null_clears={}, blank_fields=_BLANK_CLEAR_FIELDS)
+    patch = DomainContactPatch(**data)
     return ContactResponse.model_validate(service.update_contact(ContactId(contact_id), patch))
 
 

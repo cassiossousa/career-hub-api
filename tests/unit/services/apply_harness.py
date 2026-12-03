@@ -32,8 +32,11 @@ from job_tracker_api.domain.validation import (
 )
 from job_tracker_api.services.apply_llm_cover import ApplyCoverLetterDrafter
 from job_tracker_api.services.apply_politeness import ApplyInspectLimiter
-from job_tracker_api.services.apply_processor import ApplyRunProcessor
-from job_tracker_api.services.apply_runs import ApplyRunService
+from job_tracker_api.services.apply_processor import (
+    ApplyRunProcessor,
+    ApplyRunProcessorDeps,
+)
+from job_tracker_api.services.apply_runs import ApplyRunService, ApplyRunServiceDeps
 from tests.support.fakes import (
     FakeApplicationEventRepository,
     FakeApplicationRepository,
@@ -101,7 +104,15 @@ class ApplyHarness:
         self.facts = FakeProfileFactRepository()
         self.portfolio = FakePortfolioRepository(portfolio())
         self.events = FakeApplicationEventRepository()
-        self.service = ApplyRunService(self.runs, self.apps, self.jobs, self.resumes, self.events)
+        self.service = ApplyRunService(
+            ApplyRunServiceDeps(
+                runs=self.runs,
+                applications=self.apps,
+                jobs=self.jobs,
+                resumes=self.resumes,
+                events=self.events,
+            )
+        )
         self.processor = self._make_processor()
 
     def _make_processor(
@@ -111,14 +122,16 @@ class ApplyHarness:
         inspect_limiter: ApplyInspectLimiter | None = None,
     ) -> ApplyRunProcessor:
         return ApplyRunProcessor(
-            self.runs,
-            self.jobs,
-            self.resumes,
-            self.letters,
-            self.facts,
-            self.portfolio,
-            self.events,
-            self.ats,
+            ApplyRunProcessorDeps(
+                runs=self.runs,
+                jobs=self.jobs,
+                resumes=self.resumes,
+                cover_letters=self.letters,
+                facts=self.facts,
+                portfolio=self.portfolio,
+                events=self.events,
+                ats=self.ats,
+            ),
             answer_drafter=answer_drafter,
             inspect_limiter=inspect_limiter,
         )
@@ -138,15 +151,17 @@ class ApplyHarness:
     def attach_redraft_drafter(self, llm: LlmGateway) -> None:
         """Rebuild the API service with facts + an LLM drafter for redraft."""
         self.service = ApplyRunService(
-            self.runs,
-            self.apps,
-            self.jobs,
-            self.resumes,
-            self.events,
-            facts=self.facts,
-            answer_drafter=ApplyCoverLetterDrafter(
-                llm, self.events, model="fake-model", monthly_token_budget=10_000
-            ),
+            ApplyRunServiceDeps(
+                runs=self.runs,
+                applications=self.apps,
+                jobs=self.jobs,
+                resumes=self.resumes,
+                events=self.events,
+                facts=self.facts,
+                answer_drafter=ApplyCoverLetterDrafter(
+                    llm, self.events, model="fake-model", monthly_token_budget=10_000
+                ),
+            )
         )
 
     def application(

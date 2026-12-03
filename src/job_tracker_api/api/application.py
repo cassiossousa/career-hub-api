@@ -45,6 +45,46 @@ async def _lifespan(app: FastAPI) -> AsyncIterator[None]:
     app.state.engine.dispose()
 
 
+def _add_middleware(app: FastAPI, resolved: Settings) -> None:
+    app.add_middleware(middleware.MaxBodySizeMiddleware)
+    app.add_middleware(middleware.SecurityHeadersMiddleware, settings=resolved)
+    app.add_middleware(middleware.RequestContextMiddleware)
+
+    origins = resolved.allowed_origins
+    if origins:
+        app.add_middleware(
+            CORSMiddleware,
+            allow_origins=origins,
+            allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
+            allow_headers=["Authorization", "Content-Type"],
+            allow_credentials=False,
+            max_age=600,
+        )
+
+
+def _include_routers(app: FastAPI) -> None:
+    app.include_router(health.router)
+    app.include_router(jobs.router)
+    app.include_router(applications.router)
+    app.include_router(portfolio.router)
+    app.include_router(portfolio.public_router)
+    app.include_router(resumes.router)
+    app.include_router(resume_tailoring.router)
+    app.include_router(matching.router)
+    app.include_router(interviews.router)
+    app.include_router(contacts.router)
+    app.include_router(application_contacts.router)
+    app.include_router(offers.router)
+    app.include_router(cover_letters.router)
+    app.include_router(skills.router)
+    app.include_router(filter_presets.router)
+    app.include_router(export.router)
+    app.include_router(facts.router)
+    app.include_router(apply_runs.router)
+    app.include_router(ingestion.router)
+    app.include_router(github.router)
+
+
 def create_app(settings: Settings | None = None) -> FastAPI:
     resolved = settings or get_settings()
     engine, session_factory = build_session_factory(resolved)
@@ -72,40 +112,6 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     configure_logging()
     configure_telemetry(app, engine, resolved)
     errors.register_exception_handlers(app)
-
-    app.add_middleware(middleware.MaxBodySizeMiddleware)
-    app.add_middleware(middleware.SecurityHeadersMiddleware, settings=resolved)
-    app.add_middleware(middleware.RequestContextMiddleware)
-
-    origins = resolved.allowed_origins
-    if origins:
-        app.add_middleware(
-            CORSMiddleware,
-            allow_origins=origins,
-            allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
-            allow_headers=["Authorization", "Content-Type"],
-            allow_credentials=False,
-            max_age=600,
-        )
-
-    app.include_router(health.router)
-    app.include_router(jobs.router)
-    app.include_router(applications.router)
-    app.include_router(portfolio.router)
-    app.include_router(portfolio.public_router)
-    app.include_router(resumes.router)
-    app.include_router(resume_tailoring.router)
-    app.include_router(matching.router)
-    app.include_router(interviews.router)
-    app.include_router(contacts.router)
-    app.include_router(application_contacts.router)
-    app.include_router(offers.router)
-    app.include_router(cover_letters.router)
-    app.include_router(skills.router)
-    app.include_router(filter_presets.router)
-    app.include_router(export.router)
-    app.include_router(facts.router)
-    app.include_router(apply_runs.router)
-    app.include_router(ingestion.router)
-    app.include_router(github.router)
+    _add_middleware(app, resolved)
+    _include_routers(app)
     return app

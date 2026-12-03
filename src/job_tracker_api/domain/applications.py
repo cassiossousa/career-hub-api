@@ -48,6 +48,18 @@ def _require_aware_datetime(value: datetime | None, *, field: str) -> datetime |
     return value
 
 
+def _coerce_status(value: ApplicationStatus | None) -> ApplicationStatus | None:
+    if value is not None and not isinstance(value, ApplicationStatus):
+        return ApplicationStatus(value)
+    return value
+
+
+def _coerce_follow_up(value: ApplicationFollowUpFilter | None) -> ApplicationFollowUpFilter | None:
+    if value is not None and not isinstance(value, ApplicationFollowUpFilter):
+        return ApplicationFollowUpFilter(value)
+    return value
+
+
 def _validate_notes(value: str | None) -> str | None:
     return clean_optional_text(value, field="notes", max_length=NOTES_MAX_LENGTH)
 
@@ -88,8 +100,7 @@ class ApplicationPatch:
     tags: tuple[str, ...] | None = None
 
     def __post_init__(self) -> None:
-        if self.status is not None and not isinstance(self.status, ApplicationStatus):
-            object.__setattr__(self, "status", ApplicationStatus(self.status))
+        object.__setattr__(self, "status", _coerce_status(self.status))
         if self.notes is not None:
             object.__setattr__(self, "notes", _validate_notes(self.notes))
         if self.clear_follow_up and self.follow_up_at is not None:
@@ -133,10 +144,8 @@ class ApplicationFilter:
     follow_up: ApplicationFollowUpFilter | None = None
 
     def __post_init__(self) -> None:
-        if self.status is not None and not isinstance(self.status, ApplicationStatus):
-            object.__setattr__(self, "status", ApplicationStatus(self.status))
-        if self.follow_up is not None and not isinstance(self.follow_up, ApplicationFollowUpFilter):
-            object.__setattr__(self, "follow_up", ApplicationFollowUpFilter(self.follow_up))
+        object.__setattr__(self, "status", _coerce_status(self.status))
+        object.__setattr__(self, "follow_up", _coerce_follow_up(self.follow_up))
         if self.tag is not None:
             cleaned_tag = clean_tags((self.tag,))
             object.__setattr__(self, "tag", cleaned_tag[0] if cleaned_tag else None)
@@ -148,10 +157,7 @@ class ApplicationRepository(Protocol):
     def list_by(
         self,
         *,
-        status: ApplicationStatus | None,
-        job_id: JobId | None,
-        tag: str | None,
-        follow_up: ApplicationFollowUpFilter | None,
+        filters: ApplicationFilter,
         limit: int,
         offset: int,
     ) -> tuple[list[Application], int]:

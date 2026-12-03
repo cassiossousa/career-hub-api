@@ -121,22 +121,9 @@ class SqlAlchemyApplyRunRepository:
         )
         if model is None:
             return None
-        if patch.status is not None:
-            model.status = patch.status.value
-        if patch.form_fields is not None:
-            model.form_fields = [_field_to_json(field) for field in patch.form_fields]
-        if patch.proposed_answers is not None:
-            model.proposed_answers = {
-                key: _answer_to_json(answer) for key, answer in patch.proposed_answers.items()
-            }
-        if patch.result is not None:
-            model.result = dict(patch.result)
-        if patch.artifacts is not None:
-            model.artifacts = dict(patch.artifacts)
-        if patch.clear_error:
-            model.error = None
-        elif patch.error is not None:
-            model.error = patch.error[:APPLY_RUN_ERROR_MAX_LENGTH]
+        _apply_run_scalars(model, patch)
+        _apply_run_json(model, patch)
+        _apply_run_error(model, patch)
         if patch.submitted:
             model.submitted_at = datetime.now(UTC)
         model.updated_at = datetime.now(UTC)
@@ -165,6 +152,31 @@ class SqlAlchemyApplyRunRepository:
             updated_at=model.updated_at,
             submitted_at=model.submitted_at,
         )
+
+
+def _apply_run_scalars(model: ApplyRunModel, patch: ApplyRunPatch) -> None:
+    if patch.status is not None:
+        model.status = patch.status.value
+    if patch.result is not None:
+        model.result = dict(patch.result)
+    if patch.artifacts is not None:
+        model.artifacts = dict(patch.artifacts)
+
+
+def _apply_run_json(model: ApplyRunModel, patch: ApplyRunPatch) -> None:
+    if patch.form_fields is not None:
+        model.form_fields = [_field_to_json(field) for field in patch.form_fields]
+    if patch.proposed_answers is not None:
+        model.proposed_answers = {
+            key: _answer_to_json(answer) for key, answer in patch.proposed_answers.items()
+        }
+
+
+def _apply_run_error(model: ApplyRunModel, patch: ApplyRunPatch) -> None:
+    if patch.clear_error:
+        model.error = None
+    elif patch.error is not None:
+        model.error = patch.error[:APPLY_RUN_ERROR_MAX_LENGTH]
 
 
 def _field_to_json(field: ApplyFormField) -> dict[str, object]:

@@ -35,31 +35,36 @@ def parse_remotive(payload: object) -> tuple[IngestedJob, ...]:
     for item in raw_jobs:
         if not isinstance(item, dict):
             continue
-        job_id = item.get("id")
-        title = _as_str(item.get("title"))
-        company = _as_str(item.get("company_name"))
-        url = _as_str(item.get("url"))
-        if job_id is None or not title or not company or not url:
-            continue
-        category = _as_str(item.get("category"))
-        raw_tags = item.get("tags")
-        tag_labels = (
-            [t for t in raw_tags if isinstance(t, str)] if isinstance(raw_tags, list) else []
-        )
-        if category:
-            tag_labels.append(category)
-        tags = tuple(slug for slug in (slugify_tag(t) for t in tag_labels) if slug)
-        jobs.append(
-            IngestedJob(
-                url=url,
-                title=title,
-                company=company,
-                location=_as_str(item.get("candidate_required_location")) or "Remote",
-                external_id=f"remotive-{job_id}",
-                description=html_to_text(_as_str(item.get("description"))),
-                remote=True,
-                posted_at=_parse_iso_datetime(item.get("publication_date")),
-                tags=tags,
-            )
-        )
+        job = _remotive_job(item)
+        if job is not None:
+            jobs.append(job)
     return tuple(jobs)
+
+
+def _remotive_tags(item: dict[str, object], category: str) -> tuple[str, ...]:
+    raw_tags = item.get("tags")
+    labels = [t for t in raw_tags if isinstance(t, str)] if isinstance(raw_tags, list) else []
+    if category:
+        labels.append(category)
+    return tuple(slug for slug in (slugify_tag(t) for t in labels) if slug)
+
+
+def _remotive_job(item: dict[str, object]) -> IngestedJob | None:
+    job_id = item.get("id")
+    title = _as_str(item.get("title"))
+    company = _as_str(item.get("company_name"))
+    url = _as_str(item.get("url"))
+    if job_id is None or not title or not company or not url:
+        return None
+    category = _as_str(item.get("category"))
+    return IngestedJob(
+        url=url,
+        title=title,
+        company=company,
+        location=_as_str(item.get("candidate_required_location")) or "Remote",
+        external_id=f"remotive-{job_id}",
+        description=html_to_text(_as_str(item.get("description"))),
+        remote=True,
+        posted_at=_parse_iso_datetime(item.get("publication_date")),
+        tags=_remotive_tags(item, category),
+    )

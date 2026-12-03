@@ -9,6 +9,7 @@ from fastapi import APIRouter, Depends, Path, Query, Response, status
 from pydantic import BeforeValidator
 
 from job_tracker_api.api.dependencies import get_interview_service, require_api_key
+from job_tracker_api.api.patch_fields import apply_patch_clears
 from job_tracker_api.api.schemas import (
     InterviewCreate,
     InterviewListResponse,
@@ -42,9 +43,8 @@ ApplicationIdPath = Annotated[int, Path(ge=1, le=BIGINT_MAX)]
 InterviewIdPath = Annotated[int, Path(ge=1, le=BIGINT_MAX)]
 
 
-def _blank_to_none(value: str | None) -> bool:
-    """A provided blank string clears the field, same as explicit null."""
-    return value is None or not value.strip()
+_NULL_CLEAR_FLAGS = {"duration_minutes": "clear_duration"}
+_BLANK_CLEAR_FIELDS = ("round_label", "location", "notes")
 
 
 def _require_aware(value: datetime | None, *, field: str) -> datetime | None:
@@ -125,31 +125,9 @@ def get_interview(interview_id: InterviewIdPath, service: InterviewServiceDep) -
 def update_interview(
     interview_id: InterviewIdPath, body: InterviewPatch, service: InterviewServiceDep
 ) -> InterviewResponse:
-    fields = body.model_fields_set
-    scheduled = body.scheduled_at if "scheduled_at" in fields else None
-    patch = DomainInterviewPatch(
-        scheduled_at=scheduled,
-        duration_minutes=(
-            body.duration_minutes
-            if "duration_minutes" in fields and body.duration_minutes is not None
-            else None
-        ),
-        clear_duration="duration_minutes" in fields and body.duration_minutes is None,
-        mode=body.mode if "mode" in fields else None,
-        outcome=body.outcome if "outcome" in fields else None,
-        round_label=(
-            body.round_label
-            if "round_label" in fields and not _blank_to_none(body.round_label)
-            else None
-        ),
-        clear_round_label="round_label" in fields and _blank_to_none(body.round_label),
-        location=(
-            body.location if "location" in fields and not _blank_to_none(body.location) else None
-        ),
-        clear_location="location" in fields and _blank_to_none(body.location),
-        notes=(body.notes if "notes" in fields and not _blank_to_none(body.notes) else None),
-        clear_notes="notes" in fields and _blank_to_none(body.notes),
-    )
+    data = {name: getattr(body, name) for name in body.model_fields_set}
+    apply_patch_clears(data, null_clears=_NULL_CLEAR_FLAGS, blank_fields=_BLANK_CLEAR_FIELDS)
+    patch = DomainInterviewPatch(**data)
     return InterviewResponse.model_validate(
         service.update_interview(InterviewId(interview_id), patch)
     )

@@ -52,6 +52,47 @@ def _timed_get(path: str) -> tuple[float, int]:
         return time.monotonic() - start, 0
 
 
+def _disconnect(networks: list[str], container: str) -> None:
+    for net in networks:
+        _docker("network", "disconnect", net, container)
+
+
+def _reconnect(networks: list[str], container: str) -> None:
+    for net in networks:
+        # --alias restores the compose service DNS name ('db'); without it
+        # the container is reachable by IP only and the API cannot resolve.
+        _docker("network", "connect", "--alias", "db", "--alias", container, net, container)
+
+
+def _outage_probe() -> int:
+    """Probe readyz during the outage; 0 on expected fast failure."""
+    elapsed, status = _timed_get("/api/readyz")
+    if elapsed >= HARD_TIMEOUT:
+        print(
+            f"FAIL: readyz hung {elapsed:.1f}s during outage — workers can be exhausted.",
+            file=sys.stderr,
+        )
+        return 1
+    print(f"readyz during outage: {status or 'conn-error'} in {elapsed:.2f}s")
+    if status == 503:
+        print("PASS: readiness failed fast with 503 (expected).")
+    else:
+        print(f"NOTE: got {status} — request may have completed before severance.")
+    return 0
+
+
+def _await_recovery() -> bool:
+    deadline = time.monotonic() + 30
+    while time.monotonic() < deadline:
+        _, status = _timed_get("/api/readyz")
+        if status == 200:
+            print("PASS: API recovered after network restore.")
+            return True
+        time.sleep(2)
+    print("FAIL: API did not recover within 30s of network restore.", file=sys.stderr)
+    return False
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--outage-seconds", type=float, default=5.0)
@@ -68,38 +109,17 @@ def main() -> int:
         print("db container has no networks; aborting.", file=sys.stderr)
         return 2
 
-    nets = ", ".join(networks)
-    print(f"Disconnecting db container from {nets} for {args.outage_seconds:.0f}s ...")
-    for net in networks:
-        _docker("network", "disconnect", net, container)
+    print(
+        f"Disconnecting db container from {', '.join(networks)} for {args.outage_seconds:.0f}s ..."
+    )
+    _disconnect(networks, container)
     try:
-        elapsed, status = _timed_get("/api/readyz")
-        if elapsed >= HARD_TIMEOUT:
-            print(
-                f"FAIL: readyz hung {elapsed:.1f}s during outage — workers can be exhausted.",
-                file=sys.stderr,
-            )
+        if _outage_probe() != 0:
             return 1
-        print(f"readyz during outage: {status or 'conn-error'} in {elapsed:.2f}s")
-        if status == 503:
-            print("PASS: readiness failed fast with 503 (expected).")
-        else:
-            print(f"NOTE: got {status} — request may have completed before severance.")
     finally:
-        for net in networks:
-            # --alias restores the compose service DNS name ('db'); without it
-            # the container is reachable by IP only and the API cannot resolve.
-            _docker("network", "connect", "--alias", "db", "--alias", container, net, container)
+        _reconnect(networks, container)
 
-    deadline = time.monotonic() + 30
-    while time.monotonic() < deadline:
-        _, status = _timed_get("/api/readyz")
-        if status == 200:
-            print("PASS: API recovered after network restore.")
-            return 0
-        time.sleep(2)
-    print("FAIL: API did not recover within 30s of network restore.", file=sys.stderr)
-    return 1
+    return 0 if _await_recovery() else 1
 
 
 if __name__ == "__main__":

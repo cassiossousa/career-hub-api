@@ -122,22 +122,7 @@ class PortfolioContent:
     languages: tuple[PortfolioLanguage, ...] = ()
 
     def __post_init__(self) -> None:
-        if len(self.experience) > MAX_EXPERIENCE_ENTRIES:
-            raise DomainValidationError(
-                f"experience must have at most {MAX_EXPERIENCE_ENTRIES} entries"
-            )
-        if len(self.skill_groups) > MAX_SKILL_GROUPS:
-            raise DomainValidationError(f"skill_groups must have at most {MAX_SKILL_GROUPS} groups")
-        if len(self.projects) > MAX_PROJECTS:
-            raise DomainValidationError(f"projects must have at most {MAX_PROJECTS} entries")
-        if len(self.languages) > MAX_PORTFOLIO_LANGUAGES:
-            raise DomainValidationError(
-                f"languages must have at most {MAX_PORTFOLIO_LANGUAGES} entries"
-            )
-        if len(self.summary_skills) > MAX_ITEMS_PER_GROUP:
-            raise DomainValidationError(
-                f"summary_skills must have at most {MAX_ITEMS_PER_GROUP} items"
-            )
+        _require_content_bounds(self)
         summary = clean_optional_text(self.summary, field="summary", max_length=TEXT_MAX_LENGTH)
         object.__setattr__(self, "summary", summary or "")
         object.__setattr__(
@@ -170,6 +155,18 @@ class PortfolioContent:
             projects=entries_from(data.get("projects"), ProjectEntry.from_dict),
             languages=entries_from(data.get("languages"), PortfolioLanguage.from_dict),
         )
+
+
+def _require_content_bounds(content: PortfolioContent) -> None:
+    for value, limit, name, unit in (
+        (content.experience, MAX_EXPERIENCE_ENTRIES, "experience", "entries"),
+        (content.skill_groups, MAX_SKILL_GROUPS, "skill_groups", "groups"),
+        (content.projects, MAX_PROJECTS, "projects", "entries"),
+        (content.languages, MAX_PORTFOLIO_LANGUAGES, "languages", "entries"),
+        (content.summary_skills, MAX_ITEMS_PER_GROUP, "summary_skills", "items"),
+    ):
+        if len(value) > limit:
+            raise DomainValidationError(f"{name} must have at most {limit} {unit}")
 
 
 def documents_from(value: object) -> dict[str, PortfolioContent]:

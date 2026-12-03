@@ -13,6 +13,7 @@ from __future__ import annotations
 import hashlib
 import json
 from collections.abc import Mapping
+from dataclasses import dataclass
 from datetime import UTC, datetime
 
 from job_tracker_api.domain.application_events import (
@@ -21,7 +22,7 @@ from job_tracker_api.domain.application_events import (
     ApplicationEventRepository,
 )
 from job_tracker_api.domain.jobs import Job
-from job_tracker_api.domain.llm import LlmGateway
+from job_tracker_api.domain.llm import LlmCompletion, LlmGateway
 from job_tracker_api.domain.resume_tailoring import TailoringSuggestions
 from job_tracker_api.domain.resumes import ResumeContent
 from job_tracker_api.domain.validation import ApplicationId, DomainValidationError, as_mapping
@@ -61,6 +62,17 @@ def parse_tailored_document(text: str) -> ResumeContent:
     return ResumeContent.from_dict(as_mapping(document))
 
 
+@dataclass(frozen=True, slots=True)
+class _DraftAudit:
+    """Audit fields for one ``resume_tailoring`` event."""
+
+    prompt_sha256: str
+    tokens_in: int
+    tokens_out: int
+    outcome: str
+    error: str | None = None
+
+
 class ResumeTailoringDrafter:
     """Drafts a tailored ``ResumeContent`` via ``LlmGateway`` under budget."""
 
@@ -89,49 +101,31 @@ class ResumeTailoringDrafter:
         if self._monthly_token_budget <= 0 or self._budget_exhausted():
             self._record(
                 application_id,
-                prompt_sha256="",
-                tokens_in=0,
-                tokens_out=0,
-                outcome="budget_exhausted",
-                error="monthly token budget exhausted",
+                _DraftAudit(
+                    prompt_sha256="",
+                    tokens_in=0,
+                    tokens_out=0,
+                    outcome="budget_exhausted",
+                    error="monthly token budget exhausted",
+                ),
             )
             return None
         system, user = build_resume_tailoring_prompt(job=job, base=base, suggestions=suggestions)
         prompt_sha256 = hashlib.sha256(user.encode("utf-8")).hexdigest()
-        try:
-            completion = self._llm.complete(
-                system=system,
-                user=user,
-                max_tokens=LLM_RESUME_MAX_COMPLETION_TOKENS,
-            )
-        except Exception as exc:  # drafting must never sink the request
-            self._record(
-                application_id,
-                prompt_sha256=prompt_sha256,
-                tokens_in=0,
-                tokens_out=0,
-                outcome="llm_error",
-                error=str(exc)[:LLM_EVENT_ERROR_MAX_LENGTH],
-            )
+        completion = self._complete(application_id, system, user, prompt_sha256)
+        if completion is None:
             return None
-        try:
-            document = parse_tailored_document(completion.text)
-        except (ValueError, DomainValidationError, KeyError, TypeError) as exc:
-            self._record(
-                application_id,
-                prompt_sha256=prompt_sha256,
-                tokens_in=completion.tokens_in,
-                tokens_out=completion.tokens_out,
-                outcome="parse_failed",
-                error=str(exc)[:LLM_EVENT_ERROR_MAX_LENGTH],
-            )
+        document = self._parse(application_id, completion, prompt_sha256)
+        if document is None:
             return None
         self._record(
             application_id,
-            prompt_sha256=prompt_sha256,
-            tokens_in=completion.tokens_in,
-            tokens_out=completion.tokens_out,
-            outcome="drafted",
+            _DraftAudit(
+                prompt_sha256=prompt_sha256,
+                tokens_in=completion.tokens_in,
+                tokens_out=completion.tokens_out,
+                outcome="drafted",
+            ),
         )
         return document, {
             "model": self._model,
@@ -140,29 +134,67 @@ class ResumeTailoringDrafter:
             "tokens_out": completion.tokens_out,
         }
 
+    def _complete(
+        self,
+        application_id: ApplicationId,
+        system: str,
+        user: str,
+        prompt_sha256: str,
+    ) -> LlmCompletion | None:
+        try:
+            return self._llm.complete(
+                system=system,
+                user=user,
+                max_tokens=LLM_RESUME_MAX_COMPLETION_TOKENS,
+            )
+        except Exception as exc:  # drafting must never sink the request
+            self._record(
+                application_id,
+                _DraftAudit(
+                    prompt_sha256=prompt_sha256,
+                    tokens_in=0,
+                    tokens_out=0,
+                    outcome="llm_error",
+                    error=str(exc)[:LLM_EVENT_ERROR_MAX_LENGTH],
+                ),
+            )
+            return None
+
+    def _parse(
+        self,
+        application_id: ApplicationId,
+        completion: LlmCompletion,
+        prompt_sha256: str,
+    ) -> ResumeContent | None:
+        try:
+            return parse_tailored_document(completion.text)
+        except (ValueError, DomainValidationError, KeyError, TypeError) as exc:
+            self._record(
+                application_id,
+                _DraftAudit(
+                    prompt_sha256=prompt_sha256,
+                    tokens_in=completion.tokens_in,
+                    tokens_out=completion.tokens_out,
+                    outcome="parse_failed",
+                    error=str(exc)[:LLM_EVENT_ERROR_MAX_LENGTH],
+                ),
+            )
+            return None
+
     def _budget_exhausted(self) -> bool:
         return self._events.llm_tokens_since(_month_start()) >= self._monthly_token_budget
 
-    def _record(
-        self,
-        application_id: ApplicationId,
-        *,
-        prompt_sha256: str,
-        tokens_in: int,
-        tokens_out: int,
-        outcome: str,
-        error: str | None = None,
-    ) -> None:
+    def _record(self, application_id: ApplicationId, audit: _DraftAudit) -> None:
         payload: dict[str, object] = {
             "target": "resume",
             "model": self._model,
-            "prompt_sha256": prompt_sha256,
-            "tokens_in": tokens_in,
-            "tokens_out": tokens_out,
-            "outcome": outcome,
+            "prompt_sha256": audit.prompt_sha256,
+            "tokens_in": audit.tokens_in,
+            "tokens_out": audit.tokens_out,
+            "outcome": audit.outcome,
         }
-        if error is not None:
-            payload["error"] = error
+        if audit.error is not None:
+            payload["error"] = audit.error
         self._events.add(
             ApplicationEventDraft(
                 application_id=application_id,

@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import re
 from collections.abc import Container, Sequence
+from dataclasses import dataclass
 
 from job_tracker_api.domain.apply_answer_basics import builtin_answer
 from job_tracker_api.domain.apply_answer_slots import (
@@ -100,18 +101,32 @@ def is_cover_letter_upload(field: ApplyFormField) -> bool:
     return "coverletter" in text or "coverletter" in _norm(field.section or "")
 
 
-def _file_answer(
-    field: ApplyFormField, *, has_resume: bool, has_cover_letter: bool
-) -> ProposedAnswer | None:
+@dataclass(frozen=True, slots=True)
+class AnswerContext:
+    """Resolution inputs shared by ``resolve_answers`` and its helpers."""
+
+    facts: Sequence[ProfileFact]
+    basics: PortfolioBasics
+    has_resume: bool
+    has_cover_letter: bool
+
+
+def _cover_letter_file_answer(has_cover_letter: bool) -> ProposedAnswer | None:
+    if not has_cover_letter:
+        return None
+    return ProposedAnswer(COVER_LETTER_FILENAME, ApplyAnswerSource.COVER_LETTER, 1.0)
+
+
+def _is_resume_upload(field: ApplyFormField, text: str) -> bool:
+    lowered = f"{field.key} {field.label}".lower()
+    return "resume" in text or "curriculumvitae" in text or _CV_RE.search(lowered) is not None
+
+
+def _file_answer(field: ApplyFormField, context: AnswerContext) -> ProposedAnswer | None:
     """Map file-upload fields to generated attachments."""
     if is_cover_letter_upload(field):
-        if has_cover_letter:
-            return ProposedAnswer(COVER_LETTER_FILENAME, ApplyAnswerSource.COVER_LETTER, 1.0)
-        return None
-    text = _field_text(field)
-    lowered = f"{field.key} {field.label}".lower()
-    is_resume = "resume" in text or "curriculumvitae" in text or _CV_RE.search(lowered)
-    if is_resume and has_resume:
+        return _cover_letter_file_answer(context.has_cover_letter)
+    if _is_resume_upload(field, _field_text(field)) and context.has_resume:
         return ProposedAnswer(RESUME_FILENAME, ApplyAnswerSource.RESUME, 1.0)
     return None
 
@@ -119,21 +134,12 @@ def _file_answer(
 def resolve_answers(
     fields: Sequence[ApplyFormField],
     *,
-    facts: Sequence[ProfileFact],
-    basics: PortfolioBasics,
-    has_resume: bool,
-    has_cover_letter: bool,
+    context: AnswerContext,
 ) -> dict[str, ProposedAnswer]:
     """Propose an answer per field; unmatched fields are simply absent."""
     answers: dict[str, ProposedAnswer] = {}
     for field in fields:
-        answer = _answer_for_field(
-            field,
-            facts=facts,
-            basics=basics,
-            has_resume=has_resume,
-            has_cover_letter=has_cover_letter,
-        )
+        answer = _answer_for_field(field, context)
         if answer is not None:
             answers[field.key] = answer
     return answers
@@ -141,24 +147,20 @@ def resolve_answers(
 
 def _answer_for_field(
     field: ApplyFormField,
-    *,
-    facts: Sequence[ProfileFact],
-    basics: PortfolioBasics,
-    has_resume: bool,
-    has_cover_letter: bool,
+    context: AnswerContext,
 ) -> ProposedAnswer | None:
     if field.kind is ApplyFormFieldKind.FILE:
-        return _file_answer(field, has_resume=has_resume, has_cover_letter=has_cover_letter)
+        return _file_answer(field, context)
     text = _field_text(field)
-    fact = _fact_for_text(text, facts)
+    fact = _fact_for_text(text, context.facts)
     if fact is not None:
         return ProposedAnswer(fact.value, ApplyAnswerSource.FACT, _FACT_SUBSTRING_CONFIDENCE)
     slot = _match_slot(text)
     if slot is not None:
-        fact = _find_fact(facts, slot)
+        fact = _find_fact(context.facts, slot)
         if fact is not None:
             return ProposedAnswer(fact.value, ApplyAnswerSource.FACT, _SLOT_FACT_CONFIDENCE)
-        return builtin_answer(slot, basics=basics)
+        return builtin_answer(slot, basics=context.basics)
     return None
 
 

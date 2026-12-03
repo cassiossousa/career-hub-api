@@ -28,10 +28,7 @@ class ExportService:
 
     def export_applications(self, *, filters: ApplicationFilter) -> ExportResult:
         apps, total = self._applications.list_by(
-            status=filters.status,
-            job_id=filters.job_id,
-            tag=filters.tag,
-            follow_up=filters.follow_up,
+            filters=filters,
             limit=EXPORT_MAX_ROWS,
             offset=0,
         )

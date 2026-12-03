@@ -84,67 +84,71 @@ class IngestedJob:
     tags: tuple[str, ...] = ()
 
     def __post_init__(self) -> None:
-        object.__setattr__(
-            self, "url", clean_text(self.url, field="url", max_length=URL_MAX_LENGTH)
-        )
-        object.__setattr__(self, "title", clean_text(self.title, field="title", max_length=300))
-        object.__setattr__(
-            self,
-            "company",
-            clean_text(self.company, field="company", max_length=300),
-        )
-        object.__setattr__(
-            self,
-            "location",
-            clean_text(self.location, field="location", max_length=300),
-        )
-        object.__setattr__(
-            self,
-            "external_id",
-            clean_optional_text(self.external_id, field="external_id", max_length=200),
-        )
-        object.__setattr__(
-            self,
-            "description",
-            clean_optional_text(
-                self.description,
-                field="description",
-                max_length=MAX_INGESTED_DESCRIPTION_LENGTH,
-            )
-            or "",
-        )
+        _clean_text_fields(self)
         object.__setattr__(self, "area", _as_area(self.area))
         object.__setattr__(self, "level", _as_level(self.level))
         if self.currency is not None:
             object.__setattr__(self, "currency", _validate_currency(self.currency))
-        object.__setattr__(
-            self,
-            "contract_type",
-            clean_optional_text(
-                self.contract_type,
-                field="contract_type",
-                max_length=CONTRACT_TYPE_MAX_LENGTH,
-            ),
-        )
-        if self.source_score is not None:
-            if (
-                isinstance(self.source_score, bool)
-                or not isinstance(self.source_score, (int, float))
-                or self.source_score != self.source_score
-                or self.source_score in (float("inf"), float("-inf"))
-                or self.source_score < 0
-            ):
-                raise DomainValidationError("source_score must be a non-negative finite number")
-            object.__setattr__(self, "source_score", float(self.source_score))
+        object.__setattr__(self, "source_score", _clean_source_score(self.source_score))
         object.__setattr__(self, "tags", clean_tags(self.tags))
-        for value, field_name in (
-            (self.salary_min, "salary_min"),
-            (self.salary_max, "salary_max"),
-        ):
-            if value is not None and (isinstance(value, bool) or value < 0):
-                raise DomainValidationError(f"{field_name} must be a non-negative integer")
+        _require_nonneg_int(self.salary_min, "salary_min")
+        _require_nonneg_int(self.salary_max, "salary_max")
         if self.posted_at is not None and self.posted_at.tzinfo is None:
             raise DomainValidationError("posted_at must be timezone-aware")
+
+
+def _clean_text_fields(job: IngestedJob) -> None:
+    object.__setattr__(job, "url", clean_text(job.url, field="url", max_length=URL_MAX_LENGTH))
+    object.__setattr__(job, "title", clean_text(job.title, field="title", max_length=300))
+    object.__setattr__(job, "company", clean_text(job.company, field="company", max_length=300))
+    object.__setattr__(job, "location", clean_text(job.location, field="location", max_length=300))
+    object.__setattr__(
+        job,
+        "external_id",
+        clean_optional_text(job.external_id, field="external_id", max_length=200),
+    )
+    object.__setattr__(
+        job,
+        "description",
+        clean_optional_text(
+            job.description,
+            field="description",
+            max_length=MAX_INGESTED_DESCRIPTION_LENGTH,
+        )
+        or "",
+    )
+    object.__setattr__(
+        job,
+        "contract_type",
+        clean_optional_text(
+            job.contract_type,
+            field="contract_type",
+            max_length=CONTRACT_TYPE_MAX_LENGTH,
+        ),
+    )
+
+
+def _is_bad_score(value: float) -> bool:
+    return (
+        isinstance(value, bool)
+        or not isinstance(value, (int, float))
+        or value != value
+        or value in (float("inf"), float("-inf"))
+        or value < 0
+    )
+
+
+def _clean_source_score(value: float | None) -> float | None:
+    if value is None:
+        return None
+    if _is_bad_score(value):
+        raise DomainValidationError("source_score must be a non-negative finite number")
+    return float(value)
+
+
+def _require_nonneg_int(value: int | None, name: str) -> None:
+    if value is not None and (isinstance(value, bool) or value < 0):
+        raise DomainValidationError(f"{name} must be a non-negative integer")
 
 
 def _as_area(value: JobArea | str | None) -> JobArea | None:

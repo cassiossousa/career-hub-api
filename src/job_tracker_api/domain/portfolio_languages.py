@@ -67,6 +67,14 @@ def _clean_enum[EnumT: StrEnum](value: EnumT | str, enum_cls: type[EnumT]) -> En
     return enum_cls(str(value))
 
 
+def _clean_label_entry(raw_labels: object) -> LanguageLabels:
+    if isinstance(raw_labels, LanguageLabels):
+        return raw_labels
+    if not isinstance(raw_labels, Mapping):
+        raise DomainValidationError("labels must map locales to objects")
+    return LanguageLabels.from_mapping(as_mapping(raw_labels))
+
+
 def clean_language_labels(
     value: Mapping[str, object] | None,
 ) -> Mapping[str, LanguageLabels]:
@@ -80,12 +88,7 @@ def clean_language_labels(
     cleaned: dict[str, LanguageLabels] = {}
     for raw_locale, raw_labels in value.items():
         locale = clean_locale(str(raw_locale), field="labels")
-        if isinstance(raw_labels, LanguageLabels):
-            labels = raw_labels
-        else:
-            if not isinstance(raw_labels, Mapping):
-                raise DomainValidationError("labels must map locales to objects")
-            labels = LanguageLabels.from_mapping(as_mapping(raw_labels))
+        labels = _clean_label_entry(raw_labels)
         if labels.name is None and labels.proficiency is None:
             continue
         cleaned[locale] = labels

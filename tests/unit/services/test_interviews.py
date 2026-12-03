@@ -22,7 +22,7 @@ from job_tracker_api.domain.validation import (
     InterviewId,
     JobId,
 )
-from job_tracker_api.services.applications import ApplicationService
+from job_tracker_api.services.applications import ApplicationService, ApplicationServiceDeps
 from job_tracker_api.services.interviews import InterviewService
 from tests.support.fakes import (
     NOW,
@@ -46,11 +46,13 @@ class TestInterviewService:
         jobs = FakeJobRepository([job(7)])
         apps = FakeApplicationRepository()
         app_service = ApplicationService(
-            apps,
-            jobs,
-            FakePortfolioRepository(portfolio()),
-            FakeResumeRepository(),
-            FakeApplicationEventRepository(),
+            ApplicationServiceDeps(
+                applications=apps,
+                jobs=jobs,
+                portfolio=FakePortfolioRepository(portfolio()),
+                resumes=FakeResumeRepository(),
+                events=FakeApplicationEventRepository(),
+            )
         )
         app = app_service.create_application(ApplicationDraft(job_id=JobId(7)))
         service = InterviewService(FakeInterviewRepository(), apps, jobs)

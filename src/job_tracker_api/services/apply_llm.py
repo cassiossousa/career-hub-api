@@ -15,6 +15,7 @@ from __future__ import annotations
 
 import hashlib
 from collections.abc import Sequence
+from dataclasses import dataclass
 from datetime import UTC, datetime
 
 from job_tracker_api.domain.application_events import (
@@ -39,6 +40,29 @@ LLM_MAX_COMPLETION_TOKENS = 2000
 LLM_EVENT_ERROR_MAX_LENGTH = 200
 
 
+@dataclass(frozen=True, slots=True)
+class AnswerDraftRequest:
+    """Inputs shared by ``draft``/``redraft`` and cover-letter drafting."""
+
+    run: ApplyRun
+    job: Job
+    fields: Sequence[ApplyFormField]
+    answers: dict[str, ProposedAnswer]
+    facts: Sequence[ProfileFact]
+
+
+@dataclass(frozen=True, slots=True)
+class DraftAudit:
+    """Audit fields for one ``apply_llm_draft`` event."""
+
+    prompt_sha256: str
+    tokens_in: int
+    tokens_out: int
+    drafted: int
+    error: str | None = None
+    target: str = "answers"
+
+
 def _month_start() -> datetime:
     now = datetime.now(UTC)
     return now.replace(day=1, hour=0, minute=0, second=0, microsecond=0)
@@ -60,33 +84,18 @@ class ApplyAnswerDrafter:
         self._model = model
         self._monthly_token_budget = monthly_token_budget
 
-    def draft(
-        self,
-        *,
-        run: ApplyRun,
-        job: Job,
-        fields: Sequence[ApplyFormField],
-        answers: dict[str, ProposedAnswer],
-        facts: Sequence[ProfileFact],
-    ) -> dict[str, ProposedAnswer]:
-        """Return ``answers`` plus AI drafts for eligible unanswered fields."""
-        candidates = llm_candidate_fields(fields, answers.keys())
+    def draft(self, request: AnswerDraftRequest) -> dict[str, ProposedAnswer]:
+        """Return ``request.answers`` plus AI drafts for eligible unanswered fields."""
+        candidates = llm_candidate_fields(request.fields, request.answers.keys())
         if not candidates:
-            return answers
-        drafted = self._draft_candidates(run=run, job=job, candidates=candidates, facts=facts)
+            return request.answers
+        drafted = self._draft_candidates(request, candidates)
         if drafted is None:
-            return answers
-        return {**answers, **drafted}
+            return request.answers
+        return {**request.answers, **drafted}
 
     def redraft(
-        self,
-        *,
-        run: ApplyRun,
-        job: Job,
-        fields: Sequence[ApplyFormField],
-        answers: dict[str, ProposedAnswer],
-        facts: Sequence[ProfileFact],
-        field_key: str | None = None,
+        self, request: AnswerDraftRequest, *, field_key: str | None = None
     ) -> dict[str, ProposedAnswer]:
         """Re-draft AI answers for a run awaiting review.
 
@@ -98,39 +107,45 @@ class ApplyAnswerDrafter:
         field; unknown or ineligible keys leave ``answers`` unchanged.
         Returns ``answers`` unchanged when drafting is impossible or fails.
         """
-        protected = {
-            key
-            for key, answer in answers.items()
-            if answer.source not in (ApplyAnswerSource.AI, ApplyAnswerSource.NONE)
-        }
-        candidates = llm_candidate_fields(fields, protected)
-        if field_key is not None:
-            candidates = tuple(field for field in candidates if field.key == field_key)
+        candidates = self._redraft_candidates(request, field_key)
         if not candidates:
-            return answers
-        drafted = self._draft_candidates(run=run, job=job, candidates=candidates, facts=facts)
+            return request.answers
+        drafted = self._draft_candidates(request, candidates)
         if drafted is None:
-            return answers
-        merged = dict(answers)
+            return request.answers
+        merged = dict(request.answers)
         for field in candidates:
             merged.pop(field.key, None)
         merged.update(drafted)
         return merged
 
+    def _redraft_candidates(
+        self, request: AnswerDraftRequest, field_key: str | None
+    ) -> tuple[ApplyFormField, ...]:
+        protected = {
+            key
+            for key, answer in request.answers.items()
+            if answer.source not in (ApplyAnswerSource.AI, ApplyAnswerSource.NONE)
+        }
+        candidates = llm_candidate_fields(request.fields, protected)
+        if field_key is None:
+            return candidates
+        return tuple(field for field in candidates if field.key == field_key)
+
     def _draft_candidates(
         self,
-        *,
-        run: ApplyRun,
-        job: Job,
+        request: AnswerDraftRequest,
         candidates: tuple[ApplyFormField, ...],
-        facts: Sequence[ProfileFact],
     ) -> dict[str, ProposedAnswer] | None:
         """One batched completion; ``None`` when drafting is impossible."""
         system, user = build_llm_draft_prompt(
-            job_title=job.title, company=job.company, fields=candidates, facts=facts
+            job_title=request.job.title,
+            company=request.job.company,
+            fields=candidates,
+            facts=request.facts,
         )
         result = self._completion(
-            run,
+            request.run,
             prompt=(system, user),
             max_tokens=LLM_MAX_COMPLETION_TOKENS,
             target="answers",
@@ -140,11 +155,13 @@ class ApplyAnswerDrafter:
         completion, prompt_sha256 = result
         drafted = parse_answer_drafts(completion.text, candidates)
         self._record(
-            run,
-            prompt_sha256=prompt_sha256,
-            tokens_in=completion.tokens_in,
-            tokens_out=completion.tokens_out,
-            drafted=len(drafted),
+            request.run,
+            DraftAudit(
+                prompt_sha256=prompt_sha256,
+                tokens_in=completion.tokens_in,
+                tokens_out=completion.tokens_out,
+                drafted=len(drafted),
+            ),
         )
         return drafted
 
@@ -164,12 +181,14 @@ class ApplyAnswerDrafter:
         if self._monthly_token_budget <= 0 or self._budget_exhausted():
             self._record(
                 run,
-                prompt_sha256="",
-                tokens_in=0,
-                tokens_out=0,
-                drafted=0,
-                target=target,
-                error="monthly token budget exhausted",
+                DraftAudit(
+                    prompt_sha256="",
+                    tokens_in=0,
+                    tokens_out=0,
+                    drafted=0,
+                    error="monthly token budget exhausted",
+                    target=target,
+                ),
             )
             return None
         system, user = prompt
@@ -179,12 +198,14 @@ class ApplyAnswerDrafter:
         except Exception as exc:  # drafting must never sink the run
             self._record(
                 run,
-                prompt_sha256=prompt_sha256,
-                tokens_in=0,
-                tokens_out=0,
-                drafted=0,
-                target=target,
-                error=str(exc)[:LLM_EVENT_ERROR_MAX_LENGTH],
+                DraftAudit(
+                    prompt_sha256=prompt_sha256,
+                    tokens_in=0,
+                    tokens_out=0,
+                    drafted=0,
+                    error=str(exc)[:LLM_EVENT_ERROR_MAX_LENGTH],
+                    target=target,
+                ),
             )
             return None
         return completion, prompt_sha256
@@ -192,28 +213,18 @@ class ApplyAnswerDrafter:
     def _budget_exhausted(self) -> bool:
         return self._events.llm_tokens_since(_month_start()) >= self._monthly_token_budget
 
-    def _record(
-        self,
-        run: ApplyRun,
-        *,
-        prompt_sha256: str,
-        tokens_in: int,
-        tokens_out: int,
-        drafted: int,
-        error: str | None = None,
-        target: str = "answers",
-    ) -> None:
+    def _record(self, run: ApplyRun, audit: DraftAudit) -> None:
         payload: dict[str, object] = {
             "run_id": int(run.id),
             "model": self._model,
-            "target": target,
-            "prompt_sha256": prompt_sha256,
-            "tokens_in": tokens_in,
-            "tokens_out": tokens_out,
-            "drafted": drafted,
+            "target": audit.target,
+            "prompt_sha256": audit.prompt_sha256,
+            "tokens_in": audit.tokens_in,
+            "tokens_out": audit.tokens_out,
+            "drafted": audit.drafted,
         }
-        if error is not None:
-            payload["error"] = error
+        if audit.error is not None:
+            payload["error"] = audit.error
         self._events.add(
             ApplicationEventDraft(
                 application_id=run.application_id,

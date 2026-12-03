@@ -12,7 +12,10 @@ from job_tracker_api.domain.portfolio import PortfolioRepository
 from job_tracker_api.domain.resumes import ResumeRepository
 from job_tracker_api.infrastructure.config import Settings
 from job_tracker_api.infrastructure.github import GithubRestClient
-from job_tracker_api.infrastructure.ingestion_fetchers import build_fetchers
+from job_tracker_api.infrastructure.ingestion_fetchers import (
+    FetcherTuning,
+    build_fetchers,
+)
 from job_tracker_api.infrastructure.ingestion_http import PoliteHttpClient
 from job_tracker_api.infrastructure.repositories import (
     SqlAlchemyApplicationEventRepository,
@@ -29,7 +32,7 @@ from job_tracker_api.infrastructure.repositories import (
     SqlAlchemyResumeRepository,
     SqlAlchemySkillRepository,
 )
-from job_tracker_api.services.applications import ApplicationService
+from job_tracker_api.services.applications import ApplicationService, ApplicationServiceDeps
 from job_tracker_api.services.contacts import ContactService
 from job_tracker_api.services.cover_letters import CoverLetterService
 from job_tracker_api.services.export import ExportService
@@ -39,14 +42,14 @@ from job_tracker_api.services.factory_llm import (
 )
 from job_tracker_api.services.filter_presets import FilterPresetService
 from job_tracker_api.services.github_projects import GithubProjectsService
-from job_tracker_api.services.ingestion import IngestionService
+from job_tracker_api.services.ingestion import IngestionDeps, IngestionService
 from job_tracker_api.services.interviews import InterviewService
 from job_tracker_api.services.jobs import JobService
 from job_tracker_api.services.matching import MatchService
 from job_tracker_api.services.offers import OfferService
 from job_tracker_api.services.portfolio import PortfolioService
 from job_tracker_api.services.profile_facts import ProfileFactService
-from job_tracker_api.services.resume_tailoring import ResumeTailoringService
+from job_tracker_api.services.resume_tailoring import ResumeTailoringDeps, ResumeTailoringService
 from job_tracker_api.services.resumes import ResumeService
 from job_tracker_api.services.skills import SkillService
 
@@ -73,11 +76,13 @@ def build_job_service(session: Session) -> JobService:
 
 def build_application_service(session: Session) -> ApplicationService:
     return ApplicationService(
-        _application_repo(session),
-        SqlAlchemyJobRepository(session),
-        _portfolio_repo(session),
-        _resume_repo(session),
-        SqlAlchemyApplicationEventRepository(session),
+        ApplicationServiceDeps(
+            applications=_application_repo(session),
+            jobs=SqlAlchemyJobRepository(session),
+            portfolio=_portfolio_repo(session),
+            resumes=_resume_repo(session),
+            events=SqlAlchemyApplicationEventRepository(session),
+        )
     )
 
 
@@ -140,12 +145,14 @@ def build_profile_fact_service(session: Session) -> ProfileFactService:
 
 def build_resume_tailoring_service(session: Session, settings: Settings) -> ResumeTailoringService:
     return ResumeTailoringService(
-        build_match_service(session),
-        _resume_repo(session),
-        _application_repo(session),
-        SqlAlchemyJobRepository(session),
-        SqlAlchemyApplicationEventRepository(session),
-        drafter=build_resume_tailoring_drafter(session, settings),
+        ResumeTailoringDeps(
+            match=build_match_service(session),
+            resumes=_resume_repo(session),
+            applications=_application_repo(session),
+            jobs=SqlAlchemyJobRepository(session),
+            events=SqlAlchemyApplicationEventRepository(session),
+            drafter=build_resume_tailoring_drafter(session, settings),
+        )
     )
 
 
@@ -171,22 +178,26 @@ def build_ingestion_service(session: Session, settings: Settings) -> IngestionSe
     """
     http = PoliteHttpClient()
     return IngestionService(
-        SqlAlchemyJobRepository(session),
-        SqlAlchemyIngestionRunRepository(session),
-        _portfolio_repo(session),
-        build_fetchers(
-            http,
-            live=settings.ingestion_live_fetch,
-            greenhouse_boards=settings.greenhouse_boards,
-            lever_companies=settings.lever_companies,
-            google_jobs_api_key=settings.ingestion_google_jobs_api_key.get_secret_value(),
-            google_jobs_query=settings.ingestion_google_jobs_query,
-            google_jobs_location=settings.ingestion_google_jobs_location,
-            google_jobs_gl=settings.ingestion_google_jobs_gl,
-            google_jobs_match_query=settings.ingestion_google_jobs_match_query,
-            empregos_keywords=settings.empregos_keywords,
-            solides_profile_context=settings.ingestion_solides_profile_context,
-            solides_search_queries=settings.solides_search_queries,
-        ),
-        requirement_extractor=build_requirement_extractor(settings, http=http),
+        IngestionDeps(
+            jobs=SqlAlchemyJobRepository(session),
+            runs=SqlAlchemyIngestionRunRepository(session),
+            portfolio=_portfolio_repo(session),
+            fetchers=build_fetchers(
+                http,
+                live=settings.ingestion_live_fetch,
+                tuning=FetcherTuning(
+                    greenhouse_boards=settings.greenhouse_boards,
+                    lever_companies=settings.lever_companies,
+                    google_jobs_api_key=settings.ingestion_google_jobs_api_key.get_secret_value(),
+                    google_jobs_query=settings.ingestion_google_jobs_query,
+                    google_jobs_location=settings.ingestion_google_jobs_location,
+                    google_jobs_gl=settings.ingestion_google_jobs_gl,
+                    google_jobs_match_query=settings.ingestion_google_jobs_match_query,
+                    empregos_keywords=settings.empregos_keywords,
+                    solides_profile_context=settings.ingestion_solides_profile_context,
+                    solides_search_queries=settings.solides_search_queries,
+                ),
+            ),
+            requirement_extractor=build_requirement_extractor(settings, http=http),
+        )
     )

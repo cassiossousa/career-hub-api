@@ -48,6 +48,27 @@ class PoliteHttpClient:
     def close(self) -> None:
         self._client.close()
 
+    def _request(
+        self,
+        method: str,
+        url: str,
+        headers: Mapping[str, str],
+        json_body: object | None,
+    ) -> httpx.Response:
+        try:
+            if json_body is not None:
+                return self._client.request(method, url, headers=dict(headers), json=json_body)
+            return self._client.request(method, url, headers=dict(headers))
+        except httpx.HTTPError as exc:
+            raise FetchError(f"{method} {url} failed: {exc}") from exc
+
+    @staticmethod
+    def _raise_for_status(response: httpx.Response, method: str, url: str) -> None:
+        try:
+            response.raise_for_status()
+        except httpx.HTTPError as exc:
+            raise FetchError(f"{method} {url} failed: {exc}") from exc
+
     def _send(
         self,
         method: str,
@@ -58,20 +79,9 @@ class PoliteHttpClient:
     ) -> httpx.Response:
         """Send one request, retrying 429s with backoff / Retry-After."""
         for attempt in range(MAX_RATE_LIMIT_RETRIES + 1):
-            try:
-                if json_body is not None:
-                    response = self._client.request(
-                        method, url, headers=dict(headers), json=json_body
-                    )
-                else:
-                    response = self._client.request(method, url, headers=dict(headers))
-            except httpx.HTTPError as exc:
-                raise FetchError(f"{method} {url} failed: {exc}") from exc
+            response = self._request(method, url, headers, json_body)
             if response.status_code != 429 or attempt == MAX_RATE_LIMIT_RETRIES:
-                try:
-                    response.raise_for_status()
-                except httpx.HTTPError as exc:
-                    raise FetchError(f"{method} {url} failed: {exc}") from exc
+                self._raise_for_status(response, method, url)
                 return response
             self._sleep(_rate_limit_delay(response, attempt))
         raise AssertionError("unreachable")

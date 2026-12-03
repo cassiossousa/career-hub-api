@@ -2,9 +2,11 @@
 
 from __future__ import annotations
 
+from collections.abc import Sequence
 from dataclasses import replace
 
 from job_tracker_api.domain.apply_answers import (
+    AnswerContext,
     llm_candidate_fields,
     resolve_answers,
     slot_values,
@@ -17,6 +19,7 @@ from job_tracker_api.domain.apply_forms import (
     ApplyAnswerSource,
     ApplyFormField,
     ApplyFormFieldKind,
+    ProposedAnswer,
 )
 from job_tracker_api.domain.portfolio_content import (
     PortfolioBasics,
@@ -54,10 +57,28 @@ def _basics() -> PortfolioBasics:
     )
 
 
+def _resolve(
+    fields: Sequence[ApplyFormField],
+    *,
+    facts: Sequence[ProfileFact],
+    basics: PortfolioBasics,
+    **flags: bool,
+) -> dict[str, ProposedAnswer]:
+    return resolve_answers(
+        fields,
+        context=AnswerContext(
+            facts=facts,
+            basics=basics,
+            has_resume=flags["has_resume"],
+            has_cover_letter=flags["has_cover_letter"],
+        ),
+    )
+
+
 class TestResolveAnswers:
     def test_fact_substring_match(self) -> None:
         fields = (ApplyFormField(key="q1", label="Are you authorized to work in the US?"),)
-        answers = resolve_answers(
+        answers = _resolve(
             fields,
             facts=[_fact("work_authorization", "Yes")],
             basics=_basics(),
@@ -74,7 +95,7 @@ class TestResolveAnswers:
             ApplyFormField(key="first_name", label="First Name"),
             ApplyFormField(key="last_name", label="Last Name"),
         )
-        answers = resolve_answers(
+        answers = _resolve(
             fields,
             facts=[],
             basics=_basics(),
@@ -87,14 +108,14 @@ class TestResolveAnswers:
 
     def test_email_link_strips_mailto(self) -> None:
         fields = (ApplyFormField(key="email", label="Email"),)
-        answers = resolve_answers(
+        answers = _resolve(
             fields, facts=[], basics=_basics(), has_resume=True, has_cover_letter=False
         )
         assert answers["email"].value == "ada@example.com"
 
     def test_unmatched_field_absent(self) -> None:
         fields = (ApplyFormField(key="essay", label="Why do you want to work here?"),)
-        answers = resolve_answers(
+        answers = _resolve(
             fields, facts=[], basics=_basics(), has_resume=True, has_cover_letter=False
         )
         assert answers == {}
@@ -104,7 +125,7 @@ class TestResolveAnswers:
             ApplyFormField(key="resume", label="Resume", kind=ApplyFormFieldKind.FILE),
             ApplyFormField(key="cover", label="Cover letter", kind=ApplyFormFieldKind.FILE),
         )
-        answers = resolve_answers(
+        answers = _resolve(
             fields,
             facts=[],
             basics=_basics(),
@@ -116,14 +137,14 @@ class TestResolveAnswers:
 
     def test_file_field_without_document_stays_empty(self) -> None:
         fields = (ApplyFormField(key="resume", label="Resume", kind=ApplyFormFieldKind.FILE),)
-        answers = resolve_answers(
+        answers = _resolve(
             fields, facts=[], basics=_basics(), has_resume=False, has_cover_letter=False
         )
         assert answers == {}
 
     def test_company_name_not_full_name(self) -> None:
         fields = (ApplyFormField(key="company", label="Company name"),)
-        answers = resolve_answers(
+        answers = _resolve(
             fields, facts=[], basics=_basics(), has_resume=True, has_cover_letter=False
         )
         assert answers == {}

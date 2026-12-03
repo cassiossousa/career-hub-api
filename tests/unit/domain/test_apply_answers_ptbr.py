@@ -2,8 +2,10 @@
 
 from __future__ import annotations
 
-from job_tracker_api.domain.apply_answers import resolve_answers
-from job_tracker_api.domain.apply_forms import ApplyFormField
+from collections.abc import Sequence
+
+from job_tracker_api.domain.apply_answers import AnswerContext, resolve_answers
+from job_tracker_api.domain.apply_forms import ApplyFormField, ProposedAnswer
 from job_tracker_api.domain.portfolio_content import (
     PortfolioBasics,
     PortfolioLink,
@@ -40,6 +42,24 @@ def _basics() -> PortfolioBasics:
     )
 
 
+def _resolve(
+    fields: Sequence[ApplyFormField],
+    *,
+    facts: Sequence[ProfileFact],
+    basics: PortfolioBasics,
+    **flags: bool,
+) -> dict[str, ProposedAnswer]:
+    return resolve_answers(
+        fields,
+        context=AnswerContext(
+            facts=facts,
+            basics=basics,
+            has_resume=flags["has_resume"],
+            has_cover_letter=flags["has_cover_letter"],
+        ),
+    )
+
+
 class TestPtBrResolveAnswers:
     def test_ptbr_name_fields_from_basics(self) -> None:
         fields = (
@@ -47,7 +67,7 @@ class TestPtBrResolveAnswers:
             ApplyFormField(key="sobrenome", label="Sobrenome"),
             ApplyFormField(key="primeiro", label="Primeiro nome"),
         )
-        answers = resolve_answers(
+        answers = _resolve(
             fields, facts=[], basics=_basics(), has_resume=True, has_cover_letter=False
         )
         assert answers["nome"].value == "Ada Lovelace"
@@ -61,7 +81,7 @@ class TestPtBrResolveAnswers:
             ApplyFormField(key="cid", label="Cidade"),
             ApplyFormField(key="loc", label="Localização"),
         )
-        answers = resolve_answers(
+        answers = _resolve(
             fields,
             facts=[_fact("phone", "+55 11 90000-0000")],
             basics=_basics(),
@@ -82,7 +102,7 @@ class TestPtBrResolveAnswers:
             ApplyFormField(key="def", label="Você possui alguma deficiência?"),
             ApplyFormField(key="pro", label="Pronome"),
         )
-        answers = resolve_answers(
+        answers = _resolve(
             fields,
             facts=[
                 _fact("work_authorization", "Sim"),
@@ -111,7 +131,7 @@ class TestPtBrResolveAnswers:
             ApplyFormField(key="ori", label="Orientação sexual"),
             ApplyFormField(key="rc", label="Raça/cor"),
         )
-        answers = resolve_answers(
+        answers = _resolve(
             fields,
             facts=[
                 _fact("cpf_number", "123.456.789-09"),
@@ -145,7 +165,7 @@ class TestPtBrResolveAnswers:
             ApplyFormField(key="ind", label="Você foi indicado(a) para esta vaga?"),
             ApplyFormField(key="sec", label="Email secundário"),
         )
-        answers = resolve_answers(
+        answers = _resolve(
             fields,
             facts=[
                 _fact("rg_number", "123456789"),
@@ -181,7 +201,7 @@ class TestPtBrResolveAnswers:
             ApplyFormField(key="cargo", label="Cargo"),
             ApplyFormField(key="cat", label="Qual a categoria da sua CNH?"),
         )
-        answers = resolve_answers(
+        answers = _resolve(
             fields,
             facts=[_fact("rg_number", "1"), _fact("cnh_number", "Não")],
             basics=_basics(),
@@ -196,7 +216,7 @@ class TestPtBrResolveAnswers:
             ApplyFormField(key="usuario", label="Nome de usuário"),
             ApplyFormField(key="arquivo", label="Nome do arquivo"),
         )
-        answers = resolve_answers(
+        answers = _resolve(
             fields, facts=[], basics=_basics(), has_resume=True, has_cover_letter=False
         )
         assert answers == {}

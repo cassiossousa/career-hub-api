@@ -30,28 +30,32 @@ class McpError(RuntimeError):
     """Raised when the MCP endpoint returns an error or malformed payload."""
 
 
+def _sse_payload(response_text: str) -> object:
+    """First parseable ``data:`` JSON frame, or None."""
+    for line in response_text.splitlines():
+        if not line.startswith("data:"):
+            continue
+        data = line.removeprefix("data:").strip()
+        if not data or data == "[DONE]":
+            continue
+        try:
+            return json.loads(data)
+        except ValueError:
+            continue
+    return None
+
+
 def _rpc_payload(response_text: str) -> JsonDict:
     """Extract the JSON-RPC object from a plain or SSE response body."""
     text = response_text.strip()
+    parsed: object
     if text.startswith("{"):
         try:
-            parsed: object = json.loads(text)
+            parsed = json.loads(text)
         except ValueError as exc:
             raise McpError(f"malformed JSON-RPC response: {exc}") from exc
     else:
-        parsed = None
-        for line in response_text.splitlines():
-            if not line.startswith("data:"):
-                continue
-            data = line.removeprefix("data:").strip()
-            if not data or data == "[DONE]":
-                continue
-            try:
-                candidate: object = json.loads(data)
-            except ValueError:
-                continue
-            parsed = candidate
-            break
+        parsed = _sse_payload(response_text)
     if not isinstance(parsed, dict):
         raise McpError("no JSON-RPC data frame in response")
     return parsed

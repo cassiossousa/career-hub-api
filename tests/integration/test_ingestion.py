@@ -18,7 +18,7 @@ from job_tracker_api.infrastructure.repositories import (
     SqlAlchemyJobRepository,
     SqlAlchemyPortfolioRepository,
 )
-from job_tracker_api.services.ingestion import IngestionService
+from job_tracker_api.services.ingestion import IngestionDeps, IngestionService
 from tests.integration.conftest import QueryCounter
 from tests.integration.payloads import PORTFOLIO_PAYLOAD
 
@@ -73,10 +73,12 @@ def stub_ingestion(integration_app: FastAPI) -> Iterator[None]:
         session: Annotated[Session, Depends(get_db_session)],
     ) -> IngestionService:
         return IngestionService(
-            SqlAlchemyJobRepository(session),
-            SqlAlchemyIngestionRunRepository(session),
-            SqlAlchemyPortfolioRepository(session),
-            {JobSource.REMOTE: _StubFetcher(items)},
+            IngestionDeps(
+                jobs=SqlAlchemyJobRepository(session),
+                runs=SqlAlchemyIngestionRunRepository(session),
+                portfolio=SqlAlchemyPortfolioRepository(session),
+                fetchers={JobSource.REMOTE: _StubFetcher(items)},
+            )
         )
 
     integration_app.dependency_overrides[get_ingestion_service] = override

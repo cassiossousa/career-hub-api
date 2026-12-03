@@ -11,6 +11,7 @@ mass-close jobs whose boards were removed from the list.
 from __future__ import annotations
 
 import re
+from collections.abc import Callable
 
 from job_tracker_api.domain.ingestion import (
     IngestedJob,
@@ -22,6 +23,7 @@ from job_tracker_api.infrastructure.ingestion_http import (
     FetchError,
     PoliteHttpClient,
 )
+from job_tracker_api.infrastructure.ingestion_parsers import dedupe_jobs
 from job_tracker_api.infrastructure.ingestion_parsers_boards import (
     GREENHOUSE_BOARD_URL,
     LEVER_BOARD_URL,
@@ -30,6 +32,27 @@ from job_tracker_api.infrastructure.ingestion_parsers_boards import (
 )
 
 _BOARD_TOKEN = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_-]{0,99}$")
+
+BoardParser = Callable[[object], tuple[IngestedJob, ...]]
+
+
+def _board_payload(http: PoliteHttpClient, url: str, label: str) -> object:
+    try:
+        return http.get_json(url)
+    except FetchError as exc:
+        raise FetchError(f"{label} failed: {exc}") from exc
+
+
+def _board_jobs(payload: object, label: str, parse: BoardParser) -> tuple[IngestedJob, ...]:
+    try:
+        return parse(payload)
+    except ValueError as exc:
+        raise FetchError(f"{label} parse failed: {exc}") from exc
+
+
+def _check_token(token: str, noun: str, label: str) -> None:
+    if not _BOARD_TOKEN.match(token):
+        raise FetchError(f"{label}: invalid {noun} {token!r}")
 
 
 class GreenhouseBoardsFetcher:
@@ -48,22 +71,14 @@ class GreenhouseBoardsFetcher:
         items: list[IngestedJob] = []
         seen: set[str] = set()
         for board in self._boards:
-            if not _BOARD_TOKEN.match(board):
-                raise FetchError(f"greenhouse: invalid board token {board!r}")
+            _check_token(board, "board token", "greenhouse")
+            label = f"greenhouse board {board}"
             url = GREENHOUSE_BOARD_URL.format(board=board)
-            try:
-                payload = self._http.get_json(url)
-            except FetchError as exc:
-                raise FetchError(f"greenhouse board {board} failed: {exc}") from exc
-            try:
-                page_jobs = parse_greenhouse_board(payload, board=board)
-            except ValueError as exc:
-                raise FetchError(f"greenhouse board {board} parse failed: {exc}") from exc
-            for item in page_jobs:
-                key = item.external_id or item.url
-                if key not in seen:
-                    seen.add(key)
-                    items.append(item)
+            payload = _board_payload(self._http, url, label)
+            page_jobs = _board_jobs(
+                payload, label, lambda p, b=board: parse_greenhouse_board(p, board=b)
+            )
+            dedupe_jobs(items, seen, page_jobs)
         return tuple(items)
 
 
@@ -83,22 +98,14 @@ class LeverBoardsFetcher:
         items: list[IngestedJob] = []
         seen: set[str] = set()
         for company in self._companies:
-            if not _BOARD_TOKEN.match(company):
-                raise FetchError(f"lever: invalid company slug {company!r}")
+            _check_token(company, "company slug", "lever")
+            label = f"lever company {company}"
             url = LEVER_BOARD_URL.format(company=company)
-            try:
-                payload = self._http.get_json(url)
-            except FetchError as exc:
-                raise FetchError(f"lever company {company} failed: {exc}") from exc
-            try:
-                page_jobs = parse_lever_board(payload, company=company)
-            except ValueError as exc:
-                raise FetchError(f"lever company {company} parse failed: {exc}") from exc
-            for item in page_jobs:
-                key = item.external_id or item.url
-                if key not in seen:
-                    seen.add(key)
-                    items.append(item)
+            payload = _board_payload(self._http, url, label)
+            page_jobs = _board_jobs(
+                payload, label, lambda p, c=company: parse_lever_board(p, company=c)
+            )
+            dedupe_jobs(items, seen, page_jobs)
         return tuple(items)
 
 

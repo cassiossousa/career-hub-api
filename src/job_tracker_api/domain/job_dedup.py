@@ -146,6 +146,11 @@ def canonical_opening_key(job: Job) -> str:
     )
 
 
+def _maybe_union_opening(job_a: Job, job_b: Job, union: Callable[[int, int], None]) -> None:
+    if same_role(job_a.title, job_b.title) and _locations_compatible(job_a, job_b):
+        union(int(job_a.id), int(job_b.id))
+
+
 def _merge_company_duplicates(
     company_jobs: list[Job],
     union: Callable[[int, int], None],
@@ -153,11 +158,7 @@ def _merge_company_duplicates(
     """Union postings within one company bucket that look like the same opening."""
     for i, job_a in enumerate(company_jobs):
         for job_b in company_jobs[i + 1 :]:
-            if not same_role(job_a.title, job_b.title):
-                continue
-            if not _locations_compatible(job_a, job_b):
-                continue
-            union(int(job_a.id), int(job_b.id))
+            _maybe_union_opening(job_a, job_b, union)
 
 
 def find_duplicate_groups(jobs: Iterable[Job]) -> tuple[DuplicateGroup, ...]:

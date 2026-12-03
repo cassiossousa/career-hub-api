@@ -57,7 +57,7 @@ def _as_int(value: object) -> int:
     return int(str(value))
 
 
-def apply_job_patch_scalars(model: JobModel, patch: JobPatch) -> None:
+def _apply_job_text_scalars(model: JobModel, patch: JobPatch) -> None:
     if patch.title is not None:
         model.title = patch.title
     if patch.company is not None:
@@ -66,10 +66,18 @@ def apply_job_patch_scalars(model: JobModel, patch: JobPatch) -> None:
         model.location = patch.location
     if patch.contract_type is not None:
         model.contract_type = patch.contract_type
+
+
+def _apply_job_detail_scalars(model: JobModel, patch: JobPatch) -> None:
     if patch.description is not None:
         model.description = patch.description
     if patch.currency is not None:
         model.currency = patch.currency
+
+
+def apply_job_patch_scalars(model: JobModel, patch: JobPatch) -> None:
+    _apply_job_text_scalars(model, patch)
+    _apply_job_detail_scalars(model, patch)
 
 
 def apply_job_patch_values(model: JobModel, patch: JobPatch) -> None:
@@ -124,19 +132,23 @@ def apply_ingested_fields(model: JobModel, draft: JobDraft) -> None:
     model.tags = list(draft.tags)
 
 
-def categorical_clauses(filters: JobFilter) -> list[sa.ColumnElement[bool]]:
-    """Level/area/location constraints: singular params override whitelists."""
-    clauses: list[sa.ColumnElement[bool]] = []
+def _level_clauses(filters: JobFilter) -> list[sa.ColumnElement[bool]]:
     level_values = [level.value for level in filters.levels]
     if filters.level is not None:
         level_values = [filters.level.value]
-    if level_values:
-        clauses.append(JobModel.level.in_(level_values))
+    return [JobModel.level.in_(level_values)] if level_values else []
+
+
+def _area_clauses(filters: JobFilter) -> list[sa.ColumnElement[bool]]:
     area_values = [area.value for area in filters.areas]
     if filters.area is not None:
         area_values = [filters.area.value]
-    if area_values:
-        clauses.append(JobModel.area.in_(area_values))
+    return [JobModel.area.in_(area_values)] if area_values else []
+
+
+def categorical_clauses(filters: JobFilter) -> list[sa.ColumnElement[bool]]:
+    """Level/area/location constraints: singular params override whitelists."""
+    clauses = _level_clauses(filters) + _area_clauses(filters)
     if filters.location is not None:
         clauses.append(like_clause(JobModel.location, filters.location))
     for loc in filters.locations:

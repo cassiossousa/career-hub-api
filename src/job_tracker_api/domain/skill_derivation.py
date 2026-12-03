@@ -73,6 +73,76 @@ def _append_evidence(
     items.append(evidence)
 
 
+class _SkillCollector:
+    """Accumulates catalog-resolved evidence and unmatched tag names."""
+
+    def __init__(self, catalog: Mapping[str, TechnicalSkill]) -> None:
+        self.catalog = catalog
+        self.evidence_by_key: dict[str, list[SkillEvidence]] = {}
+        self.unmatched_names: dict[str, str] = {}
+
+    def collect(self, tag: str, evidence: SkillEvidence) -> None:
+        key = skill_name_key(tag)
+        if not key:
+            return
+        if key in self.catalog:
+            _append_evidence(self.evidence_by_key, key, evidence)
+        else:
+            self.unmatched_names.setdefault(key, tag.strip())
+
+
+def _collect_entry_tags(collector: _SkillCollector, entry: ExperienceEntry) -> None:
+    label = f"{entry.company} — {entry.role}"
+    for bullet in entry.bullets:
+        for tag in bullet.skills:
+            collector.collect(
+                tag, SkillEvidence(SkillEvidenceSource.EXPERIENCE, label, bullet.text)
+            )
+
+
+def _collect_project_tags(collector: _SkillCollector, project: ProjectEntry) -> None:
+    for tag in project.technologies:
+        collector.collect(
+            tag,
+            SkillEvidence(SkillEvidenceSource.PROJECT, project.title, project.summary),
+        )
+
+
+def _collect_tags(
+    collector: _SkillCollector,
+    experience: tuple[ExperienceEntry, ...],
+    projects: tuple[ProjectEntry, ...],
+) -> None:
+    for entry in experience:
+        _collect_entry_tags(collector, entry)
+    for project in projects:
+        _collect_project_tags(collector, project)
+
+
+def _derived_groups(
+    evidence_by_key: dict[str, list[SkillEvidence]],
+    catalog: Mapping[str, TechnicalSkill],
+    group_positions: Mapping[str, int],
+) -> tuple[DerivedSkillGroup, ...]:
+    by_category: dict[str, list[DerivedSkill]] = {}
+    for key, items in evidence_by_key.items():
+        skill = catalog[key]
+        derived = DerivedSkill(name=skill.name, evidence=tuple(items))
+        by_category.setdefault(skill.group, []).append(derived)
+    # Groups missing from the catalog ordering sort last, by name.
+    unknown_position = len(group_positions)
+    return tuple(
+        DerivedSkillGroup(
+            category=category,
+            items=tuple(sorted(items, key=lambda item: skill_name_key(item.name))),
+        )
+        for category, items in sorted(
+            by_category.items(),
+            key=lambda pair: (group_positions.get(pair[0], unknown_position), pair[0]),
+        )
+    )
+
+
 def derive_skill_groups(
     experience: tuple[ExperienceEntry, ...],
     projects: tuple[ProjectEntry, ...],
@@ -85,47 +155,8 @@ def derive_skill_groups(
     not resolve are collected into ``unmatched`` so callers can see which
     bullet/project skills still need cataloging.
     """
-    evidence_by_key: dict[str, list[SkillEvidence]] = {}
-    unmatched_names: dict[str, str] = {}
-
-    def collect(tag: str, evidence: SkillEvidence) -> None:
-        key = skill_name_key(tag)
-        if not key:
-            return
-        if key in catalog:
-            _append_evidence(evidence_by_key, key, evidence)
-        else:
-            unmatched_names.setdefault(key, tag.strip())
-
-    for entry in experience:
-        label = f"{entry.company} — {entry.role}"
-        for bullet in entry.bullets:
-            for tag in bullet.skills:
-                collect(tag, SkillEvidence(SkillEvidenceSource.EXPERIENCE, label, bullet.text))
-    for project in projects:
-        for tag in project.technologies:
-            collect(
-                tag,
-                SkillEvidence(SkillEvidenceSource.PROJECT, project.title, project.summary),
-            )
-
-    by_category: dict[str, list[DerivedSkill]] = {}
-    for key, items in evidence_by_key.items():
-        skill = catalog[key]
-        derived = DerivedSkill(name=skill.name, evidence=tuple(items))
-        by_category.setdefault(skill.group, []).append(derived)
-
-    # Groups missing from the catalog ordering sort last, by name.
-    unknown_position = len(group_positions)
-    groups = tuple(
-        DerivedSkillGroup(
-            category=category,
-            items=tuple(sorted(items, key=lambda item: skill_name_key(item.name))),
-        )
-        for category, items in sorted(
-            by_category.items(),
-            key=lambda pair: (group_positions.get(pair[0], unknown_position), pair[0]),
-        )
-    )
-    unmatched = tuple(sorted(unmatched_names.values(), key=skill_name_key))
+    collector = _SkillCollector(catalog)
+    _collect_tags(collector, experience, projects)
+    groups = _derived_groups(collector.evidence_by_key, catalog, group_positions)
+    unmatched = tuple(sorted(collector.unmatched_names.values(), key=skill_name_key))
     return SkillsDerivation(groups=groups, unmatched=unmatched)

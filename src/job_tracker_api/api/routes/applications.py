@@ -11,6 +11,10 @@ from job_tracker_api.api.dependencies import (
     get_resume_service,
     require_api_key,
 )
+from job_tracker_api.api.query_params import (
+    ApplicationFiltersDep,
+    PageParamsDep,
+)
 from job_tracker_api.api.routes.resumes import document_to_content, resume_to_response
 from job_tracker_api.api.schemas import (
     ApplicationCreate,
@@ -26,9 +30,6 @@ from job_tracker_api.api.schemas import (
 from job_tracker_api.api.session_route import SessionCommitRoute
 from job_tracker_api.domain.applications import (
     ApplicationDraft,
-    ApplicationFilter,
-    ApplicationFollowUpFilter,
-    ApplicationStatus,
 )
 from job_tracker_api.domain.applications import (
     ApplicationPatch as DomainApplicationPatch,
@@ -50,9 +51,6 @@ ApplicationServiceDep = Annotated[ApplicationService, Depends(get_application_se
 ResumeServiceDep = Annotated[ResumeService, Depends(get_resume_service)]
 
 ApplicationIdPath = Annotated[int, Path(ge=1, le=BIGINT_MAX)]
-JobIdQuery = Annotated[int | None, Query(alias="jobId", ge=1, le=BIGINT_MAX)]
-TagQuery = Annotated[str | None, Query()]
-FollowUpQuery = Annotated[ApplicationFollowUpFilter | None, Query(alias="followUp")]
 
 
 @router.get(
@@ -62,20 +60,10 @@ FollowUpQuery = Annotated[ApplicationFollowUpFilter | None, Query(alias="followU
 )
 def list_applications(
     service: ApplicationServiceDep,
-    status_filter: Annotated[ApplicationStatus | None, Query(alias="status")] = None,
-    job_id: JobIdQuery = None,
-    tag: TagQuery = None,
-    follow_up: FollowUpQuery = None,
-    limit: Annotated[int, Query(ge=1, le=MAX_PAGE_SIZE)] = DEFAULT_PAGE_SIZE,
-    offset: Annotated[int, Query(ge=0, le=MAX_PAGE_OFFSET)] = 0,
+    page: PageParamsDep,
+    filters: ApplicationFiltersDep,
 ) -> ApplicationListResponse:
-    filters = ApplicationFilter(
-        status=status_filter,
-        job_id=JobId(job_id) if job_id is not None else None,
-        tag=tag,
-        follow_up=follow_up,
-    )
-    apps, total = service.list_applications(filters=filters, limit=limit, offset=offset)
+    apps, total = service.list_applications(filters=filters, limit=page.limit, offset=page.offset)
     return ApplicationListResponse(
         applications=[ApplicationResponse.model_validate(app) for app in apps],
         total=total,

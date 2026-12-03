@@ -111,30 +111,38 @@ class ContactPatch:
 
     def __post_init__(self) -> None:
         _check_clears(self)
-        if self.name is not None:
-            object.__setattr__(
-                self,
-                "name",
-                clean_text(self.name, field="name", max_length=CONTACT_NAME_MAX_LENGTH),
-            )
-        if self.role is not None:
-            object.__setattr__(self, "role", _clean_short_text(self.role, field="role"))
-        if self.email is not None:
-            object.__setattr__(self, "email", _clean_email(self.email))
-        if self.phone is not None:
-            object.__setattr__(self, "phone", _clean_short_text(self.phone, field="phone"))
-        if self.linkedin_url is not None:
-            object.__setattr__(
-                self, "linkedin_url", _clean_url(self.linkedin_url, field="linkedin_url")
-            )
-        if self.company is not None:
-            object.__setattr__(self, "company", _clean_short_text(self.company, field="company"))
-        if self.notes is not None:
-            object.__setattr__(
-                self,
-                "notes",
-                clean_optional_text(self.notes, field="notes", max_length=CONTACT_NOTES_MAX_LENGTH),
-            )
+        _clean_identity_fields(self)
+        _clean_detail_fields(self)
+
+
+def _clean_identity_fields(patch: ContactPatch) -> None:
+    if patch.name is not None:
+        object.__setattr__(
+            patch,
+            "name",
+            clean_text(patch.name, field="name", max_length=CONTACT_NAME_MAX_LENGTH),
+        )
+    if patch.role is not None:
+        object.__setattr__(patch, "role", _clean_short_text(patch.role, field="role"))
+    if patch.email is not None:
+        object.__setattr__(patch, "email", _clean_email(patch.email))
+
+
+def _clean_detail_fields(patch: ContactPatch) -> None:
+    if patch.phone is not None:
+        object.__setattr__(patch, "phone", _clean_short_text(patch.phone, field="phone"))
+    if patch.linkedin_url is not None:
+        object.__setattr__(
+            patch, "linkedin_url", _clean_url(patch.linkedin_url, field="linkedin_url")
+        )
+    if patch.company is not None:
+        object.__setattr__(patch, "company", _clean_short_text(patch.company, field="company"))
+    if patch.notes is not None:
+        object.__setattr__(
+            patch,
+            "notes",
+            clean_optional_text(patch.notes, field="notes", max_length=CONTACT_NOTES_MAX_LENGTH),
+        )
 
 
 def _check_clears(patch: ContactPatch) -> None:

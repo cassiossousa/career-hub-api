@@ -2,13 +2,6 @@
 # functions exceeding the career-hub ESLint complexity-pack limits
 # (cyclomatic 6, cognitive 8, depth 3, length 45, params 4). Format:
 # relpath metric=count. Counts may only shrink; adding or growing fails.
-alembic/versions/0001_initial_job_tracker.py length=1
-alembic/versions/0002_resumes_localized_docs.py cognitive=4
-alembic/versions/0002_resumes_localized_docs.py cyclomatic=3
-alembic/versions/0002_resumes_localized_docs.py depth=1
-alembic/versions/0004_application_depth.py length=1
-alembic/versions/0009_apply_runs.py length=1
-alembic/versions/0011_skill_groups.py length=1
 scripts/audit_deep.py cognitive=1
 scripts/audit_deep.py cyclomatic=1
 scripts/audit_deep.py length=1

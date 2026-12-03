@@ -63,22 +63,23 @@ def _match_slot(text: str) -> str | None:
     return None
 
 
+def _key_matches_slot(key: str, slot_norm: str) -> bool:
+    return (
+        key == slot_norm or key.startswith(slot_norm) or key.endswith(slot_norm) or slot_norm in key
+    )
+
+
 def _find_fact(facts: Sequence[ProfileFact], slot: str) -> ProfileFact | None:
     """Match a canonical slot to a fact key (exact or affix match)."""
     slot_norm = _norm(slot)
     best: ProfileFact | None = None
+    best_len = 0
     for fact in facts:
         key = _norm(fact.key)
-        if len(key) < 4:
+        if len(key) < 4 or not _key_matches_slot(key, slot_norm):
             continue
-        matches = (
-            key == slot_norm
-            or key.startswith(slot_norm)
-            or key.endswith(slot_norm)
-            or slot_norm in key
-        )
-        if matches and (best is None or len(key) > len(_norm(best.key))):
-            best = fact
+        if len(key) > best_len:
+            best, best_len = fact, len(key)
     return best
 
 

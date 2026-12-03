@@ -17,16 +17,23 @@ _SOLIDES_VAGA_HOST_SUFFIX = "vagas.solides.com.br"
 _SOLIDES_APPLY_BASE = "https://perfil.vagas.solides.com.br/curriculo"
 
 
-def _solides_vacancy_id(job_url: str) -> str | None:
-    """Extract the numeric vacancy id from a ``{company}.vagas.solides.com.br/vaga/{id}`` URL."""
-    parsed = urlparse(job_url)
-    host = parsed.netloc.lower()
-    if not (host == _SOLIDES_VAGA_HOST_SUFFIX or host.endswith(f".{_SOLIDES_VAGA_HOST_SUFFIX}")):
-        return None
-    segments = [segment for segment in parsed.path.split("/") if segment]
+def _is_solides_host(host: str) -> bool:
+    return host == _SOLIDES_VAGA_HOST_SUFFIX or host.endswith(f".{_SOLIDES_VAGA_HOST_SUFFIX}")
+
+
+def _vacancy_segment(segments: list[str]) -> str | None:
     if len(segments) >= 2 and segments[0] == "vaga" and segments[1].isdigit():
         return segments[1]
     return None
+
+
+def _solides_vacancy_id(job_url: str) -> str | None:
+    """Extract the numeric vacancy id from a ``{company}.vagas.solides.com.br/vaga/{id}`` URL."""
+    parsed = urlparse(job_url)
+    if not _is_solides_host(parsed.netloc.lower()):
+        return None
+    segments = [segment for segment in parsed.path.split("/") if segment]
+    return _vacancy_segment(segments)
 
 
 def apply_url_for(provider: ApplyProvider, job_url: str) -> str:

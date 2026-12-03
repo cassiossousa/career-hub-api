@@ -123,6 +123,17 @@ def _letter_signature(basics: PortfolioBasics) -> str:
     return "\n".join(lines)
 
 
+def _experience_paragraph(resume: ResumeContent) -> str | None:
+    if not resume.experience:
+        return None
+    entry = resume.experience[0]
+    if not entry.bullets:
+        return f"In my most recent role, I worked as {entry.role} at {entry.company}."
+    lines = [f"In my most recent role as {entry.role} at {entry.company}, I:"]
+    lines.extend(f"- {bullet.text}" for bullet in entry.bullets[:_TEMPLATE_BULLET_COUNT])
+    return "\n".join(lines)
+
+
 def cover_letter_template(
     *,
     job: Job,
@@ -139,18 +150,12 @@ def cover_letter_template(
     if basics.headline:
         interest += f" {basics.headline.strip().rstrip('.')}."
     paragraphs = [interest]
-    if resume is not None and resume.summary:
-        paragraphs.append(resume.summary.strip())
-    if resume is not None and resume.experience:
-        entry = resume.experience[0]
-        if entry.bullets:
-            lines = [f"In my most recent role as {entry.role} at {entry.company}, I:"]
-            lines.extend(f"- {bullet.text}" for bullet in entry.bullets[:_TEMPLATE_BULLET_COUNT])
-            paragraphs.append("\n".join(lines))
-        else:
-            paragraphs.append(
-                f"In my most recent role, I worked as {entry.role} at {entry.company}."
-            )
+    if resume is not None:
+        if resume.summary:
+            paragraphs.append(resume.summary.strip())
+        experience = _experience_paragraph(resume)
+        if experience is not None:
+            paragraphs.append(experience)
     paragraphs.append(
         f"I would welcome the opportunity to discuss how my experience "
         f"can contribute to {job.company}."

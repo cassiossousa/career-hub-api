@@ -7,6 +7,7 @@ this class is what the API routes depend on. See ADR 0029.
 from __future__ import annotations
 
 from collections.abc import Mapping
+from dataclasses import dataclass
 
 from job_tracker_api.domain.application_events import (
     ApplicationEventDraft,
@@ -39,33 +40,36 @@ from job_tracker_api.domain.validation import (
     ApplyRunId,
     JobNotFoundError,
 )
-from job_tracker_api.services.apply_llm import ApplyAnswerDrafter
+from job_tracker_api.services.apply_llm import AnswerDraftRequest, ApplyAnswerDrafter
 from job_tracker_api.services.apply_review import ApplyRunReviewer
 
 _REVIEW_STATUSES = frozenset({ApplyRunStatus.READY_FOR_REVIEW, ApplyRunStatus.NEEDS_HUMAN})
 
 
+@dataclass(frozen=True, slots=True)
+class ApplyRunServiceDeps:
+    """Repositories wired into ``ApplyRunService``."""
+
+    runs: ApplyRunRepository
+    applications: ApplicationRepository
+    jobs: JobRepository
+    resumes: ResumeRepository
+    events: ApplicationEventRepository
+    facts: ProfileFactRepository | None = None
+    answer_drafter: ApplyAnswerDrafter | None = None
+
+
 class ApplyRunService:
     """API-facing apply queue: enqueue runs and apply human review decisions."""
 
-    def __init__(
-        self,
-        runs: ApplyRunRepository,
-        applications: ApplicationRepository,
-        jobs: JobRepository,
-        resumes: ResumeRepository,
-        events: ApplicationEventRepository,
-        *,
-        facts: ProfileFactRepository | None = None,
-        answer_drafter: ApplyAnswerDrafter | None = None,
-    ) -> None:
-        self._runs = runs
-        self._applications = applications
-        self._jobs = jobs
-        self._events = events
-        self._facts = facts
-        self._answer_drafter = answer_drafter
-        self._reviewer = ApplyRunReviewer(runs, applications, resumes, events)
+    def __init__(self, deps: ApplyRunServiceDeps) -> None:
+        self._runs = deps.runs
+        self._applications = deps.applications
+        self._jobs = deps.jobs
+        self._events = deps.events
+        self._facts = deps.facts
+        self._answer_drafter = deps.answer_drafter
+        self._reviewer = ApplyRunReviewer(deps.runs, deps.applications, deps.resumes, deps.events)
 
     def enqueue(self, application_id: ApplicationId) -> ApplyRun:
         """Queue an apply run for a ``saved`` application (one active at a time)."""
@@ -134,6 +138,17 @@ class ApplyRunService:
         configured, the LLM call fails, or nothing changed.
         """
         run = self.get_run(run_id)
+        drafter, request = self._draft_request(run)
+        answers = drafter.redraft(request, field_key=field_key)
+        if answers == dict(run.proposed_answers):
+            return run
+        updated = self._runs.update(run.id, ApplyRunPatch(proposed_answers=answers))
+        if updated is None:
+            raise ApplyRunNotFoundError(f"apply run {run.id} not found")
+        return updated
+
+    def _draft_request(self, run: ApplyRun) -> tuple[ApplyAnswerDrafter, AnswerDraftRequest]:
+        """Build the redraft request, enforcing review status + wiring."""
         if run.status not in _REVIEW_STATUSES:
             raise InvalidApplyRunTransitionError(
                 f"apply run cannot be redrafted while {run.status.value}"
@@ -144,20 +159,13 @@ class ApplyRunService:
         if job is None:
             raise JobNotFoundError(f"job {run.job_id} not found")
         facts, _total = self._facts.list_all(category=None, limit=MAX_PAGE_SIZE, offset=0)
-        answers = self._answer_drafter.redraft(
+        return self._answer_drafter, AnswerDraftRequest(
             run=run,
             job=job,
             fields=run.form_fields,
             answers=dict(run.proposed_answers),
             facts=facts,
-            field_key=field_key,
         )
-        if answers == dict(run.proposed_answers):
-            return run
-        updated = self._runs.update(run.id, ApplyRunPatch(proposed_answers=answers))
-        if updated is None:
-            raise ApplyRunNotFoundError(f"apply run {run.id} not found")
-        return updated
 
     def get_artifact(self, run_id: ApplyRunId, name: str) -> dict[str, str]:
         """Return one stored artifact preview for the review UI."""

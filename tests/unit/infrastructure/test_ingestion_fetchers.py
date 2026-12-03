@@ -19,6 +19,7 @@ from job_tracker_api.infrastructure.ingestion_fetchers_br import (
     GupyFetcher,
 )
 from job_tracker_api.infrastructure.ingestion_fetchers_google import (
+    GoogleJobsConfig,
     GoogleJobsFetcher,
 )
 from job_tracker_api.infrastructure.ingestion_fetchers_solides import SolidesFetcher
@@ -144,7 +145,8 @@ def test_google_jobs_fetcher_match_query_adds_billed_query() -> None:
     http.queue_get(primary, empty)
     http.queue_get(match, empty)
     jobs = GoogleJobsFetcher(
-        http, api_key="k", query="backend dev", match_query="python fastapi"
+        http,
+        config=GoogleJobsConfig(api_key="k", query="backend dev", match_query="python fastapi"),
     ).fetch()
     assert jobs == ()
     assert http.get_calls == [primary, match]
@@ -154,5 +156,5 @@ def test_google_jobs_fetcher_without_match_query_single_query() -> None:
     http = FakeHttp()
     url = _serpapi_url("dev")
     http.queue_get(url, json.dumps({"jobs_results": []}))
-    GoogleJobsFetcher(http, api_key="k", query="dev").fetch()
+    GoogleJobsFetcher(http, config=GoogleJobsConfig(api_key="k", query="dev")).fetch()
     assert http.get_calls == [url]

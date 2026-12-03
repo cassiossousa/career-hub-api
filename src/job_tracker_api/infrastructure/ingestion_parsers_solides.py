@@ -39,20 +39,23 @@ def _posted_at(value: object) -> datetime | None:
     return datetime(day.year, day.month, day.day, tzinfo=UTC)
 
 
+_LEVEL_RULES: tuple[tuple[str, JobLevel], ...] = (
+    ("estagio", JobLevel.INTERN),
+    ("junior", JobLevel.JUNIOR),
+    ("pleno", JobLevel.MID),
+    ("senior", JobLevel.SENIOR),
+    ("especialista", JobLevel.LEAD),
+    ("principal", JobLevel.LEAD),
+)
+
+
 def _level(value: object) -> JobLevel | None:
     label = _fold(_as_str(value))
     if not label:
         return None
-    if "estagio" in label:
-        return JobLevel.INTERN
-    if "junior" in label:
-        return JobLevel.JUNIOR
-    if "pleno" in label:
-        return JobLevel.MID
-    if "senior" in label:
-        return JobLevel.SENIOR
-    if "especialista" in label or "principal" in label:
-        return JobLevel.LEAD
+    for needle, level in _LEVEL_RULES:
+        if needle in label:
+            return level
     return None
 
 
@@ -66,19 +69,39 @@ def _parse_amount(token: str) -> int | None:
     token = token.strip().rstrip(".,")
     normalized = normalize_mixed_separators(token)
     if normalized is None:
-        last_dot = token.rfind(".")
-        last_comma = token.rfind(",")
-        if last_comma != -1:
-            normalized = token.replace(".", "").replace(",", ".")
-        elif last_dot != -1 and len(token) - last_dot - 1 == 2:
-            normalized = token
-        else:
-            normalized = token.replace(".", "").replace(",", "")
+        normalized = _fallback_normalize(token)
     try:
         amount = int(float(normalized))
     except ValueError:
         return None
     return amount if amount > 0 else None
+
+
+def _fallback_normalize(token: str) -> str:
+    last_dot = token.rfind(".")
+    last_comma = token.rfind(",")
+    if last_comma != -1:
+        return token.replace(".", "").replace(",", ".")
+    if last_dot != -1 and len(token) - last_dot - 1 == 2:
+        return token
+    return token.replace(".", "").replace(",", "")
+
+
+def _salary_amounts(label: str) -> list[int]:
+    return [
+        amount
+        for match in _SALARY_RE.finditer(label)
+        if (amount := _parse_amount(match.group(1))) is not None
+    ]
+
+
+def _single_amount(label: str, amount: int) -> tuple[int | None, int | None]:
+    folded = _fold(label)
+    if _SALARY_CEILING_RE.search(folded):
+        return None, amount
+    if _SALARY_FLOOR_RE.search(folded):
+        return amount, None
+    return amount, amount
 
 
 def _salary(value: object) -> tuple[int | None, int | None]:
@@ -91,39 +114,48 @@ def _salary(value: object) -> tuple[int | None, int | None]:
     label = _as_str(value)
     if not label or "informado" in label.lower():
         return None, None
-    amounts = []
-    for match in _SALARY_RE.finditer(label):
-        amount = _parse_amount(match.group(1))
-        if amount is not None:
-            amounts.append(amount)
+    amounts = _salary_amounts(label)
     if not amounts:
         return None, None
     if len(amounts) == 1:
-        amount = amounts[0]
-        folded = _fold(label)
-        if _SALARY_CEILING_RE.search(folded):
-            return None, amount
-        if _SALARY_FLOOR_RE.search(folded):
-            return amount, None
-        return amount, amount
+        return _single_amount(label, amounts[0])
     low, high = min(amounts), max(amounts)
     return low, high
 
 
 def _tags(*values: object) -> tuple[str, ...]:
     """Comma-separated Sólides label fields -> slug tags (deduped, capped)."""
+    parts = (part for value in values for part in _as_str(value).split(","))
     tags: list[str] = []
     seen: set[str] = set()
-    for value in values:
-        for part in _as_str(value).split(","):
-            slug = slugify_tag(part)
-            if not slug or slug in seen:
-                continue
-            seen.add(slug)
-            tags.append(slug)
-            if len(tags) >= TAG_MAX_COUNT:
-                return tuple(tags)
+    for part in parts:
+        slug = slugify_tag(part)
+        if not slug or slug in seen:
+            continue
+        seen.add(slug)
+        tags.append(slug)
+        if len(tags) >= TAG_MAX_COUNT:
+            return tuple(tags)
     return tuple(tags)
+
+
+def _vaga_location(item: dict[str, object]) -> str:
+    return _as_str(item.get("local")) or "Brasil"
+
+
+def _vaga_contract(item: dict[str, object]) -> str | None:
+    return _as_str(item.get("contrato")) or None
+
+
+def _vaga_remote(modalidade: str, home_office: str) -> bool:
+    return "remoto" in modalidade or "sim" in home_office or "true" in home_office
+
+
+def _vaga_tags(item: dict[str, object]) -> tuple[str, ...]:
+    tags = _tags(item.get("habilidades"), item.get("areas"))
+    if item.get("pcd") in (True, "true", "1"):
+        return tuple(sorted({*tags, "pcd"}))
+    return tags
 
 
 def _vaga_to_ingested_job(item: dict[str, object]) -> IngestedJob | None:
@@ -136,24 +168,21 @@ def _vaga_to_ingested_job(item: dict[str, object]) -> IngestedJob | None:
     salary_min, salary_max = _salary(item.get("salario"))
     modalidade = _as_str(item.get("modalidade")).lower()
     home_office = _as_str(item.get("home_office")).lower()
-    tags = _tags(item.get("habilidades"), item.get("areas"))
-    if item.get("pcd") in (True, "true", "1"):
-        tags = tuple(sorted({*tags, "pcd"}))
     return IngestedJob(
         url=url,
         title=title,
         company=company,
-        location=_as_str(item.get("local")) or "Brasil",
+        location=_vaga_location(item),
         external_id=f"solides-{job_id}",
         description=html_to_text(_as_str(item.get("descricao"))),
-        remote="remoto" in modalidade or "sim" in home_office or "true" in home_office,
+        remote=_vaga_remote(modalidade, home_office),
         posted_at=_posted_at(item.get("publicado_em")),
         level=_level(item.get("senioridade")),
         salary_min=salary_min,
         salary_max=salary_max,
         currency="BRL",
-        contract_type=_as_str(item.get("contrato")) or None,
-        tags=tags,
+        contract_type=_vaga_contract(item),
+        tags=_vaga_tags(item),
     )
 
 

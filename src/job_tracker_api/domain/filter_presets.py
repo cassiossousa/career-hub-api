@@ -77,24 +77,31 @@ def _clean_payload(scope: FilterPresetScope, payload: dict[str, object]) -> dict
     return cleaned
 
 
+def _clean_string_value(value: str, *, field: str) -> str:
+    if len(value) > PRESET_PAYLOAD_MAX_STRING:
+        raise DomainValidationError(
+            f"payload[{field}] must be at most {PRESET_PAYLOAD_MAX_STRING} characters"
+        )
+    return value
+
+
+def _clean_list_value(value: list[object], *, field: str) -> list[str]:
+    if not all(isinstance(item, str) for item in value):
+        raise DomainValidationError(f"payload[{field}] lists must contain only strings")
+    if len(value) > MAX_PRESET_PAYLOAD_KEYS:
+        raise DomainValidationError(f"payload[{field}] list is too long")
+    return [
+        clean_text(str(item), field=field, max_length=PRESET_PAYLOAD_MAX_STRING) for item in value
+    ]
+
+
 def _clean_payload_value(value: object, *, field: str) -> object:
     if value is None or isinstance(value, (bool, int)):
         return value
     if isinstance(value, str):
-        if len(value) > PRESET_PAYLOAD_MAX_STRING:
-            raise DomainValidationError(
-                f"payload[{field}] must be at most {PRESET_PAYLOAD_MAX_STRING} characters"
-            )
-        return value
+        return _clean_string_value(value, field=field)
     if isinstance(value, list):
-        if not all(isinstance(item, str) for item in value):
-            raise DomainValidationError(f"payload[{field}] lists must contain only strings")
-        if len(value) > MAX_PRESET_PAYLOAD_KEYS:
-            raise DomainValidationError(f"payload[{field}] list is too long")
-        return [
-            clean_text(str(item), field=field, max_length=PRESET_PAYLOAD_MAX_STRING)
-            for item in value
-        ]
+        return _clean_list_value(value, field=field)
     raise DomainValidationError(
         f"payload[{field}] must be a string, number, boolean, or string list"
     )

@@ -8,6 +8,7 @@ they never submit anything to the ATS (ADR 0032/0037).
 from __future__ import annotations
 
 from collections.abc import Sequence
+from dataclasses import dataclass
 
 from job_tracker_api.domain.apply_answers import (
     TEMPLATE_ANSWER_CONFIDENCE,
@@ -30,21 +31,30 @@ from job_tracker_api.domain.portfolio_content import PortfolioBasics
 from job_tracker_api.domain.resumes import ResumeContent
 
 
-def template_cover_letter(
-    *,
-    job: Job,
-    fields: Sequence[ApplyFormField],
-    answers: dict[str, ProposedAnswer],
-    resume_content: ResumeContent | None,
-    basics: PortfolioBasics,
-) -> str | None:
+@dataclass(frozen=True, slots=True)
+class TemplateLetterRequest:
+    """Inputs for the deterministic cover-letter fallback."""
+
+    job: Job
+    fields: Sequence[ApplyFormField]
+    answers: dict[str, ProposedAnswer]
+    resume_content: ResumeContent | None
+    basics: PortfolioBasics
+
+
+def template_cover_letter(request: TemplateLetterRequest) -> str | None:
     """Deterministic letter when the form asks for one and no LLM draft exists."""
-    if not any(is_cover_letter_upload(field) and field.key not in answers for field in fields):
+    if not any(
+        is_cover_letter_upload(field) and field.key not in request.answers
+        for field in request.fields
+    ):
         return None
-    letter = cover_letter_template(job=job, resume=resume_content, basics=basics)
+    letter = cover_letter_template(
+        job=request.job, resume=request.resume_content, basics=request.basics
+    )
     propose_cover_letter_uploads(
-        fields,
-        answers,
+        request.fields,
+        request.answers,
         source=ApplyAnswerSource.TEMPLATE,
         confidence=TEMPLATE_ANSWER_CONFIDENCE,
     )
@@ -61,4 +71,4 @@ def artifact_previews(
     }
 
 
-__all__ = ["artifact_previews", "template_cover_letter"]
+__all__ = ["TemplateLetterRequest", "artifact_previews", "template_cover_letter"]

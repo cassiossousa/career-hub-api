@@ -19,6 +19,7 @@ from job_tracker_api.infrastructure.ingestion_http import (
     FetchError,
     PoliteHttpClient,
 )
+from job_tracker_api.infrastructure.ingestion_parsers import dedupe_jobs
 from job_tracker_api.infrastructure.ingestion_parsers_cate import (
     CATE_AJAX_URL,
     CATE_LISTING_URL,
@@ -68,33 +69,32 @@ class EmpregosComBrFetcher:
         self._http = http
         self._keywords = tuple(k.strip() for k in keywords if k.strip())[:EMPREGOS_MAX_KEYWORDS]
 
+    def _page(self, keyword: str, page: int) -> tuple[IngestedJob, ...]:
+        body = {
+            "keyword": keyword,
+            "filters": [],
+            "page": page,
+            "size": EMPREGOS_PAGE_SIZE,
+            "order": 0,
+            "distance": None,
+        }
+        try:
+            response = self._http.post(EMPREGOS_SEARCH_URL, body)
+            payload = json.loads(response.text)
+        except (FetchError, ValueError) as exc:
+            raise FetchError(f"empregos page {page} failed: {exc}") from exc
+        try:
+            return parse_empregos_search(payload)
+        except ValueError as exc:
+            raise FetchError(f"empregos parse failed: {exc}") from exc
+
     def fetch(self) -> tuple[IngestedJob, ...]:
         jobs: list[IngestedJob] = []
         seen: set[str] = set()
         for keyword in self._keywords or ("",):
             for page in range(1, EMPREGOS_MAX_PAGES + 1):
-                body = {
-                    "keyword": keyword,
-                    "filters": [],
-                    "page": page,
-                    "size": EMPREGOS_PAGE_SIZE,
-                    "order": 0,
-                    "distance": None,
-                }
-                try:
-                    response = self._http.post(EMPREGOS_SEARCH_URL, body)
-                    payload = json.loads(response.text)
-                except (FetchError, ValueError) as exc:
-                    raise FetchError(f"empregos page {page} failed: {exc}") from exc
-                try:
-                    page_jobs = parse_empregos_search(payload)
-                except ValueError as exc:
-                    raise FetchError(f"empregos parse failed: {exc}") from exc
-                for item in page_jobs:
-                    key = item.external_id or item.url
-                    if key not in seen:
-                        seen.add(key)
-                        jobs.append(item)
+                page_jobs = self._page(keyword, page)
+                dedupe_jobs(jobs, seen, page_jobs)
                 if len(page_jobs) < EMPREGOS_PAGE_SIZE:
                     break
         return tuple(jobs)
@@ -114,24 +114,27 @@ class CateFetcher:
         jobs: list[IngestedJob] = []
         last_page = 1
         for page in range(1, CATE_MAX_PAGES + 1):
-            url = f"{CATE_AJAX_URL}?action=get_vagas_filtro"
-            if page > 1:
-                url = f"{url}&pagina={page}"
-            try:
-                # The board's WAF 403s admin-ajax calls without a Referer
-                # from the listing page.
-                html = self._http.get_text(url, headers={"Referer": CATE_LISTING_URL})
-            except FetchError as exc:
-                raise FetchError(f"cate page {page} failed: {exc}") from exc
-            try:
-                page_jobs = parse_cate_vagas(html)
-            except Exception as exc:
-                raise FetchError(f"cate parse failed on page {page}: {exc}") from exc
+            html, page_jobs = self._page(page)
             jobs.extend(page_jobs)
             last_page = max(last_page, _cate_last_page(html))
             if page >= last_page or not page_jobs:
                 break
         return tuple(self._enrich_details(jobs))
+
+    def _page(self, page: int) -> tuple[str, tuple[IngestedJob, ...]]:
+        url = f"{CATE_AJAX_URL}?action=get_vagas_filtro"
+        if page > 1:
+            url = f"{url}&pagina={page}"
+        try:
+            # The board's WAF 403s admin-ajax calls without a Referer
+            # from the listing page.
+            html = self._http.get_text(url, headers={"Referer": CATE_LISTING_URL})
+        except FetchError as exc:
+            raise FetchError(f"cate page {page} failed: {exc}") from exc
+        try:
+            return html, parse_cate_vagas(html)
+        except Exception as exc:
+            raise FetchError(f"cate parse failed on page {page}: {exc}") from exc
 
     def _enrich_details(self, jobs: list[IngestedJob]) -> list[IngestedJob]:
         """Fetch each vaga's sidebar description and merge it in.
@@ -148,21 +151,27 @@ class CateFetcher:
                 enriched.append(item)
                 continue
             calls += 1
-            try:
-                payload = json.loads(
-                    self._http.get_text(item.url, headers={"Referer": CATE_LISTING_URL})
-                )
-            except (FetchError, ValueError):
-                enriched.append(item)
-                continue
-            html = payload.get("html") if isinstance(payload, dict) else None
-            detail = parse_cate_vaga_detail(html) if isinstance(html, str) else None
-            if detail:
-                merged = "\n\n".join(part for part in (item.description, detail) if part)
-                enriched.append(replace(item, description=merged))
-            else:
-                enriched.append(item)
+            html = self._detail_html(item)
+            enriched.append(self._merge_detail(item, html) if html is not None else item)
         return enriched
+
+    def _detail_html(self, item: IngestedJob) -> str | None:
+        try:
+            payload = json.loads(
+                self._http.get_text(item.url, headers={"Referer": CATE_LISTING_URL})
+            )
+        except (FetchError, ValueError):
+            return None
+        html = payload.get("html") if isinstance(payload, dict) else None
+        return html if isinstance(html, str) else None
+
+    @staticmethod
+    def _merge_detail(item: IngestedJob, html: str) -> IngestedJob:
+        detail = parse_cate_vaga_detail(html)
+        if not detail:
+            return item
+        merged = "\n\n".join(part for part in (item.description, detail) if part)
+        return replace(item, description=merged)
 
 
 class GupyFetcher:
@@ -175,25 +184,24 @@ class GupyFetcher:
     def __init__(self, http: PoliteHttpClient) -> None:
         self._http = http
 
+    def _page(self, page: int) -> tuple[IngestedJob, ...]:
+        offset = page * GUPY_PAGE_SIZE
+        url = f"{GUPY_SEARCH_URL}?limit={GUPY_PAGE_SIZE}&offset={offset}"
+        try:
+            payload = self._http.get_json(url)
+        except FetchError as exc:
+            raise FetchError(f"gupy page {page + 1} failed: {exc}") from exc
+        try:
+            return parse_gupy_jobs(payload)
+        except ValueError as exc:
+            raise FetchError(f"gupy parse failed: {exc}") from exc
+
     def fetch(self) -> tuple[IngestedJob, ...]:
         items: list[IngestedJob] = []
         seen: set[str] = set()
         for page in range(GUPY_MAX_PAGES):
-            offset = page * GUPY_PAGE_SIZE
-            url = f"{GUPY_SEARCH_URL}?limit={GUPY_PAGE_SIZE}&offset={offset}"
-            try:
-                payload = self._http.get_json(url)
-            except FetchError as exc:
-                raise FetchError(f"gupy page {page + 1} failed: {exc}") from exc
-            try:
-                page_jobs = parse_gupy_jobs(payload)
-            except ValueError as exc:
-                raise FetchError(f"gupy parse failed: {exc}") from exc
-            for item in page_jobs:
-                key = item.external_id or item.url
-                if key not in seen:
-                    seen.add(key)
-                    items.append(item)
+            page_jobs = self._page(page)
+            dedupe_jobs(items, seen, page_jobs)
             if len(page_jobs) < GUPY_PAGE_SIZE:
                 break
         return tuple(items)

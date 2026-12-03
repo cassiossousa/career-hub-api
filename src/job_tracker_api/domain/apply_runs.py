@@ -15,7 +15,7 @@ review actions) lives in ``domain/apply_run_status.py``. See
 
 from __future__ import annotations
 
-from collections.abc import Mapping
+from collections.abc import Mapping, Sized
 from dataclasses import dataclass, field
 from datetime import datetime
 from typing import Protocol
@@ -58,6 +58,35 @@ from job_tracker_api.domain.validation import (
 APPLY_RUN_ERROR_MAX_LENGTH = 500
 
 
+def _require_positive_id(value: int, name: str) -> None:
+    if isinstance(value, bool) or not isinstance(value, int) or value <= 0:
+        raise DomainValidationError(f"{name} must be a positive integer")
+    if value > BIGINT_MAX:
+        raise DomainValidationError(f"{name} exceeds BIGINT range")
+
+
+def _require_max_len(value: Sized | None, limit: int, name: str) -> None:
+    if value is not None and len(value) > limit:
+        raise DomainValidationError(f"{name} must have at most {limit} entries")
+
+
+def _require_aware(value: datetime, name: str) -> None:
+    if value.tzinfo is None:
+        raise DomainValidationError(f"{name} must be timezone-aware")
+
+
+def _coerce_run_status(value: ApplyRunStatus | None) -> ApplyRunStatus | None:
+    if value is None or isinstance(value, ApplyRunStatus):
+        return value
+    return ApplyRunStatus(value)
+
+
+def _coerce_provider(value: ApplyProvider) -> ApplyProvider:
+    if not isinstance(value, ApplyProvider):
+        return ApplyProvider(value)
+    return value
+
+
 class ApplyRunNotFoundError(LookupError):
     """Raised when a referenced apply run does not exist."""
 
@@ -83,13 +112,9 @@ class ApplyRunDraft:
     provider: ApplyProvider = ApplyProvider.UNKNOWN
 
     def __post_init__(self) -> None:
-        if not isinstance(self.provider, ApplyProvider):
-            object.__setattr__(self, "provider", ApplyProvider(self.provider))
+        object.__setattr__(self, "provider", _coerce_provider(self.provider))
         for value, name in ((self.application_id, "application_id"), (self.job_id, "job_id")):
-            if isinstance(value, bool) or not isinstance(value, int) or value <= 0:
-                raise DomainValidationError(f"{name} must be a positive integer")
-            if value > BIGINT_MAX:
-                raise DomainValidationError(f"{name} exceeds BIGINT range")
+            _require_positive_id(value, name)
 
 
 @dataclass(frozen=True, slots=True)
@@ -112,18 +137,12 @@ class ApplyRun:
     error: str | None = None
 
     def __post_init__(self) -> None:
-        if not isinstance(self.status, ApplyRunStatus):
-            object.__setattr__(self, "status", ApplyRunStatus(self.status))
-        if not isinstance(self.provider, ApplyProvider):
-            object.__setattr__(self, "provider", ApplyProvider(self.provider))
+        object.__setattr__(self, "status", _coerce_run_status(self.status))
+        object.__setattr__(self, "provider", _coerce_provider(self.provider))
         if self.attempt < 0:
             raise DomainValidationError("attempt must be non-negative")
-        if len(self.form_fields) > APPLY_MAX_FIELDS:
-            raise DomainValidationError(f"form_fields must have at most {APPLY_MAX_FIELDS} entries")
-        if len(self.proposed_answers) > APPLY_MAX_ANSWERS:
-            raise DomainValidationError(
-                f"proposed_answers must have at most {APPLY_MAX_ANSWERS} entries"
-            )
+        _require_max_len(self.form_fields, APPLY_MAX_FIELDS, "form_fields")
+        _require_max_len(self.proposed_answers, APPLY_MAX_ANSWERS, "proposed_answers")
         object.__setattr__(
             self,
             "error",
@@ -133,10 +152,9 @@ class ApplyRun:
             (self.created_at, "created_at"),
             (self.updated_at, "updated_at"),
         ):
-            if value.tzinfo is None:
-                raise DomainValidationError(f"{name} must be timezone-aware")
-        if self.submitted_at is not None and self.submitted_at.tzinfo is None:
-            raise DomainValidationError("submitted_at must be timezone-aware")
+            _require_aware(value, name)
+        if self.submitted_at is not None:
+            _require_aware(self.submitted_at, "submitted_at")
 
 
 @dataclass(frozen=True, slots=True)
@@ -153,14 +171,9 @@ class ApplyRunPatch:
     submitted: bool = False
 
     def __post_init__(self) -> None:
-        if self.status is not None and not isinstance(self.status, ApplyRunStatus):
-            object.__setattr__(self, "status", ApplyRunStatus(self.status))
-        if self.form_fields is not None and len(self.form_fields) > APPLY_MAX_FIELDS:
-            raise DomainValidationError(f"form_fields must have at most {APPLY_MAX_FIELDS} entries")
-        if self.proposed_answers is not None and len(self.proposed_answers) > APPLY_MAX_ANSWERS:
-            raise DomainValidationError(
-                f"proposed_answers must have at most {APPLY_MAX_ANSWERS} entries"
-            )
+        object.__setattr__(self, "status", _coerce_run_status(self.status))
+        _require_max_len(self.form_fields, APPLY_MAX_FIELDS, "form_fields")
+        _require_max_len(self.proposed_answers, APPLY_MAX_ANSWERS, "proposed_answers")
         if self.clear_error and self.error is not None:
             raise DomainValidationError("clear_error cannot be combined with error")
         if self.error is not None:

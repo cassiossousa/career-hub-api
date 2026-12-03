@@ -83,8 +83,7 @@ def _relative_posted_at(text: str, *, now: datetime) -> datetime | None:
     return now - count * delta
 
 
-def _amount(raw: str) -> int | None:
-    """``"5.000"``/``"5,000"``/``"50K"``/``"6878.65"`` -> integer amount."""
+def _amount_token(raw: str) -> tuple[str, int] | None:
     token = raw.strip().replace("R$", "").replace("US$", "").replace("$", "").strip()
     if not token:
         return None
@@ -92,7 +91,10 @@ def _amount(raw: str) -> int | None:
     if token[-1] in "kK":
         multiplier = 1000
         token = token[:-1]
-    token = token.replace(" ", "")
+    return token.replace(" ", ""), multiplier
+
+
+def _amount_value(token: str, multiplier: int) -> int | None:
     if not re.fullmatch(r"\d[\d.,]*", token):
         return None
     normalized = normalize_mixed_separators(token)
@@ -103,6 +105,15 @@ def _amount(raw: str) -> int | None:
     except ValueError:
         return None
     return int(value) if value > 0 else None
+
+
+def _amount(raw: str) -> int | None:
+    """``"5.000"``/``"5,000"``/``"50K"``/``"6878.65"`` -> integer amount."""
+    parsed = _amount_token(raw)
+    if parsed is None:
+        return None
+    token, multiplier = parsed
+    return _amount_value(token, multiplier)
 
 
 def _fallback_normalize(token: str) -> str:
@@ -118,16 +129,28 @@ def _fallback_normalize(token: str) -> str:
     return token
 
 
-def _salary_text(text: str) -> tuple[int | None, int | None, str | None]:
-    """Parse ``"R$ 5.000 - R$ 8.000"`` / ``"$50K-$70K"`` salary strings."""
-    if not text:
-        return None, None, None
-    currency = "BRL" if "R$" in text else ("USD" if "$" in text else None)
-    amounts = [
+def _salary_currency(text: str) -> str | None:
+    if "R$" in text:
+        return "BRL"
+    if "$" in text:
+        return "USD"
+    return None
+
+
+def _salary_amounts(text: str) -> list[int]:
+    return [
         amount
         for match in _AMOUNT_RE.finditer(text)
         if (amount := _amount(match.group(0))) is not None
     ]
+
+
+def _salary_text(text: str) -> tuple[int | None, int | None, str | None]:
+    """Parse ``"R$ 5.000 - R$ 8.000"`` / ``"$50K-$70K"`` salary strings."""
+    if not text:
+        return None, None, None
+    currency = _salary_currency(text)
+    amounts = _salary_amounts(text)
     if not amounts:
         return None, None, currency
     low, high = min(amounts), max(amounts)
@@ -139,22 +162,28 @@ def _detected_extensions(job: dict[str, object]) -> dict[str, object]:
     return ext if isinstance(ext, dict) else {}
 
 
+def _highlight_block(entry: dict[str, object]) -> str:
+    title = _as_str(entry.get("title"))
+    items = entry.get("items")
+    if not isinstance(items, list):
+        return ""
+    lines = [f"{title}:"] if title else []
+    lines.extend(f"- {_as_str(item)}" for item in items if _as_str(item))
+    if len(lines) <= (1 if title else 0):
+        return ""
+    return "\n".join(lines)
+
+
 def _highlights_text(job: dict[str, object]) -> str:
     """``job_highlights`` ({title, items[]} entries) -> plain text block."""
     highlights = job.get("job_highlights")
     blocks: list[str] = []
     entries = highlights if isinstance(highlights, list) else []
     for entry in entries:
-        if not isinstance(entry, dict):
-            continue
-        title = _as_str(entry.get("title"))
-        items = entry.get("items")
-        if not isinstance(items, list):
-            continue
-        lines = [f"{title}:"] if title else []
-        lines.extend(f"- {_as_str(item)}" for item in items if _as_str(item))
-        if len(lines) > (1 if title else 0):
-            blocks.append("\n".join(lines))
+        if isinstance(entry, dict):
+            block = _highlight_block(entry)
+            if block:
+                blocks.append(block)
     return "\n\n".join(blocks)
 
 
@@ -171,6 +200,57 @@ def _extensions_tags(job: dict[str, object]) -> tuple[str, ...]:
     return tuple(tags)
 
 
+def _google_company(job: dict[str, object]) -> str:
+    return _as_str(job.get("company_name")) or "Unknown"
+
+
+def _google_location(location: str) -> str:
+    return location or "Worldwide"
+
+
+def _google_external_id(job_id: str) -> str | None:
+    return f"google:{job_id}" if job_id else None
+
+
+def _google_remote(location: str, ext: dict[str, object]) -> bool:
+    return "remote" in location.casefold() or ext.get("work_from_home") is True
+
+
+def _google_salary(
+    ext: dict[str, object], job: dict[str, object]
+) -> tuple[int | None, int | None, str | None]:
+    return _salary_text(_as_str(ext.get("salary")) or _as_str(job.get("salary")))
+
+
+def _google_description(job: dict[str, object]) -> str:
+    highlights = _highlights_text(job)
+    return "\n\n".join(part for part in (_as_str(job.get("description")), highlights) if part)
+
+
+def _google_job(job: dict[str, object], *, now: datetime) -> IngestedJob | None:
+    title = _as_str(job.get("title"))
+    url = _job_url(job)
+    if not title or not url:
+        return None
+    location = _as_str(job.get("location"))
+    ext = _detected_extensions(job)
+    salary_min, salary_max, currency = _google_salary(ext, job)
+    return IngestedJob(
+        url=url,
+        title=title,
+        company=_google_company(job),
+        location=_google_location(location),
+        external_id=_google_external_id(_as_str(job.get("job_id"))),
+        description=_google_description(job),
+        remote=_google_remote(location, ext),
+        posted_at=_relative_posted_at(_as_str(ext.get("posted_at")), now=now),
+        salary_min=salary_min,
+        salary_max=salary_max,
+        currency=currency,
+        tags=_extensions_tags(job),
+    )
+
+
 def parse_google_jobs(payload: object, *, now: datetime) -> tuple[IngestedJob, ...]:
     """Parse one SerpApi google_jobs response into IngestedJob tuples."""
     if not isinstance(payload, dict):
@@ -182,38 +262,9 @@ def parse_google_jobs(payload: object, *, now: datetime) -> tuple[IngestedJob, .
     for job in jobs:
         if not isinstance(job, dict):
             continue
-        title = _as_str(job.get("title"))
-        url = _job_url(job)
-        if not title or not url:
-            continue
-        location = _as_str(job.get("location"))
-        job_id = _as_str(job.get("job_id"))
-        ext = _detected_extensions(job)
-        highlights = _highlights_text(job)
-        description = "\n\n".join(
-            part for part in (_as_str(job.get("description")), highlights) if part
-        )
-        salary_min, salary_max, currency = _salary_text(
-            _as_str(ext.get("salary")) or _as_str(job.get("salary"))
-        )
-        remote = "remote" in location.casefold() or ext.get("work_from_home") is True
-        posted_raw = _as_str(ext.get("posted_at"))
-        items.append(
-            IngestedJob(
-                url=url,
-                title=title,
-                company=_as_str(job.get("company_name")) or "Unknown",
-                location=location or "Worldwide",
-                external_id=f"google:{job_id}" if job_id else None,
-                description=description,
-                remote=remote,
-                posted_at=_relative_posted_at(posted_raw, now=now),
-                salary_min=salary_min,
-                salary_max=salary_max,
-                currency=currency,
-                tags=_extensions_tags(job),
-            )
-        )
+        ingested = _google_job(job, now=now)
+        if ingested is not None:
+            items.append(ingested)
     return tuple(items)
 
 

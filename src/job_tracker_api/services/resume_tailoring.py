@@ -52,24 +52,28 @@ class TailoredResumeDraft:
     meta: Mapping[str, object]
 
 
+@dataclass(frozen=True, slots=True)
+class ResumeTailoringDeps:
+    """Services wired into ``ResumeTailoringService``."""
+
+    match: MatchService
+    resumes: ResumeRepository
+    applications: ApplicationRepository
+    jobs: JobRepository
+    events: ApplicationEventRepository
+    drafter: ResumeTailoringDrafter | None = None
+
+
 class ResumeTailoringService:
     """Suggestions and dry-run tailoring for one application's resume."""
 
-    def __init__(
-        self,
-        match: MatchService,
-        resumes: ResumeRepository,
-        applications: ApplicationRepository,
-        jobs: JobRepository,
-        events: ApplicationEventRepository,
-        drafter: ResumeTailoringDrafter | None = None,
-    ) -> None:
-        self._match = match
-        self._resumes = resumes
-        self._applications = applications
-        self._jobs = jobs
-        self._events = events
-        self._drafter = drafter
+    def __init__(self, deps: ResumeTailoringDeps) -> None:
+        self._match = deps.match
+        self._resumes = deps.resumes
+        self._applications = deps.applications
+        self._jobs = deps.jobs
+        self._events = deps.events
+        self._drafter = deps.drafter
 
     @property
     def llm_enabled(self) -> bool:

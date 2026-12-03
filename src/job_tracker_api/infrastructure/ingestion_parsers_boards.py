@@ -62,18 +62,47 @@ def _remote_flag(*texts: str) -> bool:
     return any("remote" in text.casefold() for text in texts if text)
 
 
-def _named_tags(items: object) -> tuple[str, ...]:
-    """``[{"name": ...}]`` board objects -> deduped slug tags."""
-    tags: list[str] = []
-    seen: set[str] = set()
-    if isinstance(items, list):
-        for entry in items:
-            if isinstance(entry, dict):
-                slug = slugify_tag(_as_str(entry.get("name")))
-                if slug and slug not in seen:
-                    seen.add(slug)
-                    tags.append(slug)
-    return tuple(tags)
+def _named_tag_slugs(items: object) -> tuple[str, ...]:
+    """``[{"name": ...}]`` board objects -> slug tags, deduped in order."""
+    if not isinstance(items, list):
+        return ()
+    slugs = (slugify_tag(_as_str(entry.get("name"))) for entry in items if isinstance(entry, dict))
+    return tuple(dict.fromkeys(slug for slug in slugs if slug))
+
+
+def _location_or_remote(location_name: str, remote: bool) -> str:
+    return location_name or ("Remote" if remote else "Worldwide")
+
+
+def _greenhouse_posted_at(posting: dict[str, object]) -> datetime | None:
+    return _parse_iso_datetime(posting.get("first_published")) or _parse_iso_datetime(
+        posting.get("updated_at")
+    )
+
+
+def _greenhouse_job(
+    posting: dict[str, object], *, board: str, fallback_company: str
+) -> IngestedJob | None:
+    job_id = posting.get("id")
+    title = _as_str(posting.get("title"))
+    url = _as_str(posting.get("absolute_url"))
+    if job_id is None or not title or not url:
+        return None
+    location = _as_dict(posting.get("location"))
+    location_name = _as_str(location.get("name"))
+    content = html.unescape(_as_str(posting.get("content")))
+    return IngestedJob(
+        url=url,
+        title=title,
+        company=_as_str(posting.get("company_name")) or fallback_company,
+        location=_location_or_remote(location_name, _remote_flag(title)),
+        external_id=f"{board}:{job_id}",
+        description=html_to_text(content),
+        remote=_remote_flag(location_name, title),
+        posted_at=_greenhouse_posted_at(posting),
+        tags=_named_tag_slugs(posting.get("departments"))
+        + _named_tag_slugs(posting.get("offices")),
+    )
 
 
 def parse_greenhouse_board(payload: object, *, board: str) -> tuple[IngestedJob, ...]:
@@ -88,29 +117,9 @@ def parse_greenhouse_board(payload: object, *, board: str) -> tuple[IngestedJob,
     for posting in jobs:
         if not isinstance(posting, dict):
             continue
-        job_id = posting.get("id")
-        title = _as_str(posting.get("title"))
-        url = _as_str(posting.get("absolute_url"))
-        if job_id is None or not title or not url:
-            continue
-        location = _as_dict(posting.get("location"))
-        location_name = _as_str(location.get("name"))
-        content = html.unescape(_as_str(posting.get("content")))
-        company = _as_str(posting.get("company_name")) or fallback_company
-        items.append(
-            IngestedJob(
-                url=url,
-                title=title,
-                company=company,
-                location=location_name or ("Remote" if _remote_flag(title) else "Worldwide"),
-                external_id=f"{board}:{job_id}",
-                description=html_to_text(content),
-                remote=_remote_flag(location_name, title),
-                posted_at=_parse_iso_datetime(posting.get("first_published"))
-                or _parse_iso_datetime(posting.get("updated_at")),
-                tags=_named_tags(posting.get("departments")) + _named_tags(posting.get("offices")),
-            )
-        )
+        job = _greenhouse_job(posting, board=board, fallback_company=fallback_company)
+        if job is not None:
+            items.append(job)
     return tuple(items)
 
 
@@ -129,6 +138,12 @@ def _lever_description(posting: dict[str, object]) -> str:
     return "\n\n".join(part for part in parts if part)
 
 
+def _salary_bound(value: object) -> int | None:
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        return None
+    return int(value)
+
+
 def _lever_salary(posting: dict[str, object]) -> tuple[int | None, int | None, str | None]:
     """``salaryRange`` -> (min, max, currency); absent/invalid -> (None, None, None)."""
     salary = posting.get("salaryRange")
@@ -137,11 +152,38 @@ def _lever_salary(posting: dict[str, object]) -> tuple[int | None, int | None, s
     currency = _as_str(salary.get("currency"))
     if len(currency) != 3 or not currency.isalpha():
         currency = ""
-    low = salary.get("min")
-    high = salary.get("max")
-    min_value = int(low) if isinstance(low, (int, float)) and not isinstance(low, bool) else None
-    max_value = int(high) if isinstance(high, (int, float)) and not isinstance(high, bool) else None
-    return min_value, max_value, currency or None
+    return (
+        _salary_bound(salary.get("min")),
+        _salary_bound(salary.get("max")),
+        currency or None,
+    )
+
+
+def _lever_job(posting: dict[str, object], *, company: str, display: str) -> IngestedJob | None:
+    job_id = posting.get("id")
+    title = _as_str(posting.get("text"))
+    url = _as_str(posting.get("hostedUrl"))
+    if job_id is None or not title or not url:
+        return None
+    categories = _as_dict(posting.get("categories"))
+    location_name = _as_str(categories.get("location"))
+    workplace = _as_str(categories.get("workplaceType"))
+    remote = workplace.casefold() == "remote" or _remote_flag(location_name, title)
+    salary_min, salary_max, currency = _lever_salary(posting)
+    return IngestedJob(
+        url=url,
+        title=title,
+        company=display,
+        location=_location_or_remote(location_name, remote),
+        external_id=f"{company}:{job_id}",
+        description=_lever_description(posting),
+        remote=remote,
+        posted_at=_parse_epoch_ms(posting.get("createdAt")),
+        salary_min=salary_min,
+        salary_max=salary_max,
+        currency=currency,
+        contract_type=_as_str(categories.get("commitment")) or None,
+    )
 
 
 def parse_lever_board(payload: object, *, company: str) -> tuple[IngestedJob, ...]:
@@ -153,30 +195,7 @@ def parse_lever_board(payload: object, *, company: str) -> tuple[IngestedJob, ..
     for posting in payload:
         if not isinstance(posting, dict):
             continue
-        job_id = posting.get("id")
-        title = _as_str(posting.get("text"))
-        url = _as_str(posting.get("hostedUrl"))
-        if job_id is None or not title or not url:
-            continue
-        categories = _as_dict(posting.get("categories"))
-        location_name = _as_str(categories.get("location"))
-        workplace = _as_str(categories.get("workplaceType"))
-        remote = workplace.casefold() == "remote" or _remote_flag(location_name, title)
-        salary_min, salary_max, currency = _lever_salary(posting)
-        items.append(
-            IngestedJob(
-                url=url,
-                title=title,
-                company=display,
-                location=location_name or ("Remote" if remote else "Worldwide"),
-                external_id=f"{company}:{job_id}",
-                description=_lever_description(posting),
-                remote=remote,
-                posted_at=_parse_epoch_ms(posting.get("createdAt")),
-                salary_min=salary_min,
-                salary_max=salary_max,
-                currency=currency,
-                contract_type=_as_str(categories.get("commitment")) or None,
-            )
-        )
+        job = _lever_job(posting, company=company, display=display)
+        if job is not None:
+            items.append(job)
     return tuple(items)

@@ -8,6 +8,7 @@ import sqlalchemy as sa
 from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session
 
+from job_tracker_api.domain.job_repository import SeenSnapshot
 from job_tracker_api.domain.jobs import (
     Job,
     JobArea,
@@ -126,17 +127,13 @@ class SqlAlchemyJobRepository:
         *,
         source: JobSource,
         closed_at: datetime,
-        refreshed_ids: tuple[JobId, ...],
-        seen_urls: tuple[str, ...],
-        seen_external_ids: tuple[str, ...],
+        seen: SeenSnapshot,
     ) -> int:
         return close_unseen_jobs(
             self._session,
             source=source,
             closed_at=closed_at,
-            refreshed_ids=refreshed_ids,
-            seen_urls=seen_urls,
-            seen_external_ids=seen_external_ids,
+            seen=seen,
         )
 
     @staticmethod

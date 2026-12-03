@@ -32,11 +32,15 @@ class LlmCompletion:
     def __post_init__(self) -> None:
         if not isinstance(self.text, str) or len(self.text) > LLM_TEXT_MAX_LENGTH:
             raise DomainValidationError("completion text exceeds the size limit")
-        for name, value in (("tokens_in", self.tokens_in), ("tokens_out", self.tokens_out)):
-            if isinstance(value, bool) or not isinstance(value, int) or value < 0:
-                raise DomainValidationError(f"{name} must be a non-negative integer")
+        _require_token_count("tokens_in", self.tokens_in)
+        _require_token_count("tokens_out", self.tokens_out)
         if not self.model.strip():
             raise DomainValidationError("model must not be blank")
+
+
+def _require_token_count(name: str, value: int) -> None:
+    if isinstance(value, bool) or not isinstance(value, int) or value < 0:
+        raise DomainValidationError(f"{name} must be a non-negative integer")
 
 
 class LlmGateway(Protocol):

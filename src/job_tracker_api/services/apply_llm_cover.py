@@ -17,16 +17,16 @@ from job_tracker_api.domain.apply_answers import (
     propose_cover_letter_uploads,
 )
 from job_tracker_api.domain.apply_artifacts import resume_to_text
-from job_tracker_api.domain.apply_forms import (
-    ApplyAnswerSource,
-    ApplyFormField,
-    ProposedAnswer,
-)
+from job_tracker_api.domain.apply_forms import ApplyAnswerSource
 from job_tracker_api.domain.apply_runs import ApplyRun
 from job_tracker_api.domain.jobs import Job
 from job_tracker_api.domain.profile_facts import ProfileFact
 from job_tracker_api.domain.resumes import ResumeContent
-from job_tracker_api.services.apply_llm import ApplyAnswerDrafter
+from job_tracker_api.services.apply_llm import (
+    AnswerDraftRequest,
+    ApplyAnswerDrafter,
+    DraftAudit,
+)
 from job_tracker_api.services.apply_llm_parse import (
     LLM_ANSWER_CONFIDENCE,
     parse_cover_letter,
@@ -66,22 +66,20 @@ class ApplyCoverLetterDrafter(ApplyAnswerDrafter):
         letter = parse_cover_letter(completion.text)
         self._record(
             run,
-            prompt_sha256=prompt_sha256,
-            tokens_in=completion.tokens_in,
-            tokens_out=completion.tokens_out,
-            drafted=1 if letter is not None else 0,
-            target="cover_letter",
+            DraftAudit(
+                prompt_sha256=prompt_sha256,
+                tokens_in=completion.tokens_in,
+                tokens_out=completion.tokens_out,
+                drafted=1 if letter is not None else 0,
+                target="cover_letter",
+            ),
         )
         return letter
 
     def maybe_draft_cover_letter(
         self,
+        request: AnswerDraftRequest,
         *,
-        run: ApplyRun,
-        job: Job,
-        fields: Sequence[ApplyFormField],
-        answers: dict[str, ProposedAnswer],
-        facts: Sequence[ProfileFact],
         has_cover_letter: bool,
         resume: ResumeContent | None,
     ) -> str | None:
@@ -89,26 +87,27 @@ class ApplyCoverLetterDrafter(ApplyAnswerDrafter):
 
         On success the unanswered cover-letter file fields are proposed
         with the ``ai`` source and the letter text is returned for the
-        run's artifact preview. Mutates ``answers`` in place.
+        run's artifact preview. Mutates ``request.answers`` in place.
         """
         if has_cover_letter:
             return None
         wants_letter = any(
-            is_cover_letter_upload(field) and field.key not in answers for field in fields
+            is_cover_letter_upload(field) and field.key not in request.answers
+            for field in request.fields
         )
         if not wants_letter:
             return None
         letter = self.draft_cover_letter(
-            run=run,
-            job=job,
-            facts=facts,
+            run=request.run,
+            job=request.job,
+            facts=request.facts,
             resume_excerpt=resume_to_text(resume) if resume is not None else "",
         )
         if letter is None:
             return None
         propose_cover_letter_uploads(
-            fields,
-            answers,
+            request.fields,
+            request.answers,
             source=ApplyAnswerSource.AI,
             confidence=LLM_ANSWER_CONFIDENCE,
         )

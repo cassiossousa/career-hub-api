@@ -5,7 +5,7 @@ from __future__ import annotations
 from hypothesis import HealthCheck, given, settings
 from hypothesis import strategies as st
 
-from job_tracker_api.domain.job_filters import evaluate_filter_result
+from job_tracker_api.domain.job_filters import FilterSubject, evaluate_filter_result
 from job_tracker_api.domain.job_types import (
     JobArea,
     JobFilterResult,
@@ -82,7 +82,8 @@ def _passes_earlier_rules(
 def test_filter_result_precedence_chain(job: _JobInputs, filters: PortfolioFilters) -> None:
     level, area, location, remote = job
     result = evaluate_filter_result(
-        level=level, area=area, location=location, remote=remote, filters=filters
+        subject=FilterSubject(level=level, area=area, location=location, remote=remote),
+        filters=filters,
     )
     assert isinstance(result, JobFilterResult)
     assert _passes_earlier_rules(
@@ -95,7 +96,8 @@ def test_filter_result_precedence_chain(job: _JobInputs, filters: PortfolioFilte
 def test_empty_filters_always_pass(job: _JobInputs) -> None:
     level, area, location, remote = job
     result = evaluate_filter_result(
-        level=level, area=area, location=location, remote=remote, filters=_filters()
+        subject=FilterSubject(level=level, area=area, location=location, remote=remote),
+        filters=_filters(),
     )
     assert result is JobFilterResult.PASSED
 
@@ -106,6 +108,7 @@ def test_remote_only_is_the_last_gate(job: _JobInputs) -> None:
     level, area, location, remote = job
     filters = _filters(remote_only=True)
     result = evaluate_filter_result(
-        level=level, area=area, location=location, remote=remote, filters=filters
+        subject=FilterSubject(level=level, area=area, location=location, remote=remote),
+        filters=filters,
     )
     assert result is (JobFilterResult.PASSED if remote else JobFilterResult.FILTERED_REMOTE)

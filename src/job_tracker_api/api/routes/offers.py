@@ -8,6 +8,7 @@ from typing import Annotated
 from fastapi import APIRouter, Depends, Path, Query, Response, status
 
 from job_tracker_api.api.dependencies import get_offer_service, require_api_key
+from job_tracker_api.api.patch_fields import apply_patch_clears
 from job_tracker_api.api.schemas import (
     OfferCreate,
     OfferListResponse,
@@ -42,41 +43,18 @@ OfferIdPath = Annotated[int, Path(ge=1, le=BIGINT_MAX)]
 ApplicationIdPath = Annotated[int, Path(ge=1, le=BIGINT_MAX)]
 
 
-def _blank_to_none(value: str | None) -> bool:
-    """A provided blank string clears the field, same as explicit null."""
-    return value is None or not value.strip()
+_NULL_CLEAR_FLAGS = {
+    "salary_min": "clear_salary_min",
+    "salary_max": "clear_salary_max",
+    "decided_at": "clear_decided_at",
+}
+_BLANK_CLEAR_FIELDS = ("equity_notes", "benefits_notes", "notes")
 
 
 def _offer_patch(body: OfferPatch) -> DomainOfferPatch:
-    fields = body.model_fields_set
-    return DomainOfferPatch(
-        currency=body.currency if "currency" in fields else None,
-        salary_min=(
-            body.salary_min if "salary_min" in fields and body.salary_min is not None else None
-        ),
-        clear_salary_min="salary_min" in fields and body.salary_min is None,
-        salary_max=(
-            body.salary_max if "salary_max" in fields and body.salary_max is not None else None
-        ),
-        clear_salary_max="salary_max" in fields and body.salary_max is None,
-        equity_notes=(
-            body.equity_notes
-            if "equity_notes" in fields and not _blank_to_none(body.equity_notes)
-            else None
-        ),
-        clear_equity_notes=("equity_notes" in fields and _blank_to_none(body.equity_notes)),
-        benefits_notes=(
-            body.benefits_notes
-            if "benefits_notes" in fields and not _blank_to_none(body.benefits_notes)
-            else None
-        ),
-        clear_benefits_notes=("benefits_notes" in fields and _blank_to_none(body.benefits_notes)),
-        status=body.status if "status" in fields else None,
-        decided_at=body.decided_at if "decided_at" in fields else None,
-        clear_decided_at="decided_at" in fields and body.decided_at is None,
-        notes=body.notes if "notes" in fields and not _blank_to_none(body.notes) else None,
-        clear_notes="notes" in fields and _blank_to_none(body.notes),
-    )
+    data = {name: getattr(body, name) for name in body.model_fields_set}
+    apply_patch_clears(data, null_clears=_NULL_CLEAR_FLAGS, blank_fields=_BLANK_CLEAR_FIELDS)
+    return DomainOfferPatch(**data)
 
 
 def _require_aware(value: datetime | None, *, field: str) -> datetime | None:
