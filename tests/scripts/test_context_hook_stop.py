@@ -5,6 +5,8 @@ from __future__ import annotations
 from pathlib import Path
 
 from tests.scripts.context_hook_helpers import (
+    _git,
+    make_git_project,
     make_project,
     parse_stdout,
     run_hook,
@@ -71,8 +73,10 @@ def _stop(project: Path, prompt_id: str, *, active: bool = False) -> str:
     return result.stdout
 
 
-def test_stop_blocks_once_per_prompt_when_flag_is_set(tmp_path: Path) -> None:
-    project = make_project(tmp_path)
+def test_stop_blocks_once_per_prompt_when_flag_is_set_and_work_is_pushed(
+    tmp_path: Path,
+) -> None:
+    project = make_git_project(tmp_path)
     _flag_unsurveyed_edit(project)
 
     first = _stop(project, "p1")
@@ -93,8 +97,31 @@ def test_stop_blocks_once_per_prompt_when_flag_is_set(tmp_path: Path) -> None:
     assert _stop(project, "p3", active=True).strip() == ""
 
 
+def test_stop_stays_silent_until_changes_are_committed_and_pushed(tmp_path: Path) -> None:
+    project = make_git_project(tmp_path)
+    _flag_unsurveyed_edit(project)
+
+    # uncommitted change -> silent, and the once-per-prompt marker stays free
+    (project / "src").mkdir()
+    (project / "src" / "foo.py").write_text("x = 1\n", encoding="utf-8")
+    assert _stop(project, "p1").strip() == ""
+
+    # committed but unpushed -> still silent
+    _git(project, "add", "-A")
+    _git(project, "commit", "-m", "work")
+    assert _stop(project, "p2").strip() == ""
+
+    # pushed -> the very end: nudge fires. p1 was attempted while dirty, so
+    # its once-per-prompt marker was never consumed and it blocks now.
+    _git(project, "push")
+    out = parse_stdout(_stop(project, "p1"))
+    assert out is not None
+    assert out["decision"] == "block"
+    assert "context-scout" in str(out["reason"])
+
+
 def test_stop_is_silent_without_the_unsurveyed_edits_flag(tmp_path: Path) -> None:
-    project = make_project(tmp_path)
+    project = make_git_project(tmp_path)
     result = run_hook(
         project,
         {

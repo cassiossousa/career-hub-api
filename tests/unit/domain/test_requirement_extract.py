@@ -98,3 +98,16 @@ def test_max_items_bounded() -> None:
     body = "Requisitos\n" + "".join(f"- item {i}\n" for i in range(60))
     reqs = extract_requirements("Dev", body)
     assert len(reqs) == 20
+
+
+def test_legal_boilerplate_section_yields_nothing() -> None:
+    reqs = extract_requirements(
+        "Dev",
+        "Equal Opportunity Employer\n- We celebrate diversity\n\nRequisitos\n- Python\n",
+    )
+    assert [r.text for r in reqs] == ["Python"]
+
+
+def test_pt_heading_variant_from_shared_lexicon() -> None:
+    reqs = extract_requirements("Dev", "O que você precisa\n- Inglês avançado\n")
+    assert [r.text for r in reqs] == ["Inglês avançado"]

@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
 """.agents/context lifecycle hook — job-tracker-api implementation.
 
-Wired for SessionStart, PostCompaction, and SessionEnd only: the
-PostToolUse/Stop/UserPromptSubmit events fired on every edit, turn, and
-prompt and were pure noise. Their handlers remain in context_hook_lib.py
-(spec-covered) so the wiring can be restored deliberately. Always exits 0;
-any internal failure is silent so hooks never break a session.
+Wired for SessionStart, PostCompaction, PostToolUse, Stop, and SessionEnd:
+PostToolUse only writes the unsurveyed-edits flag (silent), and the Stop
+nudge fires solely once the tree is clean and fully pushed — the very end
+of the work, never mid-task. UserPromptSubmit stays retired. Always exits
+0; any internal failure is silent so hooks never break a session.
 
 Stdlib only — this script runs inside agent hook shells where the project
 environment (uv/venv) may not be active. Port of career-hub's

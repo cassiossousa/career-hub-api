@@ -23,12 +23,12 @@ from job_tracker_api.infrastructure.ingestion_fetchers_google import (
     GoogleJobsFetcher,
 )
 from job_tracker_api.infrastructure.ingestion_fetchers_solides import SolidesFetcher
-from job_tracker_api.infrastructure.ingestion_parsers import (
-    REMOTEOK_API_URL,
+from job_tracker_api.infrastructure.ingestion_parsers_empregos import EMPREGOS_SEARCH_URL
+from job_tracker_api.infrastructure.ingestion_parsers_remoteok import REMOTEOK_API_URL
+from job_tracker_api.infrastructure.ingestion_parsers_remotive import REMOTIVE_API_URL
+from job_tracker_api.infrastructure.ingestion_parsers_weworkremotely import (
     WEWORKREMOTELY_PROGRAMMING_RSS,
 )
-from job_tracker_api.infrastructure.ingestion_parsers_empregos import EMPREGOS_SEARCH_URL
-from job_tracker_api.infrastructure.ingestion_parsers_remotive import REMOTIVE_API_URL
 
 from .fetcher_fakes import FakeHttp
 

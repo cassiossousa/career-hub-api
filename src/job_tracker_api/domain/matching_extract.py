@@ -17,11 +17,8 @@ from job_tracker_api.domain.matching_text import (
 )
 from job_tracker_api.domain.portfolio import PortfolioContent
 from job_tracker_api.domain.portfolio_experience import ExperienceEntry
-from job_tracker_api.domain.requirement_extract import (
-    _LEGAL_HEADINGS,
-    _heading_key,
-    _looks_like_heading,
-)
+from job_tracker_api.domain.requirement_extract import _heading_key, _looks_like_heading
+from job_tracker_api.domain.requirement_lexicon import _LEGAL_HEADINGS
 from job_tracker_api.domain.resumes import ResumeContent
 
 

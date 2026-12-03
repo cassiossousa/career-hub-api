@@ -113,6 +113,12 @@ class ApplyRunReviewer:
                 merged[key] = ProposedAnswer(value, ApplyAnswerSource.MANUAL, 1.0)
         return merged
 
+    def _update_or_404(self, run: ApplyRun, patch: ApplyRunPatch) -> ApplyRun:
+        updated = self._runs.update(run.id, patch)
+        if updated is None:
+            raise ApplyRunNotFoundError(f"apply run {run.id} not found")
+        return updated
+
     def _approve(self, run: ApplyRun, answers: Mapping[str, ProposedAnswer]) -> ApplyRun:
         require_transition(run.status, ApplyRunStatus.APPROVED)
         application = self._applications.get(run.application_id)
@@ -124,16 +130,14 @@ class ApplyRunReviewer:
         if missing:
             raise DomainValidationError(f"required fields unanswered: {', '.join(missing[:10])}")
         require_option_membership(run.form_fields, answers)
-        updated = self._runs.update(
-            run.id,
+        updated = self._update_or_404(
+            run,
             ApplyRunPatch(
                 status=ApplyRunStatus.APPROVED,
                 proposed_answers=answers,
                 clear_error=True,
             ),
         )
-        if updated is None:
-            raise ApplyRunNotFoundError(f"apply run {run.id} not found")
         self._events.add(
             ApplicationEventDraft(
                 application_id=run.application_id,
@@ -145,9 +149,7 @@ class ApplyRunReviewer:
 
     def _reject(self, run: ApplyRun) -> ApplyRun:
         require_transition(run.status, ApplyRunStatus.SKIPPED)
-        updated = self._runs.update(run.id, ApplyRunPatch(status=ApplyRunStatus.SKIPPED))
-        if updated is None:
-            raise ApplyRunNotFoundError(f"apply run {run.id} not found")
+        updated = self._update_or_404(run, ApplyRunPatch(status=ApplyRunStatus.SKIPPED))
         self._events.add(
             ApplicationEventDraft(
                 application_id=run.application_id,
@@ -173,13 +175,10 @@ class ApplyRunReviewer:
             raise InvalidApplyRunTransitionError(
                 f"apply run cannot be edited while {run.status.value}"
             )
-        updated = self._runs.update(
-            run.id,
+        return self._update_or_404(
+            run,
             ApplyRunPatch(status=status, proposed_answers=answers, clear_error=True),
         )
-        if updated is None:
-            raise ApplyRunNotFoundError(f"apply run {run.id} not found")
-        return updated
 
     def _mark_submitted(self, run: ApplyRun) -> ApplyRun:
         """Record that the human submitted the application themselves.
@@ -189,8 +188,8 @@ class ApplyRunReviewer:
         endpoint is ever contacted.
         """
         require_transition(run.status, ApplyRunStatus.SUBMITTED)
-        updated = self._runs.update(
-            run.id,
+        updated = self._update_or_404(
+            run,
             ApplyRunPatch(
                 status=ApplyRunStatus.SUBMITTED,
                 # Merge, don't overwrite: inspect-time metadata such as
@@ -200,8 +199,6 @@ class ApplyRunReviewer:
                 clear_error=True,
             ),
         )
-        if updated is None:
-            raise ApplyRunNotFoundError(f"apply run {run.id} not found")
         self._advance_application(run)
         return updated
 
@@ -235,9 +232,6 @@ class ApplyRunReviewer:
 
     def _retry(self, run: ApplyRun) -> ApplyRun:
         require_transition(run.status, ApplyRunStatus.QUEUED)
-        updated = self._runs.update(
-            run.id, ApplyRunPatch(status=ApplyRunStatus.QUEUED, clear_error=True)
+        return self._update_or_404(
+            run, ApplyRunPatch(status=ApplyRunStatus.QUEUED, clear_error=True)
         )
-        if updated is None:
-            raise ApplyRunNotFoundError(f"apply run {run.id} not found")
-        return updated

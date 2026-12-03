@@ -9,7 +9,6 @@ See ``.agents/context/0029-apply-runs.md`` and ``.agents/context/0032-manual-sub
 
 from __future__ import annotations
 
-from collections.abc import Sequence
 from dataclasses import dataclass, replace
 
 from job_tracker_api.domain.application_events import (
@@ -36,12 +35,12 @@ from job_tracker_api.domain.apply_runs import (
     ApplyRunStatus,
     AtsUnsupportedError,
 )
-from job_tracker_api.domain.cover_letters import CoverLetter, CoverLetterRepository
-from job_tracker_api.domain.jobs import Job, JobRepository
+from job_tracker_api.domain.cover_letters import CoverLetterRepository
+from job_tracker_api.domain.jobs import JobRepository
 from job_tracker_api.domain.portfolio import PortfolioRepository
 from job_tracker_api.domain.portfolio_content import PortfolioBasics
-from job_tracker_api.domain.profile_facts import ProfileFact, ProfileFactRepository
-from job_tracker_api.domain.resumes import Resume, ResumeRepository
+from job_tracker_api.domain.profile_facts import ProfileFactRepository
+from job_tracker_api.domain.resumes import ResumeRepository
 from job_tracker_api.domain.validation import (
     MAX_PAGE_SIZE,
     JobNotFoundError,
@@ -56,9 +55,9 @@ from job_tracker_api.services.apply_politeness import (
     ApplyInspectLimiter,
 )
 from job_tracker_api.services.apply_proposals import (
-    TemplateLetterRequest,
+    ProposalInputs,
     artifact_previews,
-    template_cover_letter,
+    template_letter,
 )
 
 
@@ -74,16 +73,6 @@ class ApplyRunProcessorDeps:
     portfolio: PortfolioRepository
     events: ApplicationEventRepository
     ats: AtsGateway
-
-
-@dataclass(frozen=True)
-class _ProposalInputs:
-    """Per-run documents shared by answer resolution and letter drafting."""
-
-    facts: Sequence[ProfileFact]
-    resume: Resume | None
-    cover_letter: CoverLetter | None
-    basics: PortfolioBasics
 
 
 class ApplyRunProcessor:
@@ -157,19 +146,19 @@ class ApplyRunProcessor:
         """Return a claimed run to ``queued`` when the budget is exhausted."""
         self._runs.update(run.id, ApplyRunPatch(status=ApplyRunStatus.QUEUED, clear_error=True))
 
-    def _docs(self, run: ApplyRun) -> _ProposalInputs:
+    def _docs(self, run: ApplyRun) -> ProposalInputs:
         facts, _total = self._facts.list_all(category=None, limit=MAX_PAGE_SIZE, offset=0)
         resume = self._resumes.get_by_application(run.application_id)
         cover_letter = self._cover_letters.get_by_application(run.application_id)
         basics = self._basics(resume_basics=resume.content.basics if resume else None)
-        return _ProposalInputs(facts=facts, resume=resume, cover_letter=cover_letter, basics=basics)
+        return ProposalInputs(facts=facts, resume=resume, cover_letter=cover_letter, basics=basics)
 
     def _letter(
         self,
         run: ApplyRun,
         inspection: AtsInspection,
         answers: dict[str, ProposedAnswer],
-        docs: _ProposalInputs,
+        docs: ProposalInputs,
     ) -> tuple[dict[str, ProposedAnswer], str | None]:
         job = self._jobs.get(run.job_id)
         if job is None:
@@ -187,25 +176,8 @@ class ApplyRunProcessor:
                 resume=docs.resume.content if docs.resume else None,
             )
         if letter is None and docs.cover_letter is None:
-            letter = self._template_letter(job, inspection, answers, docs)
+            letter = template_letter(job, inspection.fields, answers, docs)
         return answers, letter
-
-    @staticmethod
-    def _template_letter(
-        job: Job,
-        inspection: AtsInspection,
-        answers: dict[str, ProposedAnswer],
-        docs: _ProposalInputs,
-    ) -> str | None:
-        return template_cover_letter(
-            TemplateLetterRequest(
-                job=job,
-                fields=inspection.fields,
-                answers=answers,
-                resume_content=docs.resume.content if docs.resume else None,
-                basics=docs.basics,
-            )
-        )
 
     def _propose(
         self, run: ApplyRun, inspection: AtsInspection

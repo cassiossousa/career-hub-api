@@ -4,11 +4,13 @@ from __future__ import annotations
 
 import json
 import os
+import shutil
 import subprocess
 import sys
 from pathlib import Path
 
 SCRIPT = Path(__file__).resolve().parents[2] / "scripts" / "context_hook.py"
+GIT = shutil.which("git") or "git"
 
 INDEX_MD = "# Index\n\n| file | area |\n|---|---|\n| jobs.md | jobs |\n"
 JOBS_MD = (
@@ -62,3 +64,38 @@ def parse_stdout(out: str) -> dict[str, object] | None:
 
 def runtime_flag(project: Path) -> Path:
     return project / ".agents" / "context" / ".runtime" / "unsurveyed-edits"
+
+
+def _git(project: Path, *args: str) -> None:
+    subprocess.run(  # noqa: S603 — fixed argv: resolved git + test-controlled args
+        [GIT, *args],
+        cwd=project,
+        check=True,
+        capture_output=True,
+        text=True,
+        timeout=30,
+    )
+
+
+def make_git_project(tmp_path: Path) -> Path:
+    """Project inside a real git repo whose only commit is pushed to a local
+    bare origin — the state the Stop nudge requires (clean tree, @{u}..HEAD == 0).
+    The bare origin lives beside tmp_path so it never dirties the tree."""
+    project = make_project(tmp_path)
+    origin = tmp_path.parent / f"{tmp_path.name}-origin.git"
+    subprocess.run(  # noqa: S603 — fixed argv: resolved git init --bare
+        [GIT, "init", "--bare", str(origin)],
+        check=True,
+        capture_output=True,
+        text=True,
+        timeout=30,
+    )
+    (project / ".gitignore").write_text(".agents/context/.runtime/\n", encoding="utf-8")
+    _git(project, "init", "-b", "main")
+    _git(project, "config", "user.email", "test@example.com")
+    _git(project, "config", "user.name", "Test")
+    _git(project, "remote", "add", "origin", str(origin))
+    _git(project, "add", "-A")
+    _git(project, "commit", "-m", "init")
+    _git(project, "push", "-u", "origin", "main")
+    return project

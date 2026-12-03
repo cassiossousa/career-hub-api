@@ -50,3 +50,21 @@ def test_unhandled_exception_handler_returns_500() -> None:
     response = asyncio.run(errors.unhandled_exception_handler(_request(), RuntimeError("boom")))
     assert response.status_code == 500
     assert b'"internal_error"' in response.body
+
+
+def test_http_exception_handler_405_includes_computed_allow() -> None:
+    from types import SimpleNamespace
+
+    route = SimpleNamespace(path="/api/jobs", methods={"GET", "POST"})
+    scope = {
+        "type": "http",
+        "method": "DELETE",
+        "path": "/api/jobs",
+        "headers": [],
+        "app": SimpleNamespace(routes=[route]),
+    }
+    request = Request(scope)
+    exc = StarletteHTTPException(status_code=405)
+    response = asyncio.run(errors.http_exception_handler(request, exc))
+    assert response.status_code == 405
+    assert response.headers["allow"] == "GET, POST"

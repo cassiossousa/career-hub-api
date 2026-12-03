@@ -19,6 +19,7 @@ from job_tracker_api.domain.interviews import (
 )
 from job_tracker_api.domain.validation import (
     ApplicationId,
+    DomainValidationError,
     InterviewId,
     JobId,
 )
@@ -91,6 +92,15 @@ class TestInterviewService:
             )
         with pytest.raises(ApplicationNotFoundError):
             service.list_for_application(ApplicationId(999), limit=10, offset=0)
+
+    def test_patch_with_naive_scheduled_at_rejected(self) -> None:
+        service, app_id, _ = self._setup()
+        created = service.create_interview(InterviewDraft(application_id=app_id, scheduled_at=AT))
+        with pytest.raises(DomainValidationError):
+            service.update_interview(
+                created.id,
+                InterviewPatch(scheduled_at=datetime(2026, 5, 1, 10, 0)),  # noqa: DTZ001
+            )
 
     def test_missing_interview_404s(self) -> None:
         service, _, _ = self._setup()

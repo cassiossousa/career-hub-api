@@ -5,7 +5,7 @@ from __future__ import annotations
 import pytest
 from fastapi.testclient import TestClient
 
-from tests.contract.conftest import STUB_INGESTED_JOB
+from tests.contract.api_wiring import STUB_INGESTED_JOB
 
 
 def test_trigger_run_for_source_returns_run(

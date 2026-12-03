@@ -126,6 +126,13 @@ class TestGoogleJobsEnrichment:
         assert item.salary_max == 70000
         assert item.currency == "USD"
 
+    def test_unmarked_currency_still_parses_amounts(self) -> None:
+        job = _job("j12", detected_extensions={"salary": "60K-80K per year"})
+        (item,) = _parse(_page(job))
+        assert item.salary_min == 60000
+        assert item.salary_max == 80000
+        assert item.currency is None
+
 
 class TestGoogleJobsNextToken:
     def test_returns_token_when_present(self) -> None:

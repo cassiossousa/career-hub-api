@@ -182,10 +182,23 @@ def handle_post_tool_use(payload: dict[str, object]) -> None:
         pass
 
 
+def _clean_and_pushed() -> bool:
+    """True only when the working tree is clean and HEAD has no unpushed commits."""
+    status = git(["status", "--porcelain"])
+    if status is None or status != "":
+        return False
+    return git(["rev-list", "--count", "@{u}..HEAD"]) == "0"
+
+
 def handle_stop(payload: dict[str, object]) -> None:
     if payload.get("stop_hook_active"):
         return
     if not flag_file.exists():
+        return
+    # The nudge fires only at the very end of the work: everything committed
+    # and pushed. Mid-task stops stay silent and keep the once-per-prompt
+    # marker unconsumed.
+    if not _clean_and_pushed():
         return
     prompt_id = _PROMPT_ID_RE.sub("_", str(payload.get("prompt_id") or "unknown"))
     blocked_file = runtime_dir / f"blocked-{prompt_id}"

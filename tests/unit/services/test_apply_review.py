@@ -10,9 +10,10 @@ from job_tracker_api.domain.applications import ApplicationPatch, ApplicationSta
 from job_tracker_api.domain.apply_runs import (
     ApplyReviewAction,
     ApplyRunConflictError,
+    ApplyRunNotFoundError,
     ApplyRunStatus,
 )
-from job_tracker_api.domain.validation import DomainValidationError
+from job_tracker_api.domain.validation import ApplyRunId, DomainValidationError
 
 if TYPE_CHECKING:
     from .apply_harness import ApplyHarness
@@ -48,3 +49,9 @@ class TestApproveGuard:
         run = harness.inspected()
         with pytest.raises(DomainValidationError):
             harness.service.review(run.id, action=ApplyReviewAction.APPROVE, answers=None)
+
+    def test_review_unknown_run_raises_not_found(self, harness: ApplyHarness) -> None:
+        with pytest.raises(ApplyRunNotFoundError):
+            harness.service.review(
+                ApplyRunId(999_999), action=ApplyReviewAction.APPROVE, answers=None
+            )

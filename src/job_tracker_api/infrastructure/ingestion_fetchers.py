@@ -38,15 +38,17 @@ from job_tracker_api.infrastructure.ingestion_fetchers_google import (
 )
 from job_tracker_api.infrastructure.ingestion_fetchers_solides import SolidesFetcher
 from job_tracker_api.infrastructure.ingestion_http import PoliteHttpClient
-from job_tracker_api.infrastructure.ingestion_parsers import (
+from job_tracker_api.infrastructure.ingestion_parsers_remoteok import (
     REMOTEOK_API_URL,
-    WEWORKREMOTELY_PROGRAMMING_RSS,
     parse_remoteok,
-    parse_weworkremotely,
 )
 from job_tracker_api.infrastructure.ingestion_parsers_remotive import (
     REMOTIVE_API_URL,
     parse_remotive,
+)
+from job_tracker_api.infrastructure.ingestion_parsers_weworkremotely import (
+    WEWORKREMOTELY_PROGRAMMING_RSS,
+    parse_weworkremotely,
 )
 
 

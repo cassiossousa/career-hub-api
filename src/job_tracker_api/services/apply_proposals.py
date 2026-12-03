@@ -28,7 +28,18 @@ from job_tracker_api.domain.apply_forms import (
 from job_tracker_api.domain.cover_letters import CoverLetter
 from job_tracker_api.domain.jobs import Job
 from job_tracker_api.domain.portfolio_content import PortfolioBasics
-from job_tracker_api.domain.resumes import ResumeContent
+from job_tracker_api.domain.profile_facts import ProfileFact
+from job_tracker_api.domain.resumes import Resume, ResumeContent
+
+
+@dataclass(frozen=True, slots=True)
+class ProposalInputs:
+    """Per-run documents shared by answer resolution and letter drafting."""
+
+    facts: Sequence[ProfileFact]
+    resume: Resume | None
+    cover_letter: CoverLetter | None
+    basics: PortfolioBasics
 
 
 @dataclass(frozen=True, slots=True)
@@ -61,6 +72,24 @@ def template_cover_letter(request: TemplateLetterRequest) -> str | None:
     return letter
 
 
+def template_letter(
+    job: Job,
+    fields: Sequence[ApplyFormField],
+    answers: dict[str, ProposedAnswer],
+    docs: ProposalInputs,
+) -> str | None:
+    """Template-letter fallback over the run's resolved proposal inputs."""
+    return template_cover_letter(
+        TemplateLetterRequest(
+            job=job,
+            fields=fields,
+            answers=answers,
+            resume_content=docs.resume.content if docs.resume else None,
+            basics=docs.basics,
+        )
+    )
+
+
 def artifact_previews(
     resume: ResumeContent | None, cover_letter: CoverLetter | None
 ) -> dict[str, dict[str, str]]:
@@ -71,4 +100,10 @@ def artifact_previews(
     }
 
 
-__all__ = ["TemplateLetterRequest", "artifact_previews", "template_cover_letter"]
+__all__ = [
+    "ProposalInputs",
+    "TemplateLetterRequest",
+    "artifact_previews",
+    "template_cover_letter",
+    "template_letter",
+]

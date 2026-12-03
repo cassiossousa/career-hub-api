@@ -83,10 +83,8 @@ class InterviewDraft:
     def __post_init__(self) -> None:
         _require_aware(self.scheduled_at, field="scheduled_at")
         object.__setattr__(self, "duration_minutes", _validate_duration(self.duration_minutes))
-        if not isinstance(self.mode, InterviewMode):
-            object.__setattr__(self, "mode", InterviewMode(self.mode))
-        if not isinstance(self.outcome, InterviewOutcome):
-            object.__setattr__(self, "outcome", InterviewOutcome(self.outcome))
+        object.__setattr__(self, "mode", _coerce_enum(self.mode, InterviewMode))
+        object.__setattr__(self, "outcome", _coerce_enum(self.outcome, InterviewOutcome))
         object.__setattr__(
             self,
             "round_label",
@@ -135,21 +133,15 @@ class InterviewPatch:
             _require_aware(self.scheduled_at, field="scheduled_at")
         if self.duration_minutes is not None:
             object.__setattr__(self, "duration_minutes", _validate_duration(self.duration_minutes))
-        object.__setattr__(self, "mode", _coerce_mode(self.mode))
-        object.__setattr__(self, "outcome", _coerce_outcome(self.outcome))
+        object.__setattr__(self, "mode", _coerce_enum(self.mode, InterviewMode))
+        object.__setattr__(self, "outcome", _coerce_enum(self.outcome, InterviewOutcome))
         _clean_patch_text(self)
 
 
-def _coerce_mode(value: InterviewMode | None) -> InterviewMode | None:
-    if value is None or isinstance(value, InterviewMode):
+def _coerce_enum[E: StrEnum](value: E | None, enum: type[E]) -> E | None:
+    if value is None or isinstance(value, enum):
         return value
-    return InterviewMode(value)
-
-
-def _coerce_outcome(value: InterviewOutcome | None) -> InterviewOutcome | None:
-    if value is None or isinstance(value, InterviewOutcome):
-        return value
-    return InterviewOutcome(value)
+    return enum(value)
 
 
 def _clean_patch_text(patch: InterviewPatch) -> None:
@@ -209,10 +201,8 @@ class Interview:
         _require_aware(self.scheduled_at, field="scheduled_at")
         _require_aware(self.created_at, field="created_at")
         _require_aware(self.updated_at, field="updated_at")
-        if not isinstance(self.mode, InterviewMode):
-            object.__setattr__(self, "mode", InterviewMode(self.mode))
-        if not isinstance(self.outcome, InterviewOutcome):
-            object.__setattr__(self, "outcome", InterviewOutcome(self.outcome))
+        object.__setattr__(self, "mode", _coerce_enum(self.mode, InterviewMode))
+        object.__setattr__(self, "outcome", _coerce_enum(self.outcome, InterviewOutcome))
 
 
 class InterviewRepository(Protocol):
