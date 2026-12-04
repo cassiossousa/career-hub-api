@@ -58,8 +58,11 @@ allowlisted.
 
 ## Consequences
 
-- `verify_all.py` is now 23 steps; the gate is diff-scoped, so it only
-  bites when a change touches production code without a same-named test.
+- `verify_all.py` gained the gate as a step (step count has since grown;
+  see ADR 0044 for the patch-coverage layer that measures changed lines,
+  not just the presence of a mapped test); the gate is diff-scoped, so it
+  only bites when a change touches production code without a same-named
+  test.
 - Authors must name test files so the substring rule finds them — this
   matches the existing mirrored test-tree convention (ADR 0013).
 - The substring rule is intentionally permissive (any layer, any
