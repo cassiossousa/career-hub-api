@@ -8,12 +8,35 @@ the gate scripts themselves.
 
 from __future__ import annotations
 
+import subprocess
 import sys
 from collections.abc import Callable, Iterator
 from dataclasses import dataclass
 from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
+
+
+def git(*args: str) -> str:
+    """Run ``git <args>`` at the repo root; return stdout."""
+    out = subprocess.run(["git", *args], cwd=REPO_ROOT, check=True, capture_output=True, text=True)
+    return out.stdout
+
+
+def merge_base() -> str | None:
+    """Merge-base of HEAD against the first available main ref."""
+    for ref in ("origin/main", "origin/HEAD", "main"):
+        try:
+            if base := git("merge-base", "HEAD", ref).strip():
+                return base
+        except subprocess.CalledProcessError:
+            pass
+    return None
+
+
+def split_paths(out: str) -> set[str]:
+    """Normalize ``git`` path-list output to a set of repo-relative posix paths."""
+    return {line.strip().replace("\\", "/") for line in out.splitlines() if line.strip()}
 
 
 def iter_python_files(

@@ -21,3 +21,18 @@ def test_step_runs_gate_script() -> None:
 def test_step_directly_after_case_sensitivity() -> None:
     names = _step_names()
     assert names.index("new-code regression tests") == names.index("case sensitivity") + 1
+
+
+def test_diff_coverage_step_present() -> None:
+    assert "diff coverage" in _step_names()
+
+
+def test_diff_coverage_step_runs_gate_script() -> None:
+    step = next(s for s in verify_all.STEPS if s.name == "diff coverage")
+    assert step.argv[-1] == "scripts/check_diff_coverage.py"
+
+
+def test_diff_coverage_step_directly_after_coverage() -> None:
+    names = _step_names()
+    coverage = "tests (coverage, all suites)"
+    assert names.index("diff coverage") == names.index(coverage) + 1

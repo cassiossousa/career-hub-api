@@ -31,6 +31,39 @@ def _default_runner(argv: list[str]) -> int:
     return subprocess.run(argv).returncode
 
 
+def _execute_step(step: Step, index: int, total: int, run: Runner) -> int:
+    print(f"\n=== [{index}/{total}] {step.name} ===", flush=True)
+    start = time.monotonic()
+    result = run(step.argv)
+    code = result if isinstance(result, int) else result.returncode
+    if code == 0:
+        print(f"--- {step.name} passed in {time.monotonic() - start:.1f}s")
+    return code
+
+
+def _step_failed(step: Step, code: int, keep_going: bool, failures: list[tuple[Step, int]]) -> bool:
+    """Record a failed step; return True when the run should stop."""
+    if code == 0:
+        return False
+    failures.append((step, code))
+    print(f"FAILED: {step.name} (exit {code})", file=sys.stderr)
+    return not keep_going
+
+
+def _report_outcome(
+    failures: list[tuple[Step, int]], skipped: int, label: str, elapsed: float
+) -> int:
+    if not failures:
+        print(f"\n{label} PASSED in {elapsed:.1f}s")
+        return 0
+    suffix = f" ({skipped} step(s) not run)" if skipped > 0 else ""
+    print(
+        f"\n{label} FAILED: {len(failures)} step(s) failed{suffix}",
+        file=sys.stderr,
+    )
+    return failures[0][1]
+
+
 def run_steps(
     steps: Sequence[Step],
     label: str,
@@ -46,25 +79,7 @@ def run_steps(
         if failures and not keep_going:
             break
         completed = index
-        print(f"\n=== [{index}/{len(steps)}] {step.name} ===", flush=True)
-        start = time.monotonic()
-        result = run(step.argv)
-        code = result if isinstance(result, int) else result.returncode
-        elapsed = time.monotonic() - start
-        if code != 0:
-            failures.append((step, code))
-            print(f"FAILED: {step.name} (exit {code})", file=sys.stderr)
-            if not keep_going:
-                break
-        else:
-            print(f"--- {step.name} passed in {elapsed:.1f}s")
-    if not failures:
-        print(f"\n{label} PASSED in {time.monotonic() - total_start:.1f}s")
-        return 0
-    skipped = len(steps) - completed
-    suffix = f" ({skipped} step(s) not run)" if skipped > 0 else ""
-    print(
-        f"\n{label} FAILED: {len(failures)} step(s) failed{suffix}",
-        file=sys.stderr,
-    )
-    return failures[0][1]
+        code = _execute_step(step, index, len(steps), run)
+        if _step_failed(step, code, keep_going, failures):
+            break
+    return _report_outcome(failures, len(steps) - completed, label, time.monotonic() - total_start)

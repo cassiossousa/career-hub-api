@@ -24,6 +24,7 @@ from pathlib import Path, PurePosixPath
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
+from scripts import check_gate_lib as gate_lib
 from scripts import new_code_test_rules as rules
 from scripts.new_code_test_rules import (
     is_target as is_target,
@@ -44,23 +45,9 @@ TESTS_PREFIX = rules.TESTS_PREFIX
 ALLOWLIST_RELPATH = ".regression-gate-allowlist.json"
 
 
-def _git(*args: str) -> str:
-    out = subprocess.run(["git", *args], cwd=ROOT, check=True, capture_output=True, text=True)
-    return out.stdout
-
-
-def _merge_base() -> str | None:
-    for ref in ("origin/main", "origin/HEAD", "main"):
-        try:
-            if base := _git("merge-base", "HEAD", ref).strip():
-                return base
-        except subprocess.CalledProcessError:
-            pass
-    return None
-
-
-def _split_paths(out: str) -> set[str]:
-    return {line.strip().replace("\\", "/") for line in out.splitlines() if line.strip()}
+_git = gate_lib.git
+_merge_base = gate_lib.merge_base
+_split_paths = gate_lib.split_paths
 
 
 def changed_files(base: str) -> set[str]:

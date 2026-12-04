@@ -76,9 +76,17 @@ STEPS: list[Step] = [
             "--cov=src/job_tracker_api",
             "--cov-branch",
             "--cov-report=term-missing",
+            "--cov-report=json:coverage.json",
             "--cov-fail-under=90",
             "-q",
         ],
+    ),
+    # Patch coverage: every executable line this diff touches under src/
+    # must be executed by the suite above. Reads coverage.json; skips when
+    # the artifact is absent (e.g. coverage step failed under --keep-going).
+    Step(
+        "diff coverage",
+        [sys.executable, "scripts/check_diff_coverage.py"],
     ),
     Step("bandit", ["bandit", "-r", "src", "-ll", "-q"]),
     Step("pip-audit", ["pip-audit"]),

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import io
+from collections.abc import Callable
 from contextlib import redirect_stderr, redirect_stdout
 
 from scripts.verify_steps import Step, run_steps
@@ -12,7 +13,7 @@ def _steps(count: int) -> list[Step]:
     return [Step(f"step{i}", ["true"]) for i in range(count)]
 
 
-def _runner(codes: dict[str, int]):
+def _runner(codes: dict[str, int]) -> tuple[Callable[[list[str]], int], list[str]]:
     calls: list[str] = []
 
     def run(argv: list[str]) -> int:
@@ -24,7 +25,9 @@ def _runner(codes: dict[str, int]):
     return run, calls
 
 
-def _run(steps, codes, keep_going):
+def _run(
+    steps: list[Step], codes: dict[str, int], keep_going: bool
+) -> tuple[int, list[str], str, str]:
     run, calls = _runner(codes)
     # Rebind step argv so the fake runner can identify each step.
     named = [Step(s.name, [s.name]) for s in steps]

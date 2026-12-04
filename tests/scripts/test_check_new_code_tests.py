@@ -7,6 +7,7 @@ from pathlib import Path
 
 import pytest
 
+from scripts import check_gate_lib as gate_lib
 from scripts import check_new_code_tests as gate
 
 
@@ -150,3 +151,12 @@ class TestRealAssertions:
     )
     def test_stubs_do_not_count(self, tmp_path: Path, source: str) -> None:
         assert not gate.test_file_has_real_assertions(_write(tmp_path, "test_x.py", source))
+
+
+class TestGitHelperDelegation:
+    def test_helpers_delegate_to_shared_gate_lib(self) -> None:
+        # The clone-detection gate rejects private copies of the shared
+        # git plumbing; these aliases must stay bound to check_gate_lib.
+        assert vars(gate)["_git"] is gate_lib.git
+        assert vars(gate)["_merge_base"] is gate_lib.merge_base
+        assert vars(gate)["_split_paths"] is gate_lib.split_paths
