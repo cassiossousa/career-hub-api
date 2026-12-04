@@ -81,9 +81,28 @@ STEPS: list[Step] = [
             "-q",
         ],
     ),
-    # Patch coverage: every executable line this diff touches under src/
-    # must be executed by the suite above. Reads coverage.json; skips when
-    # the artifact is absent (e.g. coverage step failed under --keep-going).
+    # scripts/ coverage: gate scripts are falsification-tested in-process by
+    # tests/scripts; measured separately so the 90% total floor above keeps
+    # scoping to src/job_tracker_api. scripts-coverage.json feeds the diff
+    # coverage step. No floor — patch coverage is the enforcement.
+    Step(
+        "scripts coverage",
+        [
+            "pytest",
+            "-p",
+            "no:randomly",
+            "tests/scripts",
+            "--cov=scripts",
+            "--cov-branch",
+            "--cov-report=json:scripts-coverage.json",
+            "--cov-fail-under=0",
+            "-q",
+        ],
+    ),
+    # Patch coverage: every executable line this diff touches under src/ or
+    # scripts/ must be executed by the suites above. Reads coverage.json +
+    # scripts-coverage.json; skips when artifacts are absent (e.g. coverage
+    # step failed under --keep-going).
     Step(
         "diff coverage",
         [sys.executable, "scripts/check_diff_coverage.py"],

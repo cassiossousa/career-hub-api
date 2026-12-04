@@ -2,11 +2,14 @@
 """Diff-coverage (patch coverage) gate.
 
 Every executable line this change adds or modifies under
-``src/job_tracker_api/`` must be covered by the test suite. Coverage data
-comes from ``coverage.json`` emitted by the verify_all pytest-cov step
-(``--cov-report=json:coverage.json``); a missing artifact skips with exit 0
-(the coverage step reports its own failure, and ``--keep-going`` must not
-double-fail).
+``src/job_tracker_api/`` or ``scripts/`` must be covered by the test
+suite. Coverage data comes from two artifacts emitted by verify_all:
+``coverage.json`` (``--cov=src/job_tracker_api`` across all suites) and
+``scripts-coverage.json`` (``--cov=scripts`` over tests/scripts — script
+gates are falsification-tested in-process, while the 90% total floor
+must keep measuring src/ only). A missing artifact skips with exit 0
+(the coverage step reports its own failure, and ``--keep-going`` must
+not double-fail).
 
 Changed lines = ``git diff -U0 <merge-base>`` against the working tree
 (committed + uncommitted tracked changes in one pass, matching the tree the
@@ -35,8 +38,9 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from scripts import check_gate_lib as gate_lib
 
 ROOT = Path(__file__).resolve().parents[1]
-SRC_PREFIX = "src/job_tracker_api/"
+COVERED_PREFIXES = ("src/job_tracker_api/", "scripts/")
 DEFAULT_COVERAGE = ROOT / "coverage.json"
+DEFAULT_SCRIPTS_COVERAGE = ROOT / "scripts-coverage.json"
 
 _git = gate_lib.git
 merge_base = gate_lib.merge_base
@@ -89,7 +93,7 @@ def changed_line_map(base: str, root: Path = ROOT) -> dict[str, set[int]]:
         if path.is_file():
             line_count = len(path.read_text(encoding="utf-8").splitlines())
             changed[rel] = set(range(1, line_count + 1))
-    return {rel: lines for rel, lines in changed.items() if rel.startswith(SRC_PREFIX)}
+    return {rel: lines for rel, lines in changed.items() if rel.startswith(COVERED_PREFIXES)}
 
 
 def load_coverage(path: Path) -> dict[str, FileCoverage]:
@@ -100,7 +104,9 @@ def load_coverage(path: Path) -> dict[str, FileCoverage]:
     files = raw.get("files", raw)
     coverage: dict[str, FileCoverage] = {}
     for name, data in files.items():
-        coverage[name.lstrip("./")] = FileCoverage(
+        # coverage.py emits OS separators; changed paths are posix.
+        key = name.replace("\\", "/").lstrip("./")
+        coverage[key] = FileCoverage(
             executed=frozenset(data.get("executed_lines", [])),
             missing=frozenset(data.get("missing_lines", [])),
         )
@@ -134,7 +140,7 @@ def evaluate(changed: dict[str, set[int]], coverage: dict[str, FileCoverage]) ->
 
 def _report(result: PatchResult, min_pct: float) -> int:
     if result.total == 0:
-        print("Diff coverage: no executable changed lines under src/.")
+        print("Diff coverage: no executable changed lines under src/ or scripts/.")
         return 0
     pct = 100.0 * result.covered / result.total
     print(
@@ -158,6 +164,7 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--base", help="base ref (default: merge-base vs origin/main)")
     parser.add_argument("--coverage", default=str(DEFAULT_COVERAGE))
+    parser.add_argument("--scripts-coverage", default=str(DEFAULT_SCRIPTS_COVERAGE))
     parser.add_argument("--min-patch-coverage", type=float, default=100.0)
     args = parser.parse_args(argv)
 
@@ -167,6 +174,7 @@ def main(argv: list[str] | None = None) -> int:
         return 0
 
     coverage = load_coverage(Path(args.coverage))
+    coverage.update(load_coverage(Path(args.scripts_coverage)))
     if not coverage:
         print(
             f"No coverage data at {args.coverage}; run the coverage suite first. "

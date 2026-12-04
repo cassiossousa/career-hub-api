@@ -32,7 +32,13 @@ def test_diff_coverage_step_runs_gate_script() -> None:
     assert step.argv[-1] == "scripts/check_diff_coverage.py"
 
 
-def test_diff_coverage_step_directly_after_coverage() -> None:
+def test_diff_coverage_step_directly_after_scripts_coverage() -> None:
     names = _step_names()
-    coverage = "tests (coverage, all suites)"
+    coverage = "scripts coverage"
     assert names.index("diff coverage") == names.index(coverage) + 1
+
+
+def test_scripts_coverage_step_runs_script_suite() -> None:
+    step = next(s for s in verify_all.STEPS if s.name == "scripts coverage")
+    assert "tests/scripts" in step.argv
+    assert "--cov=scripts" in step.argv
