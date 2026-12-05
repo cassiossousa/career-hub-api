@@ -1,7 +1,7 @@
 ---
 area: jobs-and-matching
 paths: src/job_tracker_api/api/routes/jobs.py src/job_tracker_api/api/routes/matching.py src/job_tracker_api/api/routes/filter_presets.py src/job_tracker_api/api/routes/export.py src/job_tracker_api/domain/jobs.py src/job_tracker_api/domain/job_filters.py src/job_tracker_api/domain/matching*.py src/job_tracker_api/services/jobs.py src/job_tracker_api/services/matching.py src/job_tracker_api/services/filter_presets.py src/job_tracker_api/services/export.py
-last-reviewed: c1c84a742072cfbe9bd07315eecae6ea62ce2d74
+last-reviewed: 5784ca250a845cd5d349b5ccf516511d455b761b
 ---
 
 # Jobs, matching, presets, export
