@@ -117,10 +117,10 @@ class TestPortfolioSite:
 
 
 class TestGithubProjects:
-    def test_empty_when_unconfigured(self, api_client: TestClient) -> None:
+    def test_unconfigured_returns_503(self, api_client: TestClient) -> None:
         response = api_client.get("/api/github/projects")
-        assert response.status_code == 200
-        assert response.json() == {"projects": []}
+        assert response.status_code == 503
+        assert response.json()["error"]["code"] == "service_unavailable"
 
     def test_returns_normalized_projects(self, api_client: TestClient) -> None:
         service = GithubProjectsService(StubGithubSource((_featured_repo(),)), username="octo")

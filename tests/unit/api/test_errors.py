@@ -9,6 +9,7 @@ from fastapi import Request
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from job_tracker_api.api import errors
+from job_tracker_api.domain.github_projects import GithubProjectsNotConfiguredError
 from job_tracker_api.domain.validation import DomainValidationError
 
 
@@ -44,6 +45,21 @@ def test_domain_validation_handler_maps_to_422() -> None:
 def test_domain_validation_handler_rejects_foreign_exc() -> None:
     with pytest.raises(KeyError):
         asyncio.run(errors.domain_validation_handler(_request(), KeyError("nope")))
+
+
+def test_github_projects_not_configured_handler_maps_to_503() -> None:
+    response = asyncio.run(
+        errors.github_projects_not_configured_handler(
+            _request(), GithubProjectsNotConfiguredError("GITHUB_USERNAME is not configured")
+        )
+    )
+    assert response.status_code == 503
+    assert b'"service_unavailable"' in response.body
+
+
+def test_github_projects_not_configured_handler_rejects_foreign_exc() -> None:
+    with pytest.raises(ValueError, match="nope"):
+        asyncio.run(errors.github_projects_not_configured_handler(_request(), ValueError("nope")))
 
 
 def test_unhandled_exception_handler_returns_500() -> None:

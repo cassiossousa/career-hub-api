@@ -25,7 +25,9 @@ second editable copy that drifts.
   protocol; `infrastructure/github.py` is a thin httpx client;
   `services/github_readme.py` ports the parsing 1:1 (PyYAML approved for
   frontmatter); `services/github_projects.py` orchestrates + caches.
-- Auth: `GITHUB_USERNAME` required for a non-empty feed; `GITHUB_TOKEN`
+- Auth: `GITHUB_USERNAME` required — unset raises
+  `GithubProjectsNotConfiguredError` → 503 `service_unavailable` (never
+  a silent empty 200); `GITHUB_TOKEN`
   optional (`SecretStr`, server-side only — unauthenticated fallback at
   60 req/hr vs 5000/hr authed). The endpoint exposes only already-public
   repo data.

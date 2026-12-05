@@ -27,7 +27,7 @@ GithubProjectsServiceDep = Annotated[GithubProjectsService, Depends(get_github_p
 @router.get(
     "/api/github/projects",
     response_model=GithubProjectsResponse,
-    responses=error_response_docs(500, 502),
+    responses=error_response_docs(500, 502, 503),
 )
 def get_github_projects(
     service: GithubProjectsServiceDep, response: Response

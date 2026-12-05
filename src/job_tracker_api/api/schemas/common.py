@@ -124,6 +124,7 @@ _ERROR_DESCRIPTIONS = {
     422: "Request validation failed",
     500: "Internal server error",
     502: "Upstream service unavailable",
+    503: "Service unavailable",
 }
 
 

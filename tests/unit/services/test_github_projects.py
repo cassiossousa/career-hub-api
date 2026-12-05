@@ -9,6 +9,7 @@ import pytest
 from job_tracker_api.domain.github_projects import (
     GithubApiError,
     GithubProject,
+    GithubProjectsNotConfiguredError,
     GithubProjectsUnavailableError,
     GithubRepo,
 )
@@ -105,9 +106,10 @@ class TestNormalize:
 
 
 class TestService:
-    def test_empty_username_returns_empty(self) -> None:
+    def test_empty_username_raises_not_configured(self) -> None:
         service = GithubProjectsService(StubSource(), username="")
-        assert service.list_projects() == ()
+        with pytest.raises(GithubProjectsNotConfiguredError):
+            service.list_projects()
 
     def test_filters_to_featured_repos_and_normalizes(self) -> None:
         source = StubSource(

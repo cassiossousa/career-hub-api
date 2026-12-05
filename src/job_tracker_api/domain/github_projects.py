@@ -31,6 +31,10 @@ class GithubProjectsUnavailableError(RuntimeError):
     """Raised when the GitHub upstream cannot serve the project list."""
 
 
+class GithubProjectsNotConfiguredError(RuntimeError):
+    """Raised when the feed has no ``GITHUB_USERNAME`` to query."""
+
+
 @dataclass(frozen=True, slots=True)
 class GithubRepo:
     """Raw repo facts as returned by the GitHub REST API (subset used)."""

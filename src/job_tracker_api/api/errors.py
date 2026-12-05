@@ -22,7 +22,10 @@ from job_tracker_api.domain.apply_runs import (
 from job_tracker_api.domain.contacts import ContactNotFoundError
 from job_tracker_api.domain.cover_letters import CoverLetterNotFoundError
 from job_tracker_api.domain.filter_presets import FilterPresetNotFoundError
-from job_tracker_api.domain.github_projects import GithubProjectsUnavailableError
+from job_tracker_api.domain.github_projects import (
+    GithubProjectsNotConfiguredError,
+    GithubProjectsUnavailableError,
+)
 from job_tracker_api.domain.ingestion import IngestionRunNotFoundError
 from job_tracker_api.domain.interviews import InterviewNotFoundError
 from job_tracker_api.domain.offers import OfferNotFoundError
@@ -178,6 +181,18 @@ async def upstream_unavailable_handler(request: Request, exc: Exception) -> JSON
     )
 
 
+async def github_projects_not_configured_handler(request: Request, exc: Exception) -> JSONResponse:
+    if not isinstance(exc, GithubProjectsNotConfiguredError):
+        raise exc
+    return _error_response(
+        ErrorSpec(
+            status.HTTP_503_SERVICE_UNAVAILABLE,
+            "service_unavailable",
+            "GitHub projects feed is not configured",
+        )
+    )
+
+
 async def unhandled_exception_handler(request: Request, exc: Exception) -> JSONResponse:
     logger.error("Unhandled exception", exc_info=exc)
     return _error_response(
@@ -201,4 +216,7 @@ def register_exception_handlers(app: FastAPI) -> None:
     app.add_exception_handler(InvalidApplyRunTransitionError, conflict_handler)
     app.add_exception_handler(ResumeLockedError, resume_locked_handler)
     app.add_exception_handler(GithubProjectsUnavailableError, upstream_unavailable_handler)
+    app.add_exception_handler(
+        GithubProjectsNotConfiguredError, github_projects_not_configured_handler
+    )
     app.add_exception_handler(Exception, unhandled_exception_handler)

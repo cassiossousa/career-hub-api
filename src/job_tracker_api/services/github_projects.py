@@ -18,6 +18,7 @@ from job_tracker_api.domain.github_projects import (
     MAX_PROJECTS_FETCHED,
     GithubApiError,
     GithubProject,
+    GithubProjectsNotConfiguredError,
     GithubProjectsSource,
     GithubProjectsUnavailableError,
     GithubRepo,
@@ -49,7 +50,7 @@ class GithubProjectsService:
     def list_projects(self) -> tuple[GithubProject, ...]:
         """Featured projects, fresh within TTL, stale-tolerant on upstream errors."""
         if not self._username:
-            return ()
+            raise GithubProjectsNotConfiguredError("GITHUB_USERNAME is not configured")
         now = self._clock()
         if self._cached is not None and now - self._cached[0] < self._ttl:
             return self._cached[1]

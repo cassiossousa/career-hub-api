@@ -215,7 +215,8 @@ scout never writes there.
   repos of `GITHUB_USERNAME` normalized with README frontmatter/section
   extraction (same rules as the retired career-hub sync script). Optional
   `GITHUB_TOKEN` stays server-side; in-memory TTL cache serves stale on
-  GitHub outage, 502 `upstream_unavailable` only on cold-cache failure
+  GitHub outage, 502 `upstream_unavailable` only on cold-cache failure,
+  and 503 `service_unavailable` when `GITHUB_USERNAME` is unset
   (ADR 0041).
 - `GET|POST /api/skills`, `GET|PATCH|DELETE /api/skills/{id}` — Bearer
   auth; canonical technical-skill -> `SkillCategory` group catalog
