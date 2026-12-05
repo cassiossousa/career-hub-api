@@ -3,6 +3,8 @@
 
 Mirrors the CI `verify` job. Run: uv run python scripts/verify_all.py
 Pass ``--keep-going`` to run every step and report all failures at once.
+Pass ``--parallel`` to schedule independent steps concurrently (bounded
+by CPU count); ``depends_on`` keeps artifact producers ahead of consumers.
 """
 
 from __future__ import annotations
@@ -12,7 +14,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from scripts.verify_steps import Step, run_steps
+from scripts.verify_steps import RunOptions, Step, run_steps
 
 # `alembic/` is not a package (no __init__.py — adding one would shadow the
 # alembic library), so pylint gets its files enumerated explicitly.
@@ -80,6 +82,9 @@ STEPS: list[Step] = [
             "--cov-fail-under=90",
             "-q",
         ],
+        # Distinct COVERAGE_FILE per pytest-cov run: parallel steps share
+        # the cwd, and the default `.coverage` data file would interleave.
+        env=(("COVERAGE_FILE", ".coverage.all-suites"),),
     ),
     # scripts/ coverage: gate scripts are falsification-tested in-process by
     # tests/scripts; measured separately so the 90% total floor above keeps
@@ -98,6 +103,7 @@ STEPS: list[Step] = [
             "--cov-fail-under=0",
             "-q",
         ],
+        env=(("COVERAGE_FILE", ".coverage.scripts"),),
     ),
     # Patch coverage: every executable line this diff touches under src/ or
     # scripts/ must be executed by the suites above. Reads coverage.json +
@@ -106,6 +112,7 @@ STEPS: list[Step] = [
     Step(
         "diff coverage",
         [sys.executable, "scripts/check_diff_coverage.py"],
+        depends_on=("tests (coverage, all suites)", "scripts coverage"),
     ),
     Step("bandit", ["bandit", "-r", "src", "-ll", "-q"]),
     Step("pip-audit", ["pip-audit"]),
@@ -141,7 +148,14 @@ STEPS: list[Step] = [
 
 
 def main() -> int:
-    return run_steps(STEPS, "verify_all", keep_going="--keep-going" in sys.argv)
+    return run_steps(
+        STEPS,
+        "verify_all",
+        RunOptions(
+            keep_going="--keep-going" in sys.argv,
+            parallel="--parallel" in sys.argv,
+        ),
+    )
 
 
 if __name__ == "__main__":

@@ -16,7 +16,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from scripts.verify_all import STEPS
-from scripts.verify_steps import Step, run_steps
+from scripts.verify_steps import RunOptions, Step, run_steps
 
 # Cheapest-first ordering: lint/format, then the fast test slice, then the
 # slower static gates. Names must match ``verify_all.STEPS`` exactly.
@@ -66,7 +66,7 @@ def main() -> int:
     return run_steps(
         pre_push_steps(),
         "verify_pre_push",
-        keep_going="--keep-going" in sys.argv,
+        RunOptions(keep_going="--keep-going" in sys.argv),
     )
 
 

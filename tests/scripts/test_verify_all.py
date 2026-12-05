@@ -2,7 +2,12 @@
 
 from __future__ import annotations
 
+import sys
+
+import pytest
+
 from scripts import verify_all
+from scripts.verify_steps import RunOptions
 
 
 def _step_names() -> list[str]:
@@ -42,3 +47,39 @@ def test_scripts_coverage_step_runs_script_suite() -> None:
     step = next(s for s in verify_all.STEPS if s.name == "scripts coverage")
     assert "tests/scripts" in step.argv
     assert "--cov=scripts" in step.argv
+
+
+def test_diff_coverage_depends_on_both_coverage_steps() -> None:
+    step = next(s for s in verify_all.STEPS if s.name == "diff coverage")
+    assert set(step.depends_on) == {
+        "tests (coverage, all suites)",
+        "scripts coverage",
+    }
+
+
+def test_parallel_coverage_steps_use_distinct_data_files() -> None:
+    all_suites = next(s for s in verify_all.STEPS if s.name == "tests (coverage, all suites)")
+    scripts_cov = next(s for s in verify_all.STEPS if s.name == "scripts coverage")
+    env_all = dict(all_suites.env)
+    env_scripts = dict(scripts_cov.env)
+    assert env_all["COVERAGE_FILE"] != env_scripts["COVERAGE_FILE"]
+    assert env_all["COVERAGE_FILE"].startswith(".coverage")
+    assert env_scripts["COVERAGE_FILE"].startswith(".coverage")
+
+
+def test_main_forwards_keep_going_and_parallel_flags(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    captured: list[object] = []
+
+    def fake_run_steps(*args: object, **kwargs: object) -> int:
+        captured.extend(args)
+        return 0
+
+    monkeypatch.setattr(verify_all, "run_steps", fake_run_steps)
+    monkeypatch.setattr(sys, "argv", ["verify_all.py", "--keep-going", "--parallel"])
+    assert verify_all.main() == 0
+    options = captured[2]
+    assert isinstance(options, RunOptions)
+    assert options.keep_going is True
+    assert options.parallel is True

@@ -8,10 +8,12 @@ PostToolUse/Stop coverage lives in test_context_hook_stop.py.
 from __future__ import annotations
 
 import json
+import os
 from pathlib import Path
 
 import pytest
 
+from scripts import context_hook_lib
 from tests.scripts.context_hook_helpers import (
     SCRIPT,
     make_project,
@@ -101,6 +103,54 @@ def test_defers_to_global_hook_when_unset_and_global_config_exists(
     # With a global config containing 'context-hook' and no global env flag,
     # the repo copy must stay silent.
     assert result.stdout.strip() == ""
+
+
+def testinside_project_scopes_the_scout_flag(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    project = tmp_path / "proj"
+    monkeypatch.setattr(context_hook_lib, "project_dir", project)
+    inside = str(project / "src" / "foo.py")
+    outside = str(tmp_path / "sibling" / "foo.py")
+    assert context_hook_lib.inside_project(inside)
+    assert context_hook_lib.inside_project("")
+    assert context_hook_lib.inside_project("src/foo.py")
+    assert not context_hook_lib.inside_project(outside)
+
+
+def testinside_project_posix_branch(monkeypatch: pytest.MonkeyPatch) -> None:
+    # Path's flavour follows os.name at call time, so patch it before building paths.
+    monkeypatch.setattr(os, "name", "posix")
+    project = Path("/opt/proj")
+    monkeypatch.setattr(context_hook_lib, "project_dir", project)
+    assert context_hook_lib.inside_project("/opt/proj/a.py")
+    assert not context_hook_lib.inside_project("/opt/other.py")
+
+
+def test_handle_post_tool_use_arms_flag_only_for_project_files(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    project = tmp_path / "proj"
+    runtime = project / ".agents" / "context" / ".runtime"
+    flag = runtime / "unsurveyed-edits"
+    monkeypatch.setattr(context_hook_lib, "project_dir", project)
+    monkeypatch.setattr(context_hook_lib, "runtime_dir", runtime)
+    monkeypatch.setattr(context_hook_lib, "flag_file", flag)
+
+    def payload(file_path: str) -> dict[str, object]:
+        return {
+            "hook_event_name": "PostToolUse",
+            "tool_name": "edit",
+            "tool_input": {"file_path": file_path},
+        }
+
+    context_hook_lib.handle_post_tool_use(payload(str(project / "a.py")))
+    assert flag.exists()
+    flag.unlink()
+    context_hook_lib.handle_post_tool_use(payload(str(tmp_path / "sibling" / "b.py")))
+    assert not flag.exists()
+    context_hook_lib.handle_post_tool_use(payload(str(project / ".agents" / "context" / "jobs.md")))
+    assert not flag.exists()
 
 
 def test_unknown_event_is_silent(tmp_path: Path) -> None:

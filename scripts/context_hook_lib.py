@@ -1,10 +1,5 @@
-"""Library half of ``scripts/context_hook.py`` — handlers and git helpers.
-
-Split from the entry script to keep modules under the length cap. Stdlib
-only — this runs inside agent hook shells where the project environment
-(uv/venv) may not be active. Port of career-hub's
-scripts/context-hook.mjs; keep behavior identical.
-"""
+"""Library half of ``scripts/context_hook.py`` — stdlib-only port of
+career-hub's ``scripts/context-hook.mjs``; split to stay under the length cap."""
 
 from __future__ import annotations
 
@@ -39,7 +34,7 @@ def git(args: list[str], *, cwd: Path | None = None) -> str | None:
             cwd=cwd if cwd is not None else project_dir,
             capture_output=True,
             text=True,
-            timeout=5,
+            timeout=10,
             check=False,
         )
     except (OSError, subprocess.SubprocessError):
@@ -49,9 +44,8 @@ def git(args: list[str], *, cwd: Path | None = None) -> str | None:
     return proc.stdout.strip()
 
 
-# When the global dispatcher (%APPDATA%/devin/config.json) already routes to
-# this script, the per-repo .devin/hooks.v1.json copy must stay silent or the
-# context would be injected twice. DEVIN_CONTEXT_HOOK=global marks dispatch.
+# Stay silent when the global dispatcher already routes here
+# (DEVIN_CONTEXT_HOOK=global), or context would be injected twice.
 def _config_candidates() -> list[Path]:
     candidates: list[Path] = []
     appdata = os.environ.get("APPDATA")
@@ -168,11 +162,28 @@ def _tool_file_path(payload: dict[str, object]) -> str:
     return str(raw).replace("\\", "/")
 
 
+def inside_project(file_path: str) -> bool:
+    """True when the file belongs to this repo; sibling-repo edits must not
+    arm the scout flag. Unknown/relative paths count as local."""
+    if not file_path:
+        return True
+    normalized = file_path.replace("\\", "/").rstrip("/")
+    if not Path(normalized).is_absolute():
+        return True
+    root = str(project_dir).replace("\\", "/").rstrip("/")
+    if os.name == "nt":
+        return normalized.lower().startswith(f"{root.lower()}/")
+    return normalized.startswith(f"{root}/")
+
+
 def handle_post_tool_use(payload: dict[str, object]) -> None:
     tool_name = payload.get("tool_name")
     if not isinstance(tool_name, str) or tool_name not in WRITE_TOOLS:
         return
-    if "/.agents/context/" in _tool_file_path(payload):
+    file_path = _tool_file_path(payload)
+    if "/.agents/context/" in file_path:
+        return
+    if not inside_project(file_path):
         return
     try:
         runtime_dir.mkdir(parents=True, exist_ok=True)
@@ -195,9 +206,8 @@ def handle_stop(payload: dict[str, object]) -> None:
         return
     if not flag_file.exists():
         return
-    # The nudge fires only at the very end of the work: everything committed
-    # and pushed. Mid-task stops stay silent and keep the once-per-prompt
-    # marker unconsumed.
+    # Nudge only once everything is committed and pushed; mid-task stops
+    # stay silent and keep the once-per-prompt marker unconsumed.
     if not _clean_and_pushed():
         return
     prompt_id = _PROMPT_ID_RE.sub("_", str(payload.get("prompt_id") or "unknown"))

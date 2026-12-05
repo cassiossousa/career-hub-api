@@ -1,7 +1,7 @@
 ---
 area: platform
 paths: src/job_tracker_api/infrastructure/ src/job_tracker_api/api/ src/job_tracker_api/main.py alembic/ scripts/ schemathesis.toml schemathesis-baseline.json pyproject.toml
-last-reviewed: e028f33d6aab71405ddcb1b9bda018a97635d8bc
+last-reviewed: 9374cf9e624b917ed11995810226058415211717
 ---
 
 # Platform: config, persistence, gates, deploy
@@ -39,6 +39,8 @@ The runtime shell every feature sits on: env config, Postgres engine/session, Al
 ## Gates (see AGENTS.md §4 for the full list — don't duplicate)
 
 `uv run python scripts/verify_all.py` is the deterministic gate: ruff, black, strict mypy (pydantic plugin), import-linter, AST arch check, case check, new-code regression-test gate (ADR 0043), or-chain/data-literal/complexity/lint-suppression AST gates, alembic lint, single-migration, vulture, deptry, semgrep, all pytest suites with ≥90% branch coverage on `src/`, a `tests/scripts --cov=scripts` artifact, the diff-coverage patch gate (ADR 0044 — 100% of changed executable lines under `src/`+`scripts/`), bandit, pip-audit, clone detection, 240-line module cap (ratcheted from 250 on 2026-12-02 — lower it, never raise) + pylint design checkers, `openapi.json` snapshot, `uv lock --check`. After runtime-behavior changes also run `scripts/audit_deep.py` (Docker compose smoke + backup/restore drill). `scripts/check_mutation_diff.py` runs mutmut on changed `src/` (POSIX/CI only). The API fuzz gate (`scripts/fuzz_api.py`, CI `api-fuzz`) runs Schemathesis against a booted API; repo-root `schemathesis-baseline.json` holds accepted known-false-positive failures (currently one cascade-delete false positive) — triage new hits with `--baseline-update`, never `--baseline-prune` (random seeds mean accepted flakes don't reproduce every run). In `schemathesis.toml`, `baseline` must stay a top-level key before any `[section]`; TOML keys after a section header belong to that section and the fuzz job fails at config load. `docs/guardrail-effectiveness.md` logs what each gate caught — update it when a gate catches a real defect. Non-gate measurement tooling: `scripts/match_eval.py` (match-score distributions, needs a live DB — see jobs-and-matching.md).
+
+**Parallel execution (in progress)**: `verify_all.py` gained a `--parallel` flag (CI now uses it) that schedules independent steps concurrently via `scripts/verify_plan.py` (a dependency-aware scheduler ported from career-hub's `orchestrator/script-plan-scheduler.mjs`). Steps declare `depends_on` by name; the scheduler validates the plan (rejects cycles/unknown deps), launches ready steps up to a CPU-bounded concurrency limit (default 8), and marks dependents "not run" when prerequisites fail. `scripts/verify_log.py` provides docker-style structured logging (`[TIMESTAMP] [LEVEL] [COMPONENT] message` with TTY colors). `verify_steps.py` was refactored to support both sequential and parallel modes, with streaming subprocess output and an 8KB tail for error triage. Coverage runs use distinct `COVERAGE_FILE` env vars (`.coverage.all-suites`, `.coverage.scripts`) to avoid interleaving data. Tests in `tests/scripts/test_verify_steps.py` and `tests/scripts/test_verify_plan.py` cover the new behavior.
 
 ## Deploy topology
 
