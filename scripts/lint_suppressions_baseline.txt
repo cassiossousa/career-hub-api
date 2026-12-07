@@ -9,6 +9,7 @@ scripts/import_portfolio.py|noqa=2
 src/job_tracker_api/api/schemas/jobs.py|pylint-disable=1
 src/job_tracker_api/domain/requirement_extract.py|noqa=2
 src/job_tracker_api/main.py|noqa=1
+tests/scripts/test_check_diff_size.py|noqa=1
 tests/scripts/context_hook_helpers.py|noqa=1
 tests/unit/domain/test_application_events.py|noqa=1
 tests/unit/domain/test_applications.py|noqa=3

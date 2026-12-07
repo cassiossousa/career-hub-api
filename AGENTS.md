@@ -50,6 +50,13 @@ PR, `pr-review-lens` for reviewing someone else's PR/branch/diff, and
 govern GitHub-facing prose only — nothing they produce is published without
 explicit user approval.
 
+Two delegation skills are mirrored the same way (skills + the `reviewer`
+subagent profile under `.agents/agents/`): `epic-chunk` decomposes any
+change estimated at >~15 files into independently verifiable chunks with a
+written DoD and file budget, and `review-council` runs blind parallel
+reviewer panels plus a counselor synthesis for high-stakes reviews and
+upfront ideation. Edit both copies in the same change.
+
 `hill-climb` runs one measure→improve→record loop per registered hill in
 `.agents/hills/` (the metrics registry — test coverage, gate times,
 dead code, file length, clones, mutation testing, architecture,
@@ -107,9 +114,10 @@ scout never writes there.
   concurrent instance. Instant rejection.
 - **NO force-push to `main`:** never run `git push --force`,
   `--force-with-lease`, or any history-rewriting push against `main` in this
-  repo or the sibling `career-hub` repo. `main` only advances via merged PRs
-  with green CI; fix mistakes with a new commit/PR, and restrict force-pushes
-  to your own unshared feature branches. Instant rejection.
+  repo or the sibling `career-hub` repo. Commits land directly on `main` —
+  the owner works solo, so no PR gate; fix mistakes with a new commit, and
+  restrict force-pushes to your own unshared feature branches. Instant
+  rejection.
 
 ## 3. API Contract (frozen — see .agents/context/0007)
 
@@ -258,10 +266,13 @@ error — do not claim completion on partial runs:
 uv run python scripts/verify_all.py
 ```
 
-`verify_all.py` runs 23 steps, aborting on first failure: Ruff lint, Black
+`verify_all.py` runs 26 steps, aborting on first failure: Ruff lint, Black
 format check (Black is the formatter — Ruff format is NOT used; Black/ruff-format
 are hardcoded to 4-space indent), strict mypy (with `pydantic.mypy` plugin),
 import-linter contracts, the AST architecture check, case-sensitivity check,
+the diff-size blast-radius gate (`check_diff_size.py` — fails when the
+merge-base diff vs `origin/main` exceeds 120 files unless a commit carries
+the `large-change` marker; warns above 40),
 the new-code regression-test gate (`check_new_code_tests.py` — diff-scoped:
 every changed `src/`/`scripts/` file needs a mapped `tests/**/test_*.py`
 with a real assertion in the same diff; `.regression-gate-allowlist.json`
@@ -534,11 +545,15 @@ suite:
   the relevant area file before editing that area — they capture product
   purpose, architecture, invariants, and pitfalls.
 - `index.md` is auto-injected into agent sessions by lifecycle hooks:
-  `.devin/hooks.v1.json` locally (gitignored) and/or the global
-  `%APPDATA%\devin\config.json` dispatcher — both route to
+  `.devin/hooks.v1.json` (committed) routes context events to
   `scripts/context_hook.py` (stdlib-only Python port of career-hub's
   `context-hook.mjs`; the `DEVIN_CONTEXT_HOOK=global` env flag dedupes
-  the two paths).
+  the global `%APPDATA%\devin\config.json` dispatcher path) and carries a
+  `PreToolUse` entry to `scripts/guard_hook.py` — the policy hook that
+  blocks writes to secret `.env*` files (except `*.example`) and
+  destructive/forbidden git ops. `.devin/config.json` (committed) holds
+  the shared `permissions.deny`/`ask` rules; `.devin/config.local.json`
+  stays gitignored for per-machine overrides.
 - After meaningful changes run `/api-context-scout` (scout subagent,
   `.agents/agents/SCOUT.md`) or let the stop-hook nudge handle it; the
   scout may only write under `.agents/context/`.

@@ -28,6 +28,20 @@ def test_step_directly_after_case_sensitivity() -> None:
     assert names.index("new-code regression tests") == names.index("case sensitivity") + 1
 
 
+def test_diff_size_gate_step_present() -> None:
+    assert "diff-size gate" in _step_names()
+
+
+def test_diff_size_gate_runs_gate_script() -> None:
+    step = next(s for s in verify_all.STEPS if s.name == "diff-size gate")
+    assert step.argv[-1] == "scripts/check_diff_size.py"
+
+
+def test_diff_size_gate_directly_after_new_code_regression() -> None:
+    names = _step_names()
+    assert names.index("diff-size gate") == names.index("new-code regression tests") + 1
+
+
 def test_diff_coverage_step_present() -> None:
     assert "diff coverage" in _step_names()
 

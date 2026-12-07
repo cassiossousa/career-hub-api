@@ -29,6 +29,7 @@ PRE_PUSH_ORDER = [
     "architecture AST",
     "case sensitivity",
     "new-code regression tests",
+    "diff-size gate",
     "or-chain gate",
     "data-literal gate",
     "complexity gate",

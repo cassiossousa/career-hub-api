@@ -19,9 +19,16 @@ def test_pre_push_order_includes_gate() -> None:
     assert order.index("new-code regression tests") == order.index("case sensitivity") + 1
 
 
+def test_pre_push_order_includes_diff_size_gate() -> None:
+    order = verify_pre_push.PRE_PUSH_ORDER
+    assert "diff-size gate" in order
+    assert order.index("diff-size gate") == order.index("new-code regression tests") + 1
+
+
 def test_pre_push_steps_resolve_gate() -> None:
     names = [step.name for step in verify_pre_push.pre_push_steps()]
     assert "new-code regression tests" in names
+    assert "diff-size gate" in names
 
 
 def test_main_forwards_keep_going_flag(monkeypatch: pytest.MonkeyPatch) -> None:

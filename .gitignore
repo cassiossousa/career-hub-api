@@ -232,8 +232,11 @@ portfolio.db-*
 *.sqlite3
 *.sqlite3-*
 
-# Devin local configuration
-.devin/
+# Devin local configuration - hooks.v1.json and config.json ARE committed
+# (shared agent policy); only machine-local overrides stay ignored.
+.devin/*
+!.devin/config.json
+!.devin/hooks.v1.json
 
 # Agent context hook runtime state (flags/markers — never committed)
 .agents/context/.runtime/
