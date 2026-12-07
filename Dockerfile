@@ -16,7 +16,13 @@ FROM python:3.12-slim
 
 # Pull Debian security fixes the slim base hasn't picked up yet
 # (e.g. zlib1g CVE-2026-85091) so the Trivy image-scan gate stays green.
-RUN apt-get update \
+# APT_REFRESH busts the layer cache: `apt-get upgrade` resolves against the
+# Debian archive at build time, so a cached RUN layer freezes package versions
+# and lets newly-published fixes (e.g. openssl 3.5.10-1~deb13u1) go stale.
+# CI passes the run id; local/compose builds keep the default.
+ARG APT_REFRESH=0
+RUN echo "apt refresh marker: ${APT_REFRESH}" \
+    && apt-get update \
     && apt-get upgrade -y \
     && rm -rf /var/lib/apt/lists/* \
     && groupadd --system app \

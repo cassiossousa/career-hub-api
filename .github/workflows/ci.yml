@@ -143,6 +143,10 @@ jobs:
           file: Dockerfile
           load: true
           tags: job-tracker-api:ci
+          # Fresh value per run busts the cached apt-get upgrade layer so
+          # Debian security fixes published since the last build are pulled.
+          build-args: |
+            APT_REFRESH=${{ github.run_id }}
           cache-from: type=gha,mode=max
           cache-to: type=gha,mode=max
       - name: Trivy vulnerability + misconfig scan

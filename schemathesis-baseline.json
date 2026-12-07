@@ -3,6 +3,16 @@
   "schemathesis_version": "4.33.4",
   "entries": [
     {
+      "id": "391b1b",
+      "operation": "GET /api/github/projects",
+      "check": "not_a_server_error",
+      "failure": "ServerError",
+      "signature": "503",
+      "first_seen": "2026-12-07",
+      "last_seen": "2026-12-07",
+      "reason": "503 service_unavailable is the documented response when GITHUB_USERNAME is unset (ADR 0041). The fuzz env intentionally leaves it unset - configuring it would make the endpoint call the live GitHub API, same convention as INGESTION_LIVE_FETCH=false."
+    },
+    {
       "id": "1ee6d6",
       "operation": "POST /api/applications/{application_id}/contacts/{contact_id}",
       "check": "ensure_resource_availability",
