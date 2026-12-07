@@ -62,6 +62,7 @@ def _resolve(
     *,
     facts: Sequence[ProfileFact],
     basics: PortfolioBasics,
+    salary_expectation: ProposedAnswer | None = None,
     **flags: bool,
 ) -> dict[str, ProposedAnswer]:
     return resolve_answers(
@@ -71,6 +72,7 @@ def _resolve(
             basics=basics,
             has_resume=flags["has_resume"],
             has_cover_letter=flags["has_cover_letter"],
+            salary_expectation=salary_expectation,
         ),
     )
 
@@ -144,6 +146,39 @@ class TestResolveAnswers:
 
     def test_company_name_not_full_name(self) -> None:
         fields = (ApplyFormField(key="company", label="Company name"),)
+        answers = _resolve(
+            fields, facts=[], basics=_basics(), has_resume=True, has_cover_letter=False
+        )
+        assert answers == {}
+
+    def test_salary_expectation_uses_context_proposal(self) -> None:
+        fields = (ApplyFormField(key="salary", label="Salary expectation"),)
+        answers = _resolve(
+            fields,
+            facts=[],
+            basics=_basics(),
+            has_resume=True,
+            has_cover_letter=False,
+            salary_expectation=ProposedAnswer("12000", ApplyAnswerSource.JOB, 0.95),
+        )
+        assert answers["salary"].value == "12000"
+        assert answers["salary"].source is ApplyAnswerSource.JOB
+
+    def test_salary_fact_wins_over_context_proposal(self) -> None:
+        fields = (ApplyFormField(key="salary", label="Salary expectation"),)
+        answers = _resolve(
+            fields,
+            facts=[_fact("salary_expectation", "15000")],
+            basics=_basics(),
+            has_resume=True,
+            has_cover_letter=False,
+            salary_expectation=ProposedAnswer("12000", ApplyAnswerSource.JOB, 0.95),
+        )
+        assert answers["salary"].value == "15000"
+        assert answers["salary"].source is ApplyAnswerSource.FACT
+
+    def test_salary_without_proposal_stays_unanswered(self) -> None:
+        fields = (ApplyFormField(key="salary", label="Salary expectation"),)
         answers = _resolve(
             fields, facts=[], basics=_basics(), has_resume=True, has_cover_letter=False
         )
@@ -230,3 +265,15 @@ class TestSlotValues:
             basics=None,
         )
         assert values == {"work_authorization": "Yes"}
+
+    def test_salary_expectation_injected_when_slot_unclaimed(self) -> None:
+        values = slot_values(facts=[], basics=None, salary_expectation="12000")
+        assert values == {"salary_expectation": "12000"}
+
+    def test_salary_expectation_fact_wins_over_injected(self) -> None:
+        values = slot_values(
+            facts=[_fact("salary_expectation", "15000")],
+            basics=None,
+            salary_expectation="12000",
+        )
+        assert values["salary_expectation"] == "15000"

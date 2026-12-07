@@ -44,6 +44,7 @@ def slot_values(
     *,
     facts: Sequence[ProfileFact],
     basics: PortfolioBasics | None,
+    salary_expectation: str | None = None,
 ) -> dict[str, str]:
     """Resolve every canonical slot to its best value, independent of form fields.
 
@@ -55,16 +56,32 @@ def slot_values(
     """
     values: dict[str, str] = {}
     for slot in CANONICAL_SLOTS:
-        fact = _find_fact(facts, slot)
-        if fact is not None:
-            values[slot] = fact.value
-            continue
-        if basics is None:
-            continue
-        builtin = builtin_answer(slot, basics=basics)
-        if builtin is not None and builtin.value:
-            values[slot] = builtin.value
+        value = _slot_value(slot, facts=facts, basics=basics)
+        if value is not None:
+            values[slot] = value
+    # Service-resolved salary (job range or market benchmark) fills the slot
+    # only when no fact/builtin claimed it — facts always win.
+    if salary_expectation and "salary_expectation" not in values:
+        values["salary_expectation"] = salary_expectation
     return values
+
+
+def _slot_value(
+    slot: str,
+    *,
+    facts: Sequence[ProfileFact],
+    basics: PortfolioBasics | None,
+) -> str | None:
+    """Best value for one canonical slot: fact first, then resume basics."""
+    fact = _find_fact(facts, slot)
+    if fact is not None:
+        return fact.value
+    if basics is None:
+        return None
+    builtin = builtin_answer(slot, basics=basics)
+    if builtin is not None and builtin.value:
+        return builtin.value
+    return None
 
 
 _CV_RE = re.compile(r"\bcv\b")
@@ -110,6 +127,7 @@ class AnswerContext:
     basics: PortfolioBasics
     has_resume: bool
     has_cover_letter: bool
+    salary_expectation: ProposedAnswer | None = None
 
 
 def _cover_letter_file_answer(has_cover_letter: bool) -> ProposedAnswer | None:
@@ -157,11 +175,21 @@ def _answer_for_field(
     if fact is not None:
         return ProposedAnswer(fact.value, ApplyAnswerSource.FACT, _FACT_SUBSTRING_CONFIDENCE)
     slot = _match_slot(text, starts)
-    if slot is not None:
-        fact = _find_fact(context.facts, slot)
-        if fact is not None:
-            return ProposedAnswer(fact.value, ApplyAnswerSource.FACT, _SLOT_FACT_CONFIDENCE)
-        return builtin_answer(slot, basics=context.basics)
+    if slot is None:
+        return None
+    return _slot_answer(slot, context)
+
+
+def _slot_answer(slot: str, context: AnswerContext) -> ProposedAnswer | None:
+    """Fact > resume builtin > service-resolved salary for one slot."""
+    fact = _find_fact(context.facts, slot)
+    if fact is not None:
+        return ProposedAnswer(fact.value, ApplyAnswerSource.FACT, _SLOT_FACT_CONFIDENCE)
+    builtin = builtin_answer(slot, basics=context.basics)
+    if builtin is not None:
+        return builtin
+    if slot == "salary_expectation":
+        return context.salary_expectation
     return None
 
 

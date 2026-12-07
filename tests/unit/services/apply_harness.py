@@ -37,6 +37,7 @@ from job_tracker_api.services.apply_processor import (
     ApplyRunProcessorDeps,
 )
 from job_tracker_api.services.apply_runs import ApplyRunService, ApplyRunServiceDeps
+from job_tracker_api.services.salary_benchmark import SalaryBenchmarkService
 from tests.support.fakes import (
     FakeApplicationEventRepository,
     FakeApplicationRepository,
@@ -104,6 +105,7 @@ class ApplyHarness:
         self.facts = FakeProfileFactRepository()
         self.portfolio = FakePortfolioRepository(portfolio())
         self.events = FakeApplicationEventRepository()
+        self.salary = SalaryBenchmarkService(self.jobs, self.apps)
         self.service = ApplyRunService(
             ApplyRunServiceDeps(
                 runs=self.runs,
@@ -131,6 +133,7 @@ class ApplyHarness:
                 portfolio=self.portfolio,
                 events=self.events,
                 ats=self.ats,
+                salary=self.salary,
             ),
             answer_drafter=answer_drafter,
             inspect_limiter=inspect_limiter,

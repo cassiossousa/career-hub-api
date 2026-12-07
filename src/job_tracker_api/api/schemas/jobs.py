@@ -31,6 +31,7 @@ from job_tracker_api.domain.jobs import (
     JobLevel,
     JobSource,
     RequirementClassification,
+    SalaryPeriod,
 )
 
 
@@ -58,6 +59,9 @@ class JobCreate(ApiModel):
     salary_min: OptJsonInt = Field(default=None, ge=0, le=MAX_SALARY_VALUE)
     salary_max: OptJsonInt = Field(default=None, ge=0, le=MAX_SALARY_VALUE)
     currency: str = Field(default="BRL", pattern="^[A-Za-z]{3}$")
+    salary_period: Annotated[SalaryPeriod, BeforeValidator(str_enum(SalaryPeriod))] = (
+        SalaryPeriod.UNKNOWN
+    )
     posted_at: Annotated[datetime | None, BeforeValidator(iso_datetime)] = None
     requirements: list[RequirementSchema] = Field(
         default_factory=list, max_length=REQUIREMENTS_MAX_COUNT
@@ -80,6 +84,7 @@ class JobPatch(ApiModel):
     salary_min: OptJsonInt = Field(default=None, ge=0, le=MAX_SALARY_VALUE)
     salary_max: OptJsonInt = Field(default=None, ge=0, le=MAX_SALARY_VALUE)
     currency: str | None = Field(default=None, pattern="^[A-Za-z]{3}$")
+    salary_period: Annotated[SalaryPeriod | None, BeforeValidator(str_enum(SalaryPeriod))] = None
     posted_at: Annotated[datetime | None, BeforeValidator(iso_datetime)] = None
     requirements: list[RequirementSchema] | None = Field(
         default=None, max_length=REQUIREMENTS_MAX_COUNT
@@ -113,6 +118,7 @@ class JobResponse(ApiModel):
     salary_min: int | None
     salary_max: int | None
     currency: str
+    salary_period: SalaryPeriod
     posted_at: datetime | None
     last_seen_at: datetime | None
     closed_at: datetime | None

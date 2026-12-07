@@ -46,5 +46,41 @@
   {
     "path": "scripts/migrate_resume_schema.py",
     "reason": "One-shot resume-schema migration ops script run against the live database; behavior-preserving refactor."
+  },
+  {
+    "path": "src/job_tracker_api/api/application.py",
+    "reason": "Router-registration wiring only; endpoint behavior is covered by the contract suite (e.g. tests/contract/test_interactions_api.py) which the name-based mapping cannot see."
+  },
+  {
+    "path": "src/job_tracker_api/api/dependencies.py",
+    "reason": "FastAPI dependency-getter wiring only; exercised end-to-end by the contract suite via dependency_overrides."
+  },
+  {
+    "path": "src/job_tracker_api/services/factory.py",
+    "reason": "Service-wiring factory (repository + service construction); covered by the Docker-backed integration suite, not unit-name-mappable."
+  },
+  {
+    "path": "src/job_tracker_api/domain/validation.py",
+    "reason": "NewType ID aliases carry no runtime logic; exercised through domain/service/contract tests of the entities that use them."
+  },
+  {
+    "path": "src/job_tracker_api/domain/job_types.py",
+    "reason": "SalaryPeriod StrEnum + length constant carry no runtime logic; exercised through salary benchmark, parser, and job-document tests."
+  },
+  {
+    "path": "src/job_tracker_api/domain/job_repository.py",
+    "reason": "Repository Protocol signature only; list_salary_candidates is implemented by the SQLAlchemy and fake repos and covered by tests/unit/services/test_salary_benchmark.py plus tests/integration/test_salary_benchmark.py."
+  },
+  {
+    "path": "src/job_tracker_api/infrastructure/models/catalog.py",
+    "reason": "ORM column + check constraint declaration only; persistence round-trip is covered by the Alembic migration and the integration suite."
+  },
+  {
+    "path": "src/job_tracker_api/infrastructure/repositories/_job_rows.py",
+    "reason": "Row-mapping field pass-through; salary_period persistence is exercised end-to-end by tests/integration/test_salary_benchmark.py."
+  },
+  {
+    "path": "src/job_tracker_api/services/factory_apply.py",
+    "reason": "Service-wiring only (same class as the services/factory.py entry); behavior is covered by the contract and integration suites."
   }
 ]

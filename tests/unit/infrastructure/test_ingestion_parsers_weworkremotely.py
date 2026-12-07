@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import pytest
 
+from job_tracker_api.domain.job_types import SalaryPeriod
 from job_tracker_api.infrastructure.ingestion_parsers_weworkremotely import (
     parse_rfc822_date,
     parse_weworkremotely,
@@ -48,6 +49,44 @@ def test_parse_weworkremotely_extracts_company_and_role() -> None:
     assert "Hello" in first.description
     assert "world" in first.description
     assert "<" not in first.description
+
+
+def _wwr_xml(body: str) -> str:
+    return (
+        '<?xml version="1.0"?><rss version="2.0" '
+        'xmlns:content="http://purl.org/rss/1.0/modules/content/" '
+        'xmlns:region="http://weworkremotely.com/"><channel>' + body + "</channel></rss>"
+    )
+
+
+def test_parse_weworkremotely_salary_tag() -> None:
+    item = (
+        "<item><title>Acme Corp: Backend Dev</title>"
+        "<link>https://weworkremotely.com/remote-jobs/9</link>"
+        "<pubDate>Mon, 01 Jan 2024 00:00:00 GMT</pubDate>"
+        "<salary>$100k - $150k</salary>"
+        "<description><![CDATA[<p>Role</p>]]></description>"
+        "</item>"
+    )
+    (job,) = parse_weworkremotely(_wwr_xml(item))
+    assert job.salary_min == 100000
+    assert job.salary_max == 150000
+    assert job.currency == "USD"
+    assert job.salary_period == SalaryPeriod.ANNUAL
+
+
+def test_parse_weworkremotely_salary_falls_back_to_description() -> None:
+    item = (
+        "<item><title>Acme Corp: Backend Dev</title>"
+        "<link>https://weworkremotely.com/remote-jobs/10</link>"
+        "<pubDate>Mon, 01 Jan 2024 00:00:00 GMT</pubDate>"
+        "<description><![CDATA[<p>We offer $80,000 - $120,000 per year</p>]]></description>"
+        "</item>"
+    )
+    (job,) = parse_weworkremotely(_wwr_xml(item))
+    assert job.salary_min == 80000
+    assert job.salary_max == 120000
+    assert job.salary_period == SalaryPeriod.ANNUAL
 
 
 def test_parse_weworkremotely_rejects_invalid_xml() -> None:

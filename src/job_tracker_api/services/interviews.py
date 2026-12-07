@@ -63,8 +63,13 @@ class InterviewService:
         if not self._interviews.delete(interview_id):
             raise InterviewNotFoundError(f"interview {interview_id} not found")
 
-    def calendar_feed(self, start: datetime, end: datetime) -> str:
-        """Render interviews + due follow-ups in ``[start, end)`` as iCalendar."""
+    def calendar_feed(
+        self,
+        start: datetime,
+        end: datetime,
+        extra_items: list[CalendarItem] | None = None,
+    ) -> str:
+        """Render interviews + due follow-ups + extras in ``[start, end)`` as iCalendar."""
         interviews = self._interviews.list_in_range(start, end, limit=CALENDAR_ROW_LIMIT)
         follow_ups = self._applications.list_follow_ups(start, end)
 
@@ -81,6 +86,8 @@ class InterviewService:
             item = self._follow_up_item(app, jobs)
             if item is not None:
                 items.append(item)
+        if extra_items:
+            items.extend(extra_items)
         items.sort(key=lambda i: (i.dtstart, i.uid))
         return render_ics(items)
 

@@ -11,6 +11,7 @@ from job_tracker_api.domain.applications import (
     ApplicationNotFoundError,
     ApplicationPatch,
 )
+from job_tracker_api.domain.calendar import CalendarItem
 from job_tracker_api.domain.interviews import (
     InterviewDraft,
     InterviewNotFoundError,
@@ -139,3 +140,19 @@ class TestInterviewService:
         )
         assert "BEGIN:VCALENDAR" in ics
         assert "BEGIN:VEVENT" not in ics
+
+    def test_calendar_feed_merges_extra_items(self) -> None:
+        service, _, _ = self._setup()
+        extra = CalendarItem(
+            uid="interaction-42@job-tracker",
+            summary="Conversation: Acme",
+            dtstart=datetime(2026, 5, 1, 9, 0, tzinfo=UTC),
+            last_modified=NOW,
+        )
+        ics = service.calendar_feed(
+            datetime(2026, 4, 1, tzinfo=UTC),
+            datetime(2026, 6, 1, tzinfo=UTC),
+            extra_items=[extra],
+        )
+        assert "UID:interaction-42@job-tracker" in ics
+        assert "SUMMARY:Conversation: Acme" in ics

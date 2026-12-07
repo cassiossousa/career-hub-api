@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import pytest
 
+from job_tracker_api.domain.job_types import SalaryPeriod
 from job_tracker_api.infrastructure.ingestion_parsers_boards import (
     parse_greenhouse_board,
     parse_lever_board,
@@ -48,6 +49,73 @@ class TestParseGreenhouseBoard:
         assert "services" in item.description
         assert item.posted_at is not None
         assert item.posted_at.tzinfo is not None
+
+    def test_pay_input_ranges_drive_salary_fields(self) -> None:
+        payload = {
+            "jobs": [
+                {
+                    "id": 201,
+                    "title": "Platform Engineer",
+                    "absolute_url": "https://boards.greenhouse.io/acme/jobs/201",
+                    "location": {"name": "Remote - US"},
+                    "content": "<p>Infrastructure</p>",
+                    "pay_input_ranges": [
+                        {
+                            "min_cents": 9000000,
+                            "max_cents": 12000000,
+                            "currency_type": "USD",
+                            "title": "Base salary",
+                        }
+                    ],
+                }
+            ]
+        }
+        (item,) = parse_greenhouse_board(payload, board="acme")
+        assert item.salary_min == 90000
+        assert item.salary_max == 120000
+        assert item.currency == "USD"
+        assert item.salary_period == SalaryPeriod.ANNUAL
+
+    def test_pay_range_title_sets_period(self) -> None:
+        payload = {
+            "jobs": [
+                {
+                    "id": 202,
+                    "title": "Contract Engineer",
+                    "absolute_url": "https://boards.greenhouse.io/acme/jobs/202",
+                    "location": {"name": "Remote"},
+                    "content": "<p>x</p>",
+                    "pay_input_ranges": [
+                        {
+                            "min_cents": 5000,
+                            "max_cents": 7000,
+                            "currency_type": "USD",
+                            "title": "Hourly contract rate",
+                        }
+                    ],
+                }
+            ]
+        }
+        (item,) = parse_greenhouse_board(payload, board="acme")
+        assert item.salary_period == SalaryPeriod.HOURLY
+
+    def test_content_salary_text_is_fallback(self) -> None:
+        payload = {
+            "jobs": [
+                {
+                    "id": 203,
+                    "title": "Analista",
+                    "absolute_url": "https://boards.greenhouse.io/acme/jobs/203",
+                    "location": {"name": "São Paulo"},
+                    "content": "<p>Salário: R$ 5.000 - R$ 8.000 por mês</p>",
+                }
+            ]
+        }
+        (item,) = parse_greenhouse_board(payload, board="acme")
+        assert item.salary_min == 5000
+        assert item.salary_max == 8000
+        assert item.currency == "BRL"
+        assert item.salary_period == SalaryPeriod.MONTHLY
 
     def test_rejects_non_object_payload(self) -> None:
         with pytest.raises(ValueError, match="not an object"):
@@ -126,6 +194,7 @@ class TestParseLeverBoard:
         assert item.salary_min == 90000
         assert item.salary_max == 120000
         assert item.currency == "USD"
+        assert item.salary_period == SalaryPeriod.ANNUAL
         assert item.contract_type == "Full-time"
 
     def test_invalid_salary_currency_degrades_to_none(self) -> None:

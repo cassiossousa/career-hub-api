@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from dataclasses import replace
-from datetime import datetime
+from datetime import UTC, datetime, timedelta
 
 from job_tracker_api.domain.job_repository import SeenSnapshot
 from job_tracker_api.domain.jobs import (
@@ -82,6 +82,7 @@ class FakeJobRepository:
             salary_min=draft.salary_min,
             salary_max=draft.salary_max,
             currency=draft.currency,
+            salary_period=draft.salary_period,
             posted_at=draft.posted_at,
             requirements=draft.requirements,
             filter_result=draft.filter_result,
@@ -110,6 +111,7 @@ class FakeJobRepository:
             salary_min=pick(patch.salary_min, job.salary_min),
             salary_max=pick(patch.salary_max, job.salary_max),
             currency=pick(patch.currency, job.currency),
+            salary_period=pick(patch.salary_period, job.salary_period),
             posted_at=pick(patch.posted_at, job.posted_at),
             last_seen_at=job.last_seen_at,
             closed_at=job.closed_at,
@@ -142,6 +144,7 @@ class FakeJobRepository:
             salary_min=draft.salary_min,
             salary_max=draft.salary_max,
             currency=draft.currency,
+            salary_period=draft.salary_period,
             posted_at=draft.posted_at,
             requirements=draft.requirements,
             filter_result=draft.filter_result,
@@ -193,3 +196,16 @@ class FakeJobRepository:
             applications_by_status={},
             jobs_by_age={},
         )
+
+    def list_salary_candidates(self, *, max_age_days: int, limit: int) -> list[Job]:
+        cutoff = datetime.now(UTC) - timedelta(days=max_age_days)
+        rows = [
+            j
+            for j in self.jobs
+            if j.salary_min is not None
+            and j.salary_max is not None
+            and j.posted_at is not None
+            and j.posted_at >= cutoff
+        ]
+        rows.sort(key=lambda j: (j.posted_at or datetime.min.replace(tzinfo=UTC)), reverse=True)
+        return rows[:limit]

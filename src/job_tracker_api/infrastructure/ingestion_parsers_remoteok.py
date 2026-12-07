@@ -11,6 +11,7 @@ from __future__ import annotations
 from datetime import UTC, datetime
 
 from job_tracker_api.domain.ingestion import IngestedJob
+from job_tracker_api.domain.job_types import SalaryPeriod
 from job_tracker_api.infrastructure.ingestion_parsers import (
     _as_int,
     _as_str,
@@ -82,5 +83,8 @@ def _remoteok_job(item: dict[str, object]) -> IngestedJob | None:
         posted_at=_epoch_to_dt(item.get("date")),
         salary_min=_as_int(item.get("salary_min")),
         salary_max=_as_int(item.get("salary_max")),
+        # RemoteOK quotes USD yearly compensation.
+        currency="USD" if item.get("salary_min") is not None else None,
+        salary_period=(SalaryPeriod.ANNUAL if item.get("salary_min") is not None else None),
         tags=_remoteok_tags(item.get("tags")),
     )

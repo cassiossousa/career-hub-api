@@ -58,6 +58,10 @@ class JobModel(Base):
             name="ck_jobs_salary_order",
         ),
         sa.CheckConstraint("char_length(currency) = 3", name="ck_jobs_currency"),
+        sa.CheckConstraint(
+            "salary_period IN ('annual', 'monthly', 'hourly', 'unknown')",
+            name="ck_jobs_salary_period",
+        ),
         sa.CheckConstraint("posted_at IS NULL OR posted_at <= now()", name="ck_jobs_posted_at"),
     )
 
@@ -76,6 +80,9 @@ class JobModel(Base):
     salary_min: Mapped[int | None] = mapped_column(sa.Integer)
     salary_max: Mapped[int | None] = mapped_column(sa.Integer)
     currency: Mapped[str] = mapped_column(sa.String(3), nullable=False, default="BRL")
+    salary_period: Mapped[str] = mapped_column(
+        sa.String(20), nullable=False, server_default="unknown"
+    )
     posted_at: Mapped[datetime | None] = mapped_column(UtcDateTime)
     last_seen_at: Mapped[datetime | None] = mapped_column(UtcDateTime)
     closed_at: Mapped[datetime | None] = mapped_column(UtcDateTime)

@@ -9,6 +9,7 @@ import pytest
 
 from job_tracker_api.domain import jobs as job_domain
 from job_tracker_api.domain import validation as val
+from tests.support.fakes.builders import job as make_job
 
 
 def _base_draft() -> job_domain.JobDraft:
@@ -138,3 +139,8 @@ class TestJobDomain:
         assert job_domain.JobFilter(tag=" Backend ").tag == "backend"
         with pytest.raises(val.DomainValidationError):
             job_domain.JobFilter(tag="Not A Slug")
+
+    def test_job_entity_salary_period(self) -> None:
+        assert make_job(1).salary_period is job_domain.SalaryPeriod.UNKNOWN
+        patched = replace(make_job(1), salary_period=job_domain.SalaryPeriod.MONTHLY)
+        assert patched.salary_period is job_domain.SalaryPeriod.MONTHLY

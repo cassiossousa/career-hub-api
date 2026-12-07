@@ -33,6 +33,7 @@ from job_tracker_api.infrastructure.models.catalog import (
     SkillGroupModel,
     TechnicalSkillModel,
 )
+from job_tracker_api.infrastructure.models.interactions import InteractionModel
 
 __all__ = [
     "ApplicationContactModel",
@@ -43,6 +44,7 @@ __all__ = [
     "CoverLetterModel",
     "FilterPresetModel",
     "IngestionRunModel",
+    "InteractionModel",
     "InterviewModel",
     "JobModel",
     "OfferModel",

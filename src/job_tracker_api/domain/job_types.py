@@ -20,6 +20,7 @@ DESCRIPTION_MAX_LENGTH = 20000
 URL_MAX_LENGTH = 2000
 EXTERNAL_ID_MAX_LENGTH = 200
 CONTRACT_TYPE_MAX_LENGTH = 80
+SALARY_PERIOD_MAX_LENGTH = 20
 REQUIREMENTS_MAX_COUNT = 100
 REQUIREMENT_TEXT_MAX_LENGTH = 500
 MATCH_SCORE_MIN = 0
@@ -65,6 +66,15 @@ class JobArea(StrEnum):
     QA = "qa"
     MANAGEMENT = "management"
     OTHER = "other"
+
+
+class SalaryPeriod(StrEnum):
+    """Pay cadence for disclosed salary values."""
+
+    ANNUAL = "annual"
+    MONTHLY = "monthly"
+    HOURLY = "hourly"
+    UNKNOWN = "unknown"
 
 
 class JobSortOrder(StrEnum):

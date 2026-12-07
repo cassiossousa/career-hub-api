@@ -27,6 +27,7 @@ from job_tracker_api.domain.github_projects import (
     GithubProjectsUnavailableError,
 )
 from job_tracker_api.domain.ingestion import IngestionRunNotFoundError
+from job_tracker_api.domain.interactions import InteractionNotFoundError
 from job_tracker_api.domain.interviews import InterviewNotFoundError
 from job_tracker_api.domain.offers import OfferNotFoundError
 from job_tracker_api.domain.profile_facts import ProfileFactNotFoundError
@@ -134,6 +135,7 @@ _NOT_FOUND_ERRORS = (
     CoverLetterNotFoundError,
     FilterPresetNotFoundError,
     IngestionRunNotFoundError,
+    InteractionNotFoundError,
     OfferNotFoundError,
     ProfileFactNotFoundError,
     ResumeNotFoundError,

@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from typing import TypedDict, Unpack
 
-from job_tracker_api.domain.job_types import JobLevel
+from job_tracker_api.domain.job_types import JobLevel, SalaryPeriod
 from job_tracker_api.infrastructure.ingestion_parsers_cate import (
     CATE_JOB_URL,
     parse_cate_vaga_detail,
@@ -53,6 +53,7 @@ def test_parse_cate_maps_fields() -> None:
     assert job.remote is False
     assert job.salary_min == 1925
     assert job.salary_max == 1925
+    assert job.salary_period == SalaryPeriod.MONTHLY
     assert job.posted_at is not None
     assert job.posted_at.year == 2026
     assert job.posted_at.month == 11
@@ -85,6 +86,7 @@ def test_parse_cate_salary_and_level_edges() -> None:
     job = jobs[0]
     assert job.level is JobLevel.INTERN
     assert job.salary_min is None
+    assert job.salary_period is None
     assert job.posted_at is None
     assert job.remote is False  # híbrido is not remote-only
 

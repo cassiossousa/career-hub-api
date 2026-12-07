@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import pytest
 
+from job_tracker_api.domain.job_types import SalaryPeriod
 from job_tracker_api.infrastructure.ingestion_parsers_remotive import parse_remotive
 
 
@@ -38,6 +39,22 @@ def test_parse_remotive_maps_fields() -> None:
     assert "python" in job.tags
     assert "aws" in job.tags
     assert "software-development" in job.tags
+
+
+def test_parse_remotive_salary_field() -> None:
+    (job,) = parse_remotive({"jobs": [_job(salary="$150k - $200k per year")]})
+    assert job.salary_min == 150000
+    assert job.salary_max == 200000
+    assert job.currency == "USD"
+    assert job.salary_period == SalaryPeriod.ANNUAL
+
+
+def test_parse_remotive_unparseable_salary_stays_empty() -> None:
+    (job,) = parse_remotive({"jobs": [_job(salary="Competitive")]})
+    assert job.salary_min is None
+    assert job.salary_max is None
+    assert job.currency is None
+    assert job.salary_period is None
 
 
 def test_parse_remotive_location_falls_back_to_remote() -> None:

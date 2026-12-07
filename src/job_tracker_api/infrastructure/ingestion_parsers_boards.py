@@ -13,12 +13,20 @@ import re
 from datetime import UTC, datetime
 
 from job_tracker_api.domain.ingestion import IngestedJob
+from job_tracker_api.domain.job_types import SalaryPeriod
 from job_tracker_api.infrastructure.ingestion_parsers import (
     html_to_text,
     slugify_tag,
 )
+from job_tracker_api.infrastructure.ingestion_salary import (
+    _salary_period,
+    _salary_snippet,
+    parse_salary_from_text,
+)
 
-GREENHOUSE_BOARD_URL = "https://boards-api.greenhouse.io/v1/boards/{board}/jobs?content=true"
+GREENHOUSE_BOARD_URL = (
+    "https://boards-api.greenhouse.io/v1/boards/{board}/jobs?content=true&pay_transparency=true"
+)
 LEVER_BOARD_URL = "https://api.lever.co/v0/postings/{company}?mode=json"
 
 _WS = re.compile(r"\s+")
@@ -80,6 +88,64 @@ def _greenhouse_posted_at(posting: dict[str, object]) -> datetime | None:
     )
 
 
+def _pay_input_ranges(
+    posting: dict[str, object],
+) -> tuple[int | None, int | None, str | None, SalaryPeriod | None] | None:
+    """Greenhouse ``pay_input_ranges`` cents -> (min, max, currency, period).
+
+    Only published when the board opts into pay transparency; ranges are
+    annualized for US employers, so an unstated cadence defaults to
+    ``annual``. ``None`` when the posting carries no usable ranges.
+    """
+    ranges = posting.get("pay_input_ranges")
+    if not isinstance(ranges, list):
+        return None
+    mins: list[int] = []
+    maxs: list[int] = []
+    currencies: list[str] = []
+    titles: list[str] = []
+    for entry in ranges:
+        if not isinstance(entry, dict):
+            continue
+        min_cents = entry.get("min_cents")
+        max_cents = entry.get("max_cents")
+        currency = entry.get("currency_type")
+        if isinstance(min_cents, (int, float)) and not isinstance(min_cents, bool):
+            mins.append(int(min_cents) // 100)
+        if isinstance(max_cents, (int, float)) and not isinstance(max_cents, bool):
+            maxs.append(int(max_cents) // 100)
+        if isinstance(currency, str) and len(currency) == 3:
+            currencies.append(currency.upper())
+        title = entry.get("title")
+        if isinstance(title, str):
+            titles.append(title)
+    if not mins and not maxs:
+        return None
+    period = _salary_period(" ".join(titles)) or SalaryPeriod.ANNUAL
+    return (
+        min(mins) if mins else None,
+        max(maxs) if maxs else None,
+        currencies[0] if currencies else None,
+        period,
+    )
+
+
+def _greenhouse_pay_ranges(
+    posting: dict[str, object], content: str
+) -> tuple[int | None, int | None, str | None, SalaryPeriod | None]:
+    """Structured pay ranges win; else salary text inside the posting content."""
+    structured = _pay_input_ranges(posting)
+    if structured is not None:
+        return structured
+    snippet = _salary_snippet(content)
+    if not snippet:
+        return None, None, None, None
+    parsed = parse_salary_from_text(snippet, default_period=SalaryPeriod.ANNUAL)
+    if parsed[0] is None and parsed[1] is None:
+        return None, None, None, None
+    return parsed
+
+
 def _greenhouse_job(
     posting: dict[str, object], *, board: str, fallback_company: str
 ) -> IngestedJob | None:
@@ -91,6 +157,7 @@ def _greenhouse_job(
     location = _as_dict(posting.get("location"))
     location_name = _as_str(location.get("name"))
     content = html.unescape(_as_str(posting.get("content")))
+    salary_min, salary_max, currency, salary_period = _greenhouse_pay_ranges(posting, content)
     return IngestedJob(
         url=url,
         title=title,
@@ -100,6 +167,10 @@ def _greenhouse_job(
         description=html_to_text(content),
         remote=_remote_flag(location_name, title),
         posted_at=_greenhouse_posted_at(posting),
+        salary_min=salary_min,
+        salary_max=salary_max,
+        currency=currency,
+        salary_period=salary_period,
         tags=_named_tag_slugs(posting.get("departments"))
         + _named_tag_slugs(posting.get("offices")),
     )
@@ -144,11 +215,13 @@ def _salary_bound(value: object) -> int | None:
     return int(value)
 
 
-def _lever_salary(posting: dict[str, object]) -> tuple[int | None, int | None, str | None]:
-    """``salaryRange`` -> (min, max, currency); absent/invalid -> (None, None, None)."""
+def _lever_salary(
+    posting: dict[str, object],
+) -> tuple[int | None, int | None, str | None, SalaryPeriod | None]:
+    """``salaryRange`` -> (min, max, currency, period); Lever ranges are annual."""
     salary = posting.get("salaryRange")
     if not isinstance(salary, dict):
-        return None, None, None
+        return None, None, None, None
     currency = _as_str(salary.get("currency"))
     if len(currency) != 3 or not currency.isalpha():
         currency = ""
@@ -156,6 +229,7 @@ def _lever_salary(posting: dict[str, object]) -> tuple[int | None, int | None, s
         _salary_bound(salary.get("min")),
         _salary_bound(salary.get("max")),
         currency or None,
+        SalaryPeriod.ANNUAL,
     )
 
 
@@ -169,7 +243,7 @@ def _lever_job(posting: dict[str, object], *, company: str, display: str) -> Ing
     location_name = _as_str(categories.get("location"))
     workplace = _as_str(categories.get("workplaceType"))
     remote = workplace.casefold() == "remote" or _remote_flag(location_name, title)
-    salary_min, salary_max, currency = _lever_salary(posting)
+    salary_min, salary_max, currency, salary_period = _lever_salary(posting)
     return IngestedJob(
         url=url,
         title=title,
@@ -182,6 +256,7 @@ def _lever_job(posting: dict[str, object], *, company: str, display: str) -> Ing
         salary_min=salary_min,
         salary_max=salary_max,
         currency=currency,
+        salary_period=salary_period,
         contract_type=_as_str(categories.get("commitment")) or None,
     )
 

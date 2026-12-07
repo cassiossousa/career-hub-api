@@ -35,6 +35,7 @@ from job_tracker_api.services.apply_processor import (
     ApplyRunProcessorDeps,
 )
 from job_tracker_api.services.apply_runs import ApplyRunService, ApplyRunServiceDeps
+from job_tracker_api.services.salary_benchmark import SalaryBenchmarkService
 from tests.integration.payloads import PORTFOLIO_PAYLOAD, create_job
 
 
@@ -141,6 +142,7 @@ def _services(
             answer_drafter=drafter,
         )
     )
+    salary = SalaryBenchmarkService(repos.jobs, repos.applications)
     fill = ApplyFillService(
         ApplyFillDeps(
             runs=repos.runs,
@@ -149,6 +151,7 @@ def _services(
             resumes=repos.resumes,
             portfolio=repos.portfolio,
             events=repos.events,
+            salary=salary,
         )
     )
     processor = ApplyRunProcessor(
@@ -161,6 +164,7 @@ def _services(
             portfolio=repos.portfolio,
             events=repos.events,
             ats=ats,
+            salary=salary,
         ),
         answer_drafter=drafter,
     )

@@ -27,6 +27,7 @@ from job_tracker_api.domain.job_types import (
     JobArea,
     JobLevel,
     JobSource,
+    SalaryPeriod,
     _validate_currency,
 )
 from job_tracker_api.domain.validation import (
@@ -79,6 +80,7 @@ class IngestedJob:
     salary_min: int | None = None
     salary_max: int | None = None
     currency: str | None = None
+    salary_period: SalaryPeriod | None = None
     contract_type: str | None = None
     source_score: float | None = None
     tags: tuple[str, ...] = ()
@@ -87,6 +89,7 @@ class IngestedJob:
         _clean_text_fields(self)
         object.__setattr__(self, "area", _as_area(self.area))
         object.__setattr__(self, "level", _as_level(self.level))
+        object.__setattr__(self, "salary_period", _as_salary_period(self.salary_period))
         if self.currency is not None:
             object.__setattr__(self, "currency", _validate_currency(self.currency))
         object.__setattr__(self, "source_score", _clean_source_score(self.source_score))
@@ -161,6 +164,12 @@ def _as_level(value: JobLevel | str | None) -> JobLevel | None:
     if value is None or isinstance(value, JobLevel):
         return value
     return JobLevel(str(value))
+
+
+def _as_salary_period(value: SalaryPeriod | str | None) -> SalaryPeriod | None:
+    if value is None or isinstance(value, SalaryPeriod):
+        return value
+    return SalaryPeriod(str(value))
 
 
 class JobFetcher(Protocol):

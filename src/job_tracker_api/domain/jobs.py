@@ -38,6 +38,7 @@ from job_tracker_api.domain.job_types import (
     JobLevel,
     JobSortOrder,
     JobSource,
+    SalaryPeriod,
     _as_enum,
 )
 from job_tracker_api.domain.validation import (
@@ -79,6 +80,7 @@ __all__ = [
     "JobStats",
     "Requirement",
     "RequirementClassification",
+    "SalaryPeriod",
 ]
 
 
@@ -112,6 +114,7 @@ class Job:
     # application exists; repositories always leave these None.
     application_id: ApplicationId | None = None
     application_status: ApplicationStatus | None = None
+    salary_period: SalaryPeriod = SalaryPeriod.UNKNOWN
 
 
 @dataclass(frozen=True, slots=True)

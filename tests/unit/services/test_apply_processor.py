@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import json
 from dataclasses import replace
+from datetime import UTC, datetime
 from typing import TYPE_CHECKING
 
 from job_tracker_api.domain.application_events import ApplicationEventKind
@@ -19,14 +20,19 @@ from job_tracker_api.domain.apply_forms import (
     AtsInspection,
 )
 from job_tracker_api.domain.apply_runs import (
+    ApplyRun,
     ApplyRunStatus,
     AtsFetchError,
     AtsUnsupportedError,
 )
 from job_tracker_api.domain.cover_letters import CoverLetterDraft
+from job_tracker_api.domain.job_documents import JobPatch
+from job_tracker_api.domain.job_types import SalaryPeriod
+from job_tracker_api.domain.profile_facts import FactCategory, ProfileFactDraft
 from job_tracker_api.domain.validation import JobId
 from job_tracker_api.services.apply_politeness import ApplyInspectLimiter
 from tests.support.fakes import job as make_job
+from tests.support.fakes import job_draft
 from tests.support.fakes.llm import FakeLlmGateway
 
 if TYPE_CHECKING:
@@ -44,6 +50,58 @@ class TestInspect:
         assert "essay" not in answers
         assert [f.key for f in run.form_fields] == ["email", "auth", "essay"]
         assert harness.ats.inspect_calls[0][0] is ApplyProvider.GREENHOUSE
+
+    def _salary_inspection(self) -> AtsInspection:
+        return AtsInspection(fields=(ApplyFormField(key="salary", label="Salary expectation"),))
+
+    def _inspect_with_salary_field(self, harness: ApplyHarness) -> ApplyRun:
+        harness.ats.inspection = self._salary_inspection()
+        app_id = harness.application()
+        harness.service.enqueue(app_id)
+        run = harness.processor.inspect_next()
+        assert run is not None
+        return run
+
+    def test_inspect_proposes_salary_from_job_range(self, harness: ApplyHarness) -> None:
+        harness.jobs.update(JobId(7), JobPatch(salary_min=5000, salary_max=8000))
+        run = self._inspect_with_salary_field(harness)
+        answer = run.proposed_answers["salary"]
+        assert answer.value == "R$ 5.000 - R$ 8.000"
+        assert answer.source is ApplyAnswerSource.JOB
+        assert answer.confidence == 0.95
+
+    def test_inspect_salary_fact_wins_over_job_range(self, harness: ApplyHarness) -> None:
+        harness.jobs.update(JobId(7), JobPatch(salary_min=5000, salary_max=8000))
+        harness.facts.upsert(
+            ProfileFactDraft(
+                key="salary_expectation",
+                category=FactCategory.COMPENSATION,
+                value="20000",
+            )
+        )
+        run = self._inspect_with_salary_field(harness)
+        answer = run.proposed_answers["salary"]
+        assert answer.value == "20000"
+        assert answer.source is ApplyAnswerSource.FACT
+
+    def test_inspect_proposes_salary_from_benchmark(self, harness: ApplyHarness) -> None:
+        fresh = datetime.now(UTC)
+        for index, (low, high) in enumerate([(4000, 6000), (6000, 8000), (8000, 10000)], start=20):
+            harness.jobs.add(
+                replace(
+                    job_draft(),
+                    url=f"https://peer.example.com/{index}",
+                    salary_min=low,
+                    salary_max=high,
+                    salary_period=SalaryPeriod.MONTHLY,
+                    posted_at=fresh,
+                )
+            )
+        run = self._inspect_with_salary_field(harness)
+        answer = run.proposed_answers["salary"]
+        assert answer.value == "7000"
+        assert answer.source is ApplyAnswerSource.AI
+        assert answer.confidence == 0.85
 
     def test_inspect_proposes_unmapped_as_needs_input(
         self, harness: ApplyHarness, inspection: AtsInspection

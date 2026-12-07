@@ -7,6 +7,7 @@ from datetime import UTC, datetime
 import pytest
 
 from job_tracker_api.domain.ingestion import IngestedJob
+from job_tracker_api.domain.job_types import SalaryPeriod
 from job_tracker_api.infrastructure.ingestion_parsers_google import (
     google_jobs_next_token,
     parse_google_jobs,
@@ -107,6 +108,7 @@ class TestGoogleJobsEnrichment:
         assert item.salary_min == 5000
         assert item.salary_max == 8000
         assert item.currency == "BRL"
+        assert item.salary_period is None
         assert item.remote is True
 
     def test_relative_posted_at_unparseable_stays_none(self) -> None:
@@ -132,6 +134,7 @@ class TestGoogleJobsEnrichment:
         assert item.salary_min == 60000
         assert item.salary_max == 80000
         assert item.currency is None
+        assert item.salary_period == SalaryPeriod.ANNUAL
 
 
 class TestGoogleJobsNextToken:

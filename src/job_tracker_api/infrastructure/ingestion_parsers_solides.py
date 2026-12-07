@@ -14,7 +14,7 @@ import re
 from datetime import UTC, date, datetime
 
 from job_tracker_api.domain.ingestion import IngestedJob
-from job_tracker_api.domain.job_types import JobLevel
+from job_tracker_api.domain.job_types import JobLevel, SalaryPeriod
 from job_tracker_api.domain.validation import TAG_MAX_COUNT
 from job_tracker_api.infrastructure.ingestion_parsers import (
     _as_str,
@@ -23,6 +23,7 @@ from job_tracker_api.infrastructure.ingestion_parsers import (
     normalize_mixed_separators,
     slugify_tag,
 )
+from job_tracker_api.infrastructure.ingestion_salary import _salary_period
 
 _SALARY_RE = re.compile(r"R\$\s*([0-9][0-9.,]*)")
 _SALARY_CEILING_RE = re.compile(r"\bate\b")
@@ -158,6 +159,11 @@ def _vaga_tags(item: dict[str, object]) -> tuple[str, ...]:
     return tags
 
 
+def _salary_period_for(label: str) -> SalaryPeriod | None:
+    """Cadence stated in the label, else monthly — Sólides quotes CLT pay."""
+    return _salary_period(label) or SalaryPeriod.MONTHLY
+
+
 def _vaga_to_ingested_job(item: dict[str, object]) -> IngestedJob | None:
     job_id = item.get("id")
     title = _as_str(item.get("titulo"))
@@ -165,6 +171,7 @@ def _vaga_to_ingested_job(item: dict[str, object]) -> IngestedJob | None:
     url = _as_str(item.get("link_candidatura"))
     if job_id is None or not title or not company or not url:
         return None
+    salary_label = _as_str(item.get("salario"))
     salary_min, salary_max = _salary(item.get("salario"))
     modalidade = _as_str(item.get("modalidade")).lower()
     home_office = _as_str(item.get("home_office")).lower()
@@ -181,6 +188,7 @@ def _vaga_to_ingested_job(item: dict[str, object]) -> IngestedJob | None:
         salary_min=salary_min,
         salary_max=salary_max,
         currency="BRL",
+        salary_period=_salary_period_for(salary_label) if salary_min is not None else None,
         contract_type=_vaga_contract(item),
         tags=_vaga_tags(item),
     )

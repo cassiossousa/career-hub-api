@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import re
 
+from job_tracker_api.domain.job_types import SalaryPeriod
 from job_tracker_api.infrastructure.ingestion_parsers import normalize_mixed_separators
 
 _AMOUNT_RE = re.compile(r"(\d+(?:[.,]\d+)?)\s*([kK])?")
@@ -75,6 +76,33 @@ def _salary_amounts(text: str) -> list[int]:
     ]
 
 
+_ANNUAL_RE = re.compile(
+    r"(?:/\s*(?:yr|year|annum)\b|per\s+year\b|annually\b|a\s+year\b|p\.?\s*a\.?\b"
+    r"|por\s+ano\b|ao\s+ano\b|anual\b)",
+    re.IGNORECASE,
+)
+_MONTHLY_RE = re.compile(
+    r"(?:/\s*(?:mo|month)\b|per\s+month\b|monthly\b|mensal\b|por\s+m[eê]s\b|ao\s+m[eê]s\b)",
+    re.IGNORECASE,
+)
+_HOURLY_RE = re.compile(
+    r"(?:/\s*(?:hr|hour|h)\b|per\s+hour\b|hourly\b|por\s+hora\b|/h\b|hora\b)",
+    re.IGNORECASE,
+)
+
+
+def _salary_period(text: str) -> SalaryPeriod | None:
+    """Detect the pay cadence stated near/around the salary text."""
+    for pattern, period in (
+        (_ANNUAL_RE, SalaryPeriod.ANNUAL),
+        (_MONTHLY_RE, SalaryPeriod.MONTHLY),
+        (_HOURLY_RE, SalaryPeriod.HOURLY),
+    ):
+        if pattern.search(text):
+            return period
+    return None
+
+
 def _salary_text(text: str) -> tuple[int | None, int | None, str | None]:
     """Parse ``"R$ 5.000 - R$ 8.000"`` / ``"$50K-$70K"`` salary strings."""
     if not text:
@@ -85,3 +113,44 @@ def _salary_text(text: str) -> tuple[int | None, int | None, str | None]:
         return None, None, currency
     low, high = min(amounts), max(amounts)
     return (low, low if len(amounts) == 1 else high, currency)
+
+
+_CURRENCY_MARKER_RE = re.compile(r"R\$|US\$|\$|€|\b(?:BRL|USD|EUR)\b")
+
+
+def _salary_snippet(text: str, *, window: int = 80) -> str:
+    """Window of text around the first currency marker, for safe parsing.
+
+    Scanning a whole job description for bare numbers produces garbage
+    (dates, headcounts); anchoring on ``R$``/``$``/``USD`` keeps only the
+    digits that plausibly belong to a salary mention.
+    """
+    match = _CURRENCY_MARKER_RE.search(text)
+    if match is None:
+        return ""
+    start = max(0, match.start() - window)
+    end = min(len(text), match.end() + window)
+    return text[start:end]
+
+
+def parse_salary_from_text(
+    text: str,
+    *,
+    default_currency: str | None = None,
+    default_period: SalaryPeriod | None = None,
+) -> tuple[int | None, int | None, str | None, SalaryPeriod | None]:
+    """Parse salary amounts, currency marker, and pay cadence from free text.
+
+    Returns ``(salary_min, salary_max, currency, period)``. ``period`` is the
+    detected cadence or ``default_period`` when the text states none; callers
+    should pass ``None`` to keep it honest rather than guessing.
+    """
+    if not text:
+        return None, None, default_currency, default_period
+    currency = _salary_currency(text) or default_currency
+    amounts = _salary_amounts(text)
+    period = _salary_period(text) or default_period
+    if not amounts:
+        return None, None, currency, period
+    low, high = min(amounts), max(amounts)
+    return (low, low if len(amounts) == 1 else high, currency, period)

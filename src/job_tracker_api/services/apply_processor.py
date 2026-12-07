@@ -9,6 +9,7 @@ See ``.agents/context/0029-apply-runs.md`` and ``.agents/context/0032-manual-sub
 
 from __future__ import annotations
 
+from collections.abc import Sequence
 from dataclasses import dataclass, replace
 
 from job_tracker_api.domain.application_events import (
@@ -22,6 +23,7 @@ from job_tracker_api.domain.apply_artifacts import (
     RESUME_CONTENT_TYPE,
 )
 from job_tracker_api.domain.apply_forms import (
+    ApplyAnswerSource,
     AtsGateway,
     AtsInspection,
     ProposedAnswer,
@@ -39,7 +41,7 @@ from job_tracker_api.domain.cover_letters import CoverLetterRepository
 from job_tracker_api.domain.jobs import JobRepository
 from job_tracker_api.domain.portfolio import PortfolioRepository
 from job_tracker_api.domain.portfolio_content import PortfolioBasics
-from job_tracker_api.domain.profile_facts import ProfileFactRepository
+from job_tracker_api.domain.profile_facts import ProfileFact, ProfileFactRepository
 from job_tracker_api.domain.resumes import ResumeRepository
 from job_tracker_api.domain.validation import (
     MAX_PAGE_SIZE,
@@ -59,6 +61,7 @@ from job_tracker_api.services.apply_proposals import (
     artifact_previews,
     template_letter,
 )
+from job_tracker_api.services.salary_benchmark import SalaryBenchmarkService
 
 
 @dataclass(frozen=True)
@@ -73,6 +76,7 @@ class ApplyRunProcessorDeps:
     portfolio: PortfolioRepository
     events: ApplicationEventRepository
     ats: AtsGateway
+    salary: SalaryBenchmarkService
 
 
 class ApplyRunProcessor:
@@ -93,6 +97,7 @@ class ApplyRunProcessor:
         self._portfolio = deps.portfolio
         self._events = deps.events
         self._ats = deps.ats
+        self._salary = deps.salary
         self._answer_drafter = answer_drafter
         self._inspect_limiter = inspect_limiter
 
@@ -190,6 +195,7 @@ class ApplyRunProcessor:
                 basics=docs.basics,
                 has_resume=docs.resume is not None,
                 has_cover_letter=docs.cover_letter is not None,
+                salary_expectation=self._salary_answer(run, docs.facts),
             ),
         )
         artifacts = artifact_previews(
@@ -202,6 +208,20 @@ class ApplyRunProcessor:
                 "text": letter,
             }
         return answers, artifacts
+
+    def _salary_answer(self, run: ApplyRun, facts: Sequence[ProfileFact]) -> ProposedAnswer | None:
+        """Salary expectation proposal: fact > job range > market benchmark."""
+        job = self._jobs.get(run.job_id)
+        if job is None:
+            return None
+        resolution = self._salary.resolve_salary_expectation(job=job, facts=facts)
+        if not resolution.value:
+            return None
+        source = {
+            "fact": ApplyAnswerSource.FACT,
+            "job": ApplyAnswerSource.JOB,
+        }.get(resolution.source, ApplyAnswerSource.AI)
+        return ProposedAnswer(resolution.value, source, resolution.confidence)
 
     def _basics(self, *, resume_basics: PortfolioBasics | None) -> PortfolioBasics:
         if resume_basics is not None:

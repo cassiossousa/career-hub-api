@@ -39,6 +39,11 @@ class TestProposedAnswer:
         answer = ProposedAnswer("yes", ApplyAnswerSource.FACT, 0.9)
         assert answer.confidence == 0.9
 
+    def test_job_source_answer(self) -> None:
+        answer = ProposedAnswer("12000", ApplyAnswerSource.JOB, 0.95)
+        assert answer.source is ApplyAnswerSource.JOB
+        assert answer.source.value == "job"
+
     def test_blank_value_rejected(self) -> None:
         with pytest.raises(DomainValidationError):
             ProposedAnswer("   ")

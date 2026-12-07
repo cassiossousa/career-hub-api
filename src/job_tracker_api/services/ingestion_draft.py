@@ -9,7 +9,7 @@ from job_tracker_api.domain.ingestion import IngestedJob
 from job_tracker_api.domain.job_classification import classify_area
 from job_tracker_api.domain.job_documents import JobDraft
 from job_tracker_api.domain.job_filters import FilterSubject, evaluate_filter_result
-from job_tracker_api.domain.job_types import JobLevel, JobSource
+from job_tracker_api.domain.job_types import JobLevel, JobSource, SalaryPeriod
 from job_tracker_api.domain.portfolio import PortfolioFilters
 from job_tracker_api.domain.requirement_extract import extract_requirements
 
@@ -38,6 +38,7 @@ def to_job_draft(source: JobSource, item: IngestedJob, filters: PortfolioFilters
         salary_min=item.salary_min,
         salary_max=item.salary_max,
         currency=item.currency or "BRL",
+        salary_period=item.salary_period or SalaryPeriod.UNKNOWN,
         contract_type=item.contract_type,
         requirements=extract_requirements(item.title, item.description),
         tags=item.tags,

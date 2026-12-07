@@ -11,6 +11,7 @@ from job_tracker_api.domain.applications import ApplicationRepository
 from job_tracker_api.domain.portfolio import PortfolioRepository
 from job_tracker_api.domain.resumes import ResumeRepository
 from job_tracker_api.infrastructure.config import Settings
+from job_tracker_api.infrastructure.fx_rates import OpenErApiFxRateProvider
 from job_tracker_api.infrastructure.github import GithubRestClient
 from job_tracker_api.infrastructure.ingestion_fetchers import (
     FetcherTuning,
@@ -24,6 +25,7 @@ from job_tracker_api.infrastructure.repositories import (
     SqlAlchemyCoverLetterRepository,
     SqlAlchemyFilterPresetRepository,
     SqlAlchemyIngestionRunRepository,
+    SqlAlchemyInteractionRepository,
     SqlAlchemyInterviewRepository,
     SqlAlchemyJobRepository,
     SqlAlchemyOfferRepository,
@@ -43,6 +45,7 @@ from job_tracker_api.services.factory_llm import (
 from job_tracker_api.services.filter_presets import FilterPresetService
 from job_tracker_api.services.github_projects import GithubProjectsService
 from job_tracker_api.services.ingestion import IngestionDeps, IngestionService
+from job_tracker_api.services.interactions import InteractionService
 from job_tracker_api.services.interviews import InterviewService
 from job_tracker_api.services.jobs import JobService
 from job_tracker_api.services.matching import MatchService
@@ -51,6 +54,7 @@ from job_tracker_api.services.portfolio import PortfolioService
 from job_tracker_api.services.profile_facts import ProfileFactService
 from job_tracker_api.services.resume_tailoring import ResumeTailoringDeps, ResumeTailoringService
 from job_tracker_api.services.resumes import ResumeService
+from job_tracker_api.services.salary_benchmark import SalaryBenchmarkService
 from job_tracker_api.services.skills import SkillService
 
 
@@ -94,6 +98,15 @@ def build_interview_service(session: Session) -> InterviewService:
     )
 
 
+def build_interaction_service(session: Session) -> InteractionService:
+    return InteractionService(
+        SqlAlchemyInteractionRepository(session),
+        SqlAlchemyContactRepository(session),
+        _application_repo(session),
+        _resume_repo(session),
+    )
+
+
 def build_contact_service(session: Session) -> ContactService:
     contacts = SqlAlchemyContactRepository(session)
     return ContactService(contacts, contacts, _application_repo(session))
@@ -124,6 +137,14 @@ def build_match_service(session: Session) -> MatchService:
         _portfolio_repo(session),
         _resume_repo(session),
         _application_repo(session),
+    )
+
+
+def build_salary_benchmark_service(session: Session) -> SalaryBenchmarkService:
+    return SalaryBenchmarkService(
+        SqlAlchemyJobRepository(session),
+        _application_repo(session),
+        fx=OpenErApiFxRateProvider(),
     )
 
 

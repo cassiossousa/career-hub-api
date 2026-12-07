@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import pytest
 
-from job_tracker_api.domain.job_types import JobLevel
+from job_tracker_api.domain.job_types import JobLevel, SalaryPeriod
 from job_tracker_api.infrastructure.ingestion_parsers_empregos import (
     parse_empregos_search,
 )
@@ -118,6 +118,7 @@ def test_parse_empregos_display_name_and_native_score() -> None:
     assert job.salary_min == 5000
     assert job.salary_max == 8000
     assert job.currency == "BRL"
+    assert job.salary_period == SalaryPeriod.MONTHLY
     assert job.tags == ("pcd",)
     assert "Qualificação exigida" in job.description
     assert "Python e FastAPI" in job.description
@@ -135,4 +136,5 @@ def test_parse_empregos_zero_salary_and_bad_score_degrade() -> None:
     job = jobs[0]
     assert job.salary_min is None
     assert job.salary_max is None
+    assert job.salary_period is None
     assert job.source_score is None

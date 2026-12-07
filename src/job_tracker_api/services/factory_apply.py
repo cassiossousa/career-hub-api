@@ -33,6 +33,7 @@ from job_tracker_api.services.apply_processor import (
     ApplyRunProcessorDeps,
 )
 from job_tracker_api.services.apply_runs import ApplyRunService, ApplyRunServiceDeps
+from job_tracker_api.services.factory import build_salary_benchmark_service
 
 
 def _application_repo(session: Session) -> ApplicationRepository:
@@ -64,6 +65,7 @@ def build_apply_fill_service(session: Session) -> ApplyFillService:
             resumes=SqlAlchemyResumeRepository(session),
             portfolio=SqlAlchemyPortfolioRepository(session),
             events=SqlAlchemyApplicationEventRepository(session),
+            salary=build_salary_benchmark_service(session),
         )
     )
 
@@ -85,6 +87,7 @@ def build_apply_run_processor(
             portfolio=SqlAlchemyPortfolioRepository(session),
             events=SqlAlchemyApplicationEventRepository(session),
             ats=ats,
+            salary=build_salary_benchmark_service(session),
         ),
         answer_drafter=answer_drafter,
         inspect_limiter=inspect_limiter,

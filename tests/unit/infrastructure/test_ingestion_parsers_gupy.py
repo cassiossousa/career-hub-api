@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import pytest
 
-from job_tracker_api.domain.job_types import JobLevel
+from job_tracker_api.domain.job_types import JobLevel, SalaryPeriod
 from job_tracker_api.infrastructure.ingestion_parsers_gupy import parse_gupy_jobs
 
 
@@ -80,3 +80,28 @@ class TestParseGupyJobs:
     def test_pcd_flag_becomes_tag(self) -> None:
         (item,) = parse_gupy_jobs(_page(_job(10, disabilities=True)))
         assert item.tags == ("pcd",)
+
+    def test_salary_dict_maps_to_monthly_brl(self) -> None:
+        (item,) = parse_gupy_jobs(_page(_job(11, salary={"min": 5000, "max": 8000})))
+        assert item.salary_min == 5000
+        assert item.salary_max == 8000
+        assert item.currency == "BRL"
+        assert item.salary_period == SalaryPeriod.MONTHLY
+
+    def test_salary_range_string_parses_with_monthly_default(self) -> None:
+        (item,) = parse_gupy_jobs(_page(_job(12, salaryRange="R$ 6.000 - R$ 9.000")))
+        assert item.salary_min == 6000
+        assert item.salary_max == 9000
+        assert item.salary_period == SalaryPeriod.MONTHLY
+
+    def test_salary_falls_back_to_description_snippet(self) -> None:
+        (item,) = parse_gupy_jobs(_page(_job(13, description="<p>Oferecemos R$ 4.000 por mês</p>")))
+        assert item.salary_min == 4000
+        assert item.salary_max == 4000
+        assert item.salary_period == SalaryPeriod.MONTHLY
+
+    def test_no_salary_fields_stay_empty(self) -> None:
+        (item,) = parse_gupy_jobs(_page(_job(14)))
+        assert item.salary_min is None
+        assert item.salary_max is None
+        assert item.salary_period is None

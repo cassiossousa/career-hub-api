@@ -73,6 +73,8 @@ def _apply_job_detail_scalars(model: JobModel, patch: JobPatch) -> None:
         model.description = patch.description
     if patch.currency is not None:
         model.currency = patch.currency
+    if patch.salary_period is not None:
+        model.salary_period = patch.salary_period.value
 
 
 def apply_job_patch_scalars(model: JobModel, patch: JobPatch) -> None:
@@ -126,6 +128,7 @@ def apply_ingested_fields(model: JobModel, draft: JobDraft) -> None:
     model.salary_min = draft.salary_min
     model.salary_max = draft.salary_max
     model.currency = draft.currency
+    model.salary_period = draft.salary_period.value
     model.posted_at = draft.posted_at
     model.requirements = requirements_to_json(draft.requirements)
     model.filter_result = draft.filter_result.value

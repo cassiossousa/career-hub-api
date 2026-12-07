@@ -20,6 +20,7 @@ from job_tracker_api.domain.jobs import (
     JobSortOrder,
     JobSource,
     JobStats,
+    SalaryPeriod,
 )
 from job_tracker_api.domain.validation import JobId
 from job_tracker_api.infrastructure.models import JobModel
@@ -153,6 +154,7 @@ class SqlAlchemyJobRepository:
             salary_min=draft.salary_min,
             salary_max=draft.salary_max,
             currency=draft.currency,
+            salary_period=draft.salary_period.value,
             posted_at=draft.posted_at,
             requirements=requirements_to_json(draft.requirements),
             filter_result=draft.filter_result.value,
@@ -172,6 +174,23 @@ class SqlAlchemyJobRepository:
     @retry_read
     def stats(self) -> JobStats:
         return job_stats(self._session)
+
+    @retry_read
+    def list_salary_candidates(self, *, max_age_days: int, limit: int) -> list[Job]:
+        cutoff = datetime.now(UTC) - timedelta(days=max_age_days)
+        stmt = (
+            select(JobModel)
+            .where(
+                JobModel.salary_min.is_not(None),
+                JobModel.salary_max.is_not(None),
+                JobModel.posted_at.is_not(None),
+                JobModel.posted_at >= cutoff,
+            )
+            .order_by(JobModel.posted_at.desc(), JobModel.id.desc())
+            .limit(limit)
+        )
+        rows = self._session.scalars(stmt).all()
+        return [self._to_domain(row) for row in rows]
 
     def _where_clauses(self, filters: JobFilter) -> list[sa.ColumnElement[bool]]:
         clauses: list[sa.ColumnElement[bool]] = []
@@ -209,6 +228,7 @@ class SqlAlchemyJobRepository:
             salary_min=model.salary_min,
             salary_max=model.salary_max,
             currency=model.currency,
+            salary_period=SalaryPeriod(model.salary_period),
             posted_at=model.posted_at,
             last_seen_at=model.last_seen_at,
             closed_at=model.closed_at,

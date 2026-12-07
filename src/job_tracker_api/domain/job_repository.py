@@ -88,3 +88,12 @@ class JobRepository(Protocol):
     def stats(self) -> JobStats:
         """Return aggregated statistics for the dashboard."""
         ...
+
+    def list_salary_candidates(self, *, max_age_days: int, limit: int) -> list[Job]:
+        """Return salary-disclosed jobs within the age window, newest first.
+
+        Only rows with both ``salary_min`` and ``salary_max`` set and a
+        non-null ``posted_at`` within ``max_age_days`` of now qualify.
+        Currency/period normalization is the benchmark service's job.
+        """
+        ...

@@ -150,6 +150,16 @@ scout never writes there.
 - `GET /api/jobs/duplicates?limit=` — Bearer auth; read-only advisory
   scan grouping likely-duplicate postings across sources (bounded to the
   newest ≤500 jobs; never merges or closes rows — ADR 0036).
+- `GET /api/jobs/{id}/salary-benchmark`,
+  `GET /api/applications/{id}/salary-benchmark` — Bearer auth; runtime
+  salary-expectation benchmarks: P25/P50/P75 over salary-disclosed peer
+  postings scoped by area/level/remote/location, normalized across
+  `salaryPeriod` (annual/monthly/hourly) and currency via FX
+  (`?maxAgeDays`, `?currency`, `?period`). Returns `suggestedMin/Max/Mid`,
+  `confidenceTier` (high ≥10, medium 4–9, low 1–3, none = 0), per-source
+  breakdown, and `stats: null` on empty samples — computed per request,
+  never stored (ADR 0046). Jobs carry `salaryPeriod`; apply-fill resolves
+  `salary_expectation` as profile fact → job range → benchmark P50.
 - `POST /api/ingestion/runs`, `GET /api/ingestion/runs[/{id}]`,
   `POST /api/ingestion/reevaluate` — Bearer auth; scraper pipeline
   triggers + run audit. The same `IngestionService` backs
@@ -172,8 +182,18 @@ scout never writes there.
   `GET|PATCH|DELETE /api/interviews/{id}` — Bearer auth; scheduled
   interview rounds per application (`mode`, `outcome`, nullable fields
   cleared via explicit null/blank on PATCH). `GET /api/calendar.ics`
-  emits a deterministic RFC 5545 feed of interviews + follow-ups —
-  `DTSTAMP` comes from row `updated_at`, never the wall clock (ADR 0017).
+  emits a deterministic RFC 5545 feed of interviews + follow-ups +
+  interactions — `DTSTAMP` comes from row `updated_at`, never the wall
+  clock (ADR 0017, ADR 0045).
+- `GET|POST /api/interactions`, `GET|PATCH|DELETE /api/interactions/{id}`
+  — Bearer auth; log of recruiter conversations/interviews that already
+  happened. Standalone records (`occurred_on` required, `occurred_at`
+  optional) with optional `contactId`/`applicationId`/`resumeId` links —
+  `resumeId` must belong to the linked application; salary bounds require
+  `salaryCurrency`. List filters: `kind`, `channel`, `outcome`,
+  `contactId`, `applicationId`, `from`/`to`, `q`, `sort`, bounded
+  pagination. All interactions feed `GET /api/calendar.ics` — timed when
+  `occurredAt` is set, all-day on `occurredOn` otherwise (ADR 0045).
 - `GET|POST /api/contacts`, `GET|PATCH|DELETE /api/contacts/{id}` plus
   `GET|POST|DELETE /api/applications/{id}/contacts[/{contactId}]` —
   Bearer auth; global contact directory linked per application with at

@@ -20,8 +20,9 @@ import re
 from datetime import datetime, timedelta
 
 from job_tracker_api.domain.ingestion import IngestedJob
+from job_tracker_api.domain.job_types import SalaryPeriod
 from job_tracker_api.infrastructure.ingestion_parsers import _as_str, slugify_tag
-from job_tracker_api.infrastructure.ingestion_salary import _salary_text
+from job_tracker_api.infrastructure.ingestion_salary import parse_salary_from_text
 
 SERPAPI_SEARCH_URL = "https://serpapi.com/search.json"
 GOOGLE_JOBS_MAX_PAGES = 3
@@ -140,8 +141,11 @@ def _google_remote(location: str, ext: dict[str, object]) -> bool:
 
 def _google_salary(
     ext: dict[str, object], job: dict[str, object]
-) -> tuple[int | None, int | None, str | None]:
-    return _salary_text(_as_str(ext.get("salary")) or _as_str(job.get("salary")))
+) -> tuple[int | None, int | None, str | None, SalaryPeriod | None]:
+    salary_text = _as_str(ext.get("salary")) or _as_str(job.get("salary"))
+    if not salary_text:
+        return None, None, None, None
+    return parse_salary_from_text(salary_text)
 
 
 def _google_description(job: dict[str, object]) -> str:
@@ -156,7 +160,7 @@ def _google_job(job: dict[str, object], *, now: datetime) -> IngestedJob | None:
         return None
     location = _as_str(job.get("location"))
     ext = _detected_extensions(job)
-    salary_min, salary_max, currency = _google_salary(ext, job)
+    salary_min, salary_max, currency, salary_period = _google_salary(ext, job)
     return IngestedJob(
         url=url,
         title=title,
@@ -169,6 +173,7 @@ def _google_job(job: dict[str, object], *, now: datetime) -> IngestedJob | None:
         salary_min=salary_min,
         salary_max=salary_max,
         currency=currency,
+        salary_period=salary_period,
         tags=_extensions_tags(job),
     )
 

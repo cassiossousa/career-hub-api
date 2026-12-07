@@ -61,6 +61,12 @@ from job_tracker_api.api.schemas.ingestion import (
     IngestionRunListResponse,
     IngestionRunResponse,
 )
+from job_tracker_api.api.schemas.interactions import (
+    InteractionCreate,
+    InteractionListResponse,
+    InteractionPatch,
+    InteractionResponse,
+)
 from job_tracker_api.api.schemas.interviews import (
     InterviewCreate,
     InterviewListResponse,
@@ -114,6 +120,11 @@ from job_tracker_api.api.schemas.resumes import (
     ResumeDocument,
     ResumeListResponse,
     ResumeResponse,
+)
+from job_tracker_api.api.schemas.salary_benchmark import (
+    SalaryBenchmarkResponse,
+    SalaryBenchmarkStatsSchema,
+    SalarySampleSourceSchema,
 )
 from job_tracker_api.api.schemas.skills import (
     DerivedSkillGroupResponse,
@@ -176,6 +187,10 @@ __all__ = [
     "IngestionRunCreate",
     "IngestionRunListResponse",
     "IngestionRunResponse",
+    "InteractionCreate",
+    "InteractionListResponse",
+    "InteractionPatch",
+    "InteractionResponse",
     "InterviewCreate",
     "InterviewListResponse",
     "InterviewPatch",
@@ -211,6 +226,9 @@ __all__ = [
     "ResumeDocument",
     "ResumeListResponse",
     "ResumeResponse",
+    "SalaryBenchmarkResponse",
+    "SalaryBenchmarkStatsSchema",
+    "SalarySampleSourceSchema",
     "SkillCreate",
     "SkillEvidenceResponse",
     "SkillGroupCreate",

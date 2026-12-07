@@ -1,0 +1,143 @@
+"""Unit tests for salary benchmark domain statistics and normalization."""
+
+from __future__ import annotations
+
+from dataclasses import replace
+from datetime import UTC, datetime
+
+import pytest
+
+from job_tracker_api.domain.job_types import JobArea, JobLevel, JobSource, SalaryPeriod
+from job_tracker_api.domain.jobs import Job
+from job_tracker_api.domain.salary_benchmark import (
+    benchmark_stats,
+    classify_salary_confidence,
+    compute_salary_percentiles,
+    location_bucket,
+    pick_peer_group,
+)
+from tests.support.fakes.builders import job
+
+NOW = datetime(2025, 6, 1, tzinfo=UTC)
+
+
+def _peer(
+    job_id: int,
+    low: int,
+    high: int,
+    *,
+    currency: str = "BRL",
+    period: SalaryPeriod = SalaryPeriod.MONTHLY,
+    area: JobArea = JobArea.BACKEND,
+    level: JobLevel = JobLevel.JUNIOR,
+    remote: bool = False,
+    location: str = "Salvador, BA",
+    source: JobSource = JobSource.MANUAL,
+) -> Job:
+    return replace(
+        job(job_id),
+        salary_min=low,
+        salary_max=high,
+        currency=currency,
+        salary_period=period,
+        area=area,
+        level=level,
+        remote=remote,
+        location=location,
+        source=source,
+        posted_at=NOW,
+    )
+
+
+class TestConfidence:
+    def test_tiers(self) -> None:
+        assert classify_salary_confidence(10) == "high"
+        assert classify_salary_confidence(9) == "medium"
+        assert classify_salary_confidence(4) == "medium"
+        assert classify_salary_confidence(3) == "low"
+        assert classify_salary_confidence(1) == "low"
+        assert classify_salary_confidence(0) == "none"
+
+
+class TestPercentiles:
+    def test_single_value(self) -> None:
+        assert compute_salary_percentiles([100]) == (100, 100, 100, 100, 100, 100.0)
+
+    def test_even_sample_interpolates(self) -> None:
+        p25, p50, p75, lo, hi, mean = compute_salary_percentiles([10, 20, 30, 40])
+        assert (p25, p50, p75, lo, hi) == (18, 25, 32, 10, 40)
+        assert mean == 25.0
+
+    def test_empty_raises(self) -> None:
+        with pytest.raises(ValueError, match="at least one"):
+            compute_salary_percentiles([])
+
+
+class TestBenchmarkStats:
+    def test_mixed_periods_normalize(self) -> None:
+        peers = [
+            _peer(2, 1000, 3000),  # monthly BRL mid 2000 -> 24000 annual
+            _peer(3, 20000, 28000, period=SalaryPeriod.ANNUAL),  # annual mid 24000
+        ]
+        stats = benchmark_stats(
+            peers,
+            currency="BRL",
+            period=SalaryPeriod.ANNUAL,
+        )
+        assert stats is not None
+        assert stats.sample_size == 2
+        assert stats.p50_mid == 24000
+        assert stats.currency == "BRL"
+        assert stats.period is SalaryPeriod.ANNUAL
+
+    def test_unconvertible_returns_none(self) -> None:
+        peers = [_peer(2, 1000, 3000, currency="USD")]
+        assert (
+            benchmark_stats(peers, currency="BRL", period=SalaryPeriod.MONTHLY, fx_rates={}) is None
+        )
+
+    def test_source_breakdown_counts_convertible_only(self) -> None:
+        peers = [
+            _peer(2, 1000, 3000, source=JobSource.GREENHOUSE),
+            _peer(3, 2000, 4000, source=JobSource.GREENHOUSE),
+            _peer(4, 5000, 7000, source=JobSource.LEVER, period=SalaryPeriod.UNKNOWN),
+        ]
+        stats = benchmark_stats(
+            peers,
+            currency="BRL",
+            period=SalaryPeriod.MONTHLY,
+        )
+        assert stats is not None
+        assert stats.sample_size == 2
+        assert [(s.source, s.count) for s in stats.sources] == [(JobSource.GREENHOUSE, 2)]
+
+
+class TestPeerSelection:
+    def test_prefers_same_area_remote_location(self) -> None:
+        target = _peer(1, 1000, 2000)
+        exact = _peer(2, 1000, 2000)
+        other_area = _peer(3, 1000, 2000, area=JobArea.FRONTEND)
+        group, scope = pick_peer_group(target, [other_area, exact])
+        assert scope == "role-market"
+        assert [g.id for g in group] == [exact.id]
+
+    def test_excludes_target_itself(self) -> None:
+        target = _peer(1, 1000, 2000)
+        group, scope = pick_peer_group(target, [target])
+        assert group == []
+        assert scope == "none"
+
+    def test_widens_to_market_when_no_match(self) -> None:
+        target = _peer(1, 1000, 2000)
+        far = _peer(9, 9000, 11000, area=JobArea.DATA, location="Berlin, Germany")
+        group, scope = pick_peer_group(target, [far])
+        assert scope == "market"
+        assert len(group) == 1
+
+
+class TestLocationBucket:
+    def test_buckets(self) -> None:
+        assert location_bucket("Salvador, BA") == "br"
+        assert location_bucket("São Paulo, Brazil") == "br"
+        assert location_bucket("New York, NY, USA") == "us"
+        assert location_bucket("Berlin, Germany") == "other"

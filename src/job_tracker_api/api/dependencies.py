@@ -25,6 +25,7 @@ from job_tracker_api.services.factory import (
     build_export_service,
     build_filter_preset_service,
     build_ingestion_service,
+    build_interaction_service,
     build_interview_service,
     build_job_service,
     build_match_service,
@@ -33,6 +34,7 @@ from job_tracker_api.services.factory import (
     build_profile_fact_service,
     build_resume_service,
     build_resume_tailoring_service,
+    build_salary_benchmark_service,
     build_skill_service,
 )
 from job_tracker_api.services.factory_apply import (
@@ -43,6 +45,7 @@ from job_tracker_api.services.factory_llm import build_llm_answer_drafter
 from job_tracker_api.services.filter_presets import FilterPresetService
 from job_tracker_api.services.github_projects import GithubProjectsService
 from job_tracker_api.services.ingestion import IngestionService
+from job_tracker_api.services.interactions import InteractionService
 from job_tracker_api.services.interviews import InterviewService
 from job_tracker_api.services.jobs import JobService
 from job_tracker_api.services.matching import MatchService
@@ -51,6 +54,7 @@ from job_tracker_api.services.portfolio import PortfolioService
 from job_tracker_api.services.profile_facts import ProfileFactService
 from job_tracker_api.services.resume_tailoring import ResumeTailoringService
 from job_tracker_api.services.resumes import ResumeService
+from job_tracker_api.services.salary_benchmark import SalaryBenchmarkService
 from job_tracker_api.services.skills import SkillService
 
 # Bearer auth + compare_digest rationale: .agents/context/0007-api-design-contract.md
@@ -112,6 +116,12 @@ def get_application_service(
     return build_application_service(session)
 
 
+def get_interaction_service(
+    session: Annotated[db_infra.DbSession, Depends(get_db_session)],
+) -> InteractionService:
+    return build_interaction_service(session)
+
+
 def get_interview_service(
     session: Annotated[db_infra.DbSession, Depends(get_db_session)],
 ) -> InterviewService:
@@ -152,6 +162,12 @@ def get_match_service(
     session: Annotated[db_infra.DbSession, Depends(get_db_session)],
 ) -> MatchService:
     return build_match_service(session)
+
+
+def get_salary_benchmark_service(
+    session: Annotated[db_infra.DbSession, Depends(get_db_session)],
+) -> SalaryBenchmarkService:
+    return build_salary_benchmark_service(session)
 
 
 def get_skill_service(

@@ -40,6 +40,7 @@ from job_tracker_api.services.apply_basics import (
     PortfolioBasicsRequiredError,
     resolve_basics,
 )
+from job_tracker_api.services.salary_benchmark import SalaryBenchmarkService
 
 
 def _report_patch(
@@ -73,6 +74,7 @@ class ApplyFillDeps:
     resumes: ResumeRepository
     portfolio: PortfolioRepository
     events: ApplicationEventRepository
+    salary: SalaryBenchmarkService
 
 
 class ApplyFillService:
@@ -85,6 +87,7 @@ class ApplyFillService:
         self._resumes = deps.resumes
         self._portfolio = deps.portfolio
         self._events = deps.events
+        self._salary = deps.salary
 
     def fill_plan(self, run_id: ApplyRunId) -> ApplyFillPlan:
         """Return the run's fill payload; readable in any status."""
@@ -153,7 +156,13 @@ class ApplyFillService:
 
     def _slots(self, run: ApplyRun) -> dict[str, str]:
         facts, _total = self._facts.list_all(category=None, limit=MAX_PAGE_SIZE, offset=0)
-        return slot_values(facts=facts, basics=self._basics(run))
+        values = slot_values(facts=facts, basics=self._basics(run))
+        job = self._jobs.get(run.job_id)
+        if job is not None:
+            resolution = self._salary.resolve_salary_expectation(job=job, facts=facts)
+            if resolution.value:
+                values["salary_expectation"] = resolution.value
+        return values
 
     def _basics(self, run: ApplyRun) -> PortfolioBasics | None:
         """Best-effort basics: facts alone still fill most slots."""

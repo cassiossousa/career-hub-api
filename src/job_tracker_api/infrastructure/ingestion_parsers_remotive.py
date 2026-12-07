@@ -9,12 +9,14 @@ Free public API, no key. Pure function — no I/O.
 from __future__ import annotations
 
 from job_tracker_api.domain.ingestion import IngestedJob
+from job_tracker_api.domain.job_types import SalaryPeriod
 from job_tracker_api.infrastructure.ingestion_parsers import (
     _as_str,
     _parse_iso_datetime,
     html_to_text,
     slugify_tag,
 )
+from job_tracker_api.infrastructure.ingestion_salary import parse_salary_from_text
 
 REMOTIVE_API_URL = "https://remotive.com/api/remote-jobs"
 
@@ -57,6 +59,15 @@ def _remotive_job(item: dict[str, object]) -> IngestedJob | None:
     if job_id is None or not title or not company or not url:
         return None
     category = _as_str(item.get("category"))
+    salary = _as_str(item.get("salary"))
+    salary_min: int | None = None
+    salary_max: int | None = None
+    currency: str | None = None
+    salary_period: SalaryPeriod | None = None
+    if salary:
+        parsed = parse_salary_from_text(salary, default_period=SalaryPeriod.ANNUAL)
+        if parsed[0] is not None or parsed[1] is not None:
+            salary_min, salary_max, currency, salary_period = parsed
     return IngestedJob(
         url=url,
         title=title,
@@ -66,5 +77,9 @@ def _remotive_job(item: dict[str, object]) -> IngestedJob | None:
         description=html_to_text(_as_str(item.get("description"))),
         remote=True,
         posted_at=_parse_iso_datetime(item.get("publication_date")),
+        salary_min=salary_min,
+        salary_max=salary_max,
+        currency=currency,
+        salary_period=salary_period,
         tags=_remotive_tags(item, category),
     )

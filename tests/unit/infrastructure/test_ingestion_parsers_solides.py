@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import pytest
 
-from job_tracker_api.domain.job_types import JobLevel
+from job_tracker_api.domain.job_types import JobLevel, SalaryPeriod
 from job_tracker_api.infrastructure.ingestion_parsers_solides import parse_solides_vagas
 
 
@@ -39,6 +39,7 @@ def test_parse_solides_maps_fields() -> None:
     assert job.level is JobLevel.MID
     assert job.salary_min == 7000
     assert job.salary_max == 7000
+    assert job.salary_period == SalaryPeriod.MONTHLY
     assert job.posted_at is not None
     assert job.posted_at.year == 2025
     assert "da vaga" in job.description
@@ -91,6 +92,15 @@ def test_parse_solides_salary_decimal_and_ceiling() -> None:
     for label, expected in cases:
         jobs = parse_solides_vagas({"vagas": [_vaga(salario=label)]})
         assert (jobs[0].salary_min, jobs[0].salary_max) == expected, label
+
+
+def test_parse_solides_salary_period_from_label() -> None:
+    annual = parse_solides_vagas({"vagas": [_vaga(salario="R$ 7.000 por ano")]})
+    assert annual[0].salary_period == SalaryPeriod.ANNUAL
+    plain = parse_solides_vagas({"vagas": [_vaga(salario="R$ 7.000")]})
+    assert plain[0].salary_period == SalaryPeriod.MONTHLY
+    missing = parse_solides_vagas({"vagas": [_vaga(salario="Não informado")]})
+    assert missing[0].salary_period is None
 
 
 def test_parse_solides_level_and_modality() -> None:

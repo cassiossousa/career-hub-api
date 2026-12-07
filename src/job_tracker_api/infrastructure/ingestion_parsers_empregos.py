@@ -10,7 +10,7 @@ function — no I/O.
 from __future__ import annotations
 
 from job_tracker_api.domain.ingestion import IngestedJob
-from job_tracker_api.domain.job_types import JobLevel
+from job_tracker_api.domain.job_types import JobLevel, SalaryPeriod
 from job_tracker_api.infrastructure.ingestion_parsers import (
     _as_int,
     _as_str,
@@ -131,6 +131,8 @@ def _parse_job(item: dict[str, object]) -> IngestedJob | None:
         salary_min=salary_min,
         salary_max=salary_max,
         currency="BRL",
+        # Empregos quotes CLT compensation monthly.
+        salary_period=SalaryPeriod.MONTHLY if salary_min is not None else None,
         contract_type=_as_str(item.get("contractForm")) or None,
         source_score=_source_score(item),
         tags=tags,

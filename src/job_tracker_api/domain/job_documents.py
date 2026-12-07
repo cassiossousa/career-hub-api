@@ -27,6 +27,7 @@ from job_tracker_api.domain.job_types import (
     JobFilterResult,
     JobLevel,
     JobSource,
+    SalaryPeriod,
     _as_enum,
     _require_aware_datetime,
     _validate_currency,
@@ -65,6 +66,7 @@ class JobDraft:
     salary_min: int | None = None
     salary_max: int | None = None
     currency: str = "BRL"
+    salary_period: SalaryPeriod = SalaryPeriod.UNKNOWN
     posted_at: datetime | None = None
     requirements: tuple[Requirement, ...] = ()
     filter_result: JobFilterResult = JobFilterResult.UNEVALUATED
@@ -90,6 +92,9 @@ def _coerce_draft_enums(draft: JobDraft) -> None:
     object.__setattr__(draft, "area", _as_enum(draft.area, JobArea))
     object.__setattr__(draft, "level", _as_enum(draft.level, JobLevel))
     object.__setattr__(draft, "filter_result", _as_enum(draft.filter_result, JobFilterResult))
+    object.__setattr__(
+        draft, "salary_period", _as_enum(draft.salary_period, SalaryPeriod) or SalaryPeriod.UNKNOWN
+    )
 
 
 def _clean_draft_text(draft: JobDraft) -> None:
@@ -203,6 +208,7 @@ class JobPatch:
     salary_min: int | None = None
     salary_max: int | None = None
     currency: str | None = None
+    salary_period: SalaryPeriod | None = None
     posted_at: datetime | None = None
     requirements: tuple[Requirement, ...] | None = None
     filter_result: JobFilterResult | None = None
@@ -212,6 +218,7 @@ class JobPatch:
         object.__setattr__(self, "area", _as_enum(self.area, JobArea))
         object.__setattr__(self, "level", _as_enum(self.level, JobLevel))
         object.__setattr__(self, "filter_result", _as_enum(self.filter_result, JobFilterResult))
+        object.__setattr__(self, "salary_period", _as_enum(self.salary_period, SalaryPeriod))
         _clean_patch_text(self)
         _validate_patch_compensation(self)
         _validate_patch_collections(self)

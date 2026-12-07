@@ -7,6 +7,7 @@ import json
 import pytest
 
 from job_tracker_api.domain.ingestion import IngestedJob
+from job_tracker_api.domain.job_types import SalaryPeriod
 from job_tracker_api.infrastructure.ingestion_parsers_remoteok import parse_remoteok
 
 
@@ -37,6 +38,8 @@ def test_parse_remoteok_skips_legal_notice_and_parses_jobs() -> None:
     assert job.remote is True
     assert job.salary_min == 80000
     assert job.salary_max == 120000
+    assert job.currency == "USD"
+    assert job.salary_period == SalaryPeriod.ANNUAL
     assert job.posted_at is not None
     assert job.posted_at.year == 2025
     assert "Build" in job.description

@@ -16,8 +16,9 @@ from bs4 import BeautifulSoup
 from bs4.element import Tag
 
 from job_tracker_api.domain.ingestion import IngestedJob
-from job_tracker_api.domain.job_types import JobLevel
+from job_tracker_api.domain.job_types import JobLevel, SalaryPeriod
 from job_tracker_api.infrastructure.ingestion_parsers import _fold, html_to_text
+from job_tracker_api.infrastructure.ingestion_salary import _salary_period
 
 CATE_BASE_URL = "https://cate.prefeitura.sp.gov.br"
 CATE_LISTING_URL = f"{CATE_BASE_URL}/vagas-de-emprego/"
@@ -43,7 +44,7 @@ def _published_at(card_text: str) -> datetime | None:
         return None
 
 
-def _salary(tags: list[str]) -> tuple[int | None, int | None]:
+def _salary(tags: list[str]) -> tuple[int | None, int | None, SalaryPeriod | None]:
     for tag in tags:
         match = _SALARY_RE.search(tag)
         if match is None:
@@ -53,9 +54,10 @@ def _salary(tags: list[str]) -> tuple[int | None, int | None]:
             continue
         amount = int(digits)
         if amount <= 0:
-            return None, None
-        return amount, amount
-    return None, None
+            return None, None, None
+        # Cate chips quote municipal CLT pay monthly unless stated.
+        return amount, amount, _salary_period(tag) or SalaryPeriod.MONTHLY
+    return None, None, None
 
 
 _LEVEL_RULES: tuple[tuple[JobLevel, tuple[str, ...]], ...] = (
@@ -96,7 +98,7 @@ def _cate_card(card: Tag) -> IngestedJob | None:
         return None
     address = _el_text(card, ".endereco-vaga")
     tags = _card_tags(card)
-    salary_min, salary_max = _salary(tags)
+    salary_min, salary_max, salary_period = _salary(tags)
     modality = _modality(tags)
     published_text = _el_text(card, ".data-publicacao", " ")
     description_parts = [part for part in (address, " | ".join(tags)) if part]
@@ -113,6 +115,7 @@ def _cate_card(card: Tag) -> IngestedJob | None:
         salary_min=salary_min,
         salary_max=salary_max,
         currency="BRL",
+        salary_period=salary_period,
     )
 
 

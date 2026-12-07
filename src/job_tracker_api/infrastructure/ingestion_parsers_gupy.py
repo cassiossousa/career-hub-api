@@ -11,11 +11,16 @@ HTML-ish ``description``. Pure function — no I/O.
 from __future__ import annotations
 
 from job_tracker_api.domain.ingestion import IngestedJob
-from job_tracker_api.domain.job_types import JobLevel
+from job_tracker_api.domain.job_types import JobLevel, SalaryPeriod
 from job_tracker_api.infrastructure.ingestion_parsers import (
+    _as_int,
     _as_str,
     _parse_iso_datetime,
     html_to_text,
+)
+from job_tracker_api.infrastructure.ingestion_salary import (
+    _salary_snippet,
+    parse_salary_from_text,
 )
 
 GUPY_SEARCH_URL = "https://portal.gupy.io/api/job-search/jobs"
@@ -61,6 +66,35 @@ def _gupy_tags(job: dict[str, object]) -> tuple[str, ...]:
     return ("pcd",) if job.get("disabilities") in (True, "true", "1") else ()
 
 
+def _gupy_salary(
+    job: dict[str, object], description: str
+) -> tuple[int | None, int | None, str | None, SalaryPeriod | None]:
+    """Structured ``salary``/``salaryRange`` fields win; else description text.
+
+    Gupy quotes CLT compensation monthly, so an unstated cadence on a BRL
+    amount defaults to ``monthly``.
+    """
+    for key in ("salary", "salaryRange"):
+        value = job.get(key)
+        if isinstance(value, dict):
+            salary_min = _as_int(value.get("min") or value.get("minimum"))
+            salary_max = _as_int(value.get("max") or value.get("maximum"))
+            if salary_min is not None or salary_max is not None:
+                return salary_min, salary_max, "BRL", SalaryPeriod.MONTHLY
+        elif isinstance(value, str) and value.strip():
+            salary_min, salary_max, currency, period = parse_salary_from_text(
+                value, default_currency="BRL", default_period=SalaryPeriod.MONTHLY
+            )
+            if salary_min is not None:
+                return salary_min, salary_max, currency or "BRL", period or SalaryPeriod.MONTHLY
+    parsed = parse_salary_from_text(
+        _salary_snippet(description), default_currency="BRL", default_period=SalaryPeriod.MONTHLY
+    )
+    if parsed[0] is None and parsed[1] is None:
+        return None, None, None, None
+    return parsed
+
+
 def _gupy_job(job: dict[str, object]) -> IngestedJob | None:
     job_id = job.get("id")
     title = _as_str(job.get("name"))
@@ -70,6 +104,8 @@ def _gupy_job(job: dict[str, object]) -> IngestedJob | None:
     workplace = _as_str(job.get("workplaceType"))
     remote = workplace.casefold() == "remote"
     vacancy_type = _as_str(job.get("type"))
+    description = html_to_text(_as_str(job.get("description")))
+    salary_min, salary_max, currency, salary_period = _gupy_salary(job, description)
     return IngestedJob(
         url=url,
         title=title,
@@ -77,9 +113,13 @@ def _gupy_job(job: dict[str, object]) -> IngestedJob | None:
         company=_as_str(job.get("careerPageName")) or "Confidencial",
         location=_gupy_location(job, remote),
         external_id=f"gupy:{job_id}",
-        description=html_to_text(_as_str(job.get("description"))),
+        description=description,
         remote=remote,
         posted_at=_parse_iso_datetime(job.get("publishedDate")),
         level=_level(vacancy_type),
+        salary_min=salary_min,
+        salary_max=salary_max,
+        currency=currency,
+        salary_period=salary_period,
         tags=_gupy_tags(job),
     )

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from dataclasses import replace
+from datetime import UTC, datetime
 from typing import TYPE_CHECKING
 
 import pytest
@@ -15,9 +16,12 @@ from job_tracker_api.domain.apply_runs import (
     ApplyRunStatus,
     InvalidApplyRunTransitionError,
 )
+from job_tracker_api.domain.job_types import SalaryPeriod
 from job_tracker_api.domain.jobs import Job
+from job_tracker_api.domain.profile_facts import FactCategory, ProfileFactDraft
 from job_tracker_api.domain.validation import DomainValidationError, JobId
 from job_tracker_api.services.apply_fill import ApplyFillDeps, ApplyFillService
+from job_tracker_api.services.salary_benchmark import SalaryBenchmarkService
 from tests.support.fakes.builders import job
 
 from .apply_harness import make_inspection
@@ -35,6 +39,7 @@ def _service(harness: ApplyHarness) -> ApplyFillService:
             resumes=harness.resumes,
             portfolio=harness.portfolio,
             events=harness.events,
+            salary=SalaryBenchmarkService(harness.jobs, harness.apps),
         )
     )
 
@@ -149,6 +154,61 @@ class TestReport:
             run.id, action=ApplyReviewAction.MARK_SUBMITTED, answers=None
         )
         assert submitted.status is ApplyRunStatus.SUBMITTED
+
+
+class TestSalaryExpectationSlot:
+    """``salary_expectation`` slot: fact > job range > benchmark P50."""
+
+    def _peer(self, job_id: int, low: int, high: int) -> Job:
+        return replace(
+            job(job_id),
+            salary_min=low,
+            salary_max=high,
+            currency="BRL",
+            salary_period=SalaryPeriod.MONTHLY,
+            posted_at=datetime.now(UTC),
+        )
+
+    def test_job_disclosed_range_fills_slot(self, harness: ApplyHarness) -> None:
+        harness.jobs.jobs[0] = replace(
+            harness.jobs.jobs[0],
+            salary_min=4000,
+            salary_max=6000,
+            salary_period=SalaryPeriod.MONTHLY,
+        )
+        run = harness.inspected()
+        plan = _service(harness).fill_plan(run.id)
+        assert plan.slots["salary_expectation"] == "R$ 4.000 - R$ 6.000"
+
+    def test_compensation_fact_wins_over_job_range(self, harness: ApplyHarness) -> None:
+        harness.jobs.jobs[0] = replace(
+            harness.jobs.jobs[0],
+            salary_min=4000,
+            salary_max=6000,
+            salary_period=SalaryPeriod.MONTHLY,
+        )
+        harness.facts.upsert(
+            ProfileFactDraft(
+                key="salary_expectation",
+                category=FactCategory.COMPENSATION,
+                value="R$ 99.000",
+            )
+        )
+        run = harness.inspected()
+        plan = _service(harness).fill_plan(run.id)
+        assert plan.slots["salary_expectation"] == "R$ 99.000"
+
+    def test_benchmark_p50_fills_slot_without_job_salary(self, harness: ApplyHarness) -> None:
+        harness.jobs.jobs.extend(self._peer(i, 4500, 5500) for i in range(20, 24))
+        run = harness.inspected()
+        plan = _service(harness).fill_plan(run.id)
+        # Peer midpoints are all 5000 monthly BRL; plain style emits bare digits.
+        assert plan.slots["salary_expectation"] == "5000"
+
+    def test_no_data_leaves_slot_empty(self, harness: ApplyHarness) -> None:
+        run = harness.inspected()
+        plan = _service(harness).fill_plan(run.id)
+        assert "salary_expectation" not in plan.slots
 
 
 class TestFillWithExtensionAction:
