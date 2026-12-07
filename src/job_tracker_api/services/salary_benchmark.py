@@ -11,7 +11,8 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import UTC, datetime
 
-from job_tracker_api.domain.applications import ApplicationNotFoundError, ApplicationRepository
+from job_tracker_api.domain.application_jobs import resolve_application_job
+from job_tracker_api.domain.applications import ApplicationRepository
 from job_tracker_api.domain.job_types import SalaryPeriod
 from job_tracker_api.domain.jobs import Job, JobRepository
 from job_tracker_api.domain.profile_facts import FactCategory, ProfileFact
@@ -114,12 +115,7 @@ class SalaryBenchmarkService:
         currency: str | None = None,
         period: SalaryPeriod | None = None,
     ) -> SalaryBenchmark:
-        application = self._applications.get(application_id)
-        if application is None:
-            raise ApplicationNotFoundError(f"application {application_id} not found")
-        job = self._jobs.get(application.job_id)
-        if job is None:
-            raise JobNotFoundError(f"job {application.job_id} not found")
+        _, job = resolve_application_job(self._applications, self._jobs, application_id)
         return self.benchmark_job(
             job.id, max_age_days=max_age_days, currency=currency, period=period
         )

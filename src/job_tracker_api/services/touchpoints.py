@@ -17,13 +17,12 @@ from job_tracker_api.domain.applications import ApplicationNotFoundError, Applic
 from job_tracker_api.domain.calendar import CalendarItem
 from job_tracker_api.domain.contacts import ContactNotFoundError, ContactRepository
 from job_tracker_api.domain.resumes import ResumeNotFoundError, ResumeRepository
+from job_tracker_api.domain.touchpoint_patch import TouchpointPatch
+from job_tracker_api.domain.touchpoint_query import TouchpointQuery, TouchpointRepository
 from job_tracker_api.domain.touchpoints import (
     Touchpoint,
     TouchpointDraft,
     TouchpointNotFoundError,
-    TouchpointPatch,
-    TouchpointQuery,
-    TouchpointRepository,
     validate_salary_expectation,
 )
 from job_tracker_api.domain.validation import (

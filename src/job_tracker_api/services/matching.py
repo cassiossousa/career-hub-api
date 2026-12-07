@@ -8,6 +8,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
+from job_tracker_api.domain.application_jobs import resolve_application_job
 from job_tracker_api.domain.applications import ApplicationNotFoundError, ApplicationRepository
 from job_tracker_api.domain.job_documents import JobDraft
 from job_tracker_api.domain.jobs import Job, JobRepository
@@ -70,12 +71,7 @@ class MatchService:
         algorithm: MatchAlgorithm = DEFAULT_MATCH_ALGORITHM,
         locale: str | None = None,
     ) -> MatchResult:
-        application = self._applications.get(application_id)
-        if application is None:
-            raise ApplicationNotFoundError(f"application {application_id} not found")
-        job = self._jobs.get(application.job_id)
-        if job is None:
-            raise JobNotFoundError(f"job {application.job_id} not found")
+        _, job = resolve_application_job(self._applications, self._jobs, application_id)
         return self._score_job(
             job, algorithm=algorithm, application_id=application_id, locale=locale
         )

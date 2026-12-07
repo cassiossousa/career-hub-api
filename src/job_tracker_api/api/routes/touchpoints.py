@@ -18,16 +18,14 @@ from job_tracker_api.api.schemas import (
     error_response_docs,
 )
 from job_tracker_api.api.session_route import SessionCommitRoute
+from job_tracker_api.domain.touchpoint_patch import TouchpointPatch as DomainTouchpointPatch
+from job_tracker_api.domain.touchpoint_query import TouchpointQuery
 from job_tracker_api.domain.touchpoints import (
     TouchpointChannel,
     TouchpointDraft,
     TouchpointKind,
     TouchpointOutcome,
-    TouchpointQuery,
     TouchpointSort,
-)
-from job_tracker_api.domain.touchpoints import (
-    TouchpointPatch as DomainTouchpointPatch,
 )
 from job_tracker_api.domain.validation import (
     BIGINT_MAX,

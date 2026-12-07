@@ -14,10 +14,8 @@ from job_tracker_api.infrastructure.ingestion_fetchers_boards import (
     board_fetchers,
 )
 from job_tracker_api.infrastructure.ingestion_http import FetchError, PoliteHttpClient
-from job_tracker_api.infrastructure.ingestion_parsers_boards import (
-    GREENHOUSE_BOARD_URL,
-    LEVER_BOARD_URL,
-)
+from job_tracker_api.infrastructure.ingestion_parsers_boards import GREENHOUSE_BOARD_URL
+from job_tracker_api.infrastructure.ingestion_parsers_lever import LEVER_BOARD_URL
 
 GREENHOUSE_PAYLOAD = {
     "jobs": [

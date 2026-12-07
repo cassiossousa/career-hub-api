@@ -1,86 +1,98 @@
 [
-  {
-    "path": "scripts/backup_prod_db.py",
-    "reason": "Manual prod ops wrapper around pg_dump/pg_restore via scripts/db_utils; exercising it requires live PROD_DATABASE_URL credentials and a real dump — the testable logic lives in db_utils."
-  },
-  {
-    "path": "scripts/restore_prod_db.py",
-    "reason": "Manual destructive-restore wrapper around pg_restore via scripts/db_utils; requires live prod DB credentials and a real dump — meaningful logic lives in db_utils."
-  },
-  {
-    "path": "scripts/pgbench_smoke.py",
-    "reason": "Manual runbook tool shelling out to `docker compose exec pgbench` against a throwaway database; requires a live compose stack — not unit-testable."
-  },
-  {
-    "path": "scripts/chaos_db.py",
-    "reason": "Manual chaos tool using `docker network disconnect` against the live compose stack plus HTTP timing assertions; requires Docker and a running API — not unit-testable."
-  },
-  {
-    "path": "scripts/check_migrations.py",
-    "reason": "AST gate script exercised by verify_all on every run; the 2026-12 complexity refactor was behavior-preserving and no dedicated test file exists."
-  },
-  {
-    "path": "scripts/check_migration_roundtrip.py",
-    "reason": "Migration roundtrip gate requiring a live Postgres database; exercised by verify_all — the refactor was behavior-preserving."
-  },
-  {
-    "path": "scripts/check_mutation_diff.py",
-    "reason": "Mutmut wrapper requiring a full mutation run to exercise; behavior-preserving complexity refactor."
-  },
-  {
-    "path": "scripts/context_hook_lib.py",
-    "reason": "Hook internals are covered end-to-end by the subprocess-driven tests in tests/scripts/test_context_hook*.py; the gate's exact-name mapping cannot see them."
-  },
-  {
-    "path": "scripts/fuzz_api.py",
-    "reason": "Manual fuzz tool requiring a live API server; mode dispatch refactor was behavior-preserving."
-  },
-  {
-    "path": "scripts/import_portfolio.py",
-    "reason": "One-shot ops script that PUTs a portfolio document to a live API; requires credentials and a running server."
-  },
-  {
-    "path": "scripts/match_eval.py",
-    "reason": "Offline eval tool printing match-score histograms; requires eval fixtures/LLM output to exercise meaningfully."
-  },
-  {
-    "path": "scripts/migrate_resume_schema.py",
-    "reason": "One-shot resume-schema migration ops script run against the live database; behavior-preserving refactor."
-  },
-  {
-    "path": "src/job_tracker_api/api/application.py",
-    "reason": "Router-registration wiring only; endpoint behavior is covered by the contract suite (e.g. tests/contract/test_touchpoints_api.py) which the name-based mapping cannot see."
-  },
-  {
-    "path": "src/job_tracker_api/api/dependencies.py",
-    "reason": "FastAPI dependency-getter wiring only; exercised end-to-end by the contract suite via dependency_overrides."
-  },
-  {
-    "path": "src/job_tracker_api/services/factory.py",
-    "reason": "Service-wiring factory (repository + service construction); covered by the Docker-backed integration suite, not unit-name-mappable."
-  },
-  {
-    "path": "src/job_tracker_api/domain/validation.py",
-    "reason": "NewType ID aliases carry no runtime logic; exercised through domain/service/contract tests of the entities that use them."
-  },
-  {
-    "path": "src/job_tracker_api/domain/job_types.py",
-    "reason": "SalaryPeriod StrEnum + length constant carry no runtime logic; exercised through salary benchmark, parser, and job-document tests."
-  },
-  {
-    "path": "src/job_tracker_api/domain/job_repository.py",
-    "reason": "Repository Protocol signature only; list_salary_candidates is implemented by the SQLAlchemy and fake repos and covered by tests/unit/services/test_salary_benchmark.py plus tests/integration/test_salary_benchmark.py."
-  },
-  {
-    "path": "src/job_tracker_api/infrastructure/models/catalog.py",
-    "reason": "ORM column + check constraint declaration only; persistence round-trip is covered by the Alembic migration and the integration suite."
-  },
-  {
-    "path": "src/job_tracker_api/infrastructure/repositories/_job_rows.py",
-    "reason": "Row-mapping field pass-through; salary_period persistence is exercised end-to-end by tests/integration/test_salary_benchmark.py."
-  },
-  {
-    "path": "src/job_tracker_api/services/factory_apply.py",
-    "reason": "Service-wiring only (same class as the services/factory.py entry); behavior is covered by the contract and integration suites."
-  }
+ {
+  "path": "scripts/backup_prod_db.py",
+  "reason": "Manual prod ops wrapper around pg_dump/pg_restore via scripts/db_utils; exercising it requires live PROD_DATABASE_URL credentials and a real dump — the testable logic lives in db_utils."
+ },
+ {
+  "path": "scripts/restore_prod_db.py",
+  "reason": "Manual destructive-restore wrapper around pg_restore via scripts/db_utils; requires live prod DB credentials and a real dump — meaningful logic lives in db_utils."
+ },
+ {
+  "path": "scripts/pgbench_smoke.py",
+  "reason": "Manual runbook tool shelling out to `docker compose exec pgbench` against a throwaway database; requires a live compose stack — not unit-testable."
+ },
+ {
+  "path": "scripts/chaos_db.py",
+  "reason": "Manual chaos tool using `docker network disconnect` against the live compose stack plus HTTP timing assertions; requires Docker and a running API — not unit-testable."
+ },
+ {
+  "path": "scripts/check_migrations.py",
+  "reason": "AST gate script exercised by verify_all on every run; the 2026-12 complexity refactor was behavior-preserving and no dedicated test file exists."
+ },
+ {
+  "path": "scripts/check_migration_roundtrip.py",
+  "reason": "Migration roundtrip gate requiring a live Postgres database; exercised by verify_all — the refactor was behavior-preserving."
+ },
+ {
+  "path": "scripts/check_mutation_diff.py",
+  "reason": "Mutmut wrapper requiring a full mutation run to exercise; behavior-preserving complexity refactor."
+ },
+ {
+  "path": "scripts/context_hook_lib.py",
+  "reason": "Hook internals are covered end-to-end by the subprocess-driven tests in tests/scripts/test_context_hook*.py; the gate's exact-name mapping cannot see them."
+ },
+ {
+  "path": "scripts/fuzz_api.py",
+  "reason": "Manual fuzz tool requiring a live API server; mode dispatch refactor was behavior-preserving."
+ },
+ {
+  "path": "scripts/import_portfolio.py",
+  "reason": "One-shot ops script that PUTs a portfolio document to a live API; requires credentials and a running server."
+ },
+ {
+  "path": "scripts/match_eval.py",
+  "reason": "Offline eval tool printing match-score histograms; requires eval fixtures/LLM output to exercise meaningfully."
+ },
+ {
+  "path": "scripts/migrate_resume_schema.py",
+  "reason": "One-shot resume-schema migration ops script run against the live database; behavior-preserving refactor."
+ },
+ {
+  "path": "src/job_tracker_api/api/application.py",
+  "reason": "Router-registration wiring only; endpoint behavior is covered by the contract suite (e.g. tests/contract/test_touchpoints_api.py) which the name-based mapping cannot see."
+ },
+ {
+  "path": "src/job_tracker_api/api/dependencies.py",
+  "reason": "FastAPI dependency-getter wiring only; exercised end-to-end by the contract suite via dependency_overrides."
+ },
+ {
+  "path": "src/job_tracker_api/services/factory.py",
+  "reason": "Service-wiring factory (repository + service construction); covered by the Docker-backed integration suite, not unit-name-mappable."
+ },
+ {
+  "path": "src/job_tracker_api/domain/validation.py",
+  "reason": "NewType ID aliases carry no runtime logic; exercised through domain/service/contract tests of the entities that use them."
+ },
+ {
+  "path": "src/job_tracker_api/domain/job_types.py",
+  "reason": "SalaryPeriod StrEnum + length constant carry no runtime logic; exercised through salary benchmark, parser, and job-document tests."
+ },
+ {
+  "path": "src/job_tracker_api/domain/job_repository.py",
+  "reason": "Repository Protocol signature only; list_salary_candidates is implemented by the SQLAlchemy and fake repos and covered by tests/unit/services/test_salary_benchmark.py plus tests/integration/test_salary_benchmark.py."
+ },
+ {
+  "path": "src/job_tracker_api/infrastructure/models/catalog.py",
+  "reason": "ORM column + check constraint declaration only; persistence round-trip is covered by the Alembic migration and the integration suite."
+ },
+ {
+  "path": "src/job_tracker_api/infrastructure/repositories/_job_rows.py",
+  "reason": "Row-mapping field pass-through; salary_period persistence is exercised end-to-end by tests/integration/test_salary_benchmark.py."
+ },
+ {
+  "path": "src/job_tracker_api/services/factory_apply.py",
+  "reason": "Service-wiring only (same class as the services/factory.py entry); behavior is covered by the contract and integration suites."
+ },
+ {
+  "path": "src/job_tracker_api/domain/job_documents.py",
+  "reason": "Line-count refactor only (one-line __all__, inlined text cleaner); behavior identical and covered by tests/unit/domain/test_job_documents.py."
+ },
+ {
+  "path": "src/job_tracker_api/infrastructure/repositories/_touchpoint_rows.py",
+  "reason": "Private row<->domain mapper extracted verbatim from repositories/touchpoints.py to satisfy the module-length gate; exercised through the repository and service suites."
+ },
+ {
+  "path": "src/job_tracker_api/services/matching.py",
+  "reason": "Refactor to shared domain.application_jobs.resolve_application_job; identical lookup semantics, covered by tests/unit/services/test_matching.py."
+ }
 ]

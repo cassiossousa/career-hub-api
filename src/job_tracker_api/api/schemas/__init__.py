@@ -1,7 +1,5 @@
 """API schemas package: re-exports keep ``api.schemas`` import paths stable."""
 
-from __future__ import annotations
-
 from job_tracker_api.api.schemas.applications import (
     ApplicationCreate,
     ApplicationEventListResponse,
@@ -40,20 +38,14 @@ from job_tracker_api.api.schemas.contacts import (
     ContactPatch,
     ContactResponse,
 )
-from job_tracker_api.api.schemas.cover_letters import (
-    CoverLetterResponse,
-    CoverLetterUpsert,
-)
+from job_tracker_api.api.schemas.cover_letters import CoverLetterResponse, CoverLetterUpsert
 from job_tracker_api.api.schemas.filter_presets import (
     FilterPresetCreate,
     FilterPresetListResponse,
     FilterPresetPatch,
     FilterPresetResponse,
 )
-from job_tracker_api.api.schemas.github import (
-    GithubProjectSchema,
-    GithubProjectsResponse,
-)
+from job_tracker_api.api.schemas.github import GithubProjectSchema, GithubProjectsResponse
 from job_tracker_api.api.schemas.ingestion import (
     FilterReevaluationRequest,
     FilterReevaluationResponse,
@@ -67,10 +59,7 @@ from job_tracker_api.api.schemas.interviews import (
     InterviewPatch,
     InterviewResponse,
 )
-from job_tracker_api.api.schemas.job_dedup import (
-    DuplicateGroupListResponse,
-    DuplicateGroupSchema,
-)
+from job_tracker_api.api.schemas.job_dedup import DuplicateGroupListResponse, DuplicateGroupSchema
 from job_tracker_api.api.schemas.jobs import (
     JobCreate,
     JobListResponse,

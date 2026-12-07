@@ -14,6 +14,9 @@ class SalarySampleSourceSchema(ApiModel):
 
 
 class SalaryBenchmarkStatsSchema(ApiModel):
+    # Mirrors domain.salary_benchmark.SalaryBenchmarkStats; the API
+    # boundary forbids sharing the domain type.
+    # pylint: disable=duplicate-code
     sample_size: int
     currency: str
     period: SalaryPeriod
@@ -29,6 +32,9 @@ class SalaryBenchmarkStatsSchema(ApiModel):
 
 
 class SalaryBenchmarkResponse(ApiModel):
+    # Mirrors domain.salary_benchmark.SalaryBenchmark; the API boundary
+    # forbids sharing the domain type.
+    # pylint: disable=duplicate-code
     job_id: int | None
     job_title: str
     job_company: str

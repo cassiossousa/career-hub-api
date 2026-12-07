@@ -18,10 +18,7 @@ from job_tracker_api.domain.application_events import (
     ApplicationEventRepository,
 )
 from job_tracker_api.domain.apply_answers import AnswerContext, resolve_answers
-from job_tracker_api.domain.apply_artifacts import (
-    COVER_LETTER_FILENAME,
-    RESUME_CONTENT_TYPE,
-)
+from job_tracker_api.domain.apply_artifacts import COVER_LETTER_FILENAME, RESUME_CONTENT_TYPE
 from job_tracker_api.domain.apply_forms import (
     ApplyAnswerSource,
     AtsGateway,
@@ -47,9 +44,7 @@ from job_tracker_api.domain.validation import (
     MAX_PAGE_SIZE,
     JobNotFoundError,
 )
-from job_tracker_api.services.apply_basics import (
-    portfolio_basics,
-)
+from job_tracker_api.services.apply_basics import portfolio_basics
 from job_tracker_api.services.apply_llm import AnswerDraftRequest
 from job_tracker_api.services.apply_llm_cover import ApplyCoverLetterDrafter
 from job_tracker_api.services.apply_politeness import (

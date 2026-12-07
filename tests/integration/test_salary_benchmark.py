@@ -2,12 +2,19 @@
 
 from __future__ import annotations
 
+from datetime import UTC, datetime, timedelta
+
 import pytest
 from fastapi.testclient import TestClient
 
-from tests.integration.payloads import create_job
+from tests.integration.payloads import PORTFOLIO_PAYLOAD, create_job
 
 pytestmark = pytest.mark.integration
+
+
+def _recent_posted_at() -> str:
+    """Peers must land inside the default 365-day candidate window."""
+    return (datetime.now(UTC) - timedelta(days=7)).isoformat().replace("+00:00", "Z")
 
 
 def _peer(client: TestClient, headers: dict[str, str], i: int, mid: int) -> None:
@@ -20,6 +27,7 @@ def _peer(client: TestClient, headers: dict[str, str], i: int, mid: int) -> None
         salaryMax=mid + 500,
         currency="BRL",
         salaryPeriod="monthly",
+        postedAt=_recent_posted_at(),
     )
 
 
@@ -78,6 +86,7 @@ class TestSalaryBenchmarkEndpoints:
     def test_application_endpoint_resolves_job(
         self, integration_client: TestClient, auth_headers: dict[str, str]
     ) -> None:
+        integration_client.put("/api/portfolio", json=PORTFOLIO_PAYLOAD, headers=auth_headers)
         job = create_job(integration_client, auth_headers)
         created = integration_client.post(
             "/api/applications", json={"jobId": job["id"]}, headers=auth_headers

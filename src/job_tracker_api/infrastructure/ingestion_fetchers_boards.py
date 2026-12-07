@@ -26,8 +26,10 @@ from job_tracker_api.infrastructure.ingestion_http import (
 from job_tracker_api.infrastructure.ingestion_parsers import dedupe_jobs
 from job_tracker_api.infrastructure.ingestion_parsers_boards import (
     GREENHOUSE_BOARD_URL,
-    LEVER_BOARD_URL,
     parse_greenhouse_board,
+)
+from job_tracker_api.infrastructure.ingestion_parsers_lever import (
+    LEVER_BOARD_URL,
     parse_lever_board,
 )
 

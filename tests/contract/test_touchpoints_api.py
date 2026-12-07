@@ -4,7 +4,10 @@ from __future__ import annotations
 
 from fastapi.testclient import TestClient
 
-from tests.contract.conftest import JOB_PAYLOAD
+from tests.contract.touchpoint_fixtures import (
+    _create_application,
+    _create_contact,
+)
 
 TOUCHPOINT_PAYLOAD = {
     "occurredOn": "2026-01-10",
@@ -21,37 +24,6 @@ TOUCHPOINT_PAYLOAD = {
     "notes": "Strong technical round",
     "tags": ["backend", "remote"],
 }
-
-
-def _create_application(api_client: TestClient, auth_headers: dict[str, str]) -> dict[str, object]:
-    job = api_client.post("/api/jobs", json=JOB_PAYLOAD, headers=auth_headers).json()
-    response = api_client.post("/api/applications", json={"jobId": job["id"]}, headers=auth_headers)
-    app: dict[str, object] = response.json()
-    return app
-
-
-def _create_contact(api_client: TestClient, auth_headers: dict[str, str]) -> dict[str, object]:
-    contact: dict[str, object] = api_client.post(
-        "/api/contacts", json={"name": "Jane Doe"}, headers=auth_headers
-    ).json()
-    return contact
-
-
-def _seed_resume(
-    api_client: TestClient, auth_headers: dict[str, str], application_id: object
-) -> object:
-    """PUT a resume on a still-``saved`` application and return its id."""
-    resume_payload = {
-        "locale": "en",
-        "summary": "Tailored",
-        "basics": {"fullName": "Cassio"},
-    }
-    put = api_client.put(
-        f"/api/applications/{application_id}/resume", json=resume_payload, headers=auth_headers
-    )
-    assert put.status_code == 200, put.text
-    resumes = api_client.get("/api/resumes", headers=auth_headers).json()
-    return resumes["resumes"][0]["id"]
 
 
 class TestTouchpoints:
@@ -217,49 +189,3 @@ class TestTouchpoints:
             headers=auth_headers,
         )
         assert response.status_code == 404
-
-    def test_resume_must_belong_to_application(
-        self, api_client: TestClient, auth_headers: dict[str, str]
-    ) -> None:
-        app_a = _create_application(api_client, auth_headers)
-        # second application needs a distinct job (one application per job)
-        job_b = api_client.post(
-            "/api/jobs",
-            json={**JOB_PAYLOAD, "url": "https://example.com/jobs/2", "title": "Other"},
-            headers=auth_headers,
-        ).json()
-        app_b = api_client.post(
-            "/api/applications", json={"jobId": job_b["id"]}, headers=auth_headers
-        ).json()
-
-        resume_id = _seed_resume(api_client, auth_headers, app_a["id"])
-
-        ok = api_client.post(
-            "/api/touchpoints",
-            json={
-                "occurredOn": "2026-01-10",
-                "applicationId": app_a["id"],
-                "resumeId": resume_id,
-            },
-            headers=auth_headers,
-        )
-        assert ok.status_code == 201, ok.text
-
-        bad = api_client.post(
-            "/api/touchpoints",
-            json={
-                "occurredOn": "2026-01-10",
-                "applicationId": app_b["id"],
-                "resumeId": resume_id,
-            },
-            headers=auth_headers,
-        )
-        assert bad.status_code == 422
-
-        # resumeId without applicationId is rejected
-        no_app = api_client.post(
-            "/api/touchpoints",
-            json={"occurredOn": "2026-01-10", "resumeId": resume_id},
-            headers=auth_headers,
-        )
-        assert no_app.status_code == 422

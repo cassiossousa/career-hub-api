@@ -88,6 +88,9 @@ class TouchpointResponse(ApiModel):
     channel: TouchpointChannel | None
     outcome: TouchpointOutcome | None
     contact_id: int | None
+    # TouchpointResponse intentionally mirrors the Touchpoint entity fields;
+    # the API boundary forbids sharing the domain type.
+    # pylint: disable=duplicate-code
     application_id: int | None
     company: str | None
     role: str | None

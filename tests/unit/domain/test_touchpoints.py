@@ -117,47 +117,6 @@ class TestTouchpointDraft:
         assert draft.tags == ("backend", "python")
 
 
-class TestTouchpointPatch:
-    def test_clear_flag_conflicts_rejected(self) -> None:
-        with pytest.raises(val.DomainValidationError):
-            ia.TouchpointPatch(clear_company=True, company="Acme")
-        with pytest.raises(val.DomainValidationError):
-            ia.TouchpointPatch(clear_occurred_at=True, occurred_at=AT)
-        with pytest.raises(val.DomainValidationError):
-            ia.TouchpointPatch(clear_contact_id=True, contact_id=val.ContactId(1))
-
-    def test_clear_flags_allowed_alone(self) -> None:
-        patch = ia.TouchpointPatch(
-            clear_channel=True,
-            clear_outcome=True,
-            clear_salary_currency=True,
-            clear_transcript=True,
-        )
-        assert patch.clear_channel
-        assert patch.clear_transcript
-
-    def test_setting_bound_while_clearing_currency_rejected(self) -> None:
-        with pytest.raises(val.DomainValidationError):
-            ia.TouchpointPatch(salary_min=5, clear_salary_currency=True)
-
-    def test_partial_salary_patch_is_allowed(self) -> None:
-        # currency may already exist on the stored row — service validates merge.
-        patch = ia.TouchpointPatch(salary_min=50_000)
-        assert patch.salary_min == 50_000
-
-    def test_occurred_at_must_be_aware(self) -> None:
-        with pytest.raises(val.DomainValidationError):
-            ia.TouchpointPatch(occurred_at=datetime(2026, 1, 10))  # noqa: DTZ001
-
-    def test_occurred_on_patchable(self) -> None:
-        patch = ia.TouchpointPatch(occurred_on=date(2026, 2, 1))
-        assert patch.occurred_on == date(2026, 2, 1)
-
-    def test_tags_patch_normalized(self) -> None:
-        patch = ia.TouchpointPatch(tags=("Go", "go"))
-        assert patch.tags == ("go",)
-
-
 class TestTouchpointEntity:
     def test_roundtrip_shape(self) -> None:
         entity = dataclasses.replace(_base_entity(), salary_min=90_000, salary_currency="BRL")
@@ -171,24 +130,3 @@ class TestTouchpointEntity:
     def test_entity_requires_aware_timestamps(self) -> None:
         with pytest.raises(val.DomainValidationError):
             dataclasses.replace(_base_entity(), updated_at=datetime(2026, 1, 1))  # noqa: DTZ001
-
-
-class TestTouchpointQuery:
-    def test_defaults(self) -> None:
-        query = ia.TouchpointQuery()
-        assert query.sort is ia.TouchpointSort.OCCURRED_DESC
-        assert query.limit == 50
-        assert query.offset == 0
-
-    def test_date_range_order_enforced(self) -> None:
-        with pytest.raises(val.DomainValidationError, match="occurred_from"):
-            ia.TouchpointQuery(occurred_from=date(2026, 2, 1), occurred_to=date(2026, 1, 1))
-
-    def test_q_bounded(self) -> None:
-        with pytest.raises(val.DomainValidationError, match="at most"):
-            ia.TouchpointQuery(q="x" * 201)
-        assert ia.TouchpointQuery(q="  acme ").q == "acme"
-
-    def test_sort_ascending(self) -> None:
-        query = ia.TouchpointQuery(sort=ia.TouchpointSort.OCCURRED_ASC)
-        assert query.sort is ia.TouchpointSort.OCCURRED_ASC

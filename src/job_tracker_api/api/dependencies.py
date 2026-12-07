@@ -85,6 +85,10 @@ def get_db_session(request: Request) -> Iterator[db_infra.DbSession]:
             session.commit()
 
 
+SessionDep = Annotated[db_infra.DbSession, Depends(get_db_session)]
+SettingsDep = Annotated[Settings, Depends(get_app_settings)]
+
+
 def require_api_key(
     request: Request,
     credentials: Annotated[HTTPAuthorizationCredentials | None, Depends(bearer_scheme)],
@@ -104,114 +108,78 @@ def require_api_key(
         raise unauthorized
 
 
-def get_job_service(
-    session: Annotated[db_infra.DbSession, Depends(get_db_session)],
-) -> JobService:
+def get_job_service(session: SessionDep) -> JobService:
     return build_job_service(session)
 
 
-def get_application_service(
-    session: Annotated[db_infra.DbSession, Depends(get_db_session)],
-) -> ApplicationService:
+def get_application_service(session: SessionDep) -> ApplicationService:
     return build_application_service(session)
 
 
-def get_touchpoint_service(
-    session: Annotated[db_infra.DbSession, Depends(get_db_session)],
-) -> TouchpointService:
+def get_touchpoint_service(session: SessionDep) -> TouchpointService:
     return build_touchpoint_service(session)
 
 
-def get_interview_service(
-    session: Annotated[db_infra.DbSession, Depends(get_db_session)],
-) -> InterviewService:
+def get_interview_service(session: SessionDep) -> InterviewService:
     return build_interview_service(session)
 
 
-def get_contact_service(
-    session: Annotated[db_infra.DbSession, Depends(get_db_session)],
-) -> ContactService:
+def get_contact_service(session: SessionDep) -> ContactService:
     return build_contact_service(session)
 
 
-def get_cover_letter_service(
-    session: Annotated[db_infra.DbSession, Depends(get_db_session)],
-) -> CoverLetterService:
+def get_cover_letter_service(session: SessionDep) -> CoverLetterService:
     return build_cover_letter_service(session)
 
 
-def get_offer_service(
-    session: Annotated[db_infra.DbSession, Depends(get_db_session)],
-) -> OfferService:
+def get_offer_service(session: SessionDep) -> OfferService:
     return build_offer_service(session)
 
 
-def get_portfolio_service(
-    session: Annotated[db_infra.DbSession, Depends(get_db_session)],
-) -> PortfolioService:
+def get_portfolio_service(session: SessionDep) -> PortfolioService:
     return build_portfolio_service(session)
 
 
-def get_resume_service(
-    session: Annotated[db_infra.DbSession, Depends(get_db_session)],
-) -> ResumeService:
+def get_resume_service(session: SessionDep) -> ResumeService:
     return build_resume_service(session)
 
 
-def get_match_service(
-    session: Annotated[db_infra.DbSession, Depends(get_db_session)],
-) -> MatchService:
+def get_match_service(session: SessionDep) -> MatchService:
     return build_match_service(session)
 
 
-def get_salary_benchmark_service(
-    session: Annotated[db_infra.DbSession, Depends(get_db_session)],
-) -> SalaryBenchmarkService:
+def get_salary_benchmark_service(session: SessionDep) -> SalaryBenchmarkService:
     return build_salary_benchmark_service(session)
 
 
-def get_skill_service(
-    session: Annotated[db_infra.DbSession, Depends(get_db_session)],
-) -> SkillService:
+def get_skill_service(session: SessionDep) -> SkillService:
     return build_skill_service(session)
 
 
-def get_filter_preset_service(
-    session: Annotated[db_infra.DbSession, Depends(get_db_session)],
-) -> FilterPresetService:
+def get_filter_preset_service(session: SessionDep) -> FilterPresetService:
     return build_filter_preset_service(session)
 
 
-def get_profile_fact_service(
-    session: Annotated[db_infra.DbSession, Depends(get_db_session)],
-) -> ProfileFactService:
+def get_profile_fact_service(session: SessionDep) -> ProfileFactService:
     return build_profile_fact_service(session)
 
 
-def get_apply_run_service(
-    session: Annotated[db_infra.DbSession, Depends(get_db_session)],
-    settings: Annotated[Settings, Depends(get_app_settings)],
-) -> ApplyRunService:
+def get_apply_run_service(session: SessionDep, settings: SettingsDep) -> ApplyRunService:
     return build_apply_run_service(
         session, answer_drafter=build_llm_answer_drafter(session, settings)
     )
 
 
-def get_apply_fill_service(
-    session: Annotated[db_infra.DbSession, Depends(get_db_session)],
-) -> ApplyFillService:
+def get_apply_fill_service(session: SessionDep) -> ApplyFillService:
     return build_apply_fill_service(session)
 
 
-def get_export_service(
-    session: Annotated[db_infra.DbSession, Depends(get_db_session)],
-) -> ExportService:
+def get_export_service(session: SessionDep) -> ExportService:
     return build_export_service(session)
 
 
 def get_resume_tailoring_service(
-    session: Annotated[db_infra.DbSession, Depends(get_db_session)],
-    settings: Annotated[Settings, Depends(get_app_settings)],
+    session: SessionDep, settings: SettingsDep
 ) -> ResumeTailoringService:
     return build_resume_tailoring_service(session, settings)
 
@@ -224,10 +192,7 @@ def get_github_projects_service(request: Request) -> GithubProjectsService:
     return service
 
 
-def get_ingestion_service(
-    session: Annotated[db_infra.DbSession, Depends(get_db_session)],
-    settings: Annotated[Settings, Depends(get_app_settings)],
-) -> IngestionService:
+def get_ingestion_service(session: SessionDep, settings: SettingsDep) -> IngestionService:
     return build_ingestion_service(session, settings)
 
 

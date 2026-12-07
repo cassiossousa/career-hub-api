@@ -40,12 +40,7 @@ from job_tracker_api.domain.validation import (
     clean_text,
 )
 
-__all__ = [
-    "JobDraft",
-    "JobPatch",
-    "Requirement",
-    "RequirementClassification",
-]
+__all__ = ["JobDraft", "JobPatch", "Requirement", "RequirementClassification"]
 
 
 @dataclass(frozen=True, slots=True)
@@ -188,11 +183,6 @@ def _clean_patch_optional_text(patch: JobPatch) -> None:
         )
 
 
-def _clean_patch_text(patch: JobPatch) -> None:
-    _clean_patch_required_text(patch)
-    _clean_patch_optional_text(patch)
-
-
 @dataclass(frozen=True, slots=True)
 class JobPatch:
     """Partial update for a job posting. ``None`` means "leave unchanged"."""
@@ -219,7 +209,8 @@ class JobPatch:
         object.__setattr__(self, "level", _as_enum(self.level, JobLevel))
         object.__setattr__(self, "filter_result", _as_enum(self.filter_result, JobFilterResult))
         object.__setattr__(self, "salary_period", _as_enum(self.salary_period, SalaryPeriod))
-        _clean_patch_text(self)
+        _clean_patch_required_text(self)
+        _clean_patch_optional_text(self)
         _validate_patch_compensation(self)
         _validate_patch_collections(self)
 

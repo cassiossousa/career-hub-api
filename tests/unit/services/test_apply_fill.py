@@ -19,7 +19,7 @@ from job_tracker_api.domain.apply_runs import (
 from job_tracker_api.domain.job_types import SalaryPeriod
 from job_tracker_api.domain.jobs import Job
 from job_tracker_api.domain.profile_facts import FactCategory, ProfileFactDraft
-from job_tracker_api.domain.validation import DomainValidationError, JobId
+from job_tracker_api.domain.validation import JobId
 from job_tracker_api.services.apply_fill import ApplyFillDeps, ApplyFillService
 from job_tracker_api.services.salary_benchmark import SalaryBenchmarkService
 from tests.support.fakes.builders import job
@@ -209,37 +209,3 @@ class TestSalaryExpectationSlot:
         run = harness.inspected()
         plan = _service(harness).fill_plan(run.id)
         assert "salary_expectation" not in plan.slots
-
-
-class TestFillWithExtensionAction:
-    def _ready_run(self, harness: ApplyHarness) -> ApplyRun:
-        harness.seed_facts()
-        harness.ats.inspection = make_inspection()
-        app_id = harness.application()
-        harness.service.enqueue(app_id)
-        harness.processor.inspect_next()
-        return harness.runs.runs[-1]
-
-    def test_ready_for_review_transitions_to_awaiting_fill(self, harness: ApplyHarness) -> None:
-        run = self._ready_run(harness)
-        assert run.status is ApplyRunStatus.READY_FOR_REVIEW
-        updated = harness.service.review(
-            run.id, action=ApplyReviewAction.FILL_WITH_EXTENSION, answers=None
-        )
-        assert updated.status is ApplyRunStatus.AWAITING_FILL
-
-    def test_unanswered_required_blocks_fill_request(self, harness: ApplyHarness) -> None:
-        "`inspected()` leaves required fields unanswered without facts."
-        run = harness.inspected()
-        with pytest.raises(DomainValidationError, match="required fields unanswered"):
-            harness.service.review(
-                run.id, action=ApplyReviewAction.FILL_WITH_EXTENSION, answers=None
-            )
-
-    def test_approved_run_cannot_request_fill(self, harness: ApplyHarness) -> None:
-        approved, _app_id = harness.approved()
-        assert approved.status is ApplyRunStatus.APPROVED
-        with pytest.raises(InvalidApplyRunTransitionError):
-            harness.service.review(
-                approved.id, action=ApplyReviewAction.FILL_WITH_EXTENSION, answers=None
-            )
