@@ -147,7 +147,7 @@ def handle_inject(event: str) -> None:
             (
                 "Protocol: read the relevant area file under .agents/context/ "
                 "before editing that area. The scout refreshes these files — "
-                "run /context-scout after meaningful changes."
+                "run /api-context-scout after meaningful changes."
             ),
         ]
     )
@@ -224,7 +224,7 @@ def handle_stop(payload: dict[str, object]) -> None:
             "decision": "block",
             "reason": (
                 "Code changed this session but .agents/context/ has not been "
-                "scouted. Invoke the /context-scout skill (runs the scout "
+                "scouted. Invoke the /api-context-scout skill (runs the scout "
                 "subagent) to refresh project context before stopping. If the "
                 "changes are trivial, the scout may clear the flag without "
                 "content edits."

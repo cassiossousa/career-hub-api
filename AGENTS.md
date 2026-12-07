@@ -539,7 +539,7 @@ suite:
   `scripts/context_hook.py` (stdlib-only Python port of career-hub's
   `context-hook.mjs`; the `DEVIN_CONTEXT_HOOK=global` env flag dedupes
   the two paths).
-- After meaningful changes run `/context-scout` (scout subagent,
+- After meaningful changes run `/api-context-scout` (scout subagent,
   `.agents/agents/SCOUT.md`) or let the stop-hook nudge handle it; the
   scout may only write under `.agents/context/`.
 - Scout scope follows the repo that changed: when the only changes came

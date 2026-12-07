@@ -1,5 +1,5 @@
 ---
-name: context-scout
+name: api-context-scout
 description: Refresh .agents/context/ project context files via the scout subagent — run after meaningful changes or when context is stale.
 argument-hint: "[area]"
 agent: scout

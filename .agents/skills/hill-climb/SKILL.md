@@ -117,7 +117,7 @@ For each hill:
    outcome (`improved` / `ratcheted` / `at-ceiling` / `no-gain` /
    `attempt-failed` / `needs-env: <reason>`).
 5. If meaningful architecture/product behavior changed, note that
-   `/context-scout` should run — the scout owns `.agents/context/` and
+   `/api-context-scout` should run — the scout owns `.agents/context/` and
    cannot touch `.agents/hills/`.
 
 ## Hard stops

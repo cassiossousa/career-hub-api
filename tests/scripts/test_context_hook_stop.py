@@ -83,7 +83,7 @@ def test_stop_blocks_once_per_prompt_when_flag_is_set_and_work_is_pushed(
     out = parse_stdout(first)
     assert out is not None
     assert out["decision"] == "block"
-    assert "context-scout" in str(out["reason"])
+    assert "api-context-scout" in str(out["reason"])
 
     # second stop attempt for the same prompt is allowed through
     assert _stop(project, "p1").strip() == ""
@@ -117,7 +117,7 @@ def test_stop_stays_silent_until_changes_are_committed_and_pushed(tmp_path: Path
     out = parse_stdout(_stop(project, "p1"))
     assert out is not None
     assert out["decision"] == "block"
-    assert "context-scout" in str(out["reason"])
+    assert "api-context-scout" in str(out["reason"])
 
 
 def test_stop_is_silent_without_the_unsurveyed_edits_flag(tmp_path: Path) -> None:
