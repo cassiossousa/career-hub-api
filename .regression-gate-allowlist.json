@@ -49,7 +49,7 @@
   },
   {
     "path": "src/job_tracker_api/api/application.py",
-    "reason": "Router-registration wiring only; endpoint behavior is covered by the contract suite (e.g. tests/contract/test_interactions_api.py) which the name-based mapping cannot see."
+    "reason": "Router-registration wiring only; endpoint behavior is covered by the contract suite (e.g. tests/contract/test_touchpoints_api.py) which the name-based mapping cannot see."
   },
   {
     "path": "src/job_tracker_api/api/dependencies.py",

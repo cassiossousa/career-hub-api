@@ -10,14 +10,14 @@ from tests.integration.payloads import create_job
 pytestmark = pytest.mark.integration
 
 
-def _peer(client: TestClient, headers: dict[str, str], i: int, low: int, high: int) -> None:
+def _peer(client: TestClient, headers: dict[str, str], i: int, mid: int) -> None:
     create_job(
         client,
         headers,
         url=f"https://gupy.io/job/peer-{i}",
         externalId=f"peer-{i}",
-        salaryMin=low,
-        salaryMax=high,
+        salaryMin=mid - 500,
+        salaryMax=mid + 500,
         currency="BRL",
         salaryPeriod="monthly",
     )
@@ -44,7 +44,7 @@ class TestSalaryBenchmarkEndpoints:
     ) -> None:
         target = create_job(integration_client, auth_headers)
         for i, mid in enumerate((4000, 5000, 6000, 7000, 8000), start=1):
-            _peer(integration_client, auth_headers, i, mid - 500, mid + 500)
+            _peer(integration_client, auth_headers, i, mid)
         response = integration_client.get(
             f"/api/jobs/{target['id']}/salary-benchmark", headers=auth_headers
         )
@@ -64,7 +64,7 @@ class TestSalaryBenchmarkEndpoints:
         self, integration_client: TestClient, auth_headers: dict[str, str]
     ) -> None:
         target = create_job(integration_client, auth_headers)
-        _peer(integration_client, auth_headers, 1, 5000, 7000)
+        _peer(integration_client, auth_headers, 1, 6000)
         response = integration_client.get(
             f"/api/jobs/{target['id']}/salary-benchmark?period=annual",
             headers=auth_headers,
@@ -84,7 +84,7 @@ class TestSalaryBenchmarkEndpoints:
         )
         assert created.status_code == 201, created.text
         app_id = created.json()["id"]
-        _peer(integration_client, auth_headers, 1, 4000, 6000)
+        _peer(integration_client, auth_headers, 1, 5000)
         response = integration_client.get(
             f"/api/applications/{app_id}/salary-benchmark", headers=auth_headers
         )

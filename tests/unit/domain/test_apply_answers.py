@@ -62,7 +62,6 @@ def _resolve(
     *,
     facts: Sequence[ProfileFact],
     basics: PortfolioBasics,
-    salary_expectation: ProposedAnswer | None = None,
     **flags: bool,
 ) -> dict[str, ProposedAnswer]:
     return resolve_answers(
@@ -72,6 +71,24 @@ def _resolve(
             basics=basics,
             has_resume=flags["has_resume"],
             has_cover_letter=flags["has_cover_letter"],
+        ),
+    )
+
+
+def _resolve_with_salary(
+    fields: Sequence[ApplyFormField],
+    *,
+    facts: Sequence[ProfileFact],
+    basics: PortfolioBasics,
+    salary_expectation: ProposedAnswer,
+) -> dict[str, ProposedAnswer]:
+    return resolve_answers(
+        fields,
+        context=AnswerContext(
+            facts=facts,
+            basics=basics,
+            has_resume=True,
+            has_cover_letter=False,
             salary_expectation=salary_expectation,
         ),
     )
@@ -153,12 +170,10 @@ class TestResolveAnswers:
 
     def test_salary_expectation_uses_context_proposal(self) -> None:
         fields = (ApplyFormField(key="salary", label="Salary expectation"),)
-        answers = _resolve(
+        answers = _resolve_with_salary(
             fields,
             facts=[],
             basics=_basics(),
-            has_resume=True,
-            has_cover_letter=False,
             salary_expectation=ProposedAnswer("12000", ApplyAnswerSource.JOB, 0.95),
         )
         assert answers["salary"].value == "12000"
@@ -166,12 +181,10 @@ class TestResolveAnswers:
 
     def test_salary_fact_wins_over_context_proposal(self) -> None:
         fields = (ApplyFormField(key="salary", label="Salary expectation"),)
-        answers = _resolve(
+        answers = _resolve_with_salary(
             fields,
             facts=[_fact("salary_expectation", "15000")],
             basics=_basics(),
-            has_resume=True,
-            has_cover_letter=False,
             salary_expectation=ProposedAnswer("12000", ApplyAnswerSource.JOB, 0.95),
         )
         assert answers["salary"].value == "15000"

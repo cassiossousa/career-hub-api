@@ -1,12 +1,12 @@
-"""Recruiter-interaction domain types: log of conversations and interviews
+"""Recruiter-touchpoint domain types: log of conversations and interviews
 that already happened.
 
 Unlike ``interviews`` (scheduled rounds bound to an application), an
-interaction is a standalone record: it may reference a contact and/or an
+touchpoint is a standalone record: it may reference a contact and/or an
 application, but neither is required — many recruiter chats precede any job
 record. ``occurred_on`` is the authoritative "when" (a bare date); the
 optional ``occurred_at`` adds a precise instant for calendar consumers.
-See ``.agents/context/0045-recruiter-interactions.md``.
+See ``.agents/context/0045-recruiter-touchpoints.md``.
 """
 
 from __future__ import annotations
@@ -25,22 +25,22 @@ from job_tracker_api.domain.validation import (
     ApplicationId,
     ContactId,
     DomainValidationError,
-    InteractionId,
     ResumeId,
+    TouchpointId,
     clean_optional_text,
     clean_tags,
     clean_text,
 )
 
-INTERACTION_COMPANY_MAX_LENGTH = 200
-INTERACTION_ROLE_MAX_LENGTH = 200
-INTERACTION_RESUME_REF_MAX_LENGTH = 500
-INTERACTION_NOTES_MAX_LENGTH = 2000
-INTERACTION_TRANSCRIPT_MAX_LENGTH = 40_000
-INTERACTION_Q_MAX_LENGTH = 200
+TOUCHPOINT_COMPANY_MAX_LENGTH = 200
+TOUCHPOINT_ROLE_MAX_LENGTH = 200
+TOUCHPOINT_RESUME_REF_MAX_LENGTH = 500
+TOUCHPOINT_NOTES_MAX_LENGTH = 2000
+TOUCHPOINT_TRANSCRIPT_MAX_LENGTH = 40_000
+TOUCHPOINT_Q_MAX_LENGTH = 200
 
 
-class InteractionKind(StrEnum):
+class TouchpointKind(StrEnum):
     """What kind of contact this record represents."""
 
     CONVERSATION = "conversation"
@@ -49,8 +49,8 @@ class InteractionKind(StrEnum):
     OTHER = "other"
 
 
-class InteractionChannel(StrEnum):
-    """How the interaction took place."""
+class TouchpointChannel(StrEnum):
+    """How the touchpoint took place."""
 
     PHONE = "phone"
     VIDEO = "video"
@@ -60,8 +60,8 @@ class InteractionChannel(StrEnum):
     OTHER = "other"
 
 
-class InteractionOutcome(StrEnum):
-    """How the interaction landed, as recorded by the user."""
+class TouchpointOutcome(StrEnum):
+    """How the touchpoint landed, as recorded by the user."""
 
     POSITIVE = "positive"
     NEUTRAL = "neutral"
@@ -79,15 +79,15 @@ class ResumeKind(StrEnum):
     OTHER = "other"
 
 
-class InteractionSort(StrEnum):
+class TouchpointSort(StrEnum):
     """List ordering over ``occurred_on``/``occurred_at``."""
 
     OCCURRED_DESC = "occurred_desc"
     OCCURRED_ASC = "occurred_asc"
 
 
-class InteractionNotFoundError(LookupError):
-    """Raised when a referenced interaction does not exist."""
+class TouchpointNotFoundError(LookupError):
+    """Raised when a referenced touchpoint does not exist."""
 
 
 def _clean_short(value: str | None, *, field: str, max_length: int) -> str | None:
@@ -109,7 +109,7 @@ def validate_salary_expectation(
         raise DomainValidationError("salary_currency is required when salary bounds are set")
 
 
-def _validate_salary_fields(draft: InteractionDraft | InteractionPatch) -> None:
+def _validate_salary_fields(draft: TouchpointDraft | TouchpointPatch) -> None:
     validate_salary_expectation(draft.salary_min, draft.salary_max, draft.salary_currency)
 
 
@@ -119,34 +119,31 @@ def _coerce_opt_enum[EnumT: StrEnum](value: EnumT | str | None, enum: type[EnumT
     return enum(value)
 
 
-def _clean_interaction_text_fields(
-    *,
-    company: str | None,
-    role: str | None,
-    resume_ref: str | None,
-    notes: str | None,
-    transcript: str | None,
+def _clean_touchpoint_text_fields(
+    source: TouchpointDraft | TouchpointPatch,
 ) -> tuple[str | None, str | None, str | None, str | None, str | None]:
     return (
-        _clean_short(company, field="company", max_length=INTERACTION_COMPANY_MAX_LENGTH),
-        _clean_short(role, field="role", max_length=INTERACTION_ROLE_MAX_LENGTH),
-        _clean_short(resume_ref, field="resume_ref", max_length=INTERACTION_RESUME_REF_MAX_LENGTH),
-        clean_optional_text(notes, field="notes", max_length=INTERACTION_NOTES_MAX_LENGTH),
+        _clean_short(source.company, field="company", max_length=TOUCHPOINT_COMPANY_MAX_LENGTH),
+        _clean_short(source.role, field="role", max_length=TOUCHPOINT_ROLE_MAX_LENGTH),
+        _clean_short(
+            source.resume_ref, field="resume_ref", max_length=TOUCHPOINT_RESUME_REF_MAX_LENGTH
+        ),
+        clean_optional_text(source.notes, field="notes", max_length=TOUCHPOINT_NOTES_MAX_LENGTH),
         clean_optional_text(
-            transcript, field="transcript", max_length=INTERACTION_TRANSCRIPT_MAX_LENGTH
+            source.transcript, field="transcript", max_length=TOUCHPOINT_TRANSCRIPT_MAX_LENGTH
         ),
     )
 
 
 @dataclass(frozen=True, slots=True)
-class InteractionDraft:
-    """Validated input for logging a recruiter interaction."""
+class TouchpointDraft:
+    """Validated input for logging a recruiter touchpoint."""
 
     occurred_on: date
-    kind: InteractionKind = InteractionKind.CONVERSATION
+    kind: TouchpointKind = TouchpointKind.CONVERSATION
     occurred_at: datetime | None = None
-    channel: InteractionChannel | None = None
-    outcome: InteractionOutcome | None = None
+    channel: TouchpointChannel | None = None
+    outcome: TouchpointOutcome | None = None
     contact_id: ContactId | None = None
     application_id: ApplicationId | None = None
     company: str | None = None
@@ -166,10 +163,10 @@ class InteractionDraft:
         object.__setattr__(
             self,
             "kind",
-            _coerce_opt_enum(self.kind, InteractionKind) or InteractionKind.CONVERSATION,
+            _coerce_opt_enum(self.kind, TouchpointKind) or TouchpointKind.CONVERSATION,
         )
-        object.__setattr__(self, "channel", _coerce_opt_enum(self.channel, InteractionChannel))
-        object.__setattr__(self, "outcome", _coerce_opt_enum(self.outcome, InteractionOutcome))
+        object.__setattr__(self, "channel", _coerce_opt_enum(self.channel, TouchpointChannel))
+        object.__setattr__(self, "outcome", _coerce_opt_enum(self.outcome, TouchpointOutcome))
         object.__setattr__(self, "resume_kind", _coerce_opt_enum(self.resume_kind, ResumeKind))
         object.__setattr__(self, "salary_currency", _clean_currency_opt(self.salary_currency))
         _validate_salary_fields(self)
@@ -179,13 +176,7 @@ class InteractionDraft:
             resume_ref,
             notes,
             transcript,
-        ) = _clean_interaction_text_fields(
-            company=self.company,
-            role=self.role,
-            resume_ref=self.resume_ref,
-            notes=self.notes,
-            transcript=self.transcript,
-        )
+        ) = _clean_touchpoint_text_fields(self)
         object.__setattr__(self, "company", company)
         object.__setattr__(self, "role", role)
         object.__setattr__(self, "resume_ref", resume_ref)
@@ -195,16 +186,16 @@ class InteractionDraft:
 
 
 @dataclass(frozen=True, slots=True)
-class InteractionPatch:
+class TouchpointPatch:
     """Partial update; ``None`` means unchanged, ``clear_*`` clears nullables."""
 
     occurred_on: date | None = None
     occurred_at: datetime | None = None
     clear_occurred_at: bool = False
-    kind: InteractionKind | None = None
-    channel: InteractionChannel | None = None
+    kind: TouchpointKind | None = None
+    channel: TouchpointChannel | None = None
     clear_channel: bool = False
-    outcome: InteractionOutcome | None = None
+    outcome: TouchpointOutcome | None = None
     clear_outcome: bool = False
     contact_id: ContactId | None = None
     clear_contact_id: bool = False
@@ -236,9 +227,9 @@ class InteractionPatch:
         _check_patch_invariants(self)
         if self.occurred_at is not None:
             _require_aware_datetime(self.occurred_at, field="occurred_at")
-        object.__setattr__(self, "kind", _coerce_opt_enum(self.kind, InteractionKind))
-        object.__setattr__(self, "channel", _coerce_opt_enum(self.channel, InteractionChannel))
-        object.__setattr__(self, "outcome", _coerce_opt_enum(self.outcome, InteractionOutcome))
+        object.__setattr__(self, "kind", _coerce_opt_enum(self.kind, TouchpointKind))
+        object.__setattr__(self, "channel", _coerce_opt_enum(self.channel, TouchpointChannel))
+        object.__setattr__(self, "outcome", _coerce_opt_enum(self.outcome, TouchpointOutcome))
         object.__setattr__(self, "resume_kind", _coerce_opt_enum(self.resume_kind, ResumeKind))
         if self.salary_currency is not None:
             object.__setattr__(self, "salary_currency", _clean_currency_opt(self.salary_currency))
@@ -254,13 +245,7 @@ class InteractionPatch:
             resume_ref,
             notes,
             transcript,
-        ) = _clean_interaction_text_fields(
-            company=self.company,
-            role=self.role,
-            resume_ref=self.resume_ref,
-            notes=self.notes,
-            transcript=self.transcript,
-        )
+        ) = _clean_touchpoint_text_fields(self)
         object.__setattr__(self, "company", company)
         object.__setattr__(self, "role", role)
         object.__setattr__(self, "resume_ref", resume_ref)
@@ -268,7 +253,7 @@ class InteractionPatch:
         object.__setattr__(self, "transcript", transcript)
 
 
-def _validate_patch_salary(patch: InteractionPatch) -> None:
+def _validate_patch_salary(patch: TouchpointPatch) -> None:
     """Partial salary updates stay internally consistent.
 
     Merged-state validation (patch + stored row) happens in the service;
@@ -282,7 +267,7 @@ def _validate_patch_salary(patch: InteractionPatch) -> None:
     _validate_salary(patch.salary_min, patch.salary_max)
 
 
-def _check_patch_invariants(patch: InteractionPatch) -> None:
+def _check_patch_invariants(patch: TouchpointPatch) -> None:
     for flag, value, field in (
         (patch.clear_occurred_at, patch.occurred_at, "occurred_at"),
         (patch.clear_channel, patch.channel, "channel"),
@@ -305,15 +290,15 @@ def _check_patch_invariants(patch: InteractionPatch) -> None:
 
 
 @dataclass(frozen=True, slots=True)
-class Interaction:
-    """Persisted recruiter interaction."""
+class Touchpoint:
+    """Persisted recruiter touchpoint."""
 
-    id: InteractionId
+    id: TouchpointId
     occurred_on: date
-    kind: InteractionKind
+    kind: TouchpointKind
     occurred_at: datetime | None
-    channel: InteractionChannel | None
-    outcome: InteractionOutcome | None
+    channel: TouchpointChannel | None
+    outcome: TouchpointOutcome | None
     contact_id: ContactId | None
     application_id: ApplicationId | None
     company: str | None
@@ -338,41 +323,41 @@ class Interaction:
         object.__setattr__(
             self,
             "kind",
-            _coerce_opt_enum(self.kind, InteractionKind) or InteractionKind.CONVERSATION,
+            _coerce_opt_enum(self.kind, TouchpointKind) or TouchpointKind.CONVERSATION,
         )
-        object.__setattr__(self, "channel", _coerce_opt_enum(self.channel, InteractionChannel))
-        object.__setattr__(self, "outcome", _coerce_opt_enum(self.outcome, InteractionOutcome))
+        object.__setattr__(self, "channel", _coerce_opt_enum(self.channel, TouchpointChannel))
+        object.__setattr__(self, "outcome", _coerce_opt_enum(self.outcome, TouchpointOutcome))
         object.__setattr__(self, "resume_kind", _coerce_opt_enum(self.resume_kind, ResumeKind))
         object.__setattr__(self, "tags", clean_tags(self.tags))
 
 
 @dataclass(frozen=True, slots=True)
-class InteractionQuery:
-    """Bounded list query for interactions."""
+class TouchpointQuery:
+    """Bounded list query for touchpoints."""
 
-    kind: InteractionKind | None = None
-    channel: InteractionChannel | None = None
-    outcome: InteractionOutcome | None = None
+    kind: TouchpointKind | None = None
+    channel: TouchpointChannel | None = None
+    outcome: TouchpointOutcome | None = None
     contact_id: ContactId | None = None
     application_id: ApplicationId | None = None
     occurred_from: date | None = None
     occurred_to: date | None = None
     q: str | None = None
-    sort: InteractionSort = InteractionSort.OCCURRED_DESC
+    sort: TouchpointSort = TouchpointSort.OCCURRED_DESC
     limit: int = 50
     offset: int = 0
 
     def __post_init__(self) -> None:
-        object.__setattr__(self, "kind", _coerce_opt_enum(self.kind, InteractionKind))
-        object.__setattr__(self, "channel", _coerce_opt_enum(self.channel, InteractionChannel))
-        object.__setattr__(self, "outcome", _coerce_opt_enum(self.outcome, InteractionOutcome))
+        object.__setattr__(self, "kind", _coerce_opt_enum(self.kind, TouchpointKind))
+        object.__setattr__(self, "channel", _coerce_opt_enum(self.channel, TouchpointChannel))
+        object.__setattr__(self, "outcome", _coerce_opt_enum(self.outcome, TouchpointOutcome))
         object.__setattr__(
             self,
             "sort",
-            _coerce_opt_enum(self.sort, InteractionSort) or InteractionSort.OCCURRED_DESC,
+            _coerce_opt_enum(self.sort, TouchpointSort) or TouchpointSort.OCCURRED_DESC,
         )
         if self.q is not None:
-            cleaned = clean_text(self.q, field="q", max_length=INTERACTION_Q_MAX_LENGTH)
+            cleaned = clean_text(self.q, field="q", max_length=TOUCHPOINT_Q_MAX_LENGTH)
             object.__setattr__(self, "q", cleaned)
         if (
             self.occurred_from is not None
@@ -382,31 +367,31 @@ class InteractionQuery:
             raise DomainValidationError("occurred_from must not be after occurred_to")
 
 
-class InteractionRepository(Protocol):
-    """Persistence contract used by the interaction service."""
+class TouchpointRepository(Protocol):
+    """Persistence contract used by the touchpoint service."""
 
-    def list_filtered(self, query: InteractionQuery) -> tuple[list[Interaction], int]:
-        """Return filtered interactions with the total count."""
+    def list_filtered(self, query: TouchpointQuery) -> tuple[list[Touchpoint], int]:
+        """Return filtered touchpoints with the total count."""
         ...
 
-    def get(self, interaction_id: InteractionId) -> Interaction | None:
-        """Return a single interaction by id, or None."""
+    def get(self, touchpoint_id: TouchpointId) -> Touchpoint | None:
+        """Return a single touchpoint by id, or None."""
         ...
 
-    def add(self, draft: InteractionDraft) -> Interaction:
-        """Persist a validated draft and return the stored interaction."""
+    def add(self, draft: TouchpointDraft) -> Touchpoint:
+        """Persist a validated draft and return the stored touchpoint."""
         ...
 
-    def update(self, interaction_id: InteractionId, patch: InteractionPatch) -> Interaction | None:
-        """Apply a partial update and return the updated interaction, or None."""
+    def update(self, touchpoint_id: TouchpointId, patch: TouchpointPatch) -> Touchpoint | None:
+        """Apply a partial update and return the updated touchpoint, or None."""
         ...
 
-    def delete(self, interaction_id: InteractionId) -> bool:
-        """Delete an interaction; return False when it does not exist."""
+    def delete(self, touchpoint_id: TouchpointId) -> bool:
+        """Delete an touchpoint; return False when it does not exist."""
         ...
 
-    def list_in_range(self, start: datetime, end: datetime, *, limit: int) -> list[Interaction]:
-        """Return interactions overlapping ``[start, end)`` for the calendar feed.
+    def list_in_range(self, start: datetime, end: datetime, *, limit: int) -> list[Touchpoint]:
+        """Return touchpoints overlapping ``[start, end)`` for the calendar feed.
 
         Timed rows match on ``occurred_at``; date-only rows (``occurred_at``
         NULL) match when ``occurred_on`` falls inside the range's UTC dates.

@@ -10,7 +10,7 @@ from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from job_tracker_api.api import errors
 from job_tracker_api.domain.github_projects import GithubProjectsNotConfiguredError
-from job_tracker_api.domain.interactions import InteractionNotFoundError
+from job_tracker_api.domain.touchpoints import TouchpointNotFoundError
 from job_tracker_api.domain.validation import DomainValidationError
 
 
@@ -63,9 +63,9 @@ def test_github_projects_not_configured_handler_rejects_foreign_exc() -> None:
         asyncio.run(errors.github_projects_not_configured_handler(_request(), ValueError("nope")))
 
 
-def test_not_found_handler_maps_interaction_to_404() -> None:
+def test_not_found_handler_maps_touchpoint_to_404() -> None:
     response = asyncio.run(
-        errors.not_found_handler(_request(), InteractionNotFoundError("interaction 7 not found"))
+        errors.not_found_handler(_request(), TouchpointNotFoundError("touchpoint 7 not found"))
     )
     assert response.status_code == 404
     assert b'"not_found"' in response.body

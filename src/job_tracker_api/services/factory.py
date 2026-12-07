@@ -25,7 +25,6 @@ from job_tracker_api.infrastructure.repositories import (
     SqlAlchemyCoverLetterRepository,
     SqlAlchemyFilterPresetRepository,
     SqlAlchemyIngestionRunRepository,
-    SqlAlchemyInteractionRepository,
     SqlAlchemyInterviewRepository,
     SqlAlchemyJobRepository,
     SqlAlchemyOfferRepository,
@@ -33,6 +32,7 @@ from job_tracker_api.infrastructure.repositories import (
     SqlAlchemyProfileFactRepository,
     SqlAlchemyResumeRepository,
     SqlAlchemySkillRepository,
+    SqlAlchemyTouchpointRepository,
 )
 from job_tracker_api.services.applications import ApplicationService, ApplicationServiceDeps
 from job_tracker_api.services.contacts import ContactService
@@ -45,7 +45,6 @@ from job_tracker_api.services.factory_llm import (
 from job_tracker_api.services.filter_presets import FilterPresetService
 from job_tracker_api.services.github_projects import GithubProjectsService
 from job_tracker_api.services.ingestion import IngestionDeps, IngestionService
-from job_tracker_api.services.interactions import InteractionService
 from job_tracker_api.services.interviews import InterviewService
 from job_tracker_api.services.jobs import JobService
 from job_tracker_api.services.matching import MatchService
@@ -56,6 +55,7 @@ from job_tracker_api.services.resume_tailoring import ResumeTailoringDeps, Resum
 from job_tracker_api.services.resumes import ResumeService
 from job_tracker_api.services.salary_benchmark import SalaryBenchmarkService
 from job_tracker_api.services.skills import SkillService
+from job_tracker_api.services.touchpoints import TouchpointService
 
 
 def _portfolio_repo(session: Session) -> PortfolioRepository:
@@ -98,9 +98,9 @@ def build_interview_service(session: Session) -> InterviewService:
     )
 
 
-def build_interaction_service(session: Session) -> InteractionService:
-    return InteractionService(
-        SqlAlchemyInteractionRepository(session),
+def build_touchpoint_service(session: Session) -> TouchpointService:
+    return TouchpointService(
+        SqlAlchemyTouchpointRepository(session),
         SqlAlchemyContactRepository(session),
         _application_repo(session),
         _resume_repo(session),

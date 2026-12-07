@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from dataclasses import replace
+from dataclasses import dataclass, replace
 from datetime import UTC, datetime, timedelta
 
 import pytest
@@ -12,12 +12,7 @@ from job_tracker_api.domain.applications import (
     ApplicationNotFoundError,
     ApplicationStatus,
 )
-from job_tracker_api.domain.job_types import (
-    JobArea,
-    JobLevel,
-    JobSource,
-    SalaryPeriod,
-)
+from job_tracker_api.domain.job_types import JobSource, SalaryPeriod
 from job_tracker_api.domain.jobs import Job
 from job_tracker_api.domain.profile_facts import (
     FactCategory,
@@ -40,30 +35,25 @@ from tests.support.fakes import (
 NOW = datetime.now(UTC)
 
 
-def _job(
-    job_id: int,
-    low: int | None,
-    high: int | None,
-    *,
-    currency: str = "BRL",
-    period: SalaryPeriod = SalaryPeriod.MONTHLY,
-    area: JobArea = JobArea.BACKEND,
-    level: JobLevel = JobLevel.JUNIOR,
-    location: str = "Salvador, BA",
-    source: JobSource = JobSource.MANUAL,
-    posted_at: datetime | None = NOW,
-) -> Job:
+@dataclass(frozen=True, slots=True)
+class _JobSpec:
+    """Job overrides; defaults mirror a junior BRL backend posting."""
+
+    currency: str = "BRL"
+    period: SalaryPeriod = SalaryPeriod.MONTHLY
+    source: JobSource = JobSource.MANUAL
+    posted_at: datetime | None = NOW
+
+
+def _job(job_id: int, low: int | None, high: int | None, spec: _JobSpec = _JobSpec()) -> Job:
     return replace(
         job(job_id),
         salary_min=low,
         salary_max=high,
-        currency=currency,
-        salary_period=period,
-        area=area,
-        level=level,
-        location=location,
-        source=source,
-        posted_at=posted_at,
+        currency=spec.currency,
+        salary_period=spec.period,
+        source=spec.source,
+        posted_at=spec.posted_at,
     )
 
 
@@ -108,7 +98,9 @@ class TestBenchmarkJob:
 
     def test_percentiles_over_peers(self) -> None:
         target = _job(1, None, None)
-        peers = [_job(i, 1000 * i, 1000 * i, source=JobSource.GREENHOUSE) for i in range(2, 12)]
+        peers = [
+            _job(i, 1000 * i, 1000 * i, _JobSpec(source=JobSource.GREENHOUSE)) for i in range(2, 12)
+        ]
         service = _service([target, *peers])
         result = service.benchmark_job(JobId(1))
         assert result.stats is not None
@@ -124,9 +116,12 @@ class TestBenchmarkJob:
         assert result.stats is None
 
     def test_cross_currency_conversion(self) -> None:
-        target = _job(1, None, None, currency="BRL")
+        target = _job(1, None, None)
         usd_peer = _job(
-            2, 2000, 4000, currency="USD", period=SalaryPeriod.ANNUAL, source=JobSource.LEVER
+            2,
+            2000,
+            4000,
+            _JobSpec(currency="USD", period=SalaryPeriod.ANNUAL, source=JobSource.LEVER),
         )
         service = _service([target, usd_peer], fx=_Fx())
         result = service.benchmark_job(JobId(1), period=SalaryPeriod.ANNUAL)
@@ -136,15 +131,15 @@ class TestBenchmarkJob:
         assert result.stats.currency == "BRL"
 
     def test_missing_fx_excludes_peer(self) -> None:
-        target = _job(1, None, None, currency="BRL")
-        usd_peer = _job(2, 2000, 4000, currency="USD", period=SalaryPeriod.ANNUAL)
+        target = _job(1, None, None)
+        usd_peer = _job(2, 2000, 4000, _JobSpec(currency="USD", period=SalaryPeriod.ANNUAL))
         service = _service([target, usd_peer])  # no fx provider
         result = service.benchmark_job(JobId(1), period=SalaryPeriod.ANNUAL)
         assert result.stats is None
 
     def test_explicit_currency_and_period_params(self) -> None:
-        target = _job(1, None, None, currency="BRL")
-        peer = _job(2, 1000, 3000, currency="BRL", period=SalaryPeriod.MONTHLY)
+        target = _job(1, None, None)
+        peer = _job(2, 1000, 3000)
         service = _service([target, peer], fx=_Fx())
         result = service.benchmark_job(JobId(1), currency="USD", period=SalaryPeriod.ANNUAL)
         assert result.suggested_currency == "USD"
@@ -154,7 +149,7 @@ class TestBenchmarkJob:
 
     def test_stale_postings_excluded(self) -> None:
         target = _job(1, None, None)
-        old = _job(2, 1000, 3000, posted_at=NOW - timedelta(days=400))
+        old = _job(2, 1000, 3000, _JobSpec(posted_at=NOW - timedelta(days=400)))
         service = _service([target, old])
         result = service.benchmark_job(JobId(1), max_age_days=365)
         assert result.stats is None
@@ -198,7 +193,7 @@ class TestResolveSalaryExpectation:
         assert resolution.source == "fact"
 
     def test_job_range_second(self) -> None:
-        target = _job(1, 5000, 8000, period=SalaryPeriod.MONTHLY)
+        target = _job(1, 5000, 8000)
         service = _service([target])
         resolution = service.resolve_salary_expectation(job=target, facts=())
         assert resolution.source == "job"

@@ -61,12 +61,6 @@ from job_tracker_api.api.schemas.ingestion import (
     IngestionRunListResponse,
     IngestionRunResponse,
 )
-from job_tracker_api.api.schemas.interactions import (
-    InteractionCreate,
-    InteractionListResponse,
-    InteractionPatch,
-    InteractionResponse,
-)
 from job_tracker_api.api.schemas.interviews import (
     InterviewCreate,
     InterviewListResponse,
@@ -143,6 +137,12 @@ from job_tracker_api.api.schemas.skills import (
     SkillResponse,
     SkillsDerivationResponse,
 )
+from job_tracker_api.api.schemas.touchpoints import (
+    TouchpointCreate,
+    TouchpointListResponse,
+    TouchpointPatch,
+    TouchpointResponse,
+)
 
 __all__ = [
     "ApiModel",
@@ -187,10 +187,6 @@ __all__ = [
     "IngestionRunCreate",
     "IngestionRunListResponse",
     "IngestionRunResponse",
-    "InteractionCreate",
-    "InteractionListResponse",
-    "InteractionPatch",
-    "InteractionResponse",
     "InterviewCreate",
     "InterviewListResponse",
     "InterviewPatch",
@@ -244,6 +240,10 @@ __all__ = [
     "SkillsDerivationResponse",
     "TailoredResumeResponse",
     "TailoringSuggestionsResponse",
+    "TouchpointCreate",
+    "TouchpointListResponse",
+    "TouchpointPatch",
+    "TouchpointResponse",
     "error_response_docs",
     "fill_report_from_wire",
 ]

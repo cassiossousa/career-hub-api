@@ -21,7 +21,6 @@ from job_tracker_api.api.routes import (
     github,
     health,
     ingestion,
-    interactions,
     interviews,
     jobs,
     matching,
@@ -31,6 +30,7 @@ from job_tracker_api.api.routes import (
     resumes,
     salary_benchmark,
     skills,
+    touchpoints,
 )
 from job_tracker_api.infrastructure.config import Settings, get_settings
 from job_tracker_api.infrastructure.database import build_session_factory
@@ -74,7 +74,7 @@ def _include_routers(app: FastAPI) -> None:
     app.include_router(resume_tailoring.router)
     app.include_router(matching.router)
     app.include_router(salary_benchmark.router)
-    app.include_router(interactions.router)
+    app.include_router(touchpoints.router)
     app.include_router(interviews.router)
     app.include_router(contacts.router)
     app.include_router(application_contacts.router)

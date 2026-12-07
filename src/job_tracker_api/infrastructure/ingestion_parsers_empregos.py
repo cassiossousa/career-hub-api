@@ -102,13 +102,8 @@ def _salary(item: dict[str, object]) -> tuple[int | None, int | None]:
     return _positive_int(salary.get("min")), _positive_int(salary.get("max"))
 
 
-def _parse_job(item: dict[str, object]) -> IngestedJob | None:
-    fields = _required_fields(item)
-    if fields is None:
-        return None
-    reference_id, title, company = fields
-    workplace = _as_str(item.get("workplaceTypes")).lower()
-    description = "\n\n".join(
+def _job_description(item: dict[str, object]) -> str:
+    return "\n\n".join(
         part
         for part in (
             html_to_text(_as_str(item.get("description"))),
@@ -116,26 +111,39 @@ def _parse_job(item: dict[str, object]) -> IngestedJob | None:
         )
         if part
     )
-    tags = ("pcd",) if item.get("pcd") is True else ()
+
+
+def _salary_fields(item: dict[str, object]) -> tuple[int | None, int | None, SalaryPeriod | None]:
     salary_min, salary_max = _salary(item)
+    # Empregos quotes CLT compensation monthly.
+    period = SalaryPeriod.MONTHLY if salary_min is not None else None
+    return salary_min, salary_max, period
+
+
+def _parse_job(item: dict[str, object]) -> IngestedJob | None:
+    fields = _required_fields(item)
+    if fields is None:
+        return None
+    reference_id, title, company = fields
+    workplace = _as_str(item.get("workplaceTypes")).lower()
+    salary_min, salary_max, salary_period = _salary_fields(item)
     return IngestedJob(
         url=EMPREGOS_JOB_URL.format(job_id=reference_id),
         title=title,
         company=company,
         location=_location(item) or "Brasil",
         external_id=f"empregos-{reference_id}",
-        description=description,
+        description=_job_description(item),
         remote="remoto" in workplace,
         posted_at=_parse_iso_datetime(item.get("createdAt")),
         level=_level(item),
         salary_min=salary_min,
         salary_max=salary_max,
         currency="BRL",
-        # Empregos quotes CLT compensation monthly.
-        salary_period=SalaryPeriod.MONTHLY if salary_min is not None else None,
+        salary_period=salary_period,
         contract_type=_as_str(item.get("contractForm")) or None,
         source_score=_source_score(item),
-        tags=tags,
+        tags=("pcd",) if item.get("pcd") is True else (),
     )
 
 

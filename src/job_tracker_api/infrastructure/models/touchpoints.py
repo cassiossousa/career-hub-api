@@ -1,7 +1,7 @@
-"""Interaction ORM model: log of recruiter conversations/interviews.
+"""Touchpoint ORM model: log of recruiter conversations/interviews.
 
 Re-exported through ``infrastructure.models`` so import paths stay stable.
-See ``.agents/context/0045-recruiter-interactions.md``.
+See ``.agents/context/0045-recruiter-touchpoints.md``.
 """
 
 from __future__ import annotations
@@ -16,16 +16,16 @@ from job_tracker_api.infrastructure.database import Base
 from job_tracker_api.infrastructure.types import UtcDateTime
 
 
-class InteractionModel(Base):
-    """Logged recruiter interaction (conversation, interview, outreach)."""
+class TouchpointModel(Base):
+    """Logged recruiter touchpoint (conversation, interview, outreach)."""
 
-    __tablename__ = "interactions"
+    __tablename__ = "touchpoints"
     __table_args__ = (
-        sa.Index("ix_interactions_occurred_on", "occurred_on"),
-        sa.Index("ix_interactions_application_id", "application_id"),
-        sa.Index("ix_interactions_contact_id", "contact_id"),
-        sa.Index("ix_interactions_kind", "kind"),
-        sa.Index("ix_interactions_resume_id", "resume_id"),
+        sa.Index("ix_touchpoints_occurred_on", "occurred_on"),
+        sa.Index("ix_touchpoints_application_id", "application_id"),
+        sa.Index("ix_touchpoints_contact_id", "contact_id"),
+        sa.Index("ix_touchpoints_kind", "kind"),
+        sa.Index("ix_touchpoints_resume_id", "resume_id"),
     )
 
     id: Mapped[int] = mapped_column(sa.BigInteger, sa.Identity(), primary_key=True)

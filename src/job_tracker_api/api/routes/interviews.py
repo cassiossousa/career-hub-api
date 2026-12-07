@@ -9,8 +9,8 @@ from fastapi import APIRouter, Depends, Path, Query, Response, status
 from pydantic import BeforeValidator
 
 from job_tracker_api.api.dependencies import (
-    get_interaction_service,
     get_interview_service,
+    get_touchpoint_service,
     require_api_key,
 )
 from job_tracker_api.api.patch_fields import apply_patch_clears
@@ -37,13 +37,13 @@ from job_tracker_api.domain.validation import (
     DomainValidationError,
     InterviewId,
 )
-from job_tracker_api.services.interactions import InteractionService
 from job_tracker_api.services.interviews import InterviewService
+from job_tracker_api.services.touchpoints import TouchpointService
 
 router = APIRouter(dependencies=[Depends(require_api_key)], route_class=SessionCommitRoute)
 
 InterviewServiceDep = Annotated[InterviewService, Depends(get_interview_service)]
-InteractionServiceDep = Annotated[InteractionService, Depends(get_interaction_service)]
+TouchpointServiceDep = Annotated[TouchpointService, Depends(get_touchpoint_service)]
 
 ApplicationIdPath = Annotated[int, Path(ge=1, le=BIGINT_MAX)]
 InterviewIdPath = Annotated[int, Path(ge=1, le=BIGINT_MAX)]
@@ -156,7 +156,7 @@ def delete_interview(interview_id: InterviewIdPath, service: InterviewServiceDep
 )
 def calendar_feed(
     service: InterviewServiceDep,
-    interactions: InteractionServiceDep,
+    touchpoints: TouchpointServiceDep,
     start: Annotated[_IsoDateTime | None, Query(alias="from")] = None,
     end: Annotated[_IsoDateTime | None, Query(alias="to")] = None,
 ) -> Response:
@@ -164,6 +164,6 @@ def calendar_feed(
     range_end = _require_aware(end, field="to") or datetime.max.replace(tzinfo=UTC)
     if range_start >= range_end:
         raise DomainValidationError("from must be before to")
-    extra_items = interactions.calendar_items(range_start, range_end)
+    extra_items = touchpoints.calendar_items(range_start, range_end)
     ics = service.calendar_feed(range_start, range_end, extra_items=extra_items)
     return Response(content=ics, media_type="text/calendar; charset=utf-8")

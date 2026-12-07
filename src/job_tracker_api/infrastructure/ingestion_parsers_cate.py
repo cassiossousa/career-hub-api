@@ -44,15 +44,20 @@ def _published_at(card_text: str) -> datetime | None:
         return None
 
 
+def _salary_amount(tag: str) -> int | None:
+    """First salary-chip amount in a tag; ``None`` when absent/undigitized."""
+    match = _SALARY_RE.search(tag)
+    if match is None:
+        return None
+    digits = "".join(ch for ch in match.group(1) if ch.isdigit())
+    return int(digits) if digits else None
+
+
 def _salary(tags: list[str]) -> tuple[int | None, int | None, SalaryPeriod | None]:
     for tag in tags:
-        match = _SALARY_RE.search(tag)
-        if match is None:
+        amount = _salary_amount(tag)
+        if amount is None:
             continue
-        digits = "".join(ch for ch in match.group(1) if ch.isdigit())
-        if not digits:
-            continue
-        amount = int(digits)
         if amount <= 0:
             return None, None, None
         # Cate chips quote municipal CLT pay monthly unless stated.

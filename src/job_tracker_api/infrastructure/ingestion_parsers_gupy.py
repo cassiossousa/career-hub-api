@@ -66,6 +66,50 @@ def _gupy_tags(job: dict[str, object]) -> tuple[str, ...]:
     return ("pcd",) if job.get("disabilities") in (True, "true", "1") else ()
 
 
+def _gupy_range_dict(
+    value: dict[str, object],
+) -> tuple[int | None, int | None, str, SalaryPeriod] | None:
+    """``salary``/``salaryRange`` object -> BRL monthly bounds, or ``None``."""
+    salary_min = _as_int(value.get("min") or value.get("minimum"))
+    salary_max = _as_int(value.get("max") or value.get("maximum"))
+    if salary_min is None and salary_max is None:
+        return None
+    return salary_min, salary_max, "BRL", SalaryPeriod.MONTHLY
+
+
+def _gupy_range_text(
+    value: str,
+) -> tuple[int | None, int | None, str | None, SalaryPeriod | None] | None:
+    """Salary string field parsed with BRL/monthly defaults."""
+    salary_min, salary_max, currency, period = parse_salary_from_text(
+        value, default_currency="BRL", default_period=SalaryPeriod.MONTHLY
+    )
+    if salary_min is None:
+        return None
+    return salary_min, salary_max, currency or "BRL", period or SalaryPeriod.MONTHLY
+
+
+def _gupy_salary_value(
+    value: object,
+) -> tuple[int | None, int | None, str | None, SalaryPeriod | None] | None:
+    if isinstance(value, dict):
+        return _gupy_range_dict(value)
+    if isinstance(value, str) and value.strip():
+        return _gupy_range_text(value)
+    return None
+
+
+def _gupy_structured_salary(
+    job: dict[str, object],
+) -> tuple[int | None, int | None, str | None, SalaryPeriod | None] | None:
+    """Structured ``salary``/``salaryRange`` fields win over description text."""
+    for key in ("salary", "salaryRange"):
+        parsed = _gupy_salary_value(job.get(key))
+        if parsed is not None:
+            return parsed
+    return None
+
+
 def _gupy_salary(
     job: dict[str, object], description: str
 ) -> tuple[int | None, int | None, str | None, SalaryPeriod | None]:
@@ -74,19 +118,9 @@ def _gupy_salary(
     Gupy quotes CLT compensation monthly, so an unstated cadence on a BRL
     amount defaults to ``monthly``.
     """
-    for key in ("salary", "salaryRange"):
-        value = job.get(key)
-        if isinstance(value, dict):
-            salary_min = _as_int(value.get("min") or value.get("minimum"))
-            salary_max = _as_int(value.get("max") or value.get("maximum"))
-            if salary_min is not None or salary_max is not None:
-                return salary_min, salary_max, "BRL", SalaryPeriod.MONTHLY
-        elif isinstance(value, str) and value.strip():
-            salary_min, salary_max, currency, period = parse_salary_from_text(
-                value, default_currency="BRL", default_period=SalaryPeriod.MONTHLY
-            )
-            if salary_min is not None:
-                return salary_min, salary_max, currency or "BRL", period or SalaryPeriod.MONTHLY
+    structured = _gupy_structured_salary(job)
+    if structured is not None:
+        return structured
     parsed = parse_salary_from_text(
         _salary_snippet(description), default_currency="BRL", default_period=SalaryPeriod.MONTHLY
     )

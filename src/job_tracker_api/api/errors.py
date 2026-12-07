@@ -27,13 +27,13 @@ from job_tracker_api.domain.github_projects import (
     GithubProjectsUnavailableError,
 )
 from job_tracker_api.domain.ingestion import IngestionRunNotFoundError
-from job_tracker_api.domain.interactions import InteractionNotFoundError
 from job_tracker_api.domain.interviews import InterviewNotFoundError
 from job_tracker_api.domain.offers import OfferNotFoundError
 from job_tracker_api.domain.profile_facts import ProfileFactNotFoundError
 from job_tracker_api.domain.resumes import ResumeLockedError, ResumeNotFoundError
 from job_tracker_api.domain.skill_groups import SkillGroupInUseError, SkillGroupNotFoundError
 from job_tracker_api.domain.skills import SkillNotFoundError
+from job_tracker_api.domain.touchpoints import TouchpointNotFoundError
 from job_tracker_api.domain.validation import (
     DomainValidationError,
     DuplicateJobError,
@@ -135,7 +135,7 @@ _NOT_FOUND_ERRORS = (
     CoverLetterNotFoundError,
     FilterPresetNotFoundError,
     IngestionRunNotFoundError,
-    InteractionNotFoundError,
+    TouchpointNotFoundError,
     OfferNotFoundError,
     ProfileFactNotFoundError,
     ResumeNotFoundError,

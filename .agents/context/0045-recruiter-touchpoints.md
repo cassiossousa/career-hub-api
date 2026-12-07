@@ -1,4 +1,4 @@
-# ADR 0045: Recruiter interactions (conversation/interview log)
+# ADR 0045: Recruiter touchpoints (conversation/interview log)
 
 ## Status
 
@@ -19,13 +19,13 @@ semantics (pending → completed) don't fit a retrospective log entry.
 
 ## Decision
 
-A new top-level `interactions` entity — a log of recruiter contact that
+A new top-level `touchpoints` entity — a log of recruiter contact that
 already happened — with **optional** links rather than required ones.
 
 - `occurred_on` (date, required) is the authoritative "when";
   `occurred_at` (tz-aware instant, optional) adds precision for timed
   calendar export. The two are deliberately independent — a user who
-  only remembers the day still logs the interaction.
+  only remembers the day still logs the touchpoint.
 - `kind` (`conversation|interview|outreach|other`), `channel`
   (`phone|video|in_person|email|linkedin|other`), `outcome`
   (`positive|neutral|negative|next_steps`), free-text `notes`, a
@@ -42,13 +42,13 @@ already happened — with **optional** links rather than required ones.
 - Resume reference is `resume_kind`
   (`portfolio|tailored|custom_pdf|linkedin|other`) + free-text
   `resume_ref` + optional `resume_id` FK. `resume_id` must belong to the
-  interaction's `application_id` — enforced in the service, including
+  touchpoint's `application_id` — enforced in the service, including
   on PATCH over the *merged* state (patch + stored row), so partial
   updates can't produce a dangling link or a bound without currency.
 - PATCH uses the established `clear_*` convention via
   `apply_patch_clears`: explicit JSON `null` clears non-text nullables,
   null-or-blank clears text fields.
-- `GET /api/calendar.ics` emits every interaction as a VEVENT: timed when
+- `GET /api/calendar.ics` emits every touchpoint as a VEVENT: timed when
   `occurred_at` is set, all-day from `occurred_on` otherwise — the same
   deterministic feed contract as interviews/follow-ups (ADR 0017).
   Linked or not, a logged recruiter contact belongs on the user's own
@@ -56,14 +56,14 @@ already happened — with **optional** links rather than required ones.
 
 ## Consequences
 
-- Five endpoints: `GET|POST /api/interactions`,
-  `GET|PATCH|DELETE /api/interactions/{id}`; list filters cover
+- Five endpoints: `GET|POST /api/touchpoints`,
+  `GET|PATCH|DELETE /api/touchpoints/{id}`; list filters cover
   kind/channel/outcome/contact/application/date-range/q with bounded
   pagination.
-- Migration `0014_interactions_salary_period` adds the table + indexes on
+- Migration `0014_touchpoints_salary_period` adds the table + indexes on
   `occurred_on`, `application_id`, `contact_id`, `kind`, `resume_id`.
 - The frontend replaces the sidebar "Add job" flow with "Log
-  interaction"; `POST /api/jobs` remains for API compatibility but is
+  touchpoint"; `POST /api/jobs` remains for API compatibility but is
   no longer surfaced in the UI.
-- Interactions linked to an application surface in the Application Hub;
-  every interaction also feeds `GET /api/calendar.ics`.
+- Touchpoints linked to an application surface in the Application Hub;
+  every touchpoint also feeds `GET /api/calendar.ics`.

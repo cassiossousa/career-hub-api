@@ -27,9 +27,6 @@ from job_tracker_api.infrastructure.repositories.filter_presets import (
 from job_tracker_api.infrastructure.repositories.ingestion_runs import (
     SqlAlchemyIngestionRunRepository,
 )
-from job_tracker_api.infrastructure.repositories.interactions import (
-    SqlAlchemyInteractionRepository,
-)
 from job_tracker_api.infrastructure.repositories.interviews import (
     SqlAlchemyInterviewRepository,
 )
@@ -47,6 +44,9 @@ from job_tracker_api.infrastructure.repositories.resumes import SqlAlchemyResume
 from job_tracker_api.infrastructure.repositories.skills import (
     SqlAlchemySkillRepository,
 )
+from job_tracker_api.infrastructure.repositories.touchpoints import (
+    SqlAlchemyTouchpointRepository,
+)
 
 __all__ = [
     "SqlAlchemyApplicationEventRepository",
@@ -56,7 +56,6 @@ __all__ = [
     "SqlAlchemyCoverLetterRepository",
     "SqlAlchemyFilterPresetRepository",
     "SqlAlchemyIngestionRunRepository",
-    "SqlAlchemyInteractionRepository",
     "SqlAlchemyInterviewRepository",
     "SqlAlchemyJobRepository",
     "SqlAlchemyOfferRepository",
@@ -64,4 +63,5 @@ __all__ = [
     "SqlAlchemyProfileFactRepository",
     "SqlAlchemyResumeRepository",
     "SqlAlchemySkillRepository",
+    "SqlAlchemyTouchpointRepository",
 ]

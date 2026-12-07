@@ -160,21 +160,8 @@ class SalaryBenchmarkService:
         A disclosed salary pins both; otherwise Brazilian locations default
         to BRL monthly (CLT convention) and everything else to USD annual.
         """
-        target_currency = (currency or "").upper() or None
-        if target_currency is None:
-            if job.salary_min is not None or job.salary_max is not None:
-                target_currency = job.currency
-            elif location_bucket(job.location) == "br":
-                target_currency = "BRL"
-            else:
-                target_currency = "USD"
-        if period is not None:
-            return target_currency, period
-        if job.salary_period != SalaryPeriod.UNKNOWN:
-            return target_currency, job.salary_period
-        return target_currency, (
-            SalaryPeriod.MONTHLY if target_currency == "BRL" else SalaryPeriod.ANNUAL
-        )
+        target_currency = _target_currency(job, currency)
+        return target_currency, _target_period(job, target_currency, period)
 
     def _fx_rates(self, peers: list[Job], target_currency: str) -> dict[str, float]:
         """FX multipliers (target units per source unit) for peer currencies."""
@@ -198,6 +185,25 @@ class SalaryBenchmarkService:
             f"Based on {stats.sample_size} disclosed salary midpoint(s) "
             f"normalized to {stats.currency} {stats.period.value} ({scope} scope)."
         )
+
+
+def _target_currency(job: Job, currency: str | None) -> str:
+    """Explicit param wins; disclosed salary currency next; geo default last."""
+    explicit = (currency or "").upper()
+    if explicit:
+        return explicit
+    if job.salary_min is not None or job.salary_max is not None:
+        return job.currency
+    return "BRL" if location_bucket(job.location) == "br" else "USD"
+
+
+def _target_period(job: Job, currency: str, period: SalaryPeriod | None) -> SalaryPeriod:
+    """Explicit param wins; job cadence next; currency convention last."""
+    if period is not None:
+        return period
+    if job.salary_period != SalaryPeriod.UNKNOWN:
+        return job.salary_period
+    return SalaryPeriod.MONTHLY if currency == "BRL" else SalaryPeriod.ANNUAL
 
 
 def _salary_fact(facts: Sequence[ProfileFact]) -> ProfileFact | None:

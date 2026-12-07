@@ -51,5 +51,5 @@ justified it. When a decision changes, add a new ADR and mark the old one
 | [0042](0042-complexity-gate-parity.md) | Complexity-gate parity with career-hub ESLint pack |
 | [0043](0043-regression-test-gate.md) | Diff-aware new-code regression-test gate |
 | [0044](0044-diff-coverage-gate.md) | Diff-coverage (patch coverage) gate |
-| [0045](0045-recruiter-interactions.md) | Recruiter interactions: conversation/interview log |
+| [0045](0045-recruiter-touchpoints.md) | Recruiter touchpoints: conversation/interview log |
 | [0046](0046-salary-benchmarking.md) | Salary expectation benchmarking (percentiles, FX/period normalization) |

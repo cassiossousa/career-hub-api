@@ -51,6 +51,16 @@ def _remotive_tags(item: dict[str, object], category: str) -> tuple[str, ...]:
     return tuple(slug for slug in (slugify_tag(t) for t in labels) if slug)
 
 
+def _remotive_salary(salary: str) -> tuple[int | None, int | None, str | None, SalaryPeriod | None]:
+    """Parse the free-text ``salary`` field; ``(None, ...)`` when absent."""
+    if not salary:
+        return None, None, None, None
+    parsed = parse_salary_from_text(salary, default_period=SalaryPeriod.ANNUAL)
+    if parsed[0] is None and parsed[1] is None:
+        return None, None, None, None
+    return parsed
+
+
 def _remotive_job(item: dict[str, object]) -> IngestedJob | None:
     job_id = item.get("id")
     title = _as_str(item.get("title"))
@@ -59,15 +69,7 @@ def _remotive_job(item: dict[str, object]) -> IngestedJob | None:
     if job_id is None or not title or not company or not url:
         return None
     category = _as_str(item.get("category"))
-    salary = _as_str(item.get("salary"))
-    salary_min: int | None = None
-    salary_max: int | None = None
-    currency: str | None = None
-    salary_period: SalaryPeriod | None = None
-    if salary:
-        parsed = parse_salary_from_text(salary, default_period=SalaryPeriod.ANNUAL)
-        if parsed[0] is not None or parsed[1] is not None:
-            salary_min, salary_max, currency, salary_period = parsed
+    salary_min, salary_max, currency, salary_period = _remotive_salary(_as_str(item.get("salary")))
     return IngestedJob(
         url=url,
         title=title,

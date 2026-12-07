@@ -1,4 +1,4 @@
-"""Integration tests: recruiter interactions against real PostgreSQL."""
+"""Integration tests: recruiter touchpoints against real PostgreSQL."""
 
 from __future__ import annotations
 
@@ -19,7 +19,7 @@ def _seed_application(client: TestClient, auth_headers: dict[str, str]) -> dict[
     return app
 
 
-INTERACTION_PAYLOAD = {
+TOUCHPOINT_PAYLOAD = {
     "occurredOn": "2026-01-10",
     "occurredAt": "2026-01-10T14:30:00Z",
     "kind": "interview",
@@ -38,7 +38,7 @@ INTERACTION_PAYLOAD = {
 }
 
 
-class TestInteractions:
+class TestTouchpoints:
     def test_crud_and_filters(
         self, integration_client: TestClient, auth_headers: dict[str, str]
     ) -> None:
@@ -48,27 +48,25 @@ class TestInteractions:
         ).json()
 
         payload = {
-            **INTERACTION_PAYLOAD,
+            **TOUCHPOINT_PAYLOAD,
             "applicationId": app["id"],
             "contactId": contact["id"],
         }
-        created = integration_client.post("/api/interactions", json=payload, headers=auth_headers)
+        created = integration_client.post("/api/touchpoints", json=payload, headers=auth_headers)
         assert created.status_code == 201, created.text
-        interaction = created.json()
-        assert interaction["kind"] == "interview"
-        assert interaction["occurredOn"] == "2026-01-10"
-        assert interaction["occurredAt"] == "2026-01-10T14:30:00Z"
-        assert interaction["tags"] == ["backend"]
-        interaction_id = interaction["id"]
+        touchpoint = created.json()
+        assert touchpoint["kind"] == "interview"
+        assert touchpoint["occurredOn"] == "2026-01-10"
+        assert touchpoint["occurredAt"] == "2026-01-10T14:30:00Z"
+        assert touchpoint["tags"] == ["backend"]
+        touchpoint_id = touchpoint["id"]
 
-        fetched = integration_client.get(
-            f"/api/interactions/{interaction_id}", headers=auth_headers
-        )
+        fetched = integration_client.get(f"/api/touchpoints/{touchpoint_id}", headers=auth_headers)
         assert fetched.status_code == 200
         assert fetched.json()["transcript"].startswith("Recruiter:")
 
         listed = integration_client.get(
-            "/api/interactions",
+            "/api/touchpoints",
             params={
                 "kind": "interview",
                 "applicationId": app["id"],
@@ -82,10 +80,19 @@ class TestInteractions:
         assert listed.status_code == 200
         body = listed.json()
         assert body["total"] == 1
-        assert body["interactions"][0]["id"] == interaction_id
+        assert body["touchpoints"][0]["id"] == touchpoint_id
+
+    def test_patch_and_delete(
+        self, integration_client: TestClient, auth_headers: dict[str, str]
+    ) -> None:
+        created = integration_client.post(
+            "/api/touchpoints", json=TOUCHPOINT_PAYLOAD, headers=auth_headers
+        )
+        assert created.status_code == 201, created.text
+        touchpoint_id = created.json()["id"]
 
         patched = integration_client.patch(
-            f"/api/interactions/{interaction_id}",
+            f"/api/touchpoints/{touchpoint_id}",
             json={"outcome": "positive", "company": None, "salaryCurrency": None},
             headers=auth_headers,
         )
@@ -93,7 +100,7 @@ class TestInteractions:
         assert patched.status_code == 422
 
         patched = integration_client.patch(
-            f"/api/interactions/{interaction_id}",
+            f"/api/touchpoints/{touchpoint_id}",
             json={
                 "outcome": "positive",
                 "company": None,
@@ -109,12 +116,12 @@ class TestInteractions:
         assert patched.json()["salaryMin"] is None
 
         deleted = integration_client.delete(
-            f"/api/interactions/{interaction_id}", headers=auth_headers
+            f"/api/touchpoints/{touchpoint_id}", headers=auth_headers
         )
         assert deleted.status_code == 204
         assert (
             integration_client.get(
-                f"/api/interactions/{interaction_id}", headers=auth_headers
+                f"/api/touchpoints/{touchpoint_id}", headers=auth_headers
             ).status_code
             == 404
         )
@@ -124,7 +131,7 @@ class TestInteractions:
     ) -> None:
         # no links at all — a pre-application recruiter chat
         created = integration_client.post(
-            "/api/interactions",
+            "/api/touchpoints",
             json={"occurredOn": "2026-02-01", "kind": "conversation", "channel": "linkedin"},
             headers=auth_headers,
         )
@@ -132,14 +139,14 @@ class TestInteractions:
         assert created.json()["applicationId"] is None
 
         missing_contact = integration_client.post(
-            "/api/interactions",
+            "/api/touchpoints",
             json={"occurredOn": "2026-02-01", "contactId": 999999},
             headers=auth_headers,
         )
         assert missing_contact.status_code == 404
 
         missing_app = integration_client.post(
-            "/api/interactions",
+            "/api/touchpoints",
             json={"occurredOn": "2026-02-01", "applicationId": 999999},
             headers=auth_headers,
         )
@@ -152,18 +159,16 @@ class TestInteractions:
             "/api/contacts", json={"name": "Temp Recruiter"}, headers=auth_headers
         ).json()
         created = integration_client.post(
-            "/api/interactions",
+            "/api/touchpoints",
             json={"occurredOn": "2026-03-01", "contactId": contact["id"]},
             headers=auth_headers,
         )
         assert created.status_code == 201
-        interaction_id = created.json()["id"]
+        touchpoint_id = created.json()["id"]
 
         deleted = integration_client.delete(f"/api/contacts/{contact['id']}", headers=auth_headers)
         assert deleted.status_code == 204
 
-        fetched = integration_client.get(
-            f"/api/interactions/{interaction_id}", headers=auth_headers
-        )
+        fetched = integration_client.get(f"/api/touchpoints/{touchpoint_id}", headers=auth_headers)
         assert fetched.status_code == 200
         assert fetched.json()["contactId"] is None

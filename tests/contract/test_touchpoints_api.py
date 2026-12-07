@@ -1,4 +1,4 @@
-"""Contract tests for recruiter interactions (CRUD, filters, clear semantics)."""
+"""Contract tests for recruiter touchpoints (CRUD, filters, clear semantics)."""
 
 from __future__ import annotations
 
@@ -6,7 +6,7 @@ from fastapi.testclient import TestClient
 
 from tests.contract.conftest import JOB_PAYLOAD
 
-INTERACTION_PAYLOAD = {
+TOUCHPOINT_PAYLOAD = {
     "occurredOn": "2026-01-10",
     "occurredAt": "2026-01-10T14:30:00Z",
     "kind": "interview",
@@ -37,46 +37,68 @@ def _create_contact(api_client: TestClient, auth_headers: dict[str, str]) -> dic
     return contact
 
 
-class TestInteractions:
+def _seed_resume(
+    api_client: TestClient, auth_headers: dict[str, str], application_id: object
+) -> object:
+    """PUT a resume on a still-``saved`` application and return its id."""
+    resume_payload = {
+        "locale": "en",
+        "summary": "Tailored",
+        "basics": {"fullName": "Cassio"},
+    }
+    put = api_client.put(
+        f"/api/applications/{application_id}/resume", json=resume_payload, headers=auth_headers
+    )
+    assert put.status_code == 200, put.text
+    resumes = api_client.get("/api/resumes", headers=auth_headers).json()
+    return resumes["resumes"][0]["id"]
+
+
+class TestTouchpoints:
     def test_crud_and_filters(self, api_client: TestClient, auth_headers: dict[str, str]) -> None:
         app = _create_application(api_client, auth_headers)
         contact = _create_contact(api_client, auth_headers)
 
         payload = {
-            **INTERACTION_PAYLOAD,
+            **TOUCHPOINT_PAYLOAD,
             "applicationId": app["id"],
             "contactId": contact["id"],
         }
-        created = api_client.post("/api/interactions", json=payload, headers=auth_headers)
+        created = api_client.post("/api/touchpoints", json=payload, headers=auth_headers)
         assert created.status_code == 201, created.text
-        interaction = created.json()
-        assert interaction["kind"] == "interview"
-        assert interaction["occurredOn"] == "2026-01-10"
-        assert interaction["occurredAt"] == "2026-01-10T14:30:00Z"
-        assert interaction["tags"] == ["backend", "remote"]
-        interaction_id = interaction["id"]
+        touchpoint = created.json()
+        assert touchpoint["kind"] == "interview"
+        assert touchpoint["occurredOn"] == "2026-01-10"
+        assert touchpoint["occurredAt"] == "2026-01-10T14:30:00Z"
+        assert touchpoint["tags"] == ["backend", "remote"]
+        touchpoint_id = touchpoint["id"]
 
-        fetched = api_client.get(f"/api/interactions/{interaction_id}", headers=auth_headers)
+        fetched = api_client.get(f"/api/touchpoints/{touchpoint_id}", headers=auth_headers)
         assert fetched.status_code == 200
         assert fetched.json()["company"] == "Acme"
 
         listed = api_client.get(
-            "/api/interactions",
+            "/api/touchpoints",
             params={"kind": "interview", "applicationId": app["id"], "q": "acme"},
             headers=auth_headers,
         )
         assert listed.status_code == 200
         body = listed.json()
         assert body["total"] == 1
-        assert body["interactions"][0]["id"] == interaction_id
+        assert body["touchpoints"][0]["id"] == touchpoint_id
 
         by_contact = api_client.get(
-            "/api/interactions", params={"contactId": contact["id"]}, headers=auth_headers
+            "/api/touchpoints", params={"contactId": contact["id"]}, headers=auth_headers
         )
         assert by_contact.json()["total"] == 1
 
+    def test_patch_and_delete(self, api_client: TestClient, auth_headers: dict[str, str]) -> None:
+        created = api_client.post("/api/touchpoints", json=TOUCHPOINT_PAYLOAD, headers=auth_headers)
+        assert created.status_code == 201, created.text
+        touchpoint_id = created.json()["id"]
+
         patched = api_client.patch(
-            f"/api/interactions/{interaction_id}",
+            f"/api/touchpoints/{touchpoint_id}",
             json={"outcome": "positive", "notes": None, "occurredAt": None},
             headers=auth_headers,
         )
@@ -85,18 +107,18 @@ class TestInteractions:
         assert patched.json()["notes"] is None
         assert patched.json()["occurredAt"] is None
 
-        deleted = api_client.delete(f"/api/interactions/{interaction_id}", headers=auth_headers)
+        deleted = api_client.delete(f"/api/touchpoints/{touchpoint_id}", headers=auth_headers)
         assert deleted.status_code == 204
         assert (
-            api_client.get(f"/api/interactions/{interaction_id}", headers=auth_headers).status_code
+            api_client.get(f"/api/touchpoints/{touchpoint_id}", headers=auth_headers).status_code
             == 404
         )
 
-    def test_interactions_feed_calendar(
+    def test_touchpoints_feed_calendar(
         self, api_client: TestClient, auth_headers: dict[str, str]
     ) -> None:
         timed = api_client.post(
-            "/api/interactions",
+            "/api/touchpoints",
             json={
                 "occurredOn": "2026-01-10",
                 "occurredAt": "2026-01-10T14:30:00Z",
@@ -108,7 +130,7 @@ class TestInteractions:
         assert timed.status_code == 201
         timed_id = timed.json()["id"]
         all_day = api_client.post(
-            "/api/interactions",
+            "/api/touchpoints",
             json={"occurredOn": "2026-01-12", "kind": "conversation", "company": "Acme"},
             headers=auth_headers,
         )
@@ -122,8 +144,8 @@ class TestInteractions:
         )
         assert ics.status_code == 200
         body = ics.text
-        assert f"UID:interaction-{timed_id}@job-tracker" in body
-        assert f"UID:interaction-{all_day_id}@job-tracker" in body
+        assert f"UID:touchpoint-{timed_id}@job-tracker" in body
+        assert f"UID:touchpoint-{all_day_id}@job-tracker" in body
         assert "DTSTART:20260110T143000Z" in body
         assert "DTSTART;VALUE=DATE:20260112" in body
 
@@ -131,7 +153,7 @@ class TestInteractions:
         self, api_client: TestClient, auth_headers: dict[str, str]
     ) -> None:
         created = api_client.post(
-            "/api/interactions", json={"occurredOn": "2026-02-01"}, headers=auth_headers
+            "/api/touchpoints", json={"occurredOn": "2026-02-01"}, headers=auth_headers
         )
         assert created.status_code == 201, created.text
         body = created.json()
@@ -142,13 +164,11 @@ class TestInteractions:
 
     def test_validation_errors(self, api_client: TestClient, auth_headers: dict[str, str]) -> None:
         # missing occurredOn
-        assert (
-            api_client.post("/api/interactions", json={}, headers=auth_headers).status_code == 422
-        )
+        assert api_client.post("/api/touchpoints", json={}, headers=auth_headers).status_code == 422
         # naive occurredAt
         assert (
             api_client.post(
-                "/api/interactions",
+                "/api/touchpoints",
                 json={"occurredOn": "2026-01-10", "occurredAt": "2026-01-10T14:00:00"},
                 headers=auth_headers,
             ).status_code
@@ -157,7 +177,7 @@ class TestInteractions:
         # salary bound without currency
         assert (
             api_client.post(
-                "/api/interactions",
+                "/api/touchpoints",
                 json={"occurredOn": "2026-01-10", "salaryMin": 1000},
                 headers=auth_headers,
             ).status_code
@@ -166,7 +186,7 @@ class TestInteractions:
         # unknown enum
         assert (
             api_client.post(
-                "/api/interactions",
+                "/api/touchpoints",
                 json={"occurredOn": "2026-01-10", "kind": "hologram"},
                 headers=auth_headers,
             ).status_code
@@ -175,7 +195,7 @@ class TestInteractions:
         # extra field forbidden
         assert (
             api_client.post(
-                "/api/interactions",
+                "/api/touchpoints",
                 json={"occurredOn": "2026-01-10", "surprise": 1},
                 headers=auth_headers,
             ).status_code
@@ -186,13 +206,13 @@ class TestInteractions:
         self, api_client: TestClient, auth_headers: dict[str, str]
     ) -> None:
         response = api_client.post(
-            "/api/interactions",
+            "/api/touchpoints",
             json={"occurredOn": "2026-01-10", "contactId": 9999},
             headers=auth_headers,
         )
         assert response.status_code == 404
         response = api_client.post(
-            "/api/interactions",
+            "/api/touchpoints",
             json={"occurredOn": "2026-01-10", "applicationId": 9999},
             headers=auth_headers,
         )
@@ -212,21 +232,10 @@ class TestInteractions:
             "/api/applications", json={"jobId": job_b["id"]}, headers=auth_headers
         ).json()
 
-        # seed a resume on app_a while it is still `saved`
-        resume_payload = {
-            "locale": "en",
-            "summary": "Tailored",
-            "basics": {"fullName": "Cassio"},
-        }
-        put = api_client.put(
-            f"/api/applications/{app_a['id']}/resume", json=resume_payload, headers=auth_headers
-        )
-        assert put.status_code == 200, put.text
-        resumes = api_client.get("/api/resumes", headers=auth_headers).json()
-        resume_id = resumes["resumes"][0]["id"]
+        resume_id = _seed_resume(api_client, auth_headers, app_a["id"])
 
         ok = api_client.post(
-            "/api/interactions",
+            "/api/touchpoints",
             json={
                 "occurredOn": "2026-01-10",
                 "applicationId": app_a["id"],
@@ -237,7 +246,7 @@ class TestInteractions:
         assert ok.status_code == 201, ok.text
 
         bad = api_client.post(
-            "/api/interactions",
+            "/api/touchpoints",
             json={
                 "occurredOn": "2026-01-10",
                 "applicationId": app_b["id"],
@@ -249,7 +258,7 @@ class TestInteractions:
 
         # resumeId without applicationId is rejected
         no_app = api_client.post(
-            "/api/interactions",
+            "/api/touchpoints",
             json={"occurredOn": "2026-01-10", "resumeId": resume_id},
             headers=auth_headers,
         )

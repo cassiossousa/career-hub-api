@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from dataclasses import replace
+from dataclasses import dataclass, replace
 from datetime import UTC, datetime
 
 import pytest
@@ -21,30 +21,31 @@ from tests.support.fakes.builders import job
 NOW = datetime(2025, 6, 1, tzinfo=UTC)
 
 
-def _peer(
-    job_id: int,
-    low: int,
-    high: int,
-    *,
-    currency: str = "BRL",
-    period: SalaryPeriod = SalaryPeriod.MONTHLY,
-    area: JobArea = JobArea.BACKEND,
-    level: JobLevel = JobLevel.JUNIOR,
-    remote: bool = False,
-    location: str = "Salvador, BA",
-    source: JobSource = JobSource.MANUAL,
-) -> Job:
+@dataclass(frozen=True, slots=True)
+class _PeerSpec:
+    """Peer-job overrides; defaults mirror a junior BRL backend posting."""
+
+    currency: str = "BRL"
+    period: SalaryPeriod = SalaryPeriod.MONTHLY
+    area: JobArea = JobArea.BACKEND
+    level: JobLevel = JobLevel.JUNIOR
+    remote: bool = False
+    location: str = "Salvador, BA"
+    source: JobSource = JobSource.MANUAL
+
+
+def _peer(job_id: int, low: int, high: int, spec: _PeerSpec = _PeerSpec()) -> Job:
     return replace(
         job(job_id),
         salary_min=low,
         salary_max=high,
-        currency=currency,
-        salary_period=period,
-        area=area,
-        level=level,
-        remote=remote,
-        location=location,
-        source=source,
+        currency=spec.currency,
+        salary_period=spec.period,
+        area=spec.area,
+        level=spec.level,
+        remote=spec.remote,
+        location=spec.location,
+        source=spec.source,
         posted_at=NOW,
     )
 
@@ -77,7 +78,7 @@ class TestBenchmarkStats:
     def test_mixed_periods_normalize(self) -> None:
         peers = [
             _peer(2, 1000, 3000),  # monthly BRL mid 2000 -> 24000 annual
-            _peer(3, 20000, 28000, period=SalaryPeriod.ANNUAL),  # annual mid 24000
+            _peer(3, 20000, 28000, _PeerSpec(period=SalaryPeriod.ANNUAL)),  # annual mid 24000
         ]
         stats = benchmark_stats(
             peers,
@@ -91,16 +92,21 @@ class TestBenchmarkStats:
         assert stats.period is SalaryPeriod.ANNUAL
 
     def test_unconvertible_returns_none(self) -> None:
-        peers = [_peer(2, 1000, 3000, currency="USD")]
+        peers = [_peer(2, 1000, 3000, _PeerSpec(currency="USD"))]
         assert (
             benchmark_stats(peers, currency="BRL", period=SalaryPeriod.MONTHLY, fx_rates={}) is None
         )
 
     def test_source_breakdown_counts_convertible_only(self) -> None:
         peers = [
-            _peer(2, 1000, 3000, source=JobSource.GREENHOUSE),
-            _peer(3, 2000, 4000, source=JobSource.GREENHOUSE),
-            _peer(4, 5000, 7000, source=JobSource.LEVER, period=SalaryPeriod.UNKNOWN),
+            _peer(2, 1000, 3000, _PeerSpec(source=JobSource.GREENHOUSE)),
+            _peer(3, 2000, 4000, _PeerSpec(source=JobSource.GREENHOUSE)),
+            _peer(
+                4,
+                5000,
+                7000,
+                _PeerSpec(source=JobSource.LEVER, period=SalaryPeriod.UNKNOWN),
+            ),
         ]
         stats = benchmark_stats(
             peers,
@@ -116,7 +122,7 @@ class TestPeerSelection:
     def test_prefers_same_area_remote_location(self) -> None:
         target = _peer(1, 1000, 2000)
         exact = _peer(2, 1000, 2000)
-        other_area = _peer(3, 1000, 2000, area=JobArea.FRONTEND)
+        other_area = _peer(3, 1000, 2000, _PeerSpec(area=JobArea.FRONTEND))
         group, scope = pick_peer_group(target, [other_area, exact])
         assert scope == "role-market"
         assert [g.id for g in group] == [exact.id]
@@ -129,7 +135,7 @@ class TestPeerSelection:
 
     def test_widens_to_market_when_no_match(self) -> None:
         target = _peer(1, 1000, 2000)
-        far = _peer(9, 9000, 11000, area=JobArea.DATA, location="Berlin, Germany")
+        far = _peer(9, 9000, 11000, _PeerSpec(area=JobArea.DATA, location="Berlin, Germany"))
         group, scope = pick_peer_group(target, [far])
         assert scope == "market"
         assert len(group) == 1

@@ -16,7 +16,6 @@ from tests.support.fakes.builders import job
 
 
 def _peer(
-    job_id: int,
     low: int,
     high: int,
     *,
@@ -24,7 +23,7 @@ def _peer(
     period: SalaryPeriod = SalaryPeriod.MONTHLY,
 ) -> Job:
     return replace(
-        job(job_id),
+        job(2),
         salary_min=low,
         salary_max=high,
         currency=currency,
@@ -44,21 +43,21 @@ class TestPeriodConversion:
 
 class TestNormalizeMidpoint:
     def test_same_currency_period_passthrough(self) -> None:
-        peer = _peer(2, 1000, 3000)
+        peer = _peer(1000, 3000)
         assert (
             normalize_midpoint(peer, currency="BRL", period=SalaryPeriod.MONTHLY, fx_rates=None)
             == 2000
         )
 
     def test_cross_period_monthly_to_annual(self) -> None:
-        peer = _peer(2, 1000, 3000)
+        peer = _peer(1000, 3000)
         assert (
             normalize_midpoint(peer, currency="BRL", period=SalaryPeriod.ANNUAL, fx_rates=None)
             == 24000
         )
 
     def test_cross_currency_uses_fx(self) -> None:
-        peer = _peer(2, 1000, 3000, currency="USD", period=SalaryPeriod.ANNUAL)
+        peer = _peer(1000, 3000, currency="USD", period=SalaryPeriod.ANNUAL)
         assert (
             normalize_midpoint(
                 peer,
@@ -70,21 +69,21 @@ class TestNormalizeMidpoint:
         )
 
     def test_missing_fx_excludes(self) -> None:
-        peer = _peer(2, 1000, 3000, currency="USD")
+        peer = _peer(1000, 3000, currency="USD")
         assert (
             normalize_midpoint(peer, currency="BRL", period=SalaryPeriod.MONTHLY, fx_rates={})
             is None
         )
 
     def test_unknown_period_excludes(self) -> None:
-        peer = _peer(2, 1000, 3000, period=SalaryPeriod.UNKNOWN)
+        peer = _peer(1000, 3000, period=SalaryPeriod.UNKNOWN)
         assert (
             normalize_midpoint(peer, currency="BRL", period=SalaryPeriod.MONTHLY, fx_rates=None)
             is None
         )
 
     def test_missing_salary_excludes(self) -> None:
-        peer = replace(_peer(2, 1000, 3000), salary_min=None)
+        peer = replace(_peer(1000, 3000), salary_min=None)
         assert (
             normalize_midpoint(peer, currency="BRL", period=SalaryPeriod.MONTHLY, fx_rates=None)
             is None

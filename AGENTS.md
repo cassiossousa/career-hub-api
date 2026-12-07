@@ -183,16 +183,16 @@ scout never writes there.
   interview rounds per application (`mode`, `outcome`, nullable fields
   cleared via explicit null/blank on PATCH). `GET /api/calendar.ics`
   emits a deterministic RFC 5545 feed of interviews + follow-ups +
-  interactions — `DTSTAMP` comes from row `updated_at`, never the wall
+  touchpoints — `DTSTAMP` comes from row `updated_at`, never the wall
   clock (ADR 0017, ADR 0045).
-- `GET|POST /api/interactions`, `GET|PATCH|DELETE /api/interactions/{id}`
+- `GET|POST /api/touchpoints`, `GET|PATCH|DELETE /api/touchpoints/{id}`
   — Bearer auth; log of recruiter conversations/interviews that already
   happened. Standalone records (`occurred_on` required, `occurred_at`
   optional) with optional `contactId`/`applicationId`/`resumeId` links —
   `resumeId` must belong to the linked application; salary bounds require
   `salaryCurrency`. List filters: `kind`, `channel`, `outcome`,
   `contactId`, `applicationId`, `from`/`to`, `q`, `sort`, bounded
-  pagination. All interactions feed `GET /api/calendar.ics` — timed when
+  pagination. All touchpoints feed `GET /api/calendar.ics` — timed when
   `occurredAt` is set, all-day on `occurredOn` otherwise (ADR 0045).
 - `GET|POST /api/contacts`, `GET|PATCH|DELETE /api/contacts/{id}` plus
   `GET|POST|DELETE /api/applications/{id}/contacts[/{contactId}]` —

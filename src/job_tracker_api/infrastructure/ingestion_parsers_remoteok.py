@@ -65,6 +65,21 @@ def _remoteok_location(item: dict[str, object]) -> str:
     return _as_str(item.get("location")) or "Remote"
 
 
+def _remoteok_salary(
+    item: dict[str, object],
+) -> tuple[int | None, int | None, str | None, SalaryPeriod | None]:
+    """RemoteOK quotes USD yearly compensation when a range is disclosed."""
+    salary_min = _as_int(item.get("salary_min"))
+    salary_max = _as_int(item.get("salary_max"))
+    disclosed = salary_min is not None
+    return (
+        salary_min,
+        salary_max,
+        "USD" if disclosed else None,
+        SalaryPeriod.ANNUAL if disclosed else None,
+    )
+
+
 def _remoteok_job(item: dict[str, object]) -> IngestedJob | None:
     job_id = item.get("id")
     position = _as_str(item.get("position"))
@@ -72,6 +87,7 @@ def _remoteok_job(item: dict[str, object]) -> IngestedJob | None:
     url = _as_str(item.get("url"))
     if job_id is None or not position or not company or not url:
         return None
+    salary_min, salary_max, currency, salary_period = _remoteok_salary(item)
     return IngestedJob(
         url=_remoteok_url(url),
         title=position,
@@ -81,10 +97,9 @@ def _remoteok_job(item: dict[str, object]) -> IngestedJob | None:
         description=html_to_text(_as_str(item.get("description"))),
         remote=True,
         posted_at=_epoch_to_dt(item.get("date")),
-        salary_min=_as_int(item.get("salary_min")),
-        salary_max=_as_int(item.get("salary_max")),
-        # RemoteOK quotes USD yearly compensation.
-        currency="USD" if item.get("salary_min") is not None else None,
-        salary_period=(SalaryPeriod.ANNUAL if item.get("salary_min") is not None else None),
+        salary_min=salary_min,
+        salary_max=salary_max,
+        currency=currency,
+        salary_period=salary_period,
         tags=_remoteok_tags(item.get("tags")),
     )

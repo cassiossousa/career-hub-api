@@ -88,6 +88,48 @@ def _greenhouse_posted_at(posting: dict[str, object]) -> datetime | None:
     )
 
 
+def _pay_cents(value: object) -> int | None:
+    """Cents payload -> major units; ``None`` for non-numeric/bool values."""
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        return None
+    return int(value) // 100
+
+
+def _pay_range_entry(
+    entry: object,
+) -> tuple[int | None, int | None, str | None, str | None]:
+    """One ``pay_input_ranges`` entry -> ``(min, max, currency, title)``."""
+    if not isinstance(entry, dict):
+        return None, None, None, None
+    currency = entry.get("currency_type")
+    title = entry.get("title")
+    return (
+        _pay_cents(entry.get("min_cents")),
+        _pay_cents(entry.get("max_cents")),
+        currency.upper() if isinstance(currency, str) and len(currency) == 3 else None,
+        title if isinstance(title, str) else None,
+    )
+
+
+def _pay_bounds(
+    entries: list[tuple[int | None, int | None, str | None, str | None]],
+) -> tuple[int | None, int | None]:
+    """Lowest disclosed min and highest disclosed max across entries."""
+    lows = [low for low, _, _, _ in entries if low is not None]
+    highs = [high for _, high, _, _ in entries if high is not None]
+    return (min(lows) if lows else None, max(highs) if highs else None)
+
+
+def _pay_meta(
+    entries: list[tuple[int | None, int | None, str | None, str | None]],
+) -> tuple[str | None, SalaryPeriod]:
+    """First currency code and period inferred from range titles."""
+    currencies = [c for _, _, c, _ in entries if c is not None]
+    titles = [t for _, _, _, t in entries if t]
+    period = _salary_period(" ".join(titles)) or SalaryPeriod.ANNUAL
+    return (currencies[0] if currencies else None, period)
+
+
 def _pay_input_ranges(
     posting: dict[str, object],
 ) -> tuple[int | None, int | None, str | None, SalaryPeriod | None] | None:
@@ -100,34 +142,12 @@ def _pay_input_ranges(
     ranges = posting.get("pay_input_ranges")
     if not isinstance(ranges, list):
         return None
-    mins: list[int] = []
-    maxs: list[int] = []
-    currencies: list[str] = []
-    titles: list[str] = []
-    for entry in ranges:
-        if not isinstance(entry, dict):
-            continue
-        min_cents = entry.get("min_cents")
-        max_cents = entry.get("max_cents")
-        currency = entry.get("currency_type")
-        if isinstance(min_cents, (int, float)) and not isinstance(min_cents, bool):
-            mins.append(int(min_cents) // 100)
-        if isinstance(max_cents, (int, float)) and not isinstance(max_cents, bool):
-            maxs.append(int(max_cents) // 100)
-        if isinstance(currency, str) and len(currency) == 3:
-            currencies.append(currency.upper())
-        title = entry.get("title")
-        if isinstance(title, str):
-            titles.append(title)
-    if not mins and not maxs:
+    entries = [_pay_range_entry(entry) for entry in ranges]
+    low, high = _pay_bounds(entries)
+    if low is None and high is None:
         return None
-    period = _salary_period(" ".join(titles)) or SalaryPeriod.ANNUAL
-    return (
-        min(mins) if mins else None,
-        max(maxs) if maxs else None,
-        currencies[0] if currencies else None,
-        period,
-    )
+    currency, period = _pay_meta(entries)
+    return low, high, currency, period
 
 
 def _greenhouse_pay_ranges(

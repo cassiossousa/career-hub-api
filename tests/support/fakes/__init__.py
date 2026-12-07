@@ -24,7 +24,6 @@ from tests.support.fakes.contact_repository import FakeContactRepository
 from tests.support.fakes.cover_letter_repository import FakeCoverLetterRepository
 from tests.support.fakes.filter_preset_repository import FakeFilterPresetRepository
 from tests.support.fakes.ingestion_run_repository import FakeIngestionRunRepository
-from tests.support.fakes.interaction_repository import FakeInteractionRepository
 from tests.support.fakes.interview_repository import FakeInterviewRepository
 from tests.support.fakes.job_repository import FakeJobRepository
 from tests.support.fakes.offer_repository import FakeOfferRepository
@@ -32,6 +31,7 @@ from tests.support.fakes.portfolio_repository import FakePortfolioRepository
 from tests.support.fakes.profile_fact_repository import FakeProfileFactRepository
 from tests.support.fakes.resume_repository import FakeResumeRepository
 from tests.support.fakes.skill_repository import FakeSkillRepository
+from tests.support.fakes.touchpoint_repository import FakeTouchpointRepository
 
 __all__ = [
     "NOW",
@@ -42,7 +42,6 @@ __all__ = [
     "FakeCoverLetterRepository",
     "FakeFilterPresetRepository",
     "FakeIngestionRunRepository",
-    "FakeInteractionRepository",
     "FakeInterviewRepository",
     "FakeJobRepository",
     "FakeOfferRepository",
@@ -50,6 +49,7 @@ __all__ = [
     "FakeProfileFactRepository",
     "FakeResumeRepository",
     "FakeSkillRepository",
+    "FakeTouchpointRepository",
     "job",
     "job_draft",
     "portfolio",

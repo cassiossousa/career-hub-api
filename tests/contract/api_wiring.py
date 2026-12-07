@@ -19,7 +19,6 @@ from job_tracker_api.api.dependencies import (
     get_export_service,
     get_filter_preset_service,
     get_ingestion_service,
-    get_interaction_service,
     get_interview_service,
     get_job_service,
     get_match_service,
@@ -30,6 +29,7 @@ from job_tracker_api.api.dependencies import (
     get_resume_tailoring_service,
     get_salary_benchmark_service,
     get_skill_service,
+    get_touchpoint_service,
 )
 from job_tracker_api.domain.ingestion import IngestedJob
 from job_tracker_api.domain.job_types import JobSource
@@ -41,7 +41,6 @@ from job_tracker_api.services.cover_letters import CoverLetterService
 from job_tracker_api.services.export import ExportService
 from job_tracker_api.services.filter_presets import FilterPresetService
 from job_tracker_api.services.ingestion import IngestionDeps, IngestionService
-from job_tracker_api.services.interactions import InteractionService
 from job_tracker_api.services.interviews import InterviewService
 from job_tracker_api.services.jobs import JobService
 from job_tracker_api.services.matching import MatchService
@@ -52,6 +51,7 @@ from job_tracker_api.services.resume_tailoring import ResumeTailoringDeps, Resum
 from job_tracker_api.services.resumes import ResumeService
 from job_tracker_api.services.salary_benchmark import SalaryBenchmarkService
 from job_tracker_api.services.skills import SkillService
+from job_tracker_api.services.touchpoints import TouchpointService
 from tests.support.fakes import (
     FakeApplicationEventRepository,
     FakeApplicationRepository,
@@ -60,7 +60,6 @@ from tests.support.fakes import (
     FakeCoverLetterRepository,
     FakeFilterPresetRepository,
     FakeIngestionRunRepository,
-    FakeInteractionRepository,
     FakeInterviewRepository,
     FakeJobRepository,
     FakeOfferRepository,
@@ -68,6 +67,7 @@ from tests.support.fakes import (
     FakeProfileFactRepository,
     FakeResumeRepository,
     FakeSkillRepository,
+    FakeTouchpointRepository,
     job,
     portfolio,
 )
@@ -110,7 +110,7 @@ class ContractFakes:
     resumes: FakeResumeRepository
     events: FakeApplicationEventRepository
     interviews: FakeInterviewRepository
-    interactions: FakeInteractionRepository
+    touchpoints: FakeTouchpointRepository
     contacts: FakeContactRepository
     offers: FakeOfferRepository
     cover_letters: FakeCoverLetterRepository
@@ -129,7 +129,7 @@ def _fakes() -> ContractFakes:
         resumes=FakeResumeRepository(),
         events=FakeApplicationEventRepository(),
         interviews=FakeInterviewRepository(),
-        interactions=FakeInteractionRepository(),
+        touchpoints=FakeTouchpointRepository(),
         contacts=FakeContactRepository(),
         offers=FakeOfferRepository(),
         cover_letters=FakeCoverLetterRepository(),
@@ -168,8 +168,8 @@ def _wire_core_services(app: FastAPI, f: ContractFakes) -> None:
     app.dependency_overrides[get_interview_service] = lambda: InterviewService(
         f.interviews, f.apps, f.jobs
     )
-    app.dependency_overrides[get_interaction_service] = lambda: InteractionService(
-        f.interactions, f.contacts, f.apps, f.resumes
+    app.dependency_overrides[get_touchpoint_service] = lambda: TouchpointService(
+        f.touchpoints, f.contacts, f.apps, f.resumes
     )
     app.dependency_overrides[get_contact_service] = lambda: ContactService(
         f.contacts, f.contacts, f.apps

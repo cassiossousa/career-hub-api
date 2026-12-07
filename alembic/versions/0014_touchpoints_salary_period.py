@@ -1,17 +1,17 @@
-"""Recruiter interactions + ``jobs.salary_period`` pay cadence.
+"""Recruiter touchpoints + ``jobs.salary_period`` pay cadence.
 
 Two additive changes in one revision:
 
-1. ``interactions`` table — standalone log of recruiter conversations and
+1. ``touchpoints`` table — standalone log of recruiter conversations and
    interviews (optional links to ``contacts``/``applications``/``resumes``
    with ``ON DELETE SET NULL``). See
-   ``.agents/context/0045-recruiter-interactions.md`` (ADR 0045).
+   ``.agents/context/0045-recruiter-touchpoints.md`` (ADR 0045).
 2. ``jobs.salary_period`` — records the cadence (``annual`` | ``monthly`` |
    ``hourly`` | ``unknown``) each disclosed salary was published in so
    percentile benchmarks never mix units. Existing rows backfill to
    ``unknown`` — honest, since their cadence was never captured.
 
-Revision ID: 0014_interactions_salary_period
+Revision ID: 0014_touchpoints_salary_period
 Revises: 0013_ai_tools_group
 Create Date: 2026-12-21 00:00:00.000000
 
@@ -25,7 +25,7 @@ from sqlalchemy.dialects import postgresql
 from alembic import op
 
 # revision identifiers, used by Alembic.
-revision = "0014_interactions_salary_period"
+revision = "0014_touchpoints_salary_period"
 down_revision = "0013_ai_tools_group"
 branch_labels = None
 depends_on = None
@@ -33,7 +33,7 @@ depends_on = None
 
 def upgrade() -> None:
     op.create_table(
-        "interactions",
+        "touchpoints",
         sa.Column("id", sa.BigInteger, sa.Identity(), primary_key=True),
         sa.Column("occurred_on", sa.Date, nullable=False),
         sa.Column("occurred_at", sa.DateTime(timezone=True)),
@@ -73,32 +73,32 @@ def upgrade() -> None:
         sa.ForeignKeyConstraint(
             ["contact_id"],
             ["contacts.id"],
-            name="fk_interactions_contact_id",
+            name="fk_touchpoints_contact_id",
             ondelete="SET NULL",
         ),
         sa.ForeignKeyConstraint(
             ["application_id"],
             ["applications.id"],
-            name="fk_interactions_application_id",
+            name="fk_touchpoints_application_id",
             ondelete="SET NULL",
         ),
         sa.ForeignKeyConstraint(
             ["resume_id"],
             ["resumes.id"],
-            name="fk_interactions_resume_id",
+            name="fk_touchpoints_resume_id",
             ondelete="SET NULL",
         ),
     )
     # migration-lint: allow table is new and empty — non-concurrent is safe
-    op.create_index("ix_interactions_occurred_on", "interactions", ["occurred_on"])
+    op.create_index("ix_touchpoints_occurred_on", "touchpoints", ["occurred_on"])
     # migration-lint: allow table is new and empty — non-concurrent is safe
-    op.create_index("ix_interactions_application_id", "interactions", ["application_id"])
+    op.create_index("ix_touchpoints_application_id", "touchpoints", ["application_id"])
     # migration-lint: allow table is new and empty — non-concurrent is safe
-    op.create_index("ix_interactions_contact_id", "interactions", ["contact_id"])
+    op.create_index("ix_touchpoints_contact_id", "touchpoints", ["contact_id"])
     # migration-lint: allow table is new and empty — non-concurrent is safe
-    op.create_index("ix_interactions_kind", "interactions", ["kind"])
+    op.create_index("ix_touchpoints_kind", "touchpoints", ["kind"])
     # migration-lint: allow table is new and empty — non-concurrent is safe
-    op.create_index("ix_interactions_resume_id", "interactions", ["resume_id"])
+    op.create_index("ix_touchpoints_resume_id", "touchpoints", ["resume_id"])
 
     op.add_column(
         "jobs",
@@ -122,14 +122,14 @@ def downgrade() -> None:
     # migration-lint: allow downgrade path — only used for local resets/teardowns
     op.drop_column("jobs", "salary_period")
     # migration-lint: allow downgrade path — only used for local resets/teardowns
-    op.drop_index("ix_interactions_resume_id", table_name="interactions")
+    op.drop_index("ix_touchpoints_resume_id", table_name="touchpoints")
     # migration-lint: allow downgrade path — only used for local resets/teardowns
-    op.drop_index("ix_interactions_kind", table_name="interactions")
+    op.drop_index("ix_touchpoints_kind", table_name="touchpoints")
     # migration-lint: allow downgrade path — only used for local resets/teardowns
-    op.drop_index("ix_interactions_contact_id", table_name="interactions")
+    op.drop_index("ix_touchpoints_contact_id", table_name="touchpoints")
     # migration-lint: allow downgrade path — only used for local resets/teardowns
-    op.drop_index("ix_interactions_application_id", table_name="interactions")
+    op.drop_index("ix_touchpoints_application_id", table_name="touchpoints")
     # migration-lint: allow downgrade path — only used for local resets/teardowns
-    op.drop_index("ix_interactions_occurred_on", table_name="interactions")
+    op.drop_index("ix_touchpoints_occurred_on", table_name="touchpoints")
     # migration-lint: allow downgrade path — only used for local resets/teardowns
-    op.drop_table("interactions")
+    op.drop_table("touchpoints")
