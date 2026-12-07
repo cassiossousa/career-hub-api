@@ -53,3 +53,8 @@ expected-statuses = [
 # 6 steps per scenario for stateful testing to reach the leaf operations.
 [phases.stateful]
 max-steps = 12
+
+# Deeper link chains need more scenarios than the global --max-examples=60
+# budget leaves for this phase.
+[phases.stateful.generation]
+max-examples = 150
