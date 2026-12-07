@@ -197,11 +197,29 @@ def list_jobs(
     )
 
 
+# OpenAPI links let contract fuzzers (Schemathesis stateful phase) chain
+# created resources into dependent operations instead of guessing IDs.
+# ``jobId`` lives in the request body, so the link carries ``requestBody``.
+_JOB_CREATE_LINKS = {
+    "responses": {
+        "201": {
+            "links": {
+                "CreateApplication": {
+                    "operationId": "create_application_api_applications_post",
+                    "requestBody": {"jobId": "$response.body#/id"},
+                }
+            }
+        }
+    }
+}
+
+
 @router.post(
     "/api/jobs",
     status_code=status.HTTP_201_CREATED,
     response_model=JobResponse,
     responses=error_response_docs(400, 401, 409, 413, 422, 500),
+    openapi_extra=_JOB_CREATE_LINKS,
 )
 def create_job(body: JobCreate, service: JobServiceDep) -> JobResponse:
     return JobResponse.model_validate(service.create_job(job_create_to_draft(body)))

@@ -15,6 +15,7 @@ from job_tracker_api.api.schemas import (
 )
 from job_tracker_api.api.session_route import SessionCommitRoute
 from job_tracker_api.domain.profile_facts import (
+    FACT_KEY_MAX_LENGTH,
     FactCategory,
     ProfileFact,
     ProfileFactDraft,
@@ -29,7 +30,41 @@ from job_tracker_api.services.profile_facts import ProfileFactService
 router = APIRouter(dependencies=[Depends(require_api_key)], route_class=SessionCommitRoute)
 
 ProfileFactServiceDep = Annotated[ProfileFactService, Depends(get_profile_fact_service)]
-FactKeyPath = Annotated[str, Path(min_length=1, max_length=64)]
+# Keys are normalized (strip + lowercase) before the slug check, so the
+# documented pattern accepts either case — anything else is rejected.
+FactKeyPath = Annotated[
+    str,
+    Path(
+        min_length=1,
+        max_length=FACT_KEY_MAX_LENGTH,
+        pattern=r"^[A-Za-z][A-Za-z0-9_]*$",
+    ),
+]
+
+
+# OpenAPI links let contract fuzzers (Schemathesis stateful phase) chain
+# listed/upserted keys into the {key} operations.
+def _fact_key_links(status_code: int, key_expression: str) -> dict[str, object]:
+    params = {"key": key_expression}
+    links = {
+        "GetFact": "get_fact_api_facts__key__get",
+        "UpsertFact": "upsert_fact_api_facts__key__put",
+        "DeleteFact": "delete_fact_api_facts__key__delete",
+    }
+    return {
+        "responses": {
+            str(status_code): {
+                "links": {
+                    name: {"operationId": operation_id, "parameters": params}
+                    for name, operation_id in links.items()
+                }
+            }
+        }
+    }
+
+
+_FACT_LIST_LINKS = _fact_key_links(200, "$response.body#/facts/0/key")
+_FACT_RESPONSE_LINKS = _fact_key_links(200, "$response.body#/key")
 
 
 def _to_response(fact: ProfileFact) -> ProfileFactResponse:
@@ -40,6 +75,7 @@ def _to_response(fact: ProfileFact) -> ProfileFactResponse:
     "/api/facts",
     response_model=ProfileFactListResponse,
     responses=error_response_docs(401, 422, 500),
+    openapi_extra=_FACT_LIST_LINKS,
 )
 def list_facts(
     service: ProfileFactServiceDep,
@@ -67,6 +103,7 @@ def get_fact(key: FactKeyPath, service: ProfileFactServiceDep) -> ProfileFactRes
     "/api/facts/{key}",
     response_model=ProfileFactResponse,
     responses=error_response_docs(400, 401, 404, 413, 422, 500),
+    openapi_extra=_FACT_RESPONSE_LINKS,
 )
 def upsert_fact(
     key: FactKeyPath, body: ProfileFactUpsert, service: ProfileFactServiceDep

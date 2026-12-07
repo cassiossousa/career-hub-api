@@ -66,6 +66,44 @@ def _apply_run_filters(
 ApplyRunFiltersDep = Annotated[_ApplyRunFilters, Depends(_apply_run_filters)]
 
 
+# OpenAPI links let contract fuzzers (Schemathesis stateful phase) chain
+# created runs into the {run_id} sub-resource operations.
+def _apply_run_links(status_code: int, id_expression: str) -> dict[str, object]:
+    params = {"run_id": id_expression}
+    artifact_params = {"run_id": id_expression, "name": "resume.txt"}
+    links = {
+        "GetApplyRun": ("get_apply_run_api_apply_runs__run_id__get", params),
+        "ReviewApplyRun": ("review_apply_run_api_apply_runs__run_id__patch", params),
+        "RedraftApplyRun": ("redraft_apply_run_api_apply_runs__run_id__redraft_post", params),
+        "GetApplyFillPlan": (
+            "get_apply_fill_plan_api_apply_runs__run_id__fill_plan_get",
+            params,
+        ),
+        "ClaimApplyFill": (
+            "claim_apply_fill_api_apply_runs__run_id__fill_claim_post",
+            params,
+        ),
+        "ReportApplyFill": (
+            "report_apply_fill_api_apply_runs__run_id__fill_report_post",
+            params,
+        ),
+        "GetApplyArtifact": (
+            "get_apply_artifact_api_apply_runs__run_id__artifacts__name__get",
+            artifact_params,
+        ),
+    }
+    return {
+        "responses": {
+            str(status_code): {
+                "links": {
+                    name: {"operationId": operation_id, "parameters": link_params}
+                    for name, (operation_id, link_params) in links.items()
+                }
+            }
+        }
+    }
+
+
 def _field_response(field: ApplyFormField) -> ApplyFormFieldResponse:
     return ApplyFormFieldResponse(
         key=field.key,
@@ -109,6 +147,7 @@ def _to_response(run: ApplyRun) -> ApplyRunResponse:
     response_model=ApplyRunResponse,
     status_code=status.HTTP_201_CREATED,
     responses=error_response_docs(400, 401, 404, 409, 413, 422, 500),
+    openapi_extra=_apply_run_links(201, "$response.body#/id"),
 )
 def enqueue_apply(
     application_id: ApplicationIdPath, service: ApplyRunServiceDep
@@ -120,6 +159,7 @@ def enqueue_apply(
     "/api/apply-runs",
     response_model=ApplyRunListResponse,
     responses=error_response_docs(401, 422, 500),
+    openapi_extra=_apply_run_links(200, "$response.body#/runs/0/id"),
 )
 def list_apply_runs(
     service: ApplyRunServiceDep,
@@ -141,6 +181,7 @@ def list_apply_runs(
     "/api/apply-runs/{run_id}",
     response_model=ApplyRunResponse,
     responses=error_response_docs(401, 404, 422, 500),
+    openapi_extra=_apply_run_links(200, "$response.body#/id"),
 )
 def get_apply_run(run_id: RunIdPath, service: ApplyRunServiceDep) -> ApplyRunResponse:
     return _to_response(service.get_run(ApplyRunId(run_id)))
@@ -150,6 +191,7 @@ def get_apply_run(run_id: RunIdPath, service: ApplyRunServiceDep) -> ApplyRunRes
     "/api/apply-runs/{run_id}",
     response_model=ApplyRunResponse,
     responses=error_response_docs(400, 401, 404, 409, 413, 422, 500),
+    openapi_extra=_apply_run_links(200, "$response.body#/id"),
 )
 def review_apply_run(
     run_id: RunIdPath, body: ApplyRunReview, service: ApplyRunServiceDep
@@ -163,6 +205,7 @@ def review_apply_run(
     "/api/apply-runs/{run_id}/redraft",
     response_model=ApplyRunResponse,
     responses=error_response_docs(400, 401, 404, 409, 413, 422, 500),
+    openapi_extra=_apply_run_links(200, "$response.body#/id"),
 )
 def redraft_apply_run(
     run_id: RunIdPath,
@@ -185,6 +228,7 @@ def _plan_response(plan: ApplyFillPlan) -> ApplyFillPlanResponse:
     "/api/apply-runs/{run_id}/fill-plan",
     response_model=ApplyFillPlanResponse,
     responses=error_response_docs(401, 404, 422, 500),
+    openapi_extra=_apply_run_links(200, "$response.body#/run/id"),
 )
 def get_apply_fill_plan(run_id: RunIdPath, service: ApplyFillServiceDep) -> ApplyFillPlanResponse:
     """Fill payload for the extension or a copy-paste human; any status."""
@@ -195,6 +239,7 @@ def get_apply_fill_plan(run_id: RunIdPath, service: ApplyFillServiceDep) -> Appl
     "/api/apply-runs/{run_id}/fill-claim",
     response_model=ApplyFillPlanResponse,
     responses=error_response_docs(400, 401, 404, 409, 413, 422, 500),
+    openapi_extra=_apply_run_links(200, "$response.body#/run/id"),
 )
 def claim_apply_fill(run_id: RunIdPath, service: ApplyFillServiceDep) -> ApplyFillPlanResponse:
     """Claim an ``awaiting_fill`` run for the extension -> ``filling``."""
@@ -205,6 +250,7 @@ def claim_apply_fill(run_id: RunIdPath, service: ApplyFillServiceDep) -> ApplyFi
     "/api/apply-runs/{run_id}/fill-report",
     response_model=ApplyRunResponse,
     responses=error_response_docs(400, 401, 404, 409, 413, 422, 500),
+    openapi_extra=_apply_run_links(200, "$response.body#/id"),
 )
 def report_apply_fill(
     run_id: RunIdPath, body: ApplyFillReport, service: ApplyFillServiceDep

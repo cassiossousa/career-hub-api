@@ -47,3 +47,9 @@ expected-statuses = [
     "429",
     "5xx",
 ]
+
+# Nested resource chains (job -> application -> apply-run -> fill ops,
+# application -> contacts list -> attach/detach) need more than the default
+# 6 steps per scenario for stateful testing to reach the leaf operations.
+[phases.stateful]
+max-steps = 12

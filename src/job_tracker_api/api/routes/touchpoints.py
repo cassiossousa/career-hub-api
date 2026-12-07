@@ -7,6 +7,7 @@ from datetime import date
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, Path, Query, Response, status
+from pydantic import BeforeValidator
 
 from job_tracker_api.api.dependencies import get_touchpoint_service, require_api_key
 from job_tracker_api.api.patch_fields import apply_patch_clears
@@ -17,6 +18,7 @@ from job_tracker_api.api.schemas import (
     TouchpointResponse,
     error_response_docs,
 )
+from job_tracker_api.api.schemas.common import iso_date
 from job_tracker_api.api.session_route import SessionCommitRoute
 from job_tracker_api.domain.touchpoint_patch import TouchpointPatch as DomainTouchpointPatch
 from job_tracker_api.domain.touchpoint_query import TouchpointQuery
@@ -44,6 +46,10 @@ router = APIRouter(dependencies=[Depends(require_api_key)], route_class=SessionC
 TouchpointServiceDep = Annotated[TouchpointService, Depends(get_touchpoint_service)]
 
 TouchpointIdPath = Annotated[int, Path(ge=1, le=BIGINT_MAX)]
+
+# Pydantic lax-mode ``date`` accepts numeric strings as unix timestamps
+# (``to=0`` -> 1970-01-01); the ISO gate rejects them before coercion.
+_IsoDate = Annotated[date, BeforeValidator(iso_date)]
 
 # Non-text nullables clear only on explicit JSON null; free-text fields also
 # clear on blank strings (``apply_patch_clears`` blank_fields covers both).
@@ -102,8 +108,8 @@ def _touchpoint_filters(
 
 def _touchpoint_scope(
     application_id: Annotated[int | None, Query(alias="applicationId", ge=1, le=BIGINT_MAX)] = None,
-    occurred_from: Annotated[date | None, Query(alias="from")] = None,
-    occurred_to: Annotated[date | None, Query(alias="to")] = None,
+    occurred_from: Annotated[_IsoDate | None, Query(alias="from")] = None,
+    occurred_to: Annotated[_IsoDate | None, Query(alias="to")] = None,
     q: Annotated[str | None, Query(max_length=200)] = None,
 ) -> TouchpointScopeParams:
     return TouchpointScopeParams(application_id, occurred_from, occurred_to, q)

@@ -64,6 +64,25 @@ class TestTouchpoints:
         )
         assert by_contact.json()["total"] == 1
 
+    def test_date_filters_reject_non_iso_values(
+        self, api_client: TestClient, auth_headers: dict[str, str]
+    ) -> None:
+        # Lax-mode ``date`` would coerce "0" to 1970-01-01; the ISO gate
+        # rejects it (Schemathesis ST201 regression).
+        for param in ("from", "to"):
+            assert (
+                api_client.get(
+                    "/api/touchpoints", params={param: "0"}, headers=auth_headers
+                ).status_code
+                == 422
+            )
+        ok = api_client.get(
+            "/api/touchpoints",
+            params={"from": "2026-01-01", "to": "2026-02-01"},
+            headers=auth_headers,
+        )
+        assert ok.status_code == 200
+
     def test_patch_and_delete(self, api_client: TestClient, auth_headers: dict[str, str]) -> None:
         created = api_client.post("/api/touchpoints", json=TOUCHPOINT_PAYLOAD, headers=auth_headers)
         assert created.status_code == 201, created.text

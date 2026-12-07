@@ -86,6 +86,22 @@ _APPLICATION_CREATE_LINKS = {
                     "operationId": "create_offer_api_applications__application_id__offers_post",
                     "parameters": {"application_id": "$response.body#/id"},
                 },
+                "ListApplicationContacts": {
+                    "operationId": (
+                        "list_application_contacts_api_applications__application_id__contacts_get"
+                    ),
+                    "parameters": {"application_id": "$response.body#/id"},
+                },
+                "EnqueueApply": {
+                    "operationId": ("enqueue_apply_api_applications__application_id__apply_post"),
+                    "parameters": {"application_id": "$response.body#/id"},
+                },
+                "TailorResume": {
+                    "operationId": (
+                        "tailor_resume_api_applications__application_id__resume_tailor_post"
+                    ),
+                    "parameters": {"application_id": "$response.body#/id"},
+                },
             }
         }
     }

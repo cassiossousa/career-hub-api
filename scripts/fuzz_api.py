@@ -9,6 +9,7 @@ Requires Docker. See .agents/context/0009-toolkit-evidence-matrix.md.
 from __future__ import annotations
 
 import argparse
+import json
 import os
 import shutil
 import socket
@@ -133,6 +134,106 @@ def _upgrade_db(env: dict[str, str]) -> int:
     return upgrade.returncode
 
 
+def _api_request(
+    method: str, base: str, api_key: str, path: str, payload: dict[str, object] | None = None
+) -> dict[str, object] | None:
+    """Best-effort API call for seeding; returns the JSON body or None."""
+    data = None if payload is None else json.dumps(payload).encode("utf-8")
+    req = urllib.request.Request(  # noqa: S310 - loopback fuzz target only
+        f"{base}{path}",
+        data=data,
+        method=method,
+        headers={
+            "Authorization": f"Bearer {api_key}",
+            "Content-Type": "application/json",
+        },
+    )
+    try:
+        with urllib.request.urlopen(req, timeout=30) as resp:  # noqa: S310
+            if resp.status >= 400:
+                return None
+            body = resp.read()
+            return json.loads(body) if body else {}
+    except OSError:
+        return None
+
+
+def _seed(base: str, api_key: str) -> None:
+    """Seed linked resources so stateful fuzzing reaches nested operations.
+
+    Some operations need TWO parent ids at once (application+contact attach)
+    or resources no endpoint chain can bootstrap (an apply run needs a
+    ``saved`` application). OpenAPI links cannot express either, so the
+    ephemeral target gets a small fixture up front — the same remedy the
+    Schemathesis "missing test data" warning suggests.
+    """
+    job = _api_request(
+        "POST",
+        base,
+        api_key,
+        "/api/jobs",
+        {
+            "source": "manual",
+            "url": "https://example.com/fuzz-seed/job",
+            "title": "Fuzz Seed Job",
+            "company": "Fuzz Seed Co",
+            "location": "Remote",
+            "area": "backend",
+            "level": "mid",
+        },
+    )
+    if job is None or "id" not in job:
+        print("fuzz seed: job creation failed; skipping dependent seeds", file=sys.stderr)
+        return
+    # Applications require an existing portfolio (service-level invariant).
+    _api_request(
+        "PUT",
+        base,
+        api_key,
+        "/api/portfolio",
+        {"locale": "en", "basics": {"fullName": "Fuzz Seed"}},
+    )
+    application = _api_request(
+        "POST",
+        base,
+        api_key,
+        "/api/applications",
+        {"jobId": job["id"], "status": "saved"},
+    )
+    if application is None or "id" not in application:
+        print("fuzz seed: application creation failed", file=sys.stderr)
+        return
+    app_id = application["id"]
+    contact = _api_request("POST", base, api_key, "/api/contacts", {"name": "Fuzz Seed Contact"})
+    contact_id = contact.get("id") if isinstance(contact, dict) else None
+    if contact_id is not None:
+        _api_request(
+            "POST",
+            base,
+            api_key,
+            f"/api/applications/{app_id}/contacts/{contact_id}",
+        )
+        _api_request(
+            "POST",
+            base,
+            api_key,
+            "/api/touchpoints",
+            {
+                "occurredOn": "2026-01-15",
+                "applicationId": app_id,
+                "contactId": contact_id,
+            },
+        )
+    _api_request("POST", base, api_key, f"/api/applications/{app_id}/apply")
+    _api_request(
+        "PUT",
+        base,
+        api_key,
+        "/api/facts/fuzz_seed_fact",
+        {"category": "identity", "value": "Fuzz seed fact"},
+    )
+
+
 def _serve_and_fuzz(port: int, env: dict[str, str]) -> int:
     # pylint: disable-next=consider-using-with
     # `with Popen()` only closes pipes — it does not terminate the child;
@@ -157,7 +258,9 @@ def _serve_and_fuzz(port: int, env: dict[str, str]) -> int:
         if not _wait_health(port):
             print("Fuzz target did not become healthy.", file=sys.stderr)
             return 1
-        return _run_schemathesis(f"http://127.0.0.1:{port}", API_KEY)
+        base = f"http://127.0.0.1:{port}"
+        _seed(base, API_KEY)
+        return _run_schemathesis(base, API_KEY)
     finally:
         server.terminate()
         try:

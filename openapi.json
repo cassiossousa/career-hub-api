@@ -408,11 +408,13 @@
         "properties": {
           "key": {
             "maxLength": 200,
+            "minLength": 1,
             "title": "Key",
             "type": "string"
           },
           "label": {
             "maxLength": 300,
+            "minLength": 1,
             "title": "Label",
             "type": "string"
           },
@@ -6507,6 +6509,24 @@
                 "parameters": {
                   "application_id": "$response.body#/id"
                 }
+              },
+              "EnqueueApply": {
+                "operationId": "enqueue_apply_api_applications__application_id__apply_post",
+                "parameters": {
+                  "application_id": "$response.body#/id"
+                }
+              },
+              "ListApplicationContacts": {
+                "operationId": "list_application_contacts_api_applications__application_id__contacts_get",
+                "parameters": {
+                  "application_id": "$response.body#/id"
+                }
+              },
+              "TailorResume": {
+                "operationId": "tailor_resume_api_applications__application_id__resume_tailor_post",
+                "parameters": {
+                  "application_id": "$response.body#/id"
+                }
               }
             }
           },
@@ -6794,7 +6814,52 @@
                 }
               }
             },
-            "description": "Successful Response"
+            "description": "Successful Response",
+            "links": {
+              "ClaimApplyFill": {
+                "operationId": "claim_apply_fill_api_apply_runs__run_id__fill_claim_post",
+                "parameters": {
+                  "run_id": "$response.body#/id"
+                }
+              },
+              "GetApplyArtifact": {
+                "operationId": "get_apply_artifact_api_apply_runs__run_id__artifacts__name__get",
+                "parameters": {
+                  "name": "resume.txt",
+                  "run_id": "$response.body#/id"
+                }
+              },
+              "GetApplyFillPlan": {
+                "operationId": "get_apply_fill_plan_api_apply_runs__run_id__fill_plan_get",
+                "parameters": {
+                  "run_id": "$response.body#/id"
+                }
+              },
+              "GetApplyRun": {
+                "operationId": "get_apply_run_api_apply_runs__run_id__get",
+                "parameters": {
+                  "run_id": "$response.body#/id"
+                }
+              },
+              "RedraftApplyRun": {
+                "operationId": "redraft_apply_run_api_apply_runs__run_id__redraft_post",
+                "parameters": {
+                  "run_id": "$response.body#/id"
+                }
+              },
+              "ReportApplyFill": {
+                "operationId": "report_apply_fill_api_apply_runs__run_id__fill_report_post",
+                "parameters": {
+                  "run_id": "$response.body#/id"
+                }
+              },
+              "ReviewApplyRun": {
+                "operationId": "review_apply_run_api_apply_runs__run_id__patch",
+                "parameters": {
+                  "run_id": "$response.body#/id"
+                }
+              }
+            }
           },
           "400": {
             "content": {
@@ -8700,7 +8765,52 @@
                 }
               }
             },
-            "description": "Successful Response"
+            "description": "Successful Response",
+            "links": {
+              "ClaimApplyFill": {
+                "operationId": "claim_apply_fill_api_apply_runs__run_id__fill_claim_post",
+                "parameters": {
+                  "run_id": "$response.body#/runs/0/id"
+                }
+              },
+              "GetApplyArtifact": {
+                "operationId": "get_apply_artifact_api_apply_runs__run_id__artifacts__name__get",
+                "parameters": {
+                  "name": "resume.txt",
+                  "run_id": "$response.body#/runs/0/id"
+                }
+              },
+              "GetApplyFillPlan": {
+                "operationId": "get_apply_fill_plan_api_apply_runs__run_id__fill_plan_get",
+                "parameters": {
+                  "run_id": "$response.body#/runs/0/id"
+                }
+              },
+              "GetApplyRun": {
+                "operationId": "get_apply_run_api_apply_runs__run_id__get",
+                "parameters": {
+                  "run_id": "$response.body#/runs/0/id"
+                }
+              },
+              "RedraftApplyRun": {
+                "operationId": "redraft_apply_run_api_apply_runs__run_id__redraft_post",
+                "parameters": {
+                  "run_id": "$response.body#/runs/0/id"
+                }
+              },
+              "ReportApplyFill": {
+                "operationId": "report_apply_fill_api_apply_runs__run_id__fill_report_post",
+                "parameters": {
+                  "run_id": "$response.body#/runs/0/id"
+                }
+              },
+              "ReviewApplyRun": {
+                "operationId": "review_apply_run_api_apply_runs__run_id__patch",
+                "parameters": {
+                  "run_id": "$response.body#/runs/0/id"
+                }
+              }
+            }
           },
           "401": {
             "content": {
@@ -8766,7 +8876,52 @@
                 }
               }
             },
-            "description": "Successful Response"
+            "description": "Successful Response",
+            "links": {
+              "ClaimApplyFill": {
+                "operationId": "claim_apply_fill_api_apply_runs__run_id__fill_claim_post",
+                "parameters": {
+                  "run_id": "$response.body#/id"
+                }
+              },
+              "GetApplyArtifact": {
+                "operationId": "get_apply_artifact_api_apply_runs__run_id__artifacts__name__get",
+                "parameters": {
+                  "name": "resume.txt",
+                  "run_id": "$response.body#/id"
+                }
+              },
+              "GetApplyFillPlan": {
+                "operationId": "get_apply_fill_plan_api_apply_runs__run_id__fill_plan_get",
+                "parameters": {
+                  "run_id": "$response.body#/id"
+                }
+              },
+              "GetApplyRun": {
+                "operationId": "get_apply_run_api_apply_runs__run_id__get",
+                "parameters": {
+                  "run_id": "$response.body#/id"
+                }
+              },
+              "RedraftApplyRun": {
+                "operationId": "redraft_apply_run_api_apply_runs__run_id__redraft_post",
+                "parameters": {
+                  "run_id": "$response.body#/id"
+                }
+              },
+              "ReportApplyFill": {
+                "operationId": "report_apply_fill_api_apply_runs__run_id__fill_report_post",
+                "parameters": {
+                  "run_id": "$response.body#/id"
+                }
+              },
+              "ReviewApplyRun": {
+                "operationId": "review_apply_run_api_apply_runs__run_id__patch",
+                "parameters": {
+                  "run_id": "$response.body#/id"
+                }
+              }
+            }
           },
           "401": {
             "content": {
@@ -8850,7 +9005,52 @@
                 }
               }
             },
-            "description": "Successful Response"
+            "description": "Successful Response",
+            "links": {
+              "ClaimApplyFill": {
+                "operationId": "claim_apply_fill_api_apply_runs__run_id__fill_claim_post",
+                "parameters": {
+                  "run_id": "$response.body#/id"
+                }
+              },
+              "GetApplyArtifact": {
+                "operationId": "get_apply_artifact_api_apply_runs__run_id__artifacts__name__get",
+                "parameters": {
+                  "name": "resume.txt",
+                  "run_id": "$response.body#/id"
+                }
+              },
+              "GetApplyFillPlan": {
+                "operationId": "get_apply_fill_plan_api_apply_runs__run_id__fill_plan_get",
+                "parameters": {
+                  "run_id": "$response.body#/id"
+                }
+              },
+              "GetApplyRun": {
+                "operationId": "get_apply_run_api_apply_runs__run_id__get",
+                "parameters": {
+                  "run_id": "$response.body#/id"
+                }
+              },
+              "RedraftApplyRun": {
+                "operationId": "redraft_apply_run_api_apply_runs__run_id__redraft_post",
+                "parameters": {
+                  "run_id": "$response.body#/id"
+                }
+              },
+              "ReportApplyFill": {
+                "operationId": "report_apply_fill_api_apply_runs__run_id__fill_report_post",
+                "parameters": {
+                  "run_id": "$response.body#/id"
+                }
+              },
+              "ReviewApplyRun": {
+                "operationId": "review_apply_run_api_apply_runs__run_id__patch",
+                "parameters": {
+                  "run_id": "$response.body#/id"
+                }
+              }
+            }
           },
           "400": {
             "content": {
@@ -9045,7 +9245,52 @@
                 }
               }
             },
-            "description": "Successful Response"
+            "description": "Successful Response",
+            "links": {
+              "ClaimApplyFill": {
+                "operationId": "claim_apply_fill_api_apply_runs__run_id__fill_claim_post",
+                "parameters": {
+                  "run_id": "$response.body#/run/id"
+                }
+              },
+              "GetApplyArtifact": {
+                "operationId": "get_apply_artifact_api_apply_runs__run_id__artifacts__name__get",
+                "parameters": {
+                  "name": "resume.txt",
+                  "run_id": "$response.body#/run/id"
+                }
+              },
+              "GetApplyFillPlan": {
+                "operationId": "get_apply_fill_plan_api_apply_runs__run_id__fill_plan_get",
+                "parameters": {
+                  "run_id": "$response.body#/run/id"
+                }
+              },
+              "GetApplyRun": {
+                "operationId": "get_apply_run_api_apply_runs__run_id__get",
+                "parameters": {
+                  "run_id": "$response.body#/run/id"
+                }
+              },
+              "RedraftApplyRun": {
+                "operationId": "redraft_apply_run_api_apply_runs__run_id__redraft_post",
+                "parameters": {
+                  "run_id": "$response.body#/run/id"
+                }
+              },
+              "ReportApplyFill": {
+                "operationId": "report_apply_fill_api_apply_runs__run_id__fill_report_post",
+                "parameters": {
+                  "run_id": "$response.body#/run/id"
+                }
+              },
+              "ReviewApplyRun": {
+                "operationId": "review_apply_run_api_apply_runs__run_id__patch",
+                "parameters": {
+                  "run_id": "$response.body#/run/id"
+                }
+              }
+            }
           },
           "400": {
             "content": {
@@ -9152,7 +9397,52 @@
                 }
               }
             },
-            "description": "Successful Response"
+            "description": "Successful Response",
+            "links": {
+              "ClaimApplyFill": {
+                "operationId": "claim_apply_fill_api_apply_runs__run_id__fill_claim_post",
+                "parameters": {
+                  "run_id": "$response.body#/run/id"
+                }
+              },
+              "GetApplyArtifact": {
+                "operationId": "get_apply_artifact_api_apply_runs__run_id__artifacts__name__get",
+                "parameters": {
+                  "name": "resume.txt",
+                  "run_id": "$response.body#/run/id"
+                }
+              },
+              "GetApplyFillPlan": {
+                "operationId": "get_apply_fill_plan_api_apply_runs__run_id__fill_plan_get",
+                "parameters": {
+                  "run_id": "$response.body#/run/id"
+                }
+              },
+              "GetApplyRun": {
+                "operationId": "get_apply_run_api_apply_runs__run_id__get",
+                "parameters": {
+                  "run_id": "$response.body#/run/id"
+                }
+              },
+              "RedraftApplyRun": {
+                "operationId": "redraft_apply_run_api_apply_runs__run_id__redraft_post",
+                "parameters": {
+                  "run_id": "$response.body#/run/id"
+                }
+              },
+              "ReportApplyFill": {
+                "operationId": "report_apply_fill_api_apply_runs__run_id__fill_report_post",
+                "parameters": {
+                  "run_id": "$response.body#/run/id"
+                }
+              },
+              "ReviewApplyRun": {
+                "operationId": "review_apply_run_api_apply_runs__run_id__patch",
+                "parameters": {
+                  "run_id": "$response.body#/run/id"
+                }
+              }
+            }
           },
           "401": {
             "content": {
@@ -9239,7 +9529,52 @@
                 }
               }
             },
-            "description": "Successful Response"
+            "description": "Successful Response",
+            "links": {
+              "ClaimApplyFill": {
+                "operationId": "claim_apply_fill_api_apply_runs__run_id__fill_claim_post",
+                "parameters": {
+                  "run_id": "$response.body#/id"
+                }
+              },
+              "GetApplyArtifact": {
+                "operationId": "get_apply_artifact_api_apply_runs__run_id__artifacts__name__get",
+                "parameters": {
+                  "name": "resume.txt",
+                  "run_id": "$response.body#/id"
+                }
+              },
+              "GetApplyFillPlan": {
+                "operationId": "get_apply_fill_plan_api_apply_runs__run_id__fill_plan_get",
+                "parameters": {
+                  "run_id": "$response.body#/id"
+                }
+              },
+              "GetApplyRun": {
+                "operationId": "get_apply_run_api_apply_runs__run_id__get",
+                "parameters": {
+                  "run_id": "$response.body#/id"
+                }
+              },
+              "RedraftApplyRun": {
+                "operationId": "redraft_apply_run_api_apply_runs__run_id__redraft_post",
+                "parameters": {
+                  "run_id": "$response.body#/id"
+                }
+              },
+              "ReportApplyFill": {
+                "operationId": "report_apply_fill_api_apply_runs__run_id__fill_report_post",
+                "parameters": {
+                  "run_id": "$response.body#/id"
+                }
+              },
+              "ReviewApplyRun": {
+                "operationId": "review_apply_run_api_apply_runs__run_id__patch",
+                "parameters": {
+                  "run_id": "$response.body#/id"
+                }
+              }
+            }
           },
           "400": {
             "content": {
@@ -9362,7 +9697,52 @@
                 }
               }
             },
-            "description": "Successful Response"
+            "description": "Successful Response",
+            "links": {
+              "ClaimApplyFill": {
+                "operationId": "claim_apply_fill_api_apply_runs__run_id__fill_claim_post",
+                "parameters": {
+                  "run_id": "$response.body#/id"
+                }
+              },
+              "GetApplyArtifact": {
+                "operationId": "get_apply_artifact_api_apply_runs__run_id__artifacts__name__get",
+                "parameters": {
+                  "name": "resume.txt",
+                  "run_id": "$response.body#/id"
+                }
+              },
+              "GetApplyFillPlan": {
+                "operationId": "get_apply_fill_plan_api_apply_runs__run_id__fill_plan_get",
+                "parameters": {
+                  "run_id": "$response.body#/id"
+                }
+              },
+              "GetApplyRun": {
+                "operationId": "get_apply_run_api_apply_runs__run_id__get",
+                "parameters": {
+                  "run_id": "$response.body#/id"
+                }
+              },
+              "RedraftApplyRun": {
+                "operationId": "redraft_apply_run_api_apply_runs__run_id__redraft_post",
+                "parameters": {
+                  "run_id": "$response.body#/id"
+                }
+              },
+              "ReportApplyFill": {
+                "operationId": "report_apply_fill_api_apply_runs__run_id__fill_report_post",
+                "parameters": {
+                  "run_id": "$response.body#/id"
+                }
+              },
+              "ReviewApplyRun": {
+                "operationId": "review_apply_run_api_apply_runs__run_id__patch",
+                "parameters": {
+                  "run_id": "$response.body#/id"
+                }
+              }
+            }
           },
           "400": {
             "content": {
@@ -10155,7 +10535,27 @@
                 }
               }
             },
-            "description": "Successful Response"
+            "description": "Successful Response",
+            "links": {
+              "DeleteFact": {
+                "operationId": "delete_fact_api_facts__key__delete",
+                "parameters": {
+                  "key": "$response.body#/facts/0/key"
+                }
+              },
+              "GetFact": {
+                "operationId": "get_fact_api_facts__key__get",
+                "parameters": {
+                  "key": "$response.body#/facts/0/key"
+                }
+              },
+              "UpsertFact": {
+                "operationId": "upsert_fact_api_facts__key__put",
+                "parameters": {
+                  "key": "$response.body#/facts/0/key"
+                }
+              }
+            }
           },
           "401": {
             "content": {
@@ -10207,6 +10607,7 @@
             "schema": {
               "maxLength": 64,
               "minLength": 1,
+              "pattern": "^[A-Za-z][A-Za-z0-9_]*$",
               "title": "Key",
               "type": "string"
             }
@@ -10274,6 +10675,7 @@
             "schema": {
               "maxLength": 64,
               "minLength": 1,
+              "pattern": "^[A-Za-z][A-Za-z0-9_]*$",
               "title": "Key",
               "type": "string"
             }
@@ -10348,6 +10750,7 @@
             "schema": {
               "maxLength": 64,
               "minLength": 1,
+              "pattern": "^[A-Za-z][A-Za-z0-9_]*$",
               "title": "Key",
               "type": "string"
             }
@@ -10372,7 +10775,27 @@
                 }
               }
             },
-            "description": "Successful Response"
+            "description": "Successful Response",
+            "links": {
+              "DeleteFact": {
+                "operationId": "delete_fact_api_facts__key__delete",
+                "parameters": {
+                  "key": "$response.body#/key"
+                }
+              },
+              "GetFact": {
+                "operationId": "get_fact_api_facts__key__get",
+                "parameters": {
+                  "key": "$response.body#/key"
+                }
+              },
+              "UpsertFact": {
+                "operationId": "upsert_fact_api_facts__key__put",
+                "parameters": {
+                  "key": "$response.body#/key"
+                }
+              }
+            }
           },
           "400": {
             "content": {
@@ -11743,7 +12166,15 @@
                 }
               }
             },
-            "description": "Successful Response"
+            "description": "Successful Response",
+            "links": {
+              "CreateApplication": {
+                "operationId": "create_application_api_applications_post",
+                "requestBody": {
+                  "jobId": "$response.body#/id"
+                }
+              }
+            }
           },
           "400": {
             "content": {

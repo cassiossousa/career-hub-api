@@ -91,8 +91,9 @@ class ApplyFillPlanResponse(ApiModel):
 
 
 class ApplyFillFieldReport(ApiModel):
-    key: str = Field(max_length=200)
-    label: str = Field(max_length=300)
+    # min_length mirrors the domain's non-blank clean_text requirement.
+    key: str = Field(min_length=1, max_length=200)
+    label: str = Field(min_length=1, max_length=300)
     reason: str | None = Field(default=None, max_length=300)
 
 
