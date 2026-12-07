@@ -14,7 +14,7 @@ from job_tracker_api.domain.apply_forms import (
     AtsInspection,
 )
 from job_tracker_api.domain.apply_runs import AtsUnsupportedError
-from job_tracker_api.infrastructure.ats import greenhouse, workable
+from job_tracker_api.infrastructure.ats import greenhouse, lever, workable
 from job_tracker_api.infrastructure.ingestion_http import PoliteHttpClient
 
 
@@ -29,4 +29,6 @@ class HttpAtsGateway:
             return greenhouse.inspect(self._client, url)
         if provider is ApplyProvider.WORKABLE:
             return workable.inspect(self._client, url)
+        if provider is ApplyProvider.LEVER:
+            return lever.inspect(self._client, url)
         raise AtsUnsupportedError(f"{provider.value} application inspection is not supported yet")

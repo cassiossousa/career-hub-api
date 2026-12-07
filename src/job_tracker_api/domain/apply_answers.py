@@ -21,6 +21,7 @@ from job_tracker_api.domain.apply_answer_slots import (
     CANONICAL_SLOTS,
     _fact_for_text,
     _field_text,
+    _field_text_and_starts,
     _find_fact,
     _match_slot,
     _norm,
@@ -151,11 +152,11 @@ def _answer_for_field(
 ) -> ProposedAnswer | None:
     if field.kind is ApplyFormFieldKind.FILE:
         return _file_answer(field, context)
-    text = _field_text(field)
+    text, starts = _field_text_and_starts(field)
     fact = _fact_for_text(text, context.facts)
     if fact is not None:
         return ProposedAnswer(fact.value, ApplyAnswerSource.FACT, _FACT_SUBSTRING_CONFIDENCE)
-    slot = _match_slot(text)
+    slot = _match_slot(text, starts)
     if slot is not None:
         fact = _find_fact(context.facts, slot)
         if fact is not None:
@@ -179,7 +180,8 @@ def llm_candidate_fields(
     for field in fields:
         if field.key in answered_keys or field.kind not in _LLM_FIELD_KINDS:
             continue
-        if _match_slot(_field_text(field)) is not None:
+        text, starts = _field_text_and_starts(field)
+        if _match_slot(text, starts) is not None:
             continue
         candidates.append(field)
         if len(candidates) >= LLM_MAX_FIELDS_PER_RUN:

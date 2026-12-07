@@ -150,6 +150,22 @@ class TestResolveAnswers:
         assert answers == {}
 
 
+class TestSlotBoundaries:
+    """End-to-end check that word-boundary matching reaches resolution."""
+
+    def test_ethnicity_does_not_claim_location(self) -> None:
+        # "city" inside "ethnicity" must not hijack the location slot.
+        fields = (ApplyFormField(key="hispanic_ethnicity", label="Ethnicity"),)
+        answers = _resolve(
+            fields,
+            facts=[_fact("ethnicity", "Parda")],
+            basics=_basics(),
+            has_resume=True,
+            has_cover_letter=False,
+        )
+        assert answers["hispanic_ethnicity"].value == "Parda"
+
+
 class TestLlmCandidates:
     def test_free_text_unanswered_is_candidate(self) -> None:
         fields = (

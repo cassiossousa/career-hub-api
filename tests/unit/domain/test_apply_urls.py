@@ -38,6 +38,36 @@ class TestApplyUrlFor:
     def test_solides_unrecognized_shapes_fall_back(self, job_url: str) -> None:
         assert apply_url_for(ApplyProvider.SOLIDES, job_url) == job_url
 
+    @pytest.mark.parametrize(
+        ("job_url", "expected"),
+        [
+            (
+                "https://jobs.lever.co/acme/44bb4814-7712-4d02-868a-733a5f82e3db",
+                "https://jobs.lever.co/acme/44bb4814-7712-4d02-868a-733a5f82e3db/apply",
+            ),
+            (
+                "https://jobs.lever.co/acme/44bb4814-7712-4d02-868a-733a5f82e3db/apply",
+                "https://jobs.lever.co/acme/44bb4814-7712-4d02-868a-733a5f82e3db/apply",
+            ),
+            (
+                "https://jobs.eu.lever.co/acme/abc123",
+                "https://jobs.eu.lever.co/acme/abc123/apply",
+            ),
+        ],
+    )
+    def test_lever_posting_maps_to_apply(self, job_url: str, expected: str) -> None:
+        assert apply_url_for(ApplyProvider.LEVER, job_url) == expected
+
+    @pytest.mark.parametrize(
+        "job_url",
+        [
+            "https://jobs.lever.co/acme",
+            "https://example.com/acme/123",
+        ],
+    )
+    def test_lever_unrecognized_shapes_fall_back(self, job_url: str) -> None:
+        assert apply_url_for(ApplyProvider.LEVER, job_url) == job_url
+
     def test_other_providers_return_job_url(self) -> None:
         url = "https://boards.greenhouse.io/acme/jobs/42"
         assert apply_url_for(ApplyProvider.GREENHOUSE, url) == url
