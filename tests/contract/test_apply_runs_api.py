@@ -191,6 +191,19 @@ class TestApplyRuns:
         response = api_client.post("/api/apply-runs/0/redraft", headers=auth_headers)
         assert response.status_code == 422
 
+    def test_fill_report_rejects_blank_field_reports(
+        self, api_client: TestClient, auth_headers: dict[str, str]
+    ) -> None:
+        app = create_application(api_client, auth_headers)
+        run = enqueue_apply(api_client, auth_headers, app["id"])
+        for field in ({"key": "", "label": "Email"}, {"key": "email", "label": ""}):
+            response = api_client.post(
+                f"/api/apply-runs/{run['id']}/fill-report",
+                json={"done": True, "filled": [field]},
+                headers=auth_headers,
+            )
+            assert response.status_code == 422, field
+
     def test_artifact_not_found(self, api_client: TestClient, auth_headers: dict[str, str]) -> None:
         app = create_application(api_client, auth_headers)
         run = enqueue_apply(api_client, auth_headers, app["id"])

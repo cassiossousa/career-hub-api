@@ -94,5 +94,13 @@
  {
   "path": "src/job_tracker_api/services/matching.py",
   "reason": "Refactor to shared domain.application_jobs.resolve_application_job; identical lookup semantics, covered by tests/unit/services/test_matching.py."
+ },
+ {
+  "path": "src/job_tracker_api/api/routes/applications.py",
+  "reason": "OpenAPI response-link metadata only (openapi_extra); no runtime behavior change — links ship in the committed openapi.json covered by the export freshness gate."
+ },
+ {
+  "path": "src/job_tracker_api/api/routes/jobs.py",
+  "reason": "OpenAPI response-link metadata only (openapi_extra on create_job); no runtime behavior change — links ship in the committed openapi.json covered by the export freshness gate."
  }
 ]

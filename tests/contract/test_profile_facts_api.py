@@ -95,6 +95,16 @@ class TestProfileFacts:
         )
         assert unknown_field.status_code == 422
 
+    def test_key_pattern_rejects_non_slug_keys(
+        self, api_client: TestClient, auth_headers: dict[str, str]
+    ) -> None:
+        # The path pattern mirrors the domain slug rule but runs before
+        # normalization: digit-leading, hyphenated, whitespace-padded, and
+        # over-length keys are all 422 at the edge.
+        for key in ("9lives", "bad-key", " padded", "a" * 65):
+            response = _put(api_client, auth_headers, key, {"category": "contact", "value": "v"})
+            assert response.status_code == 422, key
+
     def test_not_found(self, api_client: TestClient, auth_headers: dict[str, str]) -> None:
         assert api_client.get("/api/facts/nope", headers=auth_headers).status_code == 404
         assert api_client.delete("/api/facts/nope", headers=auth_headers).status_code == 404
