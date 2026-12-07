@@ -533,6 +533,9 @@ suite:
 - After meaningful changes run `/context-scout` (scout subagent,
   `.agents/agents/SCOUT.md`) or let the stop-hook nudge handle it; the
   scout may only write under `.agents/context/`.
+- Scout scope follows the repo that changed: when the only changes came
+  from career-hub, do NOT update this repo's `.agents/context/` (and
+  vice versa — API-only sessions leave career-hub's context untouched).
 - These files orient; they never replace the rules in this file or the
   ADR bodies (`NNNN-*.md` in `.agents/context/`). No secrets or env values
   belong in them.
