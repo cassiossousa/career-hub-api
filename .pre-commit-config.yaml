@@ -11,6 +11,13 @@ repos:
         entry: uv run black
         language: system
         types: [python]
+      - id: no-force-push-main
+        name: no force-push to main
+        entry: uv run python scripts/check_no_force_push_main.py
+        language: system
+        stages: [pre-push]
+        pass_filenames: false
+        always_run: true
       - id: verify-pre-push
         name: verify_pre_push (balanced gate)
         entry: uv run python scripts/verify_pre_push.py

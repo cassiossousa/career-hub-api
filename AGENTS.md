@@ -105,6 +105,11 @@ scout never writes there.
   `docker compose ps` — if it is already up, reuse it (`AUDIT_DEEP_KEEP_UP=1`,
   `fuzz_api.py --base-url http://127.0.0.1:8000`). Never boot a second
   concurrent instance. Instant rejection.
+- **NO force-push to `main`:** never run `git push --force`,
+  `--force-with-lease`, or any history-rewriting push against `main` in this
+  repo or the sibling `career-hub` repo. `main` only advances via merged PRs
+  with green CI; fix mistakes with a new commit/PR, and restrict force-pushes
+  to your own unshared feature branches. Instant rejection.
 
 ## 3. API Contract (frozen — see .agents/context/0007)
 
@@ -411,9 +416,13 @@ re-adopt covered or N/A items.
 - **Pre-commit** (`.pre-commit-config.yaml`): Ruff lint --fix + Black on
   staged files, gitleaks secret scan, commitizen conventional-commit check
   on the `commit-msg` stage.
-- **Pre-push**: `scripts/verify_pre_push.py` — a balanced subset (static/type/
-  migration/openapi/lock checks plus unit+contract tests, no coverage
-  integration suite). `verify_all.py` remains the mandatory DoD and CI gate.
+- **Pre-push**: `no-force-push-main` (`scripts/check_no_force_push_main.py`)
+  rejects non-fast-forward pushes to `main` — this private repo cannot use
+  GitHub branch protection on the free plan, so the hook is the local
+  stopgap (coverage limits in its docstring). Then `verify_pre_push.py` — a
+  balanced subset (static/type/migration/openapi/lock checks plus
+  unit+contract tests, no coverage integration suite). `verify_all.py`
+  remains the mandatory DoD and CI gate.
 - **Windows limitations:** mutmut is POSIX-only (skips on win32); Testcontainers
   and `audit_deep.py` need Docker Desktop; everything else runs natively.
   Case-sensitivity is enforced by `scripts/check_case_sensitivity.py` because
