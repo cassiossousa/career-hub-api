@@ -49,6 +49,22 @@ class TestPortfolio:
         assert body["documents"]["pt-BR"]["basics"]["fullName"] == "Cássio"
         assert body["filters"]["remoteOnly"] is True
 
+    def test_skill_group_category_slug_boundary(
+        self, api_client: TestClient, auth_headers: dict[str, str]
+    ) -> None:
+        payload = {
+            **PORTFOLIO_PAYLOAD,
+            "skillGroups": [{"category": "Not A Slug", "items": ["Python"]}],
+        }
+        rejected = api_client.put("/api/portfolio", json=payload, headers=auth_headers)
+        assert rejected.status_code == 422
+
+        payload["skillGroups"] = [{"category": "Back-End", "items": ["Python"]}]
+        response = api_client.put("/api/portfolio", json=payload, headers=auth_headers)
+        assert response.status_code == 200
+        doc = response.json()["documents"]["en"]
+        assert doc["skillGroups"][0]["category"] == "back-end"
+
     def test_portfolio_basics_requires_only_identity(
         self, api_client: TestClient, auth_headers: dict[str, str]
     ) -> None:

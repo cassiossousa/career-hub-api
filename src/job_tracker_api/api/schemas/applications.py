@@ -10,6 +10,7 @@ from pydantic import BeforeValidator, Field
 from job_tracker_api.api.schemas.common import (
     ApiModel,
     JsonInt,
+    TagSlug,
     iso_date,
     iso_datetime,
     str_enum,
@@ -30,7 +31,7 @@ class ApplicationCreate(ApiModel):
     notes: str | None = Field(default=None, max_length=NOTES_MAX_LENGTH)
     applied_at: Annotated[date | None, BeforeValidator(iso_date)] = None
     follow_up_at: Annotated[datetime | None, BeforeValidator(iso_datetime)] = None
-    tags: list[str] | None = Field(default=None, max_length=20)
+    tags: list[TagSlug] | None = Field(default=None, max_length=20)
 
 
 class ApplicationPatch(ApiModel):
@@ -38,7 +39,7 @@ class ApplicationPatch(ApiModel):
     notes: str | None = Field(default=None, max_length=NOTES_MAX_LENGTH)
     applied_at: Annotated[date | None, BeforeValidator(iso_date)] = None
     follow_up_at: Annotated[datetime | None, BeforeValidator(iso_datetime)] = None
-    tags: list[str] | None = Field(default=None, max_length=20)
+    tags: list[TagSlug] | None = Field(default=None, max_length=20)
 
 
 class ApplicationResponse(ApiModel):

@@ -77,6 +77,9 @@
             "anyOf": [
               {
                 "items": {
+                  "maxLength": 40,
+                  "minLength": 1,
+                  "pattern": "^[A-Za-z0-9]+(?:-[A-Za-z0-9]+)*$",
                   "type": "string"
                 },
                 "maxItems": 20,
@@ -254,6 +257,9 @@
             "anyOf": [
               {
                 "items": {
+                  "maxLength": 40,
+                  "minLength": 1,
+                  "pattern": "^[A-Za-z0-9]+(?:-[A-Za-z0-9]+)*$",
                   "type": "string"
                 },
                 "maxItems": 20,
@@ -2572,6 +2578,9 @@
           },
           "tags": {
             "items": {
+              "maxLength": 40,
+              "minLength": 1,
+              "pattern": "^[A-Za-z0-9]+(?:-[A-Za-z0-9]+)*$",
               "type": "string"
             },
             "maxItems": 20,
@@ -2823,6 +2832,9 @@
             "anyOf": [
               {
                 "items": {
+                  "maxLength": 40,
+                  "minLength": 1,
+                  "pattern": "^[A-Za-z0-9]+(?:-[A-Za-z0-9]+)*$",
                   "type": "string"
                 },
                 "maxItems": 20,
@@ -5343,6 +5355,7 @@
           "category": {
             "maxLength": 50,
             "minLength": 1,
+            "pattern": "^[A-Za-z0-9]+(?:-[A-Za-z0-9]+)*$",
             "title": "Category",
             "type": "string"
           },
@@ -5788,6 +5801,9 @@
             "anyOf": [
               {
                 "items": {
+                  "maxLength": 40,
+                  "minLength": 1,
+                  "pattern": "^[A-Za-z0-9]+(?:-[A-Za-z0-9]+)*$",
                   "type": "string"
                 },
                 "maxItems": 20,
@@ -6059,6 +6075,9 @@
             "anyOf": [
               {
                 "items": {
+                  "maxLength": 40,
+                  "minLength": 1,
+                  "pattern": "^[A-Za-z0-9]+(?:-[A-Za-z0-9]+)*$",
                   "type": "string"
                 },
                 "maxItems": 20,

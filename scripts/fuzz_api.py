@@ -6,9 +6,12 @@ an ephemeral port, then runs `schemathesis run` with a fixed example budget.
 Requires Docker. See .agents/context/0009-toolkit-evidence-matrix.md.
 """
 
+# ruff: noqa: S310 - every urllib call targets the fuzz API under test.
+
 from __future__ import annotations
 
 import argparse
+import http.client
 import json
 import os
 import shutil
@@ -37,11 +40,20 @@ def _free_port() -> int:
         return int(sock.getsockname()[1])
 
 
+def _urlopen(request: str | urllib.request.Request, *, timeout: int) -> http.client.HTTPResponse:
+    """Single suppression point: every call targets the loopback fuzz API."""
+    resp = urllib.request.urlopen(request, timeout=timeout)
+    if not isinstance(resp, http.client.HTTPResponse):
+        resp.close()
+        raise OSError("unexpected non-HTTP response")
+    return resp
+
+
 def _wait_health(port: int) -> bool:
     deadline = time.monotonic() + HEALTH_TIMEOUT
     while time.monotonic() < deadline:
         try:
-            with urllib.request.urlopen(f"http://127.0.0.1:{port}/api/health", timeout=3) as resp:
+            with _urlopen(f"http://127.0.0.1:{port}/api/health", timeout=3) as resp:
                 if resp.status == 200:
                     return True
         except OSError:
@@ -84,7 +96,7 @@ def _wait_health_url(url: str) -> bool:
     deadline = time.monotonic() + HEALTH_TIMEOUT
     while time.monotonic() < deadline:
         try:
-            with urllib.request.urlopen(url, timeout=3) as resp:  # noqa: S310
+            with _urlopen(url, timeout=3) as resp:
                 if resp.status == 200:
                     return True
         except OSError:
@@ -146,7 +158,7 @@ class _FuzzClient:
     ) -> dict[str, object] | None:
         """Returns the JSON body, or None on transport/HTTP failure."""
         data = None if payload is None else json.dumps(payload).encode("utf-8")
-        req = urllib.request.Request(  # noqa: S310 - loopback fuzz target only
+        req = urllib.request.Request(
             f"{self._base}{path}",
             data=data,
             method=method,
@@ -156,7 +168,7 @@ class _FuzzClient:
             },
         )
         try:
-            with urllib.request.urlopen(req, timeout=30) as resp:  # noqa: S310
+            with _urlopen(req, timeout=30) as resp:
                 if resp.status >= 400:
                     return None
                 body = resp.read()

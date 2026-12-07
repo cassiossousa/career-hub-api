@@ -193,6 +193,22 @@ class TestTouchpoints:
             == 422
         )
 
+    def test_tag_slug_boundary(self, api_client: TestClient, auth_headers: dict[str, str]) -> None:
+        for tags in ([""], ["has space"], ["under_score"]):
+            response = api_client.post(
+                "/api/touchpoints",
+                json={"occurredOn": "2026-01-10", "tags": tags},
+                headers=auth_headers,
+            )
+            assert response.status_code == 422
+        created = api_client.post(
+            "/api/touchpoints",
+            json={"occurredOn": "2026-01-10", "tags": ["BackEnd", "remote"]},
+            headers=auth_headers,
+        )
+        assert created.status_code == 201
+        assert created.json()["tags"] == ["backend", "remote"]
+
     def test_unknown_refs_return_404(
         self, api_client: TestClient, auth_headers: dict[str, str]
     ) -> None:

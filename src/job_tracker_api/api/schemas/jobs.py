@@ -11,6 +11,7 @@ from job_tracker_api.api.schemas.common import (
     ApiModel,
     JsonInt,
     OptJsonInt,
+    TagSlug,
     iso_datetime,
     str_enum,
 )
@@ -66,7 +67,7 @@ class JobCreate(ApiModel):
     requirements: list[RequirementSchema] = Field(
         default_factory=list, max_length=REQUIREMENTS_MAX_COUNT
     )
-    tags: list[str] = Field(default_factory=list, max_length=20)
+    tags: list[TagSlug] = Field(default_factory=list, max_length=20)
     filter_result: Annotated[JobFilterResult, BeforeValidator(str_enum(JobFilterResult))] = (
         JobFilterResult.UNEVALUATED
     )
@@ -89,7 +90,7 @@ class JobPatch(ApiModel):
     requirements: list[RequirementSchema] | None = Field(
         default=None, max_length=REQUIREMENTS_MAX_COUNT
     )
-    tags: list[str] | None = Field(default=None, max_length=20)
+    tags: list[TagSlug] | None = Field(default=None, max_length=20)
     filter_result: Annotated[JobFilterResult | None, BeforeValidator(str_enum(JobFilterResult))] = (
         None
     )

@@ -9,7 +9,11 @@ from typing import Annotated, Literal
 
 from pydantic import BaseModel, BeforeValidator, ConfigDict, Field, field_serializer
 
-from job_tracker_api.domain.validation import ID_MAX
+from job_tracker_api.domain.validation import (
+    ID_MAX,
+    SKILL_GROUP_NAME_MAX_LENGTH,
+    TAG_MAX_LENGTH,
+)
 
 
 def str_enum[EnumT: StrEnum](enum_cls: type[EnumT]) -> Callable[[object], EnumT | None]:
@@ -63,6 +67,25 @@ OptJsonInt = Annotated[int | None, BeforeValidator(_coerce_integral_float)]
 # raw ``ge``/``le`` keys instead of ``minimum``/``maximum``, which contract
 # fuzzers ignore.
 JsonId = Annotated[int, Field(ge=1, le=ID_MAX), BeforeValidator(_coerce_integral_float)]
+
+# Mirrors ``domain.validation.TAG_PATTERN`` after lowercasing: the API
+# normalizes case, so the documented pattern accepts either case but
+# requires non-blank slug shape (blanks are rejected at the boundary).
+TagSlug = Annotated[
+    str,
+    Field(min_length=1, max_length=TAG_MAX_LENGTH, pattern=r"^[A-Za-z0-9]+(?:-[A-Za-z0-9]+)*$"),
+]
+
+# Same either-case slug rule as ``TagSlug`` for skill-group categories
+# (``domain.validation.clean_skill_group_name`` lowercases before matching).
+SkillGroupName = Annotated[
+    str,
+    Field(
+        min_length=1,
+        max_length=SKILL_GROUP_NAME_MAX_LENGTH,
+        pattern=r"^[A-Za-z0-9]+(?:-[A-Za-z0-9]+)*$",
+    ),
+]
 
 
 def _to_camel(value: str) -> str:

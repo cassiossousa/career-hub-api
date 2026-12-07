@@ -10,6 +10,7 @@ from pydantic import BeforeValidator, Field
 from job_tracker_api.api.schemas.common import (
     ApiModel,
     OptJsonInt,
+    TagSlug,
     iso_date,
     iso_datetime,
     str_enum,
@@ -56,7 +57,7 @@ class TouchpointCreate(ApiModel):
     resume_id: OptJsonInt = _OPT_ID_FIELD
     notes: str | None = Field(default=None, max_length=TOUCHPOINT_NOTES_MAX_LENGTH)
     transcript: str | None = Field(default=None, max_length=TOUCHPOINT_TRANSCRIPT_MAX_LENGTH)
-    tags: list[str] | None = Field(default=None, max_length=TAG_MAX_COUNT)
+    tags: list[TagSlug] | None = Field(default=None, max_length=TAG_MAX_COUNT)
 
 
 class TouchpointPatch(ApiModel):
@@ -77,7 +78,7 @@ class TouchpointPatch(ApiModel):
     resume_id: OptJsonInt = _OPT_ID_FIELD
     notes: str | None = Field(default=None, max_length=TOUCHPOINT_NOTES_MAX_LENGTH)
     transcript: str | None = Field(default=None, max_length=TOUCHPOINT_TRANSCRIPT_MAX_LENGTH)
-    tags: list[str] | None = Field(default=None, max_length=TAG_MAX_COUNT)
+    tags: list[TagSlug] | None = Field(default=None, max_length=TAG_MAX_COUNT)
 
 
 class TouchpointResponse(ApiModel):

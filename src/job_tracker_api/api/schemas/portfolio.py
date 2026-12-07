@@ -10,6 +10,7 @@ from pydantic import BeforeValidator, Field
 from job_tracker_api.api.schemas.common import (
     ApiModel,
     OptJsonInt,
+    SkillGroupName,
     str_enum,
 )
 from job_tracker_api.domain.jobs import JobArea, JobLevel
@@ -43,7 +44,6 @@ from job_tracker_api.domain.portfolio_languages import (
 from job_tracker_api.domain.validation import (
     LOCALE_MAX_LENGTH,
     LOCALE_PATTERN,
-    SKILL_GROUP_NAME_MAX_LENGTH,
     TEXT_MAX_LENGTH,
 )
 
@@ -98,7 +98,7 @@ class ExperienceEntrySchema(ApiModel):
 
 
 class SkillGroupSchema(ApiModel):
-    category: str = Field(min_length=1, max_length=SKILL_GROUP_NAME_MAX_LENGTH)
+    category: SkillGroupName
     items: list[Annotated[str, Field(min_length=1, max_length=ITEM_MAX_LENGTH)]] = Field(
         default_factory=list, max_length=MAX_ITEMS_PER_GROUP
     )
