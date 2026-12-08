@@ -28,11 +28,16 @@ from job_tracker_api.domain.jobs import (
     TITLE_MAX_LENGTH,
     URL_MAX_LENGTH,
     JobArea,
+    JobDraft,
     JobFilterResult,
     JobLevel,
     JobSource,
+    Requirement,
     RequirementClassification,
     SalaryPeriod,
+)
+from job_tracker_api.domain.jobs import (
+    JobPatch as DomainJobPatch,
 )
 
 
@@ -143,3 +148,34 @@ class JobStatsResponse(ApiModel):
     by_area: dict[str, int]
     applications_by_status: dict[str, int]
     jobs_by_age: dict[str, int]
+
+
+def _requirements_from_schema(items: list[RequirementSchema]) -> tuple[Requirement, ...]:
+    return tuple(
+        Requirement(
+            text=item.text,
+            classification=item.classification,
+            weight=item.weight,
+        )
+        for item in items
+    )
+
+
+def job_create_to_draft(body: JobCreate) -> JobDraft:
+    # model_dump serializes datetimes to "...Z" strings via the field_serializer;
+    # pass the parsed objects through so the domain receives real types.
+    data = body.model_dump(exclude={"requirements", "posted_at"})
+    return JobDraft(
+        requirements=_requirements_from_schema(body.requirements),
+        posted_at=body.posted_at,
+        **data,
+    )
+
+
+def job_patch_to_domain(body: JobPatch) -> DomainJobPatch:
+    data = body.model_dump(exclude_unset=True, exclude={"requirements", "posted_at"})
+    if "requirements" in body.model_fields_set:
+        data["requirements"] = _requirements_from_schema(body.requirements or [])
+    if "posted_at" in body.model_fields_set:
+        data["posted_at"] = body.posted_at
+    return DomainJobPatch(**data)

@@ -8,13 +8,19 @@ from typing import Annotated
 from pydantic import BeforeValidator, Field
 
 from job_tracker_api.api.schemas.common import ApiModel, str_enum
-from job_tracker_api.domain.apply_fill import FillFieldReport, FillReport
+from job_tracker_api.domain.apply_fill import ApplyFillPlan, FillFieldReport, FillReport
 from job_tracker_api.domain.apply_forms import (
     ApplyAnswerSource,
+    ApplyFormField,
     ApplyFormFieldKind,
     ApplyProvider,
+    ProposedAnswer,
 )
-from job_tracker_api.domain.apply_runs import ApplyReviewAction, ApplyRunStatus
+from job_tracker_api.domain.apply_runs import (
+    ApplyReviewAction,
+    ApplyRun,
+    ApplyRunStatus,
+)
 
 ApplyRunStatusField = Annotated[ApplyRunStatus, BeforeValidator(str_enum(ApplyRunStatus))]
 ApplyProviderField = Annotated[ApplyProvider, BeforeValidator(str_enum(ApplyProvider))]
@@ -123,4 +129,50 @@ def fill_report_from_wire(body: ApplyFillReport) -> FillReport:
         blocker=body.blocker,
         page_count=body.page_count,
         current_url=body.current_url,
+    )
+
+
+def _field_response(field: ApplyFormField) -> ApplyFormFieldResponse:
+    return ApplyFormFieldResponse(
+        key=field.key,
+        label=field.label,
+        kind=field.kind,
+        required=field.required,
+        options=list(field.options),
+        section=field.section,
+    )
+
+
+def _answer_response(answer: ProposedAnswer) -> ProposedAnswerResponse:
+    return ProposedAnswerResponse(
+        value=answer.value, source=answer.source, confidence=answer.confidence
+    )
+
+
+def to_apply_run_response(run: ApplyRun) -> ApplyRunResponse:
+    return ApplyRunResponse(
+        id=int(run.id),
+        application_id=int(run.application_id),
+        job_id=int(run.job_id),
+        status=run.status,
+        provider=run.provider,
+        attempt=run.attempt,
+        form_fields=[_field_response(field) for field in run.form_fields],
+        proposed_answers={
+            key: _answer_response(answer) for key, answer in run.proposed_answers.items()
+        },
+        result=dict(run.result) if run.result is not None else None,
+        artifacts=dict(run.artifacts),
+        error=run.error,
+        created_at=run.created_at,
+        updated_at=run.updated_at,
+        submitted_at=run.submitted_at,
+    )
+
+
+def to_apply_fill_plan_response(plan: ApplyFillPlan) -> ApplyFillPlanResponse:
+    return ApplyFillPlanResponse(
+        run=to_apply_run_response(plan.run),
+        apply_url=plan.apply_url,
+        slots=dict(plan.slots),
     )

@@ -17,20 +17,19 @@ from job_tracker_api.api.schemas import (
     ApplyArtifactResponse,
     ApplyFillPlanResponse,
     ApplyFillReport,
-    ApplyFormFieldResponse,
     ApplyRunListResponse,
     ApplyRunRedraft,
     ApplyRunResponse,
     ApplyRunReview,
-    ProposedAnswerResponse,
     error_response_docs,
     fill_report_from_wire,
 )
+from job_tracker_api.api.schemas.apply_runs import (
+    to_apply_fill_plan_response,
+    to_apply_run_response,
+)
 from job_tracker_api.api.session_route import SessionCommitRoute
-from job_tracker_api.domain.apply_fill import ApplyFillPlan
-from job_tracker_api.domain.apply_forms import ApplyFormField, ProposedAnswer
 from job_tracker_api.domain.apply_runs import (
-    ApplyRun,
     ApplyRunStatus,
 )
 from job_tracker_api.domain.validation import (
@@ -104,44 +103,6 @@ def _apply_run_links(status_code: int, id_expression: str) -> dict[str, object]:
     }
 
 
-def _field_response(field: ApplyFormField) -> ApplyFormFieldResponse:
-    return ApplyFormFieldResponse(
-        key=field.key,
-        label=field.label,
-        kind=field.kind,
-        required=field.required,
-        options=list(field.options),
-        section=field.section,
-    )
-
-
-def _answer_response(answer: ProposedAnswer) -> ProposedAnswerResponse:
-    return ProposedAnswerResponse(
-        value=answer.value, source=answer.source, confidence=answer.confidence
-    )
-
-
-def _to_response(run: ApplyRun) -> ApplyRunResponse:
-    return ApplyRunResponse(
-        id=int(run.id),
-        application_id=int(run.application_id),
-        job_id=int(run.job_id),
-        status=run.status,
-        provider=run.provider,
-        attempt=run.attempt,
-        form_fields=[_field_response(field) for field in run.form_fields],
-        proposed_answers={
-            key: _answer_response(answer) for key, answer in run.proposed_answers.items()
-        },
-        result=dict(run.result) if run.result is not None else None,
-        artifacts=dict(run.artifacts),
-        error=run.error,
-        created_at=run.created_at,
-        updated_at=run.updated_at,
-        submitted_at=run.submitted_at,
-    )
-
-
 @router.post(
     "/api/applications/{application_id}/apply",
     response_model=ApplyRunResponse,
@@ -152,7 +113,7 @@ def _to_response(run: ApplyRun) -> ApplyRunResponse:
 def enqueue_apply(
     application_id: ApplicationIdPath, service: ApplyRunServiceDep
 ) -> ApplyRunResponse:
-    return _to_response(service.enqueue(ApplicationId(application_id)))
+    return to_apply_run_response(service.enqueue(ApplicationId(application_id)))
 
 
 @router.get(
@@ -174,7 +135,7 @@ def list_apply_runs(
         limit=page.limit,
         offset=page.offset,
     )
-    return ApplyRunListResponse(runs=[_to_response(run) for run in runs], total=total)
+    return ApplyRunListResponse(runs=[to_apply_run_response(run) for run in runs], total=total)
 
 
 @router.get(
@@ -184,7 +145,7 @@ def list_apply_runs(
     openapi_extra=_apply_run_links(200, "$response.body#/id"),
 )
 def get_apply_run(run_id: RunIdPath, service: ApplyRunServiceDep) -> ApplyRunResponse:
-    return _to_response(service.get_run(ApplyRunId(run_id)))
+    return to_apply_run_response(service.get_run(ApplyRunId(run_id)))
 
 
 @router.patch(
@@ -196,7 +157,7 @@ def get_apply_run(run_id: RunIdPath, service: ApplyRunServiceDep) -> ApplyRunRes
 def review_apply_run(
     run_id: RunIdPath, body: ApplyRunReview, service: ApplyRunServiceDep
 ) -> ApplyRunResponse:
-    return _to_response(
+    return to_apply_run_response(
         service.review(ApplyRunId(run_id), action=body.action, answers=body.answers)
     )
 
@@ -213,15 +174,7 @@ def redraft_apply_run(
     body: ApplyRunRedraft | None = None,
 ) -> ApplyRunResponse:
     field_key = body.field_key if body is not None else None
-    return _to_response(service.redraft(ApplyRunId(run_id), field_key=field_key))
-
-
-def _plan_response(plan: ApplyFillPlan) -> ApplyFillPlanResponse:
-    return ApplyFillPlanResponse(
-        run=_to_response(plan.run),
-        apply_url=plan.apply_url,
-        slots=dict(plan.slots),
-    )
+    return to_apply_run_response(service.redraft(ApplyRunId(run_id), field_key=field_key))
 
 
 @router.get(
@@ -232,7 +185,7 @@ def _plan_response(plan: ApplyFillPlan) -> ApplyFillPlanResponse:
 )
 def get_apply_fill_plan(run_id: RunIdPath, service: ApplyFillServiceDep) -> ApplyFillPlanResponse:
     """Fill payload for the extension or a copy-paste human; any status."""
-    return _plan_response(service.fill_plan(ApplyRunId(run_id)))
+    return to_apply_fill_plan_response(service.fill_plan(ApplyRunId(run_id)))
 
 
 @router.post(
@@ -243,7 +196,7 @@ def get_apply_fill_plan(run_id: RunIdPath, service: ApplyFillServiceDep) -> Appl
 )
 def claim_apply_fill(run_id: RunIdPath, service: ApplyFillServiceDep) -> ApplyFillPlanResponse:
     """Claim an ``awaiting_fill`` run for the extension -> ``filling``."""
-    return _plan_response(service.claim(ApplyRunId(run_id)))
+    return to_apply_fill_plan_response(service.claim(ApplyRunId(run_id)))
 
 
 @router.post(
@@ -256,7 +209,7 @@ def report_apply_fill(
     run_id: RunIdPath, body: ApplyFillReport, service: ApplyFillServiceDep
 ) -> ApplyRunResponse:
     """Extension progress; ``done`` -> ``filled``, ``blocker`` -> ``needs_human``."""
-    return _to_response(service.report(ApplyRunId(run_id), fill_report_from_wire(body)))
+    return to_apply_run_response(service.report(ApplyRunId(run_id), fill_report_from_wire(body)))
 
 
 @router.get(

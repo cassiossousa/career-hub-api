@@ -8,7 +8,6 @@ from typing import Annotated
 from fastapi import APIRouter, Depends, Path, Query
 
 from job_tracker_api.api.dependencies import get_match_service, require_api_key
-from job_tracker_api.api.routes.jobs import job_create_to_draft
 from job_tracker_api.api.routes.resumes import document_to_content
 from job_tracker_api.api.schemas import (
     MatchRankRequest,
@@ -18,6 +17,7 @@ from job_tracker_api.api.schemas import (
     RankedMatchSchema,
     error_response_docs,
 )
+from job_tracker_api.api.schemas.jobs import job_create_to_draft
 from job_tracker_api.api.session_route import SessionCommitRoute
 from job_tracker_api.domain.matching import DEFAULT_MATCH_ALGORITHM, MatchAlgorithm
 from job_tracker_api.domain.validation import (

@@ -16,22 +16,17 @@ from job_tracker_api.api.schemas import (
     JobPatch,
     JobResponse,
     JobStatsResponse,
-    RequirementSchema,
     error_response_docs,
 )
+from job_tracker_api.api.schemas.jobs import job_create_to_draft, job_patch_to_domain
 from job_tracker_api.api.session_route import SessionCommitRoute
 from job_tracker_api.domain.jobs import (
     MAX_AGE_DAYS,
     JobArea,
-    JobDraft,
     JobFilter,
     JobLevel,
     JobSortOrder,
     JobSource,
-    Requirement,
-)
-from job_tracker_api.domain.jobs import (
-    JobPatch as DomainJobPatch,
 )
 from job_tracker_api.domain.validation import (
     BIGINT_MAX,
@@ -45,37 +40,6 @@ from job_tracker_api.services.jobs import MAX_DUPLICATE_SCAN, JobService
 router = APIRouter(dependencies=[Depends(require_api_key)], route_class=SessionCommitRoute)
 
 JobServiceDep = Annotated[JobService, Depends(get_job_service)]
-
-
-def _requirements_from_schema(items: list[RequirementSchema]) -> tuple[Requirement, ...]:
-    return tuple(
-        Requirement(
-            text=item.text,
-            classification=item.classification,
-            weight=item.weight,
-        )
-        for item in items
-    )
-
-
-def job_create_to_draft(body: JobCreate) -> JobDraft:
-    # model_dump serializes datetimes to "...Z" strings via the field_serializer;
-    # pass the parsed objects through so the domain receives real types.
-    data = body.model_dump(exclude={"requirements", "posted_at"})
-    return JobDraft(
-        requirements=_requirements_from_schema(body.requirements),
-        posted_at=body.posted_at,
-        **data,
-    )
-
-
-def _to_patch(body: JobPatch) -> DomainJobPatch:
-    data = body.model_dump(exclude_unset=True, exclude={"requirements", "posted_at"})
-    if "requirements" in body.model_fields_set:
-        data["requirements"] = _requirements_from_schema(body.requirements or [])
-    if "posted_at" in body.model_fields_set:
-        data["posted_at"] = body.posted_at
-    return DomainJobPatch(**data)
 
 
 JobIdPath = Annotated[int, Path(ge=1, le=BIGINT_MAX)]
@@ -240,4 +204,4 @@ def get_job(job_id: JobIdPath, service: JobServiceDep) -> JobResponse:
     responses=error_response_docs(400, 401, 404, 413, 422, 500),
 )
 def update_job(job_id: JobIdPath, body: JobPatch, service: JobServiceDep) -> JobResponse:
-    return JobResponse.model_validate(service.update_job(JobId(job_id), _to_patch(body)))
+    return JobResponse.model_validate(service.update_job(JobId(job_id), job_patch_to_domain(body)))

@@ -127,6 +127,21 @@ class TestMatchInline:
         response = api_client.post("/api/match", json={"job": JOB_PAYLOAD}, headers=auth_headers)
         assert response.status_code == 422
 
+    def test_inline_match_maps_job_fields(
+        self, api_client: TestClient, auth_headers: dict[str, str]
+    ) -> None:
+        job = {
+            **JOB_PAYLOAD,
+            "requirements": [{"text": "Python", "classification": "partial", "weight": 3}],
+            "posted_at": "2026-01-01T00:00:00Z",
+            "tags": ["backend"],
+        }
+        response = api_client.post(
+            "/api/match", json={"job": job, "resume": RESUME_DOC}, headers=auth_headers
+        )
+        assert response.status_code == 200
+        assert 0 <= response.json()["score"] <= 100
+
 
 class TestMatchRank:
     def test_requires_api_key(self, api_client: TestClient) -> None:
