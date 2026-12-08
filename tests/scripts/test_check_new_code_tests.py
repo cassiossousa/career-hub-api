@@ -174,7 +174,9 @@ class TestStagedFiles:
 class TestCollectChanged:
     @staticmethod
     def _args(**overrides: object) -> argparse.Namespace:
-        return argparse.Namespace(base=None, staged=False, allowlist="", **overrides)
+        values: dict[str, object] = {"base": None, "staged": False, "allowlist": ""}
+        values.update(overrides)
+        return argparse.Namespace(**values)
 
     def test_staged_returns_cached_files(self, monkeypatch: pytest.MonkeyPatch) -> None:
         monkeypatch.setattr(gate, "staged_files", lambda: {"scripts/x.py"})
