@@ -9,7 +9,8 @@ live in ``scripts/new_code_test_rules.py``; barrel ``__init__.py``,
 ``tests/``, ``alembic/``, ``docs/``, ``.agents/``, ``.github/`` and non-Python
 files are exempt; ``.regression-gate-allowlist.json`` exempts paths
 (``reason`` mandatory). No base ref -> skip + exit 0
-(``check_single_migration.py`` precedent).
+(``check_single_migration.py`` precedent). ``--staged`` judges only
+``git diff --cached`` for the pre-commit hook.
 """
 
 from __future__ import annotations
@@ -57,6 +58,15 @@ def changed_files(base: str) -> set[str]:
         ("ls-files", "--others", "--exclude-standard"),
     ]
     return set().union(*(_split_paths(_git(*cmd)) for cmd in cmds))
+
+
+def staged_files() -> set[str]:
+    """Files staged for the pending commit (``git diff --cached``).
+
+    Pre-commit mode: judges exactly what will be committed - unstaged and
+    untracked work cannot satisfy or trigger the gate.
+    """
+    return _split_paths(_git("diff", "--cached", "--name-only", "--diff-filter=ACMR"))
 
 
 def _expected_description(target: str) -> str:
@@ -134,19 +144,26 @@ def evaluate(changed: set[str], *, root: Path, allowlist_file: Path) -> EvalResu
 def main(argv: Sequence[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--base", help="base ref to diff against (default: merge-base)")
+    parser.add_argument("--staged", action="store_true", help="judge only staged files")
     parser.add_argument("--allowlist", default=str(ROOT / ALLOWLIST_RELPATH))
     args = parser.parse_args(argv)
 
-    base = args.base or _merge_base()
-    if base is None:
-        print("No base ref found; regression check skipped (verify_all pre-push enforces it).")
-        return 0
-
-    try:
-        changed = changed_files(base)
-    except subprocess.CalledProcessError as exc:
-        print(f"FAIL: git diff against {base!r} failed: {exc}")
-        return 1
+    if args.staged:
+        try:
+            changed = staged_files()
+        except subprocess.CalledProcessError as exc:
+            print(f"FAIL: git diff --cached failed: {exc}")
+            return 1
+    else:
+        base = args.base or _merge_base()
+        if base is None:
+            print("No base ref found; regression check skipped (verify_all pre-push enforces it).")
+            return 0
+        try:
+            changed = changed_files(base)
+        except subprocess.CalledProcessError as exc:
+            print(f"FAIL: git diff against {base!r} failed: {exc}")
+            return 1
 
     failures, warnings, checked = evaluate(changed, root=ROOT, allowlist_file=Path(args.allowlist))
     if warnings:

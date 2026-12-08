@@ -153,6 +153,22 @@ class TestRealAssertions:
         assert not gate.test_file_has_real_assertions(_write(tmp_path, "test_x.py", source))
 
 
+class TestStagedFiles:
+    def test_returns_cached_diff_paths(self, monkeypatch: pytest.MonkeyPatch) -> None:
+        seen: list[tuple[str, ...]] = []
+
+        def fake_git(*args: str) -> str:
+            seen.append(args)
+            return "scripts/x.py\nsrc/job_tracker_api/domain/jobs.py\n"
+
+        monkeypatch.setattr(gate, "_git", fake_git)
+        assert gate.staged_files() == {
+            "scripts/x.py",
+            "src/job_tracker_api/domain/jobs.py",
+        }
+        assert seen == [("diff", "--cached", "--name-only", "--diff-filter=ACMR")]
+
+
 class TestGitHelperDelegation:
     def test_helpers_delegate_to_shared_gate_lib(self) -> None:
         # The clone-detection gate rejects private copies of the shared

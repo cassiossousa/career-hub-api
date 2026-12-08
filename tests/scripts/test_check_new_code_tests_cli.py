@@ -149,3 +149,44 @@ class TestMain:
         out = capsys.readouterr().out
         assert "FAIL" in out
         assert "jobs.py" in out
+
+    def test_staged_mode_never_resolves_a_base(
+        self, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+    ) -> None:
+        monkeypatch.setattr(
+            gate,
+            "_merge_base",
+            lambda: pytest.fail("--staged must not resolve a merge-base"),
+        )
+        monkeypatch.setattr(gate, "staged_files", lambda: set())
+        assert gate.main(["--staged"]) == 0
+        assert "passed" in capsys.readouterr().out
+
+    def test_staged_uncovered_target_fails(
+        self, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+    ) -> None:
+        monkeypatch.setattr(gate, "staged_files", lambda: {"src/job_tracker_api/domain/jobs.py"})
+        assert gate.main(["--staged"]) == 1
+        out = capsys.readouterr().out
+        assert "FAIL" in out
+        assert "jobs.py" in out
+
+    def test_staged_covered_target_passes(
+        self, monkeypatch: pytest.MonkeyPatch, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+    ) -> None:
+        _write(
+            tmp_path,
+            "tests/unit/domain/test_jobs.py",
+            "def test_jobs():\n    assert True\n",
+        )
+        monkeypatch.setattr(gate, "ROOT", tmp_path)
+        monkeypatch.setattr(
+            gate,
+            "staged_files",
+            lambda: {
+                "src/job_tracker_api/domain/jobs.py",
+                "tests/unit/domain/test_jobs.py",
+            },
+        )
+        assert gate.main(["--staged", "--allowlist", str(tmp_path / "missing.json")]) == 0
+        assert "passed" in capsys.readouterr().out
