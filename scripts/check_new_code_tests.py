@@ -141,6 +141,25 @@ def evaluate(changed: set[str], *, root: Path, allowlist_file: Path) -> EvalResu
     return failures, _unmatched_warnings(entries, matched), len(targets)
 
 
+def collect_changed(args: argparse.Namespace) -> tuple[set[str] | None, int]:
+    """Resolve the changed set; ``(None, code)`` means skip or hard-fail."""
+    if args.staged:
+        try:
+            return staged_files(), 0
+        except subprocess.CalledProcessError as exc:
+            print(f"FAIL: git diff --cached failed: {exc}")
+            return None, 1
+    base = args.base or _merge_base()
+    if base is None:
+        print("No base ref found; regression check skipped (verify_all pre-push enforces it).")
+        return None, 0
+    try:
+        return changed_files(base), 0
+    except subprocess.CalledProcessError as exc:
+        print(f"FAIL: git diff against {base!r} failed: {exc}")
+        return None, 1
+
+
 def main(argv: Sequence[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--base", help="base ref to diff against (default: merge-base)")
@@ -148,22 +167,9 @@ def main(argv: Sequence[str] | None = None) -> int:
     parser.add_argument("--allowlist", default=str(ROOT / ALLOWLIST_RELPATH))
     args = parser.parse_args(argv)
 
-    if args.staged:
-        try:
-            changed = staged_files()
-        except subprocess.CalledProcessError as exc:
-            print(f"FAIL: git diff --cached failed: {exc}")
-            return 1
-    else:
-        base = args.base or _merge_base()
-        if base is None:
-            print("No base ref found; regression check skipped (verify_all pre-push enforces it).")
-            return 0
-        try:
-            changed = changed_files(base)
-        except subprocess.CalledProcessError as exc:
-            print(f"FAIL: git diff against {base!r} failed: {exc}")
-            return 1
+    changed, code = collect_changed(args)
+    if changed is None:
+        return code
 
     failures, warnings, checked = evaluate(changed, root=ROOT, allowlist_file=Path(args.allowlist))
     if warnings:

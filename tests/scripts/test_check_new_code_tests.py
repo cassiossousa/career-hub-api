@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import argparse
+import subprocess
 import textwrap
 from pathlib import Path
 
@@ -167,6 +169,33 @@ class TestStagedFiles:
             "src/job_tracker_api/domain/jobs.py",
         }
         assert seen == [("diff", "--cached", "--name-only", "--diff-filter=ACMR")]
+
+
+class TestCollectChanged:
+    @staticmethod
+    def _args(**overrides: object) -> argparse.Namespace:
+        return argparse.Namespace(base=None, staged=False, allowlist="", **overrides)
+
+    def test_staged_returns_cached_files(self, monkeypatch: pytest.MonkeyPatch) -> None:
+        monkeypatch.setattr(gate, "staged_files", lambda: {"scripts/x.py"})
+        changed, code = gate.collect_changed(self._args(staged=True))
+        assert changed == {"scripts/x.py"}
+        assert code == 0
+
+    def test_no_base_ref_skips_with_zero(self, monkeypatch: pytest.MonkeyPatch) -> None:
+        monkeypatch.setattr(gate, "_merge_base", lambda: None)
+        changed, code = gate.collect_changed(self._args())
+        assert changed is None
+        assert code == 0
+
+    def test_git_failure_returns_one(self, monkeypatch: pytest.MonkeyPatch) -> None:
+        def boom(*args: str) -> set[str]:
+            raise subprocess.CalledProcessError(1, args)
+
+        monkeypatch.setattr(gate, "staged_files", boom)
+        changed, code = gate.collect_changed(self._args(staged=True))
+        assert changed is None
+        assert code == 1
 
 
 class TestGitHelperDelegation:
