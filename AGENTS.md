@@ -98,6 +98,8 @@ scout never writes there.
 - **NO unapproved dependencies:** every addition to `pyproject.toml` needs
   explicit approval; `uv.lock` is the committed lockfile (`requirements.txt`
   is gone — do not recreate it).
+- **NO unapproved version bumps:** version bumps default to patch; only
+  bump minor or major when the user explicitly approves.
 - **NO weakening gates:** never edit thresholds, lint rules, coverage floors,
   baselines, or CI workflows to make a failure pass — fix the code instead.
   The only sanctioned exceptions are documented pressure valves (e.g.
