@@ -1,0 +1,24 @@
+name: CodeQL
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  schedule:
+    - cron: '17 3 * * 1'
+  workflow_dispatch:
+
+# The reusable workflow's analyze job needs security-events: write (uploads
+# code-scanning alerts), actions: read, and contents: read - a caller can
+# only grant what it declares, so all three must be listed here.
+permissions:
+  contents: read
+  security-events: write
+  actions: read
+
+jobs:
+  analyze:
+    uses: cassiossousa/dev-standards/.github/workflows/codeql.yml@a39234b0b098f10975b721afa7d82e68e8362b5f # v1.1.0+dead-code
+    with:
+      language: python
+      category: /language:python
