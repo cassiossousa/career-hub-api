@@ -1,14 +1,14 @@
 ---
 area: applications
 paths: src/job_tracker_api/api/routes/applications.py src/job_tracker_api/api/routes/interviews.py src/job_tracker_api/api/routes/contacts.py src/job_tracker_api/api/routes/application_contacts.py src/job_tracker_api/api/routes/offers.py src/job_tracker_api/api/routes/cover_letters.py src/job_tracker_api/api/routes/touchpoints.py src/job_tracker_api/domain/applications.py src/job_tracker_api/domain/application_events.py src/job_tracker_api/domain/touchpoints.py src/job_tracker_api/services/applications.py src/job_tracker_api/services/touchpoints.py
-last-reviewed: f5d594d494bf96f341a4aa602c1f6784ed442179
+last-reviewed: 766911d61aa3d8afb72587ffc4b44c31824b275d
 ---
 
 # Applications pipeline
 
 ## Product purpose
 
-The tracker core: one application per job, moving through a hiring pipeline with a full audit trail, interview schedule, contact directory, offer records, cover letters, and a recruiter touchpoints log (conversations/interviews that already happened, optionally linked to applications/contacts).
+The tracker core: one application per job, moving through a hiring pipeline with a full audit trail, interview schedule, contact directory, offer records, cover letters, and a touchpoints log (recruiter conversations/interviews that already happened, optionally linked to applications/contacts).
 
 ## Pipeline & events
 
