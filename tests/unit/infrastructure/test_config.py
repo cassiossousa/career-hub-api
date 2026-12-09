@@ -58,7 +58,10 @@ def test_settings_requires_api_key() -> None:
         Settings(database_url=SecretStr("postgres://u:p@h/db"), _env_file=None)
 
 
-def test_settings_requires_database_url() -> None:
+def test_settings_requires_database_url(monkeypatch: pytest.MonkeyPatch) -> None:
+    # The integration suite's session fixture exports DATABASE_URL for the
+    # rest of the pytest session; this test must not depend on ambient env.
+    monkeypatch.delenv("DATABASE_URL", raising=False)
     with pytest.raises(ValidationError):
         Settings(api_key=SecretStr("k" * MIN_API_KEY_LENGTH), _env_file=None)
 

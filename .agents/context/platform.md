@@ -1,7 +1,7 @@
 ---
 area: platform
 paths: src/job_tracker_api/infrastructure/ src/job_tracker_api/api/ src/job_tracker_api/main.py alembic/ scripts/ schemathesis.toml schemathesis-baseline.json pyproject.toml
-last-reviewed: 72ad68a0f4aa0f676db3b8f62205aa46362fe79a
+last-reviewed: f5d594d494bf96f341a4aa602c1f6784ed442179
 ---
 
 # Platform: config, persistence, gates, deploy
@@ -45,7 +45,7 @@ The runtime shell every feature sits on: env config, Postgres engine/session, Al
 ## Hooks (pre-commit, pre-push)
 
 - **Pre-commit** (`.pre-commit-config.yaml`): Ruff lint --fix + Black on staged files, gitleaks secret scan, commitizen conventional-commit check on the `commit-msg` stage, new-code regression-test gate (`check_new_code_tests.py --staged` — judges only `git diff --cached` so a commit touching production targets without a mapped test fails before it lands).
-- **Pre-push**: `no-force-push-main` (`scripts/check_no_force_push_main.py`) rejects non-fast-forward pushes to `main` — this private repo cannot use GitHub branch protection on the free plan, so the hook is the local stopgap (reads pre-commit's `PRE_COMMIT_*` env vars, resolves the live remote tip via `git ls-remote`, and requires it to be an ancestor of the pushed commit). Then `verify_pre_push.py` — a balanced subset (static/type/migration/openapi/lock checks plus unit+contract tests, no coverage integration suite). `verify_all.py` remains the mandatory DoD and CI gate.
+- **Pre-push**: `no-direct-push-main` (`scripts/check_no_direct_push_main.py`) rejects ALL pushes to `main` — changes must merge through PRs only. This private repo cannot use GitHub branch protection on the free plan (rulesets/protection APIs return 403), so the hook is the local enforcement (reads pre-commit's `PRE_COMMIT_*` env vars, resolves the live remote tip via `git ls-remote`, and rejects any push that would update `main`). Then `verify_pre_push.py` — a balanced subset (static/type/migration/openapi/lock checks plus unit+contract tests, no coverage integration suite). `verify_all.py` remains the mandatory DoD and CI gate.
 - **Guard hook** (`.devin/hooks.v1.json` + `scripts/guard_hook.py`): PreToolUse guard blocks `.env*` writes (except `*.example`) and destructive git operations (`git push --force`, `git branch -D main`, etc.) to prevent accidental credential leaks or history rewrites. The hook is stdlib-only to work when the project env isn't active.
 
 ## CI workflows

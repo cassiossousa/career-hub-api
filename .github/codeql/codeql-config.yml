@@ -1,7 +1,0 @@
-name: job-tracker-api-codeql
-
-# security-and-quality = default + security-extended + code-quality queries.
-# The quality queries are the dead-code signal CodeQL adds on top of the
-# repo's own gates - findings are triaged, not auto-fixed.
-queries:
-  - uses: security-and-quality

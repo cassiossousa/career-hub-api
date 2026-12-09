@@ -18,9 +18,9 @@ repos:
         stages: [pre-commit]
         pass_filenames: false
         always_run: true
-      - id: no-force-push-main
-        name: no force-push to main
-        entry: uv run python scripts/check_no_force_push_main.py
+      - id: no-direct-push-main
+        name: no direct push to main
+        entry: uv run python scripts/check_no_direct_push_main.py
         language: system
         stages: [pre-push]
         pass_filenames: false

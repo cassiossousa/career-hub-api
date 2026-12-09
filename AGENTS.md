@@ -116,10 +116,10 @@ scout never writes there.
   concurrent instance. Instant rejection.
 - **NO force-push to `main`:** never run `git push --force`,
   `--force-with-lease`, or any history-rewriting push against `main` in this
-  repo or the sibling `career-hub` repo. Commits land directly on `main` —
-  the owner works solo, so no PR gate; fix mistakes with a new commit, and
-  restrict force-pushes to your own unshared feature branches. Instant
-  rejection.
+  repo or the sibling `career-hub` repo. All changes to `main` MUST merge
+  through a pull request - never push commits directly to `main`; fix
+  mistakes with a new commit on the PR branch, and restrict force-pushes to
+  your own unshared feature branches. Instant rejection.
 
 ## 3. API Contract (frozen — see .agents/context/0007)
 
@@ -449,10 +449,11 @@ re-adopt covered or N/A items.
 - **Pre-commit** (`.pre-commit-config.yaml`): Ruff lint --fix + Black on
   staged files, gitleaks secret scan, commitizen conventional-commit check
   on the `commit-msg` stage.
-- **Pre-push**: `no-force-push-main` (`scripts/check_no_force_push_main.py`)
-  rejects non-fast-forward pushes to `main` — this private repo cannot use
-  GitHub branch protection on the free plan, so the hook is the local
-  stopgap (coverage limits in its docstring). Then `verify_pre_push.py` — a
+- **Pre-push**: `no-direct-push-main` (`scripts/check_no_direct_push_main.py`)
+  rejects ALL pushes to `main` - changes merge through PRs only. This private
+  repo cannot use GitHub branch protection on the free plan, so the hook is
+  the local enforcement (coverage limits in its docstring). Then
+  `verify_pre_push.py` — a
   balanced subset (static/type/migration/openapi/lock checks plus
   unit+contract tests, no coverage integration suite). `verify_all.py`
   remains the mandatory DoD and CI gate.
