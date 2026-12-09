@@ -31,7 +31,24 @@ def test_run_schemathesis_invokes_cli(monkeypatch: pytest.MonkeyPatch) -> None:
     assert isinstance(argv, list)
     assert "--max-examples" in argv
     assert "Authorization: Bearer " + "k" * 32 in argv
+    assert "--seed" not in argv
     assert seen["cwd"] == fuzz_api_run.ROOT
+
+
+def test_run_schemathesis_seed_env(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(shutil, "which", lambda *a, **k: "/usr/bin/schemathesis")
+    monkeypatch.setenv("SCHEMATHESIS_SEED", "42")
+    seen: dict[str, object] = {}
+
+    def _run(argv: list[str], **kwargs: object) -> MagicMock:
+        seen["argv"] = argv
+        return MagicMock(returncode=0)
+
+    monkeypatch.setattr(subprocess, "run", _run)
+    assert fuzz_api_run.run_schemathesis("http://127.0.0.1:1", "k" * 32) == 0
+    argv = seen["argv"]
+    assert isinstance(argv, list)
+    assert argv[argv.index("--seed") + 1] == "42"
 
 
 def test_fuzz_env_sets_contract(monkeypatch: pytest.MonkeyPatch) -> None:

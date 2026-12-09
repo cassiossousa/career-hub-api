@@ -120,6 +120,13 @@ scout never writes there.
   through a pull request - never push commits directly to `main`; fix
   mistakes with a new commit on the PR branch, and restrict force-pushes to
   your own unshared feature branches. Instant rejection.
+- **ALWAYS WORK ON A FEATURE BRANCH:** never commit or push directly on
+  `main` - cut a `feat/`/`fix/`/`chore/`/`refactor/` branch before staging
+  anything, land all work there, and open a PR. If you discover uncommitted
+  work sitting on `main`, run `git checkout -b <branch>` first (dirty files
+  carry over), and if a commit already landed on local `main`, move it with
+  `git branch -f main origin/main` AFTER branching - never `git reset`/
+  `rebase` while on `main`.
 
 ## 3. API Contract (frozen — see .agents/context/0007)
 

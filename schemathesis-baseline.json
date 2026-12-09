@@ -1,7 +1,17 @@
 {
   "format_version": 1,
-  "schemathesis_version": "4.33.4",
+  "schemathesis_version": "4.35.0",
   "entries": [
+    {
+      "id": "45a566",
+      "operation": "GET /api/contacts",
+      "check": "negative_data_rejection",
+      "failure": "AcceptedNegativeData",
+      "signature": "200",
+      "first_seen": "2026-12-09",
+      "last_seen": "2026-12-09",
+      "reason": "Query-param coercion false positive: FastAPI/pydantic accepts offset=+0.0 (float-string coerced to int 0), which is schema-invalid per OpenAPI but valid lax coercion. Schemathesis 4.35.0's wire-validity filter does not model pydantic's numeric-string coercion; surfaced by the 4.34.4 -> 4.35.0 bump. Reproduced locally with --seed 168934255408455275007077529466939870045 via SCHEMATHESIS_SEED."
+    },
     {
       "id": "391b1b",
       "operation": "GET /api/github/projects",

@@ -26,25 +26,25 @@ def run_schemathesis(base: str, api_key: str) -> int:
     # Schemathesis prints a Unicode banner; Windows consoles default to cp1252.
     env.setdefault("PYTHONUTF8", "1")
     env.setdefault("PYTHONIOENCODING", "utf-8")
-    return subprocess.run(
-        [
-            schemathesis,
-            "run",
-            f"{base}/openapi.json",
-            "--checks",
-            "all",
-            "--max-examples",
-            MAX_EXAMPLES,
-            "--header",
-            f"Authorization: Bearer {api_key}",
-            "--report",
-            "junit",
-            "--report-junit-path",
-            "schemathesis-junit.xml",
-        ],
-        cwd=ROOT,
-        env=env,
-    ).returncode
+    args = [
+        schemathesis,
+        "run",
+        f"{base}/openapi.json",
+        "--checks",
+        "all",
+        "--max-examples",
+        MAX_EXAMPLES,
+        "--header",
+        f"Authorization: Bearer {api_key}",
+        "--report",
+        "junit",
+        "--report-junit-path",
+        "schemathesis-junit.xml",
+    ]
+    seed = os.environ.get("SCHEMATHESIS_SEED")
+    if seed:
+        args += ["--seed", seed]
+    return subprocess.run(args, cwd=ROOT, env=env).returncode
 
 
 def fuzz_env(db_url: str, api_key: str) -> dict[str, str]:
