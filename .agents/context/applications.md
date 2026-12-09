@@ -1,14 +1,14 @@
 ---
 area: applications
-paths: src/job_tracker_api/api/routes/applications.py src/job_tracker_api/api/routes/interviews.py src/job_tracker_api/api/routes/contacts.py src/job_tracker_api/api/routes/application_contacts.py src/job_tracker_api/api/routes/offers.py src/job_tracker_api/api/routes/cover_letters.py src/job_tracker_api/domain/applications.py src/job_tracker_api/domain/application_events.py src/job_tracker_api/services/applications.py
-last-reviewed: 8b6c60eb171d9e565ccb80f9547215e44edde5fd
+paths: src/job_tracker_api/api/routes/applications.py src/job_tracker_api/api/routes/interviews.py src/job_tracker_api/api/routes/contacts.py src/job_tracker_api/api/routes/application_contacts.py src/job_tracker_api/api/routes/offers.py src/job_tracker_api/api/routes/cover_letters.py src/job_tracker_api/api/routes/touchpoints.py src/job_tracker_api/domain/applications.py src/job_tracker_api/domain/application_events.py src/job_tracker_api/domain/touchpoints.py src/job_tracker_api/services/applications.py src/job_tracker_api/services/touchpoints.py
+last-reviewed: 72ad68a0f4aa0f676db3b8f62205aa46362fe79a
 ---
 
 # Applications pipeline
 
 ## Product purpose
 
-The tracker core: one application per job, moving through a hiring pipeline with a full audit trail, interview schedule, contact directory, offer records, and cover letters.
+The tracker core: one application per job, moving through a hiring pipeline with a full audit trail, interview schedule, contact directory, offer records, cover letters, and a recruiter touchpoints log (conversations/interviews that already happened, optionally linked to applications/contacts).
 
 ## Pipeline & events
 
@@ -25,6 +25,13 @@ The tracker core: one application per job, moving through a hiring pipeline with
 
 - Routes split for the module cap: `api/routes/contacts.py` owns the global directory CRUD; `api/routes/application_contacts.py` owns the per-application attach/detach/list link routes (both feed `services/contacts.py`).
 - Global directory linked per application; at most one `is_primary` per application (partial unique index + service demotion; `?primary=true` on attach). 409 on duplicate link (ADR 0018).
+
+## Touchpoints (`/api/touchpoints`, `/api/touchpoints/{id}`)
+
+- Recruiter contact log (conversations, interviews, outreach) that already happened — standalone entity with optional links to `contacts`/`applications`/`resumes` (ADR 0045). `occurred_on` (date, required) is the authoritative "when"; `occurred_at` (tz-aware instant, optional) adds precision for calendar export.
+- Fields: `kind` (conversation/interview/outreach/other), `channel` (phone/video/in_person/email/linkedin/other), `outcome` (positive/neutral/negative/next_steps), free-text `notes`/`transcript` (bounded 40k chars), salary bounds (`salary_min`/`salary_max` + `salary_currency` ISO-3), normalized slug `tags`, and optional `contact_id`/`application_id`/`resume_id` (FKs with `ON DELETE SET NULL`).
+- `resume_id` must belong to the touchpoint's `application_id` — enforced in the service, including on PATCH over the merged state.
+- `GET /api/calendar.ics` emits every touchpoint as a VEVENT: timed when `occurred_at` is set, all-day from `occurred_on` otherwise — same deterministic feed contract as interviews/follow-ups (ADR 0017).
 
 ## Offers (`/api/applications/{id}/offers`, `/api/offers`)
 

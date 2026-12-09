@@ -1,7 +1,7 @@
 ---
 area: skills
 paths: src/job_tracker_api/api/routes/skills.py src/job_tracker_api/api/schemas/skills.py src/job_tracker_api/domain/skills.py src/job_tracker_api/domain/skill_derivation.py src/job_tracker_api/domain/skill_groups.py src/job_tracker_api/domain/portfolio_content.py src/job_tracker_api/domain/validation.py src/job_tracker_api/services/skills.py src/job_tracker_api/infrastructure/repositories/skills.py src/job_tracker_api/infrastructure/models/catalog.py
-last-reviewed: 8b6c60eb171d9e565ccb80f9547215e44edde5fd
+last-reviewed: 72ad68a0f4aa0f676db3b8f62205aa46362fe79a
 ---
 
 # Skills catalog
@@ -35,5 +35,6 @@ A canonical catalog mapping base technical skills (e.g. `react`) to user-managed
 ## Pitfalls
 
 - Normalization: duplicate detection is on normalized names — check `clean_*` helpers before assuming case/format sensitivity. Group names are validated by `clean_skill_group_name` (slug pattern), but referential integrity (group must exist) is enforced in `SkillService`, not the domain validators.
+- Slug-shape enforcement at schema boundary: `TagSlug`/`SkillGroupName` types carry the slug pattern into the OpenAPI schema, so non-slug values (e.g. `ReactJS` vs `react`) return 422 at the API boundary instead of being silently dropped. This applies to job tags, skill group names, and touchpoint tags.
 - Evidence derivation depends on resume document shape (ADR 0012 single-locale JSON) — changes to `resume_entries.py` can silently empty the derived section; check `tests/unit` for skills coverage when editing resume structure.
 - Resume/portfolio `skill_groups` docs now accept ANY well-formed slug (open taxonomy) — the catalog FK only constrains `technical_skills`/`skill_group_labels`, not document content.
