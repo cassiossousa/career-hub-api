@@ -10,6 +10,7 @@ from scripts.verify_plan import (
     StepResult,
     _blocked_result,
     _deps_failed,
+    _log_done,
     _resolve_concurrency,
     _validate_plan,
     run_parallel,
@@ -73,3 +74,18 @@ def test_run_parallel_executes_all_ready_steps() -> None:
     results = run_parallel(steps, "gate", config)
     assert [r.step.name for r in results] == ["s0", "s1", "s2"]
     assert all(r.code == 0 for r in results)
+
+
+def test_log_done_failure_tail_keeps_early_violation_lines(
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    # Pylint prints violations above its ~10-line rating block; the failure
+    # replay must reach past the old 15-line window to keep the cause visible.
+    step = Step("module length", ["pylint"])
+    lines = [f"src/mod.py:{i}:0: C0302: too many lines" for i in range(1, 31)]
+    lines.append("Your code has been rated at 4.50/10")
+    result = StepResult(step=step, code=1, seconds=0.1, tail="\n".join(lines))
+    _log_done("verify", result)
+    err = capsys.readouterr().err
+    assert "src/mod.py:1:0: C0302" in err
+    assert "src/mod.py:30:0: C0302" in err

@@ -20,6 +20,19 @@ from scripts.verify_steps import RunOptions, Step, run_steps
 # alembic library), so pylint gets its files enumerated explicitly.
 ALEMBIC_FILES = sorted(str(path) for path in Path("alembic").rglob("*.py") if path.is_file())
 
+# Design checkers adopted in the catalog-delta-2 pass (ADR 0028):
+# signature-consistency and return-path rules that run clean today.
+# too-many-arguments/locals/return-statements deferred — current
+# FastAPI filter handlers and parser functions exceed pylint's
+# defaults; recorded in ADR 0028.
+_MODULE_CHECKS = (
+    "too-many-lines,arguments-differ,arguments-renamed,"
+    "signature-differs,inconsistent-return-statements,unnecessary-pass,"
+    "too-many-branches,too-many-statements,too-many-boolean-expressions"
+)
+# Spec files are exempt from C0302, matching the career-hub max-lines split.
+_TEST_MODULE_CHECKS = _MODULE_CHECKS.replace("too-many-lines,", "")
+
 STEPS: list[Step] = [
     Step("ruff lint", ["ruff", "check", "src", "alembic", "tests", "scripts"]),
     Step("black", ["black", "--check", "src", "alembic", "tests", "scripts"]),
@@ -126,21 +139,20 @@ STEPS: list[Step] = [
         [
             "pylint",
             "--disable=all",
-            # Design checkers adopted in the catalog-delta-2 pass (ADR 0028):
-            # signature-consistency and return-path rules that run clean today.
-            # too-many-arguments/locals/return-statements deferred — current
-            # FastAPI filter handlers and parser functions exceed pylint's
-            # defaults; recorded in ADR 0028.
-            (
-                "--enable=too-many-lines,arguments-differ,arguments-renamed,"
-                "signature-differs,inconsistent-return-statements,unnecessary-pass,"
-                "too-many-branches,too-many-statements,"
-                "too-many-boolean-expressions"
-            ),
+            f"--enable={_MODULE_CHECKS}",
             "src",
-            "tests",
             "scripts",
             *ALEMBIC_FILES,
+        ],
+    ),
+    # C0302 stays off tests/ — spec files are exempt, matching career-hub.
+    Step(
+        "module checks (tests)",
+        [
+            "pylint",
+            "--disable=all",
+            f"--enable={_TEST_MODULE_CHECKS}",
+            "tests",
         ],
     ),
     Step("openapi snapshot", [sys.executable, "scripts/export_openapi.py", "--check"]),

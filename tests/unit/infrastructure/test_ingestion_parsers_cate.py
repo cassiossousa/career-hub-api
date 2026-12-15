@@ -8,6 +8,7 @@ from job_tracker_api.domain.job_types import JobLevel, SalaryPeriod
 from job_tracker_api.infrastructure.ingestion_parsers_cate import (
     CATE_JOB_URL,
     parse_cate_vaga_detail,
+    parse_cate_vaga_detail_parts,
     parse_cate_vagas,
 )
 
@@ -124,3 +125,18 @@ def test_parse_cate_vaga_detail_extracts_body_and_drops_chrome() -> None:
 def test_parse_cate_vaga_detail_returns_none_without_body() -> None:
     assert parse_cate_vaga_detail("<div>no body</div>") is None
     assert parse_cate_vaga_detail("") is None
+
+
+def test_parse_cate_vaga_detail_parts_extracts_emphasis() -> None:
+    html = (
+        '<div class="desc-vaga-body">'
+        "<p>Procuramos <strong>Python</strong> e <b>SQL</b></p>"
+        '<div class="alert-cursos"><strong>Curso grátis</strong></div>'
+        "</div>"
+    )
+    text, emphasized = parse_cate_vaga_detail_parts(html)
+    assert text is not None
+    assert "Python" in text
+    # Chrome inside .alert-cursos is decomposed before emphasis extraction.
+    assert emphasized == ("Python", "SQL")
+    assert parse_cate_vaga_detail_parts("<div>no body</div>") == (None, ())

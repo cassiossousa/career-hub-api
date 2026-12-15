@@ -9,6 +9,9 @@ weighted-coverage scoring in ``matching_engine`` works on ingested jobs.
 
 Pure stdlib, no I/O, no clock. PT-BR + EN heading lexicon; classification
 is always ``UNPROVEN`` (adherence is a user assessment, not derivable).
+
+The emphasis-aware pipeline (markdown ``**bold**`` spans, ``EMPHASIS_WEIGHT``)
+lives in ``requirement_emphasis``, which composes these section primitives.
 """
 
 from __future__ import annotations
@@ -38,6 +41,8 @@ _HEADING_MAX_CHARS = 80
 
 _BULLET_RE = re.compile(r"^\s*(?:[-*•·‐‑‒–—―]|\(?\d{1,2}[.)])\s+")  # noqa: RUF001
 _MD_DECOR_RE = re.compile(r"^[#>*\s]+|[#*\s]+$")
+_STRIP_CHARS = " \t-‐‑‒–—―•·"  # noqa: RUF001
+_MD_MARKER_RE = re.compile(r"\*\*|__")
 _TRAILING_COLON_RE = re.compile(r":+\s*$")
 
 
@@ -83,7 +88,8 @@ def _section_kind(key: str) -> str | None:
 
 
 def _item_text(line: str) -> str:
-    return _BULLET_RE.sub("", line.strip()).strip(" \t-‐‑‒–—―•·")  # noqa: RUF001
+    text = _BULLET_RE.sub("", line.strip())
+    return _MD_MARKER_RE.sub("", text).strip(_STRIP_CHARS)
 
 
 def _active_section(
@@ -119,35 +125,6 @@ def _requirement_for_line(
         classification=RequirementClassification.UNPROVEN,
         weight=weight,
     )
-
-
-def extract_requirements(title: str, description: str) -> tuple[Requirement, ...]:
-    """Extract requirement entries from a job title + description.
-
-    Returns at most ``REQUIREMENTS_MAX_COUNT`` items. Items found under
-    nice-to-have headings get a lower weight than required-section items.
-    Lines that look like headings close the current section; excluded
-    headings (benefits, about-us, responsibilities) suppress collection.
-    """
-    requirements: list[Requirement] = []
-    section: str | None = None
-    per_section: dict[str, int] = {}
-    for raw_line in description.splitlines():
-        line = raw_line.strip()
-        if not line:
-            continue
-        key = _heading_key(line)
-        kind = _section_kind(key)
-        if kind is not None or _looks_like_heading(line, key):
-            section = kind
-            continue
-        outcome = _requirement_for_line(line, section, per_section, len(requirements))
-        if outcome is None:
-            continue
-        section_key, requirement = outcome
-        requirements.append(requirement)
-        per_section[section_key] = per_section.get(section_key, 0) + 1
-    return tuple(requirements)
 
 
 class RequirementExtractor(Protocol):

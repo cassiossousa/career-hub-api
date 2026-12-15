@@ -71,6 +71,23 @@ def test_diff_coverage_depends_on_both_coverage_steps() -> None:
     }
 
 
+def test_module_length_step_targets_non_test_dirs() -> None:
+    step = next(s for s in verify_all.STEPS if s.name == "module length")
+    enable = next(arg for arg in step.argv if arg.startswith("--enable="))
+    assert "too-many-lines" in enable
+    assert "src" in step.argv
+    assert "scripts" in step.argv
+    assert "tests" not in step.argv
+
+
+def test_module_checks_tests_step_excludes_too_many_lines() -> None:
+    step = next(s for s in verify_all.STEPS if s.name == "module checks (tests)")
+    enable = next(arg for arg in step.argv if arg.startswith("--enable="))
+    assert "too-many-lines" not in enable
+    assert "arguments-differ" in enable
+    assert step.argv[-1] == "tests"
+
+
 def test_parallel_coverage_steps_use_distinct_data_files() -> None:
     all_suites = next(s for s in verify_all.STEPS if s.name == "tests (coverage, all suites)")
     scripts_cov = next(s for s in verify_all.STEPS if s.name == "scripts coverage")

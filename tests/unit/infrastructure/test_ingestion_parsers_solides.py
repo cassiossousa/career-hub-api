@@ -45,6 +45,11 @@ def test_parse_solides_maps_fields() -> None:
     assert "da vaga" in job.description
 
 
+def test_parse_solides_bold_terms_become_emphasized() -> None:
+    jobs = parse_solides_vagas({"vagas": [_vaga()]})
+    assert jobs[0].emphasized == ("da vaga",)
+
+
 def test_parse_solides_rejects_malformed_payloads() -> None:
     with pytest.raises(ValueError, match="not an object"):
         parse_solides_vagas("nope")

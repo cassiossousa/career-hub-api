@@ -192,10 +192,12 @@ per_rule_ignores = { DEP002 = ["psycopg"] }
 score = false
 
 [tool.pylint.format]
-# too-many-lines (C0302) counts physical lines; 240 keeps files reviewable.
+# too-many-lines (C0302) counts physical lines; 400 matches the career-hub
+# frontend cap. Test files are exempt: verify_all's module-length step only
+# applies C0302 to src/, scripts/ and alembic/.
 # Escape hatch for immutable files (e.g. data migrations):
 # `# pylint: disable=too-many-lines`.
-max-module-lines = 240
+max-module-lines = 400
 
 [tool.pylint.similar]
 # Keep clone detection aligned with the documented 5-line / ~40-token bar.
@@ -217,8 +219,11 @@ min-confidence = "medium"
 
 [tool.mutmut]
 # Diff-scoped mutation runs are orchestrated by scripts/check_mutation_diff.py.
-also_copy = ["alembic"]
-runner = "pytest tests/unit tests/contract -x -q"
+also_copy = ["alembic", "alembic.ini", "scripts"]
+# mutmut 3.x ignores the mutmut-2 `runner` key; selection args scope pytest
+# to the unit+contract suites (integration/scripts need services the
+# mutants/ sandbox does not provide).
+pytest_add_cli_args_test_selection = ["tests/unit", "tests/contract"]
 paths_to_mutate = ["src/job_tracker_api"]
 pytest_add_cli_args = ["-p", "no:cacheprovider"]
 mutate_only_covered_lines = false

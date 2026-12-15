@@ -18,6 +18,9 @@ from dataclasses import dataclass
 from scripts.verify_log import log_line
 
 CONCURRENCY_LIMIT = 8
+# Lines of a failed step's captured tail replayed into the log — pylint
+# violations sit above its ~10-line rating block, so 15 can hide the cause.
+FAILURE_TAIL_LINES = 40
 
 
 @dataclass(frozen=True)
@@ -109,7 +112,7 @@ def _log_done(label: str, result: StepResult) -> None:
         log_line("INFO", label, f"ok   {result.step.name} ({result.seconds:.1f}s)")
         return
     log_line("ERROR", label, f"FAIL {result.step.name} ({result.seconds:.1f}s)")
-    tail = "\n".join(result.tail.rstrip().splitlines()[-15:])
+    tail = "\n".join(result.tail.rstrip().splitlines()[-FAILURE_TAIL_LINES:])
     if tail:
         log_line("ERROR", label, tail)
 

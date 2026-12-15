@@ -16,6 +16,7 @@ from job_tracker_api.infrastructure.ingestion_parsers import (
     _as_int,
     _as_str,
     _parse_iso_datetime,
+    html_emphasis_terms,
     html_to_text,
 )
 from job_tracker_api.infrastructure.ingestion_salary import (
@@ -138,7 +139,8 @@ def _gupy_job(job: dict[str, object]) -> IngestedJob | None:
     workplace = _as_str(job.get("workplaceType"))
     remote = workplace.casefold() == "remote"
     vacancy_type = _as_str(job.get("type"))
-    description = html_to_text(_as_str(job.get("description")))
+    raw_description = _as_str(job.get("description"))
+    description = html_to_text(raw_description)
     salary_min, salary_max, currency, salary_period = _gupy_salary(job, description)
     return IngestedJob(
         url=url,
@@ -156,4 +158,5 @@ def _gupy_job(job: dict[str, object]) -> IngestedJob | None:
         currency=currency,
         salary_period=salary_period,
         tags=_gupy_tags(job),
+        emphasized=html_emphasis_terms(raw_description),
     )

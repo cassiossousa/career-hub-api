@@ -16,6 +16,7 @@ from job_tracker_api.infrastructure.ingestion_parsers import (
     _as_str,
     _fold,
     _parse_iso_datetime,
+    html_emphasis_terms,
     html_to_text,
 )
 
@@ -144,6 +145,7 @@ def _parse_job(item: dict[str, object]) -> IngestedJob | None:
         contract_type=_as_str(item.get("contractForm")) or None,
         source_score=_source_score(item),
         tags=("pcd",) if item.get("pcd") is True else (),
+        emphasized=html_emphasis_terms(_as_str(item.get("description"))),
     )
 
 

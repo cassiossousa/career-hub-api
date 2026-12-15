@@ -17,6 +17,7 @@ from defusedxml import ElementTree as ET
 from job_tracker_api.domain.ingestion import IngestedJob
 from job_tracker_api.domain.job_types import SalaryPeriod
 from job_tracker_api.infrastructure.ingestion_parsers import (
+    html_emphasis_terms,
     html_to_text,
 )
 from job_tracker_api.infrastructure.ingestion_salary import (
@@ -106,7 +107,8 @@ def _wwr_job(item: Element) -> IngestedJob | None:
         # ``IngestedJob.company`` is required; titles without the
         # "Company: Role" convention cannot be represented — skip them.
         return None
-    description = html_to_text(_wwr_description(item))
+    raw_description = _wwr_description(item)
+    description = html_to_text(raw_description)
     salary_min, salary_max, currency, salary_period = _wwr_salary(item, description)
     return IngestedJob(
         url=link,
@@ -121,4 +123,5 @@ def _wwr_job(item: Element) -> IngestedJob | None:
         salary_max=salary_max,
         currency=currency,
         salary_period=salary_period,
+        emphasized=html_emphasis_terms(raw_description),
     )

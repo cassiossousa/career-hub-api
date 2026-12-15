@@ -35,6 +35,38 @@ def html_to_text(html: str) -> str:
     return "\n".join(line for line in lines if line)
 
 
+_EMPHASIS_TAGS = ("strong", "b")
+_EMPHASIS_MIN_CHARS = 2
+_EMPHASIS_MAX_CHARS = 120
+_EMPHASIS_MAX_TERMS = 20
+
+
+def html_emphasis_terms(html: str) -> tuple[str, ...]:
+    """Bolded (``<strong>``/``<b>``) phrases in document order.
+
+    Job boards bold the terms they most want matched; ``html_to_text``
+    flattens that signal away, so parsers capture it here and it becomes
+    high-weight requirements at draft time. Dedupe is case-insensitive.
+    """
+    soup = BeautifulSoup(html, "html.parser")
+    for tag in soup(["script", "style"]):
+        tag.decompose()
+    seen: set[str] = set()
+    terms: list[str] = []
+    for tag in soup.find_all(_EMPHASIS_TAGS):
+        text = " ".join(tag.get_text(" ").split())
+        if not (_EMPHASIS_MIN_CHARS <= len(text) <= _EMPHASIS_MAX_CHARS):
+            continue
+        key = _fold(text)
+        if key in seen:
+            continue
+        seen.add(key)
+        terms.append(text)
+        if len(terms) >= _EMPHASIS_MAX_TERMS:
+            break
+    return tuple(terms)
+
+
 def _as_str(value: object) -> str:
     return value if isinstance(value, str) else ""
 

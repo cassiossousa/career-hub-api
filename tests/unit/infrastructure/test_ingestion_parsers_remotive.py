@@ -41,6 +41,11 @@ def test_parse_remotive_maps_fields() -> None:
     assert "software-development" in job.tags
 
 
+def test_parse_remotive_bold_terms_become_emphasized() -> None:
+    (job,) = parse_remotive({"jobs": [_job()]})
+    assert job.emphasized == ("APIs",)
+
+
 def test_parse_remotive_salary_field() -> None:
     (job,) = parse_remotive({"jobs": [_job(salary="$150k - $200k per year")]})
     assert job.salary_min == 150000

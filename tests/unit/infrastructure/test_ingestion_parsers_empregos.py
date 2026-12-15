@@ -42,6 +42,11 @@ def test_parse_empregos_maps_fields() -> None:
     assert "<" not in job.description
 
 
+def test_parse_empregos_bold_terms_become_emphasized() -> None:
+    jobs = parse_empregos_search({"jobPostingCollection": [_item()]})
+    assert jobs[0].emphasized == ("com Python",)
+
+
 def test_parse_empregos_rejects_malformed_payloads() -> None:
     with pytest.raises(ValueError, match="not an object"):
         parse_empregos_search([1, 2])

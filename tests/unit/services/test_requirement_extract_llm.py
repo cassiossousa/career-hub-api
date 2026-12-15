@@ -175,3 +175,34 @@ def test_ingestion_llm_none_keeps_heuristic() -> None:
     )
     service.run_source(JobSource.REMOTE)
     assert [r.text for r in jobs.jobs[0].requirements] == ["Python"]
+
+
+def test_ingestion_llm_preserves_emphasis_requirements() -> None:
+    extractor = _StubExtractor(
+        (
+            Requirement(
+                text="Python",
+                classification=RequirementClassification.UNPROVEN,
+                weight=7,
+            ),
+            Requirement(
+                text="Kubernetes",
+                classification=RequirementClassification.UNPROVEN,
+                weight=7,
+            ),
+        )
+    )
+    item = replace(
+        ingested_item(),
+        description=_long_description(),
+        emphasized=("Kubernetes",),
+    )
+    service, _, jobs = build_ingestion_service(
+        {JobSource.REMOTE: StubFetcher(JobSource.REMOTE, (item,))},
+        requirement_extractor=extractor,
+    )
+    service.run_source(JobSource.REMOTE)
+    reqs = jobs.jobs[0].requirements
+    # The LLM's duplicate of the emphasized term folds away; the
+    # posting-flagged weight survives the wholesale replacement.
+    assert [(r.text, r.weight) for r in reqs] == [("Kubernetes", 9), ("Python", 7)]

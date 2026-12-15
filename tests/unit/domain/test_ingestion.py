@@ -13,7 +13,12 @@ from job_tracker_api.domain.ingestion import (
     IngestionRunStatus,
     IngestionUnsupportedError,
 )
-from job_tracker_api.domain.job_types import JobArea, JobLevel, JobSource
+from job_tracker_api.domain.job_types import (
+    EMPHASIS_TERMS_MAX_COUNT,
+    JobArea,
+    JobLevel,
+    JobSource,
+)
 from job_tracker_api.domain.validation import DomainValidationError
 
 NOW = datetime(2026, 1, 1, tzinfo=UTC)
@@ -95,6 +100,28 @@ def test_ingested_job_normalizes_tags() -> None:
         tags=("Python", "django", "python"),
     )
     assert job.tags == ("django", "python")
+
+
+def test_ingested_job_cleans_emphasized_terms() -> None:
+    job = IngestedJob(
+        url="https://example.com/j/1",
+        title="T",
+        company="C",
+        location="L",
+        emphasized=("  Kubernetes  ", "kubernetes", "", "x" * 200),
+    )
+    assert job.emphasized == ("Kubernetes",)
+
+
+def test_ingested_job_caps_emphasized_terms() -> None:
+    job = IngestedJob(
+        url="https://example.com/j/1",
+        title="T",
+        company="C",
+        location="L",
+        emphasized=tuple(f"term{i}" for i in range(EMPHASIS_TERMS_MAX_COUNT + 10)),
+    )
+    assert len(job.emphasized) == EMPHASIS_TERMS_MAX_COUNT
 
 
 def test_run_draft_rejects_negative_counts() -> None:

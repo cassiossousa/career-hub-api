@@ -23,13 +23,15 @@ from job_tracker_api.domain.job_documents import (
     RequirementClassification,
 )
 from job_tracker_api.domain.job_types import REQUIREMENTS_MAX_COUNT
-from job_tracker_api.domain.jobs import JobRepository
+from job_tracker_api.domain.jobs import Job, JobRepository
 from job_tracker_api.domain.llm import LlmGateway
+from job_tracker_api.domain.requirement_emphasis import EMPHASIS_PRESERVE_MIN_WEIGHT
 from job_tracker_api.domain.requirement_extract import (
     MAX_ITEM_CHARS,
     NICE_SECTION_WEIGHT,
     REQUIRED_SECTION_WEIGHT,
     RequirementExtractor,
+    _fold,
 )
 from job_tracker_api.domain.validation import (
     DomainValidationError,
@@ -185,6 +187,28 @@ def enrich_requirements(
         _enrich_one(extractor, jobs, candidate)
 
 
+def _emphasis_preserved(job: Job | None) -> tuple[Requirement, ...]:
+    """Emphasis-derived requirements survive LLM replacement — the posting
+    itself flagged them, so the extractor cannot demote them."""
+    requirements = job.requirements if job is not None else ()
+    return tuple(r for r in requirements if r.weight >= EMPHASIS_PRESERVE_MIN_WEIGHT)
+
+
+def _merge_enriched(
+    preserved: tuple[Requirement, ...],
+    extracted: tuple[Requirement, ...],
+) -> tuple[Requirement, ...]:
+    merged = list(preserved)
+    seen = {_fold(req.text) for req in preserved}
+    for requirement in extracted:
+        key = _fold(requirement.text)
+        if key in seen or len(merged) >= REQUIREMENTS_MAX_COUNT:
+            continue
+        seen.add(key)
+        merged.append(requirement)
+    return tuple(merged)
+
+
 def _enrich_one(
     extractor: RequirementExtractor,
     jobs: JobRepository,
@@ -194,6 +218,10 @@ def _enrich_one(
     try:
         requirements = extractor.extract(title=title, description=description)
         if requirements:
-            jobs.update(job_id, JobPatch(requirements=requirements))
+            preserved = _emphasis_preserved(jobs.get(job_id))
+            jobs.update(
+                job_id,
+                JobPatch(requirements=_merge_enriched(preserved, requirements)),
+            )
     except Exception:
         return  # enrichment must never sink an ingestion run

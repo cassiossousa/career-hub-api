@@ -105,3 +105,17 @@ class TestParseGupyJobs:
         assert item.salary_min is None
         assert item.salary_max is None
         assert item.salary_period is None
+
+    def test_bolded_description_terms_become_emphasized(self) -> None:
+        (item,) = parse_gupy_jobs(
+            _page(
+                _job(
+                    15,
+                    description=(
+                        "<p>Buscamos dev com <strong>Python</strong> e <b>FastAPI</b>.</p>"
+                    ),
+                )
+            )
+        )
+        assert item.emphasized == ("Python", "FastAPI")
+        assert "Python" in item.description

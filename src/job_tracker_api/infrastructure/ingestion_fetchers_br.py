@@ -23,7 +23,7 @@ from job_tracker_api.infrastructure.ingestion_parsers import dedupe_jobs
 from job_tracker_api.infrastructure.ingestion_parsers_cate import (
     CATE_AJAX_URL,
     CATE_LISTING_URL,
-    parse_cate_vaga_detail,
+    parse_cate_vaga_detail_parts,
     parse_cate_vagas,
 )
 from job_tracker_api.infrastructure.ingestion_parsers_empregos import (
@@ -167,11 +167,11 @@ class CateFetcher:
 
     @staticmethod
     def _merge_detail(item: IngestedJob, html: str) -> IngestedJob:
-        detail = parse_cate_vaga_detail(html)
+        detail, emphasized = parse_cate_vaga_detail_parts(html)
         if not detail:
             return item
         merged = "\n\n".join(part for part in (item.description, detail) if part)
-        return replace(item, description=merged)
+        return replace(item, description=merged, emphasized=item.emphasized + emphasized)
 
 
 class GupyFetcher:

@@ -19,6 +19,7 @@ from job_tracker_api.domain.validation import TAG_MAX_COUNT
 from job_tracker_api.infrastructure.ingestion_parsers import (
     _as_str,
     _fold,
+    html_emphasis_terms,
     html_to_text,
     normalize_mixed_separators,
     slugify_tag,
@@ -175,13 +176,14 @@ def _vaga_to_ingested_job(item: dict[str, object]) -> IngestedJob | None:
     salary_min, salary_max = _salary(item.get("salario"))
     modalidade = _as_str(item.get("modalidade")).lower()
     home_office = _as_str(item.get("home_office")).lower()
+    raw_description = _as_str(item.get("descricao"))
     return IngestedJob(
         url=url,
         title=title,
         company=company,
         location=_vaga_location(item),
         external_id=f"solides-{job_id}",
-        description=html_to_text(_as_str(item.get("descricao"))),
+        description=html_to_text(raw_description),
         remote=_vaga_remote(modalidade, home_office),
         posted_at=_posted_at(item.get("publicado_em")),
         level=_level(item.get("senioridade")),
@@ -191,6 +193,7 @@ def _vaga_to_ingested_job(item: dict[str, object]) -> IngestedJob | None:
         salary_period=_salary_period_for(salary_label) if salary_min is not None else None,
         contract_type=_vaga_contract(item),
         tags=_vaga_tags(item),
+        emphasized=html_emphasis_terms(raw_description),
     )
 
 

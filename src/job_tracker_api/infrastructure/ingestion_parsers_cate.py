@@ -17,7 +17,11 @@ from bs4.element import Tag
 
 from job_tracker_api.domain.ingestion import IngestedJob
 from job_tracker_api.domain.job_types import JobLevel, SalaryPeriod
-from job_tracker_api.infrastructure.ingestion_parsers import _fold, html_to_text
+from job_tracker_api.infrastructure.ingestion_parsers import (
+    _fold,
+    html_emphasis_terms,
+    html_to_text,
+)
 from job_tracker_api.infrastructure.ingestion_salary import _salary_period
 
 CATE_BASE_URL = "https://cate.prefeitura.sp.gov.br"
@@ -135,6 +139,19 @@ def parse_cate_vagas(html: str) -> tuple[IngestedJob, ...]:
     return tuple(jobs)
 
 
+def parse_cate_vaga_detail_parts(html: str) -> tuple[str | None, tuple[str, ...]]:
+    """Detail text plus bolded emphasis terms from the same cleaned body."""
+    soup = BeautifulSoup(html, "html.parser")
+    body = soup.select_one(".desc-vaga-body")
+    if body is None:
+        return None, ()
+    for tag in body.select(".desc-vaga-header, .alert-cursos, button, svg, script, style"):
+        tag.decompose()
+    text = html_to_text(str(body))
+    emphasized = html_emphasis_terms(str(body))
+    return (text or None), emphasized
+
+
 def parse_cate_vaga_detail(html: str) -> str | None:
     """Extract the posting text from a ``get_vaga_descricao_sidebar`` payload.
 
@@ -144,11 +161,4 @@ def parse_cate_vaga_detail(html: str) -> str | None:
     they are decomposed before text extraction so the stored description
     carries only the vaga content ("Sobre a vaga", requirements, benefits).
     """
-    soup = BeautifulSoup(html, "html.parser")
-    body = soup.select_one(".desc-vaga-body")
-    if body is None:
-        return None
-    for tag in body.select(".desc-vaga-header, .alert-cursos, button, svg, script, style"):
-        tag.decompose()
-    text = html_to_text(str(body))
-    return text or None
+    return parse_cate_vaga_detail_parts(html)[0]

@@ -48,6 +48,7 @@ def test_parse_weworkremotely_extracts_company_and_role() -> None:
     assert first.external_id.startswith("wwr-")
     assert "Hello" in first.description
     assert "world" in first.description
+    assert first.emphasized == ("world",)
     assert "<" not in first.description
 
 

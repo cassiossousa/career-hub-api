@@ -23,6 +23,8 @@ from job_tracker_api.domain.ingestion_runs import (
 )
 from job_tracker_api.domain.job_types import (
     CONTRACT_TYPE_MAX_LENGTH,
+    EMPHASIS_TERM_MAX_LENGTH,
+    EMPHASIS_TERMS_MAX_COUNT,
     URL_MAX_LENGTH,
     JobArea,
     JobLevel,
@@ -84,6 +86,9 @@ class IngestedJob:
     contract_type: str | None = None
     source_score: float | None = None
     tags: tuple[str, ...] = ()
+    # Bold/emphasized phrases recovered from the source markup before
+    # html_to_text flattened it; merged into requirements at ingest.
+    emphasized: tuple[str, ...] = ()
 
     def __post_init__(self) -> None:
         _clean_text_fields(self)
@@ -94,6 +99,7 @@ class IngestedJob:
             object.__setattr__(self, "currency", _validate_currency(self.currency))
         object.__setattr__(self, "source_score", _clean_source_score(self.source_score))
         object.__setattr__(self, "tags", clean_tags(self.tags))
+        object.__setattr__(self, "emphasized", _clean_emphasis(self.emphasized))
         _require_nonneg_int(self.salary_min, "salary_min")
         _require_nonneg_int(self.salary_max, "salary_max")
         if self.posted_at is not None and self.posted_at.tzinfo is None:
@@ -129,6 +135,23 @@ def _clean_text_fields(job: IngestedJob) -> None:
             max_length=CONTRACT_TYPE_MAX_LENGTH,
         ),
     )
+
+
+def _clean_emphasis(terms: tuple[str, ...]) -> tuple[str, ...]:
+    cleaned: list[str] = []
+    seen: set[str] = set()
+    for term in terms:
+        stripped = term.strip()
+        if not stripped or len(stripped) > EMPHASIS_TERM_MAX_LENGTH:
+            continue
+        text = clean_text(stripped, field="emphasized term", max_length=EMPHASIS_TERM_MAX_LENGTH)
+        key = text.casefold()
+        if key not in seen:
+            seen.add(key)
+            cleaned.append(text)
+        if len(cleaned) >= EMPHASIS_TERMS_MAX_COUNT:
+            break
+    return tuple(cleaned)
 
 
 def _is_bad_score(value: float) -> bool:

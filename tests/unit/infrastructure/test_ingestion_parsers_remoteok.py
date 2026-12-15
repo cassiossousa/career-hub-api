@@ -47,6 +47,22 @@ def test_parse_remoteok_skips_legal_notice_and_parses_jobs() -> None:
     assert "<" not in job.description
 
 
+def test_parse_remoteok_bold_terms_become_emphasized() -> None:
+    payload = [
+        {
+            "id": "5",
+            "position": "Dev",
+            "company": "X",
+            "location": "EU",
+            "url": "https://x.co/5",
+            "description": "<p>We use <b>Kubernetes</b> daily</p>",
+            "date": 1700000000,
+        }
+    ]
+    (job,) = parse_remoteok(payload)
+    assert job.emphasized == ("Kubernetes",)
+
+
 def test_parse_remoteok_rejects_non_list() -> None:
     with pytest.raises(ValueError, match="not a list"):
         parse_remoteok({"not": "a list"})

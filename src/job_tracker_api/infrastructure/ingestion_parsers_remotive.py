@@ -13,6 +13,7 @@ from job_tracker_api.domain.job_types import SalaryPeriod
 from job_tracker_api.infrastructure.ingestion_parsers import (
     _as_str,
     _parse_iso_datetime,
+    html_emphasis_terms,
     html_to_text,
     slugify_tag,
 )
@@ -84,4 +85,5 @@ def _remotive_job(item: dict[str, object]) -> IngestedJob | None:
         currency=currency,
         salary_period=salary_period,
         tags=_remotive_tags(item, category),
+        emphasized=html_emphasis_terms(_as_str(item.get("description"))),
     )

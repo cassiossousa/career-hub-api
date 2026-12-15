@@ -11,7 +11,10 @@ from job_tracker_api.domain.job_documents import JobDraft
 from job_tracker_api.domain.job_filters import FilterSubject, evaluate_filter_result
 from job_tracker_api.domain.job_types import JobLevel, JobSource, SalaryPeriod
 from job_tracker_api.domain.portfolio import PortfolioFilters
-from job_tracker_api.domain.requirement_extract import extract_requirements
+from job_tracker_api.domain.requirement_emphasis import (
+    extract_requirements,
+    merge_emphasis_terms,
+)
 
 
 def to_job_draft(source: JobSource, item: IngestedJob, filters: PortfolioFilters) -> JobDraft:
@@ -40,7 +43,9 @@ def to_job_draft(source: JobSource, item: IngestedJob, filters: PortfolioFilters
         currency=item.currency or "BRL",
         salary_period=item.salary_period or SalaryPeriod.UNKNOWN,
         contract_type=item.contract_type,
-        requirements=extract_requirements(item.title, item.description),
+        requirements=merge_emphasis_terms(
+            extract_requirements(item.title, item.description), item.emphasized
+        ),
         tags=item.tags,
         filter_result=result,
     )

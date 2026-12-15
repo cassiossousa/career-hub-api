@@ -14,6 +14,7 @@ from datetime import UTC, datetime
 from job_tracker_api.domain.ingestion import IngestedJob
 from job_tracker_api.domain.job_types import SalaryPeriod
 from job_tracker_api.infrastructure.ingestion_parsers import (
+    html_emphasis_terms,
     html_to_text,
     slugify_tag,
 )
@@ -182,6 +183,7 @@ def _greenhouse_job(
         salary_period=salary_period,
         tags=_named_tag_slugs(posting.get("departments"))
         + _named_tag_slugs(posting.get("offices")),
+        emphasized=html_emphasis_terms(content),
     )
 
 

@@ -68,6 +68,23 @@ class TestParseLeverBoard:
         assert item.salary_period == SalaryPeriod.ANNUAL
         assert item.contract_type == "Full-time"
 
+    def test_bolded_list_content_becomes_emphasized(self) -> None:
+        payload = [
+            {
+                "id": "job-9",
+                "text": "Engineer",
+                "hostedUrl": "https://jobs.lever.co/acme/job-9",
+                "categories": {},
+                "descriptionPlain": "Body",
+                "lists": [
+                    {"text": "Requirements", "content": "<p>Must have <strong>Go</strong></p>"},
+                ],
+                "createdAt": 1746057600000,
+            }
+        ]
+        (item,) = parse_lever_board(payload, company="acme")
+        assert item.emphasized == ("Go",)
+
     def test_invalid_salary_currency_degrades_to_none(self) -> None:
         payload = [
             {

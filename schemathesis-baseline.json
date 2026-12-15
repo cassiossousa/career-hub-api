@@ -31,6 +31,16 @@
       "first_seen": "2026-11-28",
       "last_seen": "2026-11-28",
       "reason": "Cascade-delete false positive: deleting the contact removes the application_contacts link (ADR 0018), so a later detach correctly returns 404. Schemathesis cannot see cross-endpoint cascades."
+    },
+    {
+      "id": "3c41cd",
+      "operation": "POST /api/applications",
+      "check": "ensure_resource_availability",
+      "failure": "EnsureResourceAvailability",
+      "signature": "",
+      "first_seen": "2026-12-15",
+      "last_seen": "2026-12-15",
+      "reason": "Optional sub-resource false positive: POST /api/applications creates the application row but not a cover letter, so GET .../cover-letter legitimately returns the documented 404 'has no cover letter'. Schemathesis assumes every created resource exposes all linked sub-resources."
     }
   ]
 }

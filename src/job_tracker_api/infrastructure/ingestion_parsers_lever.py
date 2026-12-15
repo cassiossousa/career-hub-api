@@ -12,7 +12,10 @@ from datetime import UTC, datetime
 
 from job_tracker_api.domain.ingestion import IngestedJob
 from job_tracker_api.domain.job_types import SalaryPeriod
-from job_tracker_api.infrastructure.ingestion_parsers import html_to_text
+from job_tracker_api.infrastructure.ingestion_parsers import (
+    html_emphasis_terms,
+    html_to_text,
+)
 from job_tracker_api.infrastructure.ingestion_parsers_boards import (
     _as_dict,
     _as_str,
@@ -46,6 +49,17 @@ def _lever_description(posting: dict[str, object]) -> str:
             parts.append(f"{heading}\n{body}" if heading else body)
     parts.append(_as_str(posting.get("additionalPlain")))
     return "\n\n".join(part for part in parts if part)
+
+
+def _lever_emphasis(posting: dict[str, object]) -> tuple[str, ...]:
+    """Bolded phrases inside structured ``lists`` section HTML."""
+    terms: list[str] = []
+    lists = posting.get("lists")
+    if isinstance(lists, list):
+        for section in lists:
+            if isinstance(section, dict):
+                terms.extend(html_emphasis_terms(_as_str(section.get("content"))))
+    return tuple(terms)
 
 
 def _salary_bound(value: object) -> int | None:
@@ -97,6 +111,7 @@ def _lever_job(posting: dict[str, object], *, company: str, display: str) -> Ing
         currency=currency,
         salary_period=salary_period,
         contract_type=_as_str(categories.get("commitment")) or None,
+        emphasized=_lever_emphasis(posting),
     )
 
 

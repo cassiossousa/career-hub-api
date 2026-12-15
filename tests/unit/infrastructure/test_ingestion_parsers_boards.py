@@ -35,6 +35,21 @@ class TestParseGreenhouseBoard:
         assert item.posted_at is not None
         assert item.posted_at.tzinfo is not None
 
+    def test_bolded_content_terms_become_emphasized(self) -> None:
+        payload = {
+            "jobs": [
+                {
+                    "id": 301,
+                    "title": "Backend Engineer",
+                    "absolute_url": "https://boards.greenhouse.io/acme/jobs/301",
+                    "location": {"name": "Remote"},
+                    "content": "<p>We need <strong>Python</strong> and <b>Postgres</b></p>",
+                }
+            ]
+        }
+        (item,) = parse_greenhouse_board(payload, board="acme")
+        assert item.emphasized == ("Python", "Postgres")
+
     def test_pay_input_ranges_drive_salary_fields(self) -> None:
         payload = {
             "jobs": [
