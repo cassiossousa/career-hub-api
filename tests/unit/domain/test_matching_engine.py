@@ -8,6 +8,10 @@ superseded ``tfidf`` cosine — at its configured weight.
 
 from __future__ import annotations
 
+from collections import Counter
+
+import pytest
+
 from job_tracker_api.domain.job_documents import (
     JobDraft,
     Requirement,
@@ -15,7 +19,7 @@ from job_tracker_api.domain.job_documents import (
 )
 from job_tracker_api.domain.job_types import JobArea, JobLevel, JobSource
 from job_tracker_api.domain.matching import MatchAlgorithm, score_match
-from job_tracker_api.domain.matching_engine import _HYBRID_WEIGHTS
+from job_tracker_api.domain.matching_engine import _HYBRID_WEIGHTS, cosine
 from job_tracker_api.domain.portfolio import (
     PortfolioBasics,
     PortfolioContent,
@@ -155,3 +159,16 @@ class TestCandidateFieldWeighting:
         candidate = PortfolioContent(basics=_basics(), summary="Nothing relevant.")
         result = score_match(job, candidate, MatchAlgorithm.KEYWORD, BASELINE)
         assert result.requirements[0].matched is False
+
+
+class TestCosineEdgeCases:
+    def test_empty_vocab_returns_zero(self) -> None:
+        assert cosine(Counter(), Counter(), {}) == 0.0
+
+    def test_zero_norm_side_returns_zero(self) -> None:
+        assert cosine(Counter({"a": 1}), Counter(), {"a": 1.0}) == 0.0
+        assert cosine(Counter(), Counter({"a": 1}), {"a": 1.0}) == 0.0
+
+    def test_identical_vectors_score_one(self) -> None:
+        tf = Counter({"a": 2, "b": 1})
+        assert cosine(tf, tf, {"a": 1.0, "b": 1.0}) == pytest.approx(1.0)

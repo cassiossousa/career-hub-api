@@ -193,6 +193,13 @@ class TestNormalizeMidpoint:
             is None
         )
 
+    def test_unknown_target_period_excludes(self) -> None:
+        peer = _peer(9, 1000, 3000)
+        assert (
+            normalize_midpoint(peer, currency="BRL", period=SalaryPeriod.UNKNOWN, fx_rates=None)
+            is None
+        )
+
     def test_missing_salary_excludes(self) -> None:
         peer = replace(_peer(9, 1000, 3000), salary_min=None)
         assert (

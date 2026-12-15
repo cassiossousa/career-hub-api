@@ -224,3 +224,9 @@ class TestAllowlistCovers:
     def test_unrelated_path_not_covered(self) -> None:
         assert not gate.allowlist_covers("scripts/x.py", "scripts/y.py")
         assert not gate.allowlist_covers("scripts/", "alembic/env.py")
+
+
+def test_unparseable_test_file_has_no_real_assertions(tmp_path: Path) -> None:
+    bad = tmp_path / "test_broken.py"
+    bad.write_text("def test_x(:\n", encoding="utf-8")
+    assert gate.test_file_has_real_assertions(bad) is False

@@ -212,3 +212,117 @@ class TestMergedMetrics:
         metrics = metrics_for(outer, source.splitlines(), elif_nodes(tree))
         # The inner `if` belongs to inner()'s scope, not outer's.
         assert metrics["cyclomatic"] == 1
+
+
+def _metrics(source: str) -> dict[str, int]:
+    tree = ast.parse(textwrap.dedent(source))
+    func = function_nodes(tree)[0]
+    return metrics_for(func, textwrap.dedent(source).splitlines(), elif_nodes(tree))
+
+
+class TestCognitiveMetrics:
+    def test_try_except_scores_handler(self) -> None:
+        m = _metrics(
+            "def f(x):\n"
+            "    try:\n"
+            "        return x\n"
+            "    except ValueError:\n"
+            "        return 0\n"
+        )
+        assert m["cognitive"] == 1
+        assert m["cyclomatic"] == 2
+
+    def test_for_else_loop_scores_once(self) -> None:
+        m = _metrics(
+            "def f(xs):\n"
+            "    for x in xs:\n"
+            "        print(x)\n"
+            "    else:\n"
+            "        print('done')\n"
+        )
+        assert m["cognitive"] == 1
+
+    def test_while_loop_scores(self) -> None:
+        m = _metrics("def f(x):\n    while x:\n        x -= 1\n")
+        assert m["cognitive"] == 1
+
+    def test_match_statement_scores(self) -> None:
+        m = _metrics(
+            "def f(x):\n"
+            "    match x:\n"
+            "        case 1:\n"
+            "            return 'a'\n"
+            "        case _ if x > 0:\n"
+            "            return 'b'\n"
+        )
+        assert m["cognitive"] == 1
+        assert m["cyclomatic"] == 2
+
+    def test_boolop_and_ifexp_score(self) -> None:
+        m = _metrics(
+            "def f(a, b, c):\n"
+            "    if a and b and c:\n"
+            "        return 1\n"
+            "    return 2 if a else 3\n"
+        )
+        # if(+1) + boolop(+1) + ifexp(+1)
+        assert m["cognitive"] == 3
+
+    def test_recursive_call_scores(self) -> None:
+        m = _metrics("def fact(n):\n    if n <= 1:\n        return 1\n    return n * fact(n - 1)\n")
+        # if(+1) + self-call(+1); the comparison adds nothing.
+        assert m["cognitive"] == 2
+
+    def test_elif_chain_flat_cognitive_and_depth(self) -> None:
+        m = _metrics(
+            "def f(x):\n"
+            "    if x == 1:\n"
+            "        return 1\n"
+            "    elif x == 2:\n"
+            "        return 2\n"
+            "    else:\n"
+            "        return 3\n"
+        )
+        # outer if +1, elif hybrid +1, plain else +1; elif adds no depth.
+        assert m["cognitive"] == 3
+        assert m["depth"] == 1
+
+    def test_nested_scope_not_counted(self) -> None:
+        m = _metrics(
+            "def f(x):\n"
+            "    def inner(y):\n"
+            "        if y:\n"
+            "            return 1\n"
+            "        return 0\n"
+            "    return inner(x)\n"
+        )
+        assert m["cognitive"] == 0
+        assert m["cyclomatic"] == 1
+        assert m["depth"] == 1
+
+    def test_nested_blocks_depth(self) -> None:
+        m = _metrics(
+            "def f(x):\n"
+            "    for i in x:\n"
+            "        if i:\n"
+            "            while i:\n"
+            "                i -= 1\n"
+        )
+        assert m["depth"] == 3
+        assert m["cognitive"] == 6  # 1 + 2 + 3 nesting increments
+
+
+def test_cyclomatic_counts_comprehension_filters() -> None:
+    m = _metrics("def f(xs):\n    return [x for x in xs if x > 0]\n")
+    assert m["cyclomatic"] == 2
+
+
+def test_depth_skips_nested_function_scope() -> None:
+    m = _metrics(
+        "def f(x):\n"
+        "    if x:\n"
+        "        def g():\n"
+        "            return 1\n"
+        "        return g()\n"
+    )
+    assert m["depth"] == 1

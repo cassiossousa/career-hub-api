@@ -128,3 +128,22 @@ class TestImportsOf:
         path = self._write(tmp_path, "bad.py", "def broken(:\n")
         with pytest.raises(SyntaxError):
             imports_of(path, "job_tracker_api.bad")
+
+
+class TestImportGraphEdges:
+    def test_relative_import_beyond_package_top_is_ignored(self, tmp_path: Path) -> None:
+        path = tmp_path / "mod.py"
+        path.write_text("from ...deep import thing\n", encoding="utf-8")
+        # job_tracker_api.mod has a one-part package; level 3 climbs past it.
+        assert imports_of(path, "job_tracker_api.mod") == set()
+
+    def test_non_package_absolute_imports_ignored(self, tmp_path: Path) -> None:
+        path = tmp_path / "mod.py"
+        path.write_text("from os import path as p\nimport sys\n", encoding="utf-8")
+        assert imports_of(path, "job_tracker_api.mod") == set()
+
+    def test_init_relative_beyond_top_ignored(self, tmp_path: Path) -> None:
+        path = tmp_path / "__init__.py"
+        path.write_text("from .. import sibling\n", encoding="utf-8")
+        # job_tracker_api is the top package; ".." has nowhere to go.
+        assert imports_of(path, "job_tracker_api") == set()

@@ -179,3 +179,57 @@ class TestCheckFile:
         before = len(arch.violations)
         arch.check_file(arch.SRC / "domain" / "jobs.py")
         assert len(arch.violations) == before
+
+
+class TestRemainingBranches:
+    def test_unit_helper_file_without_test_prefix_returns_early(self) -> None:
+        probe = _write_probe("unit/domain/helper_probe_tmp.py", "X = 1\n")
+        try:
+            arch.check_test_file(probe)
+        finally:
+            _remove(probe)
+        assert arch.violations == []
+
+    def test_unit_layer_rejects_deep_or_non_py(self) -> None:
+        path = arch.TESTS / "unit" / "domain" / "sub" / "x.py"
+        assert _unit_layer(("unit", "domain", "sub", "x.py"), path) is None
+        assert (
+            _unit_layer(("unit", "domain", "x.txt"), arch.TESTS / "unit" / "domain" / "x.txt")
+            is None
+        )
+
+    def test_flags_private_unit_module_import(self) -> None:
+        probe = _write_probe(
+            "unit/domain/test_probe_tmp.py",
+            "import tests.unit.domain.test_jobs\n",
+        )
+        try:
+            arch.check_test_file(probe)
+        finally:
+            _remove(probe)
+        assert any("private unit module" in v for v in arch.violations)
+
+    def test_support_file_rejects_non_domain_import(self) -> None:
+        probe = _write_probe(
+            "support/probe_helper_tmp.py",
+            "import job_tracker_api.services.jobs\n",
+        )
+        try:
+            arch.check_test_file(probe)
+        finally:
+            _remove(probe)
+        assert any("tests.support may only import domain" in v for v in arch.violations)
+
+    def test_support_file_allows_domain_import(self) -> None:
+        probe = _write_probe(
+            "support/probe_helper_tmp.py",
+            "import job_tracker_api.domain.jobs\n",
+        )
+        try:
+            arch.check_test_file(probe)
+        finally:
+            _remove(probe)
+        assert arch.violations == []
+
+    def test_main_clean_repo_returns_zero(self) -> None:
+        assert arch.main() == 0

@@ -219,8 +219,8 @@ def is_target(rel: str, *, root: Path = ROOT) -> bool:
         return False
     if rel.startswith(SCRIPTS_PREFIX):
         return True
-    if not rel.startswith(SRC_PREFIX):
-        return False
+    # Anything reaching here starts with src/job_tracker_api/ — the exempt
+    # check above already rejected every other prefix.
     if PurePosixPath(rel).name != "__init__.py":
         return True
     return _is_non_barrel_init(root / rel)

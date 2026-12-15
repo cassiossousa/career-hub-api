@@ -183,10 +183,10 @@ def _resolve_from(module: str, level: int, is_init: bool) -> str:
 
 
 def _absolute_bases(node: ast.ImportFrom) -> list[str]:
-    if node.module is None:
-        return []
-    if node.module == PKG or node.module.startswith(PKG + "."):
-        return [node.module]
+    # Only reached for level == 0, where module is always set; "" misses PKG.
+    module = node.module or ""
+    if module == PKG or module.startswith(PKG + "."):
+        return [module]
     return []
 
 
@@ -233,9 +233,8 @@ def build_src_graph() -> dict[str, set[str]]:
     for path in sorted(SRC_ROOT.rglob("*.py")):
         rel = path.relative_to(ROOT).as_posix()
         name = module_name_for(rel)
-        if name is None:
-            continue
-        graph[name] = imports_of(path, name)
+        if name is not None:  # rglob under SRC_ROOT always yields src .py paths
+            graph[name] = imports_of(path, name)
     return graph
 
 

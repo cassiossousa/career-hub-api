@@ -113,3 +113,16 @@ class TestWhereClauses:
         clauses = _order_by(JobSortOrder.POSTED_DESC)
         assert len(clauses) == 2
         assert "posted_at" in str(clauses[0])
+
+
+class TestCategoricalClauses:
+    def test_location_and_locations_add_like_clauses(self) -> None:
+        from job_tracker_api.infrastructure.repositories._job_rows import categorical_clauses
+
+        clauses = categorical_clauses(JobFilter(location="Remote", locations=("Berlin", "Lisbon")))
+        assert len(clauses) == 3
+
+    def test_no_location_constraints_adds_none(self) -> None:
+        from job_tracker_api.infrastructure.repositories._job_rows import categorical_clauses
+
+        assert categorical_clauses(JobFilter()) == []
