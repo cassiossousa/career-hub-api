@@ -24,7 +24,6 @@ from job_tracker_api.domain.ingestion_runs import (
 from job_tracker_api.domain.job_types import (
     CONTRACT_TYPE_MAX_LENGTH,
     EMPHASIS_TERM_MAX_LENGTH,
-    EMPHASIS_TERMS_MAX_COUNT,
     URL_MAX_LENGTH,
     JobArea,
     JobLevel,
@@ -53,6 +52,7 @@ __all__ = [
 ]
 
 MAX_INGESTED_DESCRIPTION_LENGTH = 20_000
+EMPHASIS_TERMS_MAX_COUNT = 20
 
 
 class IngestionUnsupportedError(LookupError):

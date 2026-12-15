@@ -18,8 +18,9 @@ from job_tracker_api.domain.application_events import (
     ApplicationEventRepository,
 )
 from job_tracker_api.domain.apply_answers import AnswerContext, resolve_answers
-from job_tracker_api.domain.apply_artifacts import COVER_LETTER_FILENAME, RESUME_CONTENT_TYPE
+from job_tracker_api.domain.apply_artifacts import RESUME_CONTENT_TYPE
 from job_tracker_api.domain.apply_forms import (
+    COVER_LETTER_FILENAME,
     ApplyAnswerSource,
     AtsGateway,
     AtsInspection,

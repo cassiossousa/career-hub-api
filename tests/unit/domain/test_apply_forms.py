@@ -5,6 +5,7 @@ from __future__ import annotations
 import pytest
 
 from job_tracker_api.domain.apply_forms import (
+    APPLY_FORM_SECTION_MAX_LENGTH,
     ApplyAnswerSource,
     ApplyFormField,
     ApplyFormFieldKind,
@@ -32,6 +33,12 @@ class TestApplyFormField:
     def test_blank_option_rejected(self) -> None:
         with pytest.raises(DomainValidationError):
             ApplyFormField(key="q", label="Q", options=("ok", "  "))
+
+    def test_section_is_bounded_and_cleaned(self) -> None:
+        field = ApplyFormField(key="q", label="Q", section="  Education  ")
+        assert field.section == "Education"
+        with pytest.raises(DomainValidationError):
+            ApplyFormField(key="q", label="Q", section="x" * (APPLY_FORM_SECTION_MAX_LENGTH + 1))
 
 
 class TestProposedAnswer:

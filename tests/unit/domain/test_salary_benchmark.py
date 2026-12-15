@@ -13,9 +13,11 @@ from job_tracker_api.domain.salary_benchmark import (
     benchmark_stats,
     classify_salary_confidence,
     compute_salary_percentiles,
+    from_annual,
     location_bucket,
     normalize_midpoint,
     pick_peer_group,
+    to_annual,
 )
 from tests.support.fakes.builders import job
 
@@ -197,3 +199,13 @@ class TestNormalizeMidpoint:
             normalize_midpoint(peer, currency="BRL", period=SalaryPeriod.MONTHLY, fx_rates=None)
             is None
         )
+
+
+class TestPeriodConversion:
+    def test_annualize_and_back(self) -> None:
+        assert to_annual(1000, SalaryPeriod.MONTHLY) == 12000
+        assert to_annual(50, SalaryPeriod.HOURLY) == 104000
+        assert to_annual(5000, SalaryPeriod.ANNUAL) == 5000
+        assert to_annual(5000, SalaryPeriod.UNKNOWN) is None
+        assert from_annual(12000, SalaryPeriod.MONTHLY) == 1000
+        assert from_annual(12000, SalaryPeriod.UNKNOWN) is None

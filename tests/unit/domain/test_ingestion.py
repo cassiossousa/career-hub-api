@@ -8,13 +8,13 @@ from datetime import UTC, datetime
 import pytest
 
 from job_tracker_api.domain.ingestion import (
+    EMPHASIS_TERMS_MAX_COUNT,
     IngestedJob,
     IngestionRunDraft,
     IngestionRunStatus,
     IngestionUnsupportedError,
 )
 from job_tracker_api.domain.job_types import (
-    EMPHASIS_TERMS_MAX_COUNT,
     JobArea,
     JobLevel,
     JobSource,
@@ -131,7 +131,7 @@ def test_run_draft_rejects_negative_counts() -> None:
 
 def test_run_draft_rejects_naive_timestamps() -> None:
     with pytest.raises(DomainValidationError):
-        replace(_draft(), started_at=datetime(2026, 1, 1)),  # noqa: DTZ001
+        (replace(_draft(), started_at=datetime(2026, 1, 1)),)  # noqa: DTZ001
 
 
 def test_unsupported_error_is_lookup_error() -> None:

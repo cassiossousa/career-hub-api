@@ -28,6 +28,7 @@ from job_tracker_api.domain.validation import (
     TouchpointId,
     clean_optional_text,
     clean_tags,
+    coerce_opt_enum,
 )
 
 TOUCHPOINT_COMPANY_MAX_LENGTH = 200
@@ -35,7 +36,6 @@ TOUCHPOINT_ROLE_MAX_LENGTH = 200
 TOUCHPOINT_RESUME_REF_MAX_LENGTH = 500
 TOUCHPOINT_NOTES_MAX_LENGTH = 2000
 TOUCHPOINT_TRANSCRIPT_MAX_LENGTH = 40_000
-TOUCHPOINT_Q_MAX_LENGTH = 200
 
 
 class TouchpointKind(StrEnum):
@@ -111,12 +111,6 @@ def _validate_salary_fields(draft: TouchpointDraft | TouchpointPatch) -> None:
     validate_salary_expectation(draft.salary_min, draft.salary_max, draft.salary_currency)
 
 
-def _coerce_opt_enum[EnumT: StrEnum](value: EnumT | str | None, enum: type[EnumT]) -> EnumT | None:
-    if value is None or isinstance(value, enum):
-        return value
-    return enum(value)
-
-
 def _clean_touchpoint_text_fields(
     source: TouchpointDraft | TouchpointPatch,
 ) -> tuple[str | None, str | None, str | None, str | None, str | None]:
@@ -170,11 +164,11 @@ class TouchpointDraft:
         object.__setattr__(
             self,
             "kind",
-            _coerce_opt_enum(self.kind, TouchpointKind) or TouchpointKind.CONVERSATION,
+            coerce_opt_enum(self.kind, TouchpointKind) or TouchpointKind.CONVERSATION,
         )
-        object.__setattr__(self, "channel", _coerce_opt_enum(self.channel, TouchpointChannel))
-        object.__setattr__(self, "outcome", _coerce_opt_enum(self.outcome, TouchpointOutcome))
-        object.__setattr__(self, "resume_kind", _coerce_opt_enum(self.resume_kind, ResumeKind))
+        object.__setattr__(self, "channel", coerce_opt_enum(self.channel, TouchpointChannel))
+        object.__setattr__(self, "outcome", coerce_opt_enum(self.outcome, TouchpointOutcome))
+        object.__setattr__(self, "resume_kind", coerce_opt_enum(self.resume_kind, ResumeKind))
         object.__setattr__(self, "salary_currency", _clean_currency_opt(self.salary_currency))
         _validate_salary_fields(self)
         _set_cleaned_text_fields(self)
@@ -215,11 +209,11 @@ class Touchpoint:
         object.__setattr__(
             self,
             "kind",
-            _coerce_opt_enum(self.kind, TouchpointKind) or TouchpointKind.CONVERSATION,
+            coerce_opt_enum(self.kind, TouchpointKind) or TouchpointKind.CONVERSATION,
         )
-        object.__setattr__(self, "channel", _coerce_opt_enum(self.channel, TouchpointChannel))
-        object.__setattr__(self, "outcome", _coerce_opt_enum(self.outcome, TouchpointOutcome))
-        object.__setattr__(self, "resume_kind", _coerce_opt_enum(self.resume_kind, ResumeKind))
+        object.__setattr__(self, "channel", coerce_opt_enum(self.channel, TouchpointChannel))
+        object.__setattr__(self, "outcome", coerce_opt_enum(self.outcome, TouchpointOutcome))
+        object.__setattr__(self, "resume_kind", coerce_opt_enum(self.resume_kind, ResumeKind))
         object.__setattr__(self, "tags", clean_tags(self.tags))
 
 
@@ -268,10 +262,10 @@ class TouchpointPatch:
         _check_patch_invariants(self)
         if self.occurred_at is not None:
             _require_aware_datetime(self.occurred_at, field="occurred_at")
-        object.__setattr__(self, "kind", _coerce_opt_enum(self.kind, TouchpointKind))
-        object.__setattr__(self, "channel", _coerce_opt_enum(self.channel, TouchpointChannel))
-        object.__setattr__(self, "outcome", _coerce_opt_enum(self.outcome, TouchpointOutcome))
-        object.__setattr__(self, "resume_kind", _coerce_opt_enum(self.resume_kind, ResumeKind))
+        object.__setattr__(self, "kind", coerce_opt_enum(self.kind, TouchpointKind))
+        object.__setattr__(self, "channel", coerce_opt_enum(self.channel, TouchpointChannel))
+        object.__setattr__(self, "outcome", coerce_opt_enum(self.outcome, TouchpointOutcome))
+        object.__setattr__(self, "resume_kind", coerce_opt_enum(self.resume_kind, ResumeKind))
         if self.salary_currency is not None:
             object.__setattr__(self, "salary_currency", _clean_currency_opt(self.salary_currency))
         _validate_patch_salary(self)

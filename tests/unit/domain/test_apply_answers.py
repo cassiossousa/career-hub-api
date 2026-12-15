@@ -8,11 +8,9 @@ from job_tracker_api.domain.apply_answers import (
     AnswerContext,
     resolve_answers,
 )
-from job_tracker_api.domain.apply_artifacts import (
+from job_tracker_api.domain.apply_forms import (
     COVER_LETTER_FILENAME,
     RESUME_FILENAME,
-)
-from job_tracker_api.domain.apply_forms import (
     ApplyAnswerSource,
     ApplyFormField,
     ApplyFormFieldKind,

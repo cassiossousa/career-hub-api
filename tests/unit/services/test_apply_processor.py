@@ -13,6 +13,7 @@ from typing import TYPE_CHECKING
 
 from job_tracker_api.domain.application_events import ApplicationEventKind
 from job_tracker_api.domain.apply_forms import (
+    COVER_LETTER_FILENAME,
     ApplyAnswerSource,
     ApplyFormField,
     ApplyFormFieldKind,
@@ -133,7 +134,7 @@ class TestInspect:
         assert run.proposed_answers["email"].value == "ada@example.com"
         # The deterministic cover-letter fallback still fires: the generic
         # form carries an unanswered cover-letter upload field.
-        assert "cover_letter.txt" in run.artifacts
+        assert COVER_LETTER_FILENAME in run.artifacts
 
     def test_inspect_empty_fields_uses_generic_checklist(self, harness: ApplyHarness) -> None:
         harness.ats.inspection = AtsInspection(fields=())
@@ -186,8 +187,8 @@ class TestCoverLetterDraft:
         assert run is not None
         answer = run.proposed_answers["cover"]
         assert answer.source is ApplyAnswerSource.AI
-        assert answer.value == "cover_letter.txt"
-        preview = run.artifacts["cover_letter.txt"]
+        assert answer.value == COVER_LETTER_FILENAME
+        preview = run.artifacts[COVER_LETTER_FILENAME]
         assert isinstance(preview, dict)
         assert preview["text"] == "Dear Acme, I am excited."
         kinds = [e.kind for e in harness.events.events]
@@ -206,8 +207,8 @@ class TestCoverLetterDraft:
         assert run is not None
         answer = run.proposed_answers["cover"]
         assert answer.source is ApplyAnswerSource.COVER_LETTER
-        assert answer.value == "cover_letter.txt"
-        preview = run.artifacts["cover_letter.txt"]
+        assert answer.value == COVER_LETTER_FILENAME
+        preview = run.artifacts[COVER_LETTER_FILENAME]
         assert isinstance(preview, dict)
         assert preview["text"] == "Stored letter"
         assert llm.calls == []

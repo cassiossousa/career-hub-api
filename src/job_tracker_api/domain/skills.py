@@ -20,11 +20,11 @@ from typing import Protocol
 from job_tracker_api.domain.skill_groups import (
     SkillGroupDefinition,
     SkillGroupLabels,
-    clean_labels,
 )
 from job_tracker_api.domain.validation import (
     DuplicateJobError,
     SkillId,
+    clean_labels,
     clean_skill_group_name,
     clean_text,
 )

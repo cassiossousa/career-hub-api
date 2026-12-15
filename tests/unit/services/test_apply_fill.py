@@ -19,7 +19,7 @@ from job_tracker_api.domain.apply_runs import (
 from job_tracker_api.domain.job_types import SalaryPeriod
 from job_tracker_api.domain.jobs import Job
 from job_tracker_api.domain.profile_facts import FactCategory, ProfileFactDraft
-from job_tracker_api.domain.validation import JobId
+from job_tracker_api.domain.validation import DomainValidationError, JobId
 from job_tracker_api.services.apply_fill import ApplyFillDeps, ApplyFillService
 from job_tracker_api.services.salary_benchmark import SalaryBenchmarkService
 from tests.support.fakes.builders import job
@@ -217,3 +217,14 @@ class TestSalaryExpectationSlot:
         plan = _service(harness).fill_plan(run.id)
         assert "cpf" not in plan.slots
         assert all(isinstance(v, str) and v for v in plan.slots.values())
+
+
+class TestFillFieldReportCleaning:
+    def test_key_and_label_are_normalized(self) -> None:
+        report = FillFieldReport(key="  email  ", label="  Email Address  ")
+        assert report.key == "email"
+        assert report.label == "Email Address"
+
+    def test_blank_key_rejected(self) -> None:
+        with pytest.raises(DomainValidationError):
+            FillFieldReport(key="   ", label="Email")

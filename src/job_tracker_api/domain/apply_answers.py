@@ -19,12 +19,10 @@ from collections.abc import Container, Sequence
 from dataclasses import dataclass
 
 from job_tracker_api.domain.apply_answer_basics import builtin_answer
-from job_tracker_api.domain.apply_artifacts import (
-    COVER_LETTER_FILENAME,
-    RESUME_FILENAME,
-)
 from job_tracker_api.domain.apply_facts import _find_fact
 from job_tracker_api.domain.apply_forms import (
+    COVER_LETTER_FILENAME,
+    RESUME_FILENAME,
     ApplyAnswerSource,
     ApplyFormField,
     ApplyFormFieldKind,

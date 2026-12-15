@@ -72,6 +72,13 @@ class TestTouchpointDraft:
         assert draft.outcome is None
         assert draft.resume_kind is None
 
+    def test_coerce_opt_enum_accepts_strings_and_members(self) -> None:
+        assert val.coerce_opt_enum("interview", ia.TouchpointKind) is ia.TouchpointKind.INTERVIEW
+        assert val.coerce_opt_enum(ia.TouchpointKind.INTERVIEW, ia.TouchpointKind) is (
+            ia.TouchpointKind.INTERVIEW
+        )
+        assert val.coerce_opt_enum(None, ia.TouchpointKind) is None
+
     def test_salary_requires_currency(self) -> None:
         with pytest.raises(val.DomainValidationError, match="salary_currency"):
             ia.TouchpointDraft(occurred_on=ON, salary_min=100_000)

@@ -140,6 +140,12 @@ class TestJobDomain:
         with pytest.raises(val.DomainValidationError):
             job_domain.JobFilter(tag="Not A Slug")
 
+    def test_filter_locations_are_cleaned(self) -> None:
+        f = job_domain.JobFilter(locations=(" Remote ", "São Paulo"))
+        assert f.locations == ("Remote", "São Paulo")
+        with pytest.raises(val.DomainValidationError):
+            job_domain.JobFilter(locations=("  ",))
+
     def test_job_entity_salary_period(self) -> None:
         assert make_job(1).salary_period is job_domain.SalaryPeriod.UNKNOWN
         patched = replace(make_job(1), salary_period=job_domain.SalaryPeriod.MONTHLY)

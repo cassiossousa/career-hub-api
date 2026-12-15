@@ -7,7 +7,6 @@ from datetime import date, datetime
 from typing import Protocol
 
 from job_tracker_api.domain.touchpoints import (
-    TOUCHPOINT_Q_MAX_LENGTH,
     Touchpoint,
     TouchpointChannel,
     TouchpointDraft,
@@ -15,7 +14,6 @@ from job_tracker_api.domain.touchpoints import (
     TouchpointOutcome,
     TouchpointPatch,
     TouchpointSort,
-    _coerce_opt_enum,
 )
 from job_tracker_api.domain.validation import (
     ApplicationId,
@@ -23,7 +21,10 @@ from job_tracker_api.domain.validation import (
     DomainValidationError,
     TouchpointId,
     clean_text,
+    coerce_opt_enum,
 )
+
+TOUCHPOINT_Q_MAX_LENGTH = 200
 
 
 @dataclass(frozen=True, slots=True)
@@ -43,13 +44,13 @@ class TouchpointQuery:
     offset: int = 0
 
     def __post_init__(self) -> None:
-        object.__setattr__(self, "kind", _coerce_opt_enum(self.kind, TouchpointKind))
-        object.__setattr__(self, "channel", _coerce_opt_enum(self.channel, TouchpointChannel))
-        object.__setattr__(self, "outcome", _coerce_opt_enum(self.outcome, TouchpointOutcome))
+        object.__setattr__(self, "kind", coerce_opt_enum(self.kind, TouchpointKind))
+        object.__setattr__(self, "channel", coerce_opt_enum(self.channel, TouchpointChannel))
+        object.__setattr__(self, "outcome", coerce_opt_enum(self.outcome, TouchpointOutcome))
         object.__setattr__(
             self,
             "sort",
-            _coerce_opt_enum(self.sort, TouchpointSort) or TouchpointSort.OCCURRED_DESC,
+            coerce_opt_enum(self.sort, TouchpointSort) or TouchpointSort.OCCURRED_DESC,
         )
         if self.q is not None:
             cleaned = clean_text(self.q, field="q", max_length=TOUCHPOINT_Q_MAX_LENGTH)

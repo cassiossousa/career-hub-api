@@ -1,4 +1,4 @@
-"""Pop-propagation tests for the Lever parser (``leveremit``).
+"""Pop-propagation tests for the Lever emitter (merged into ``leverparse``).
 
 Section tracking (form-title reset, ``eeo-section`` override, card-name
 headings), label cleaning, and option propagation — driven through

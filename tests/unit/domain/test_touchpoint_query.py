@@ -45,3 +45,6 @@ class TestTouchpointQuery:
         query = TouchpointQuery(occurred_from=date(2026, 1, 1), occurred_to=date(2026, 1, 31))
         assert query.occurred_from == date(2026, 1, 1)
         assert query.occurred_to == date(2026, 1, 31)
+
+    def test_q_accepts_max_length_boundary(self) -> None:
+        assert TouchpointQuery(q="x" * 200).q == "x" * 200

@@ -2,7 +2,7 @@
 
 Pure and deterministic — the service fetches candidate ``Job`` rows and this
 module decides peer scope, unit normalization, statistics, and confidence.
-Period annualization lives in ``salary_norm``.
+Period annualization and FX conversion live in ``salary_norm``.
 """
 
 from __future__ import annotations
@@ -14,7 +14,6 @@ from typing import Literal
 
 from job_tracker_api.domain.job_types import JobArea, JobLevel, JobSource, SalaryPeriod
 from job_tracker_api.domain.jobs import Job
-from job_tracker_api.domain.salary_norm import from_annual, to_annual
 from job_tracker_api.domain.validation import JobId
 
 __all__ = [
@@ -31,6 +30,29 @@ __all__ = [
 ]
 
 SalaryConfidenceTier = Literal["high", "medium", "low", "none"]
+
+# Annualization factors: hourly assumes 40h/week x 52 weeks = 2080h/year.
+_PERIOD_TO_ANNUAL: dict[SalaryPeriod, int | None] = {
+    SalaryPeriod.ANNUAL: 1,
+    SalaryPeriod.MONTHLY: 12,
+    SalaryPeriod.HOURLY: 2080,
+    SalaryPeriod.UNKNOWN: None,
+}
+
+
+def to_annual(value: int, period: SalaryPeriod) -> int | None:
+    """Convert a salary figure to its annual equivalent; ``None`` if unknown."""
+    factor = _PERIOD_TO_ANNUAL.get(period)
+    return None if factor is None else value * factor
+
+
+def from_annual(value: int, period: SalaryPeriod) -> int | None:
+    """Convert an annual figure to ``period``; ``None`` when not convertible."""
+    factor = _PERIOD_TO_ANNUAL.get(period)
+    if factor is None or factor == 0:
+        return None
+    return round(value / factor)
+
 
 _CONFIDENCE_HIGH = 10
 _CONFIDENCE_MEDIUM = 4
@@ -159,8 +181,10 @@ def pick_peer_group(target: Job, candidates: list[Job]) -> tuple[list[Job], str]
     rules: tuple[tuple[Callable[[Job], bool], str], ...] = (
         (lambda c: _peer_match(target, c), "role-market"),
         (
-            lambda c: c.area == target.area
-            and location_bucket(c.location) == location_bucket(target.location),
+            lambda c: (
+                c.area == target.area
+                and location_bucket(c.location) == location_bucket(target.location)
+            ),
             "area-location",
         ),
         (lambda c: c.area == target.area, "area"),

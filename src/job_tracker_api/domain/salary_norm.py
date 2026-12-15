@@ -15,17 +15,7 @@ from job_tracker_api.domain.job_types import SalaryPeriod
 __all__ = [
     "FxRateProvider",
     "format_salary_expectation",
-    "from_annual",
-    "to_annual",
 ]
-
-# Annualization factors: hourly assumes 40h/week x 52 weeks = 2080h/year.
-_PERIOD_TO_ANNUAL: dict[SalaryPeriod, int | None] = {
-    SalaryPeriod.ANNUAL: 1,
-    SalaryPeriod.MONTHLY: 12,
-    SalaryPeriod.HOURLY: 2080,
-    SalaryPeriod.UNKNOWN: None,
-}
 
 _CURRENCY_SYMBOLS = {"BRL": "R$", "USD": "US$", "EUR": "€"}
 
@@ -36,20 +26,6 @@ class FxRateProvider(Protocol):
     def rate(self, from_currency: str, to_currency: str) -> float | None:
         """Units of ``to_currency`` per 1 unit of ``from_currency``; None if unknown."""
         ...
-
-
-def to_annual(value: int, period: SalaryPeriod) -> int | None:
-    """Convert a salary figure to its annual equivalent; ``None`` if unknown."""
-    factor = _PERIOD_TO_ANNUAL.get(period)
-    return None if factor is None else value * factor
-
-
-def from_annual(value: int, period: SalaryPeriod) -> int | None:
-    """Convert an annual figure to ``period``; ``None`` when not convertible."""
-    factor = _PERIOD_TO_ANNUAL.get(period)
-    if factor is None or factor == 0:
-        return None
-    return round(value / factor)
 
 
 def _group_thousands(value: int, currency: str) -> str:

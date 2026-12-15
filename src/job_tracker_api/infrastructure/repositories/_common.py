@@ -1,4 +1,4 @@
-"""Shared savepoint-flush helper translating IntegrityError to domain errors."""
+"""Shared repository helpers: savepoint flush + LIKE-pattern escaping."""
 
 from __future__ import annotations
 
@@ -7,6 +7,10 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from job_tracker_api.domain.validation import DomainValidationError, DuplicateJobError
+
+
+def escape_like(value: str) -> str:
+    return value.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
 
 
 def flush_translating_errors(

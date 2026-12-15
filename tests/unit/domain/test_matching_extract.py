@@ -90,3 +90,10 @@ class TestCandidateEvidence:
         assert evidence["machine learning"] == 0.5
         assert "machine" not in evidence
         assert "learning" not in evidence
+
+
+def test_legal_section_at_end_is_fully_stripped() -> None:
+    text = _job_body_text(
+        "Real requirements.\nEqual Opportunity Employer\nWe are an EEOC employer."
+    )
+    assert text == "Real requirements."

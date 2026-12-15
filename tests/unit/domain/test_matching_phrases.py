@@ -68,10 +68,9 @@ def test_variant_sequences_are_unique_across_canonicals() -> None:
         for variant in variants:
             key = _canonical_tokens(variant)
             assert key, f"variant {variant!r} canonicalizes to nothing"
-            assert key not in seen or seen[key] == canonical, (
-                f"variant {variant!r} ({key}) claimed by both "
-                f"{seen.get(key)!r} and {canonical!r}"
-            )
+            assert (
+                key not in seen or seen[key] == canonical
+            ), f"variant {variant!r} ({key}) claimed by both {seen.get(key)!r} and {canonical!r}"
             seen[key] = canonical
 
 
