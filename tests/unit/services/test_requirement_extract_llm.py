@@ -10,10 +10,7 @@ from job_tracker_api.domain.job_documents import (
 )
 from job_tracker_api.domain.job_types import JobSource
 from job_tracker_api.domain.llm import LlmCompletion, LlmError
-from job_tracker_api.services.requirement_extract_llm import (
-    LlmRequirementExtractor,
-    _parse_requirements,
-)
+from job_tracker_api.services.requirement_extract_llm import LlmRequirementExtractor
 from tests.support.ingestion_stubs import StubFetcher, ingested_item
 
 from .ingestion_helpers import build_ingestion_service
@@ -34,24 +31,6 @@ class FakeLlmGateway:
 
 def _extractor(gateway: FakeLlmGateway, budget: int = 10_000) -> LlmRequirementExtractor:
     return LlmRequirementExtractor(gateway, model="test-model", monthly_token_budget=budget)
-
-
-def test_parse_required_and_preferred_weights() -> None:
-    reqs = _parse_requirements(
-        '{"required": ["Python 3.11+", "FastAPI"], "preferred": ["Kubernetes"]}'
-    )
-    assert reqs is not None
-    assert [(r.text, r.weight) for r in reqs] == [
-        ("Python 3.11+", 7),
-        ("FastAPI", 7),
-        ("Kubernetes", 3),
-    ]
-
-
-def test_parse_rejects_non_json_and_missing_lists() -> None:
-    assert _parse_requirements("no json here") is None
-    assert _parse_requirements('{"required": "not a list"}') == ()
-    assert _parse_requirements("[]") is None
 
 
 def test_extract_success_maps_completion() -> None:

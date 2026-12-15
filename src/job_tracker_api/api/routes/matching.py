@@ -25,7 +25,7 @@ from job_tracker_api.domain.validation import (
     ApplicationId,
     JobId,
 )
-from job_tracker_api.services.matching import MatchService
+from job_tracker_api.services.matching import MatchService, RankJobsOptions
 
 router = APIRouter(dependencies=[Depends(require_api_key)], route_class=SessionCommitRoute)
 
@@ -115,11 +115,13 @@ def match_inline(body: MatchRequest, service: MatchServiceDep) -> MatchResponse:
 def rank_jobs(body: MatchRankRequest, service: MatchServiceDep) -> MatchRankResponse:
     results = service.rank_jobs(
         tuple(JobId(job_id) for job_id in body.job_ids),
-        algorithm=body.algorithm,
-        application_id=(
-            ApplicationId(body.application_id) if body.application_id is not None else None
+        options=RankJobsOptions(
+            algorithm=body.algorithm,
+            application_id=(
+                ApplicationId(body.application_id) if body.application_id is not None else None
+            ),
+            locale=body.locale,
         ),
-        locale=body.locale,
     )
     return MatchRankResponse(
         results=[

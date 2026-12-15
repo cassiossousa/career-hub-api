@@ -66,3 +66,11 @@ def test_ascii_case_does_not_change_tokens(text: str) -> None:
     # _normalize casefolds; for ASCII input upper() must not change output.
     assert _tokens(text.upper()) == _tokens(text)
     assert _content_tokens(text.upper()) == _content_tokens(text)
+
+
+def test_skill_phrase_fuses_to_canonical_token() -> None:
+    # matching_phrases.SKILL_PHRASES: "machine learning" and its pt-BR
+    # variant collapse to one canonical token inside _tokens.
+    assert _tokens("Machine Learning") == ("machine learning",)
+    assert _tokens("aprendizado de máquina") == ("machine learning",)
+    assert _content_tokens("banco de dados") == frozenset({"database"})

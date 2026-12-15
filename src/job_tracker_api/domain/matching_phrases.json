@@ -1,0 +1,411 @@
+{
+  "version": 1,
+  "phrases": {
+    "machine learning": [
+      "machine learning",
+      "aprendizado de máquina",
+      "ml"
+    ],
+    "deep learning": [
+      "deep learning",
+      "aprendizado profundo"
+    ],
+    "artificial intelligence": [
+      "artificial intelligence",
+      "inteligência artificial"
+    ],
+    "generative ai": [
+      "generative ai",
+      "ia generativa",
+      "genai"
+    ],
+    "natural language processing": [
+      "natural language processing",
+      "processamento de linguagem natural",
+      "nlp"
+    ],
+    "computer vision": [
+      "computer vision",
+      "visão computacional"
+    ],
+    "recommender systems": [
+      "recommender systems",
+      "sistemas de recomendação"
+    ],
+    "large language model": [
+      "large language model",
+      "llm",
+      "modelo de linguagem grande"
+    ],
+    "prompt engineering": [
+      "prompt engineering",
+      "engenharia de prompt"
+    ],
+    "machine learning operations": [
+      "machine learning operations",
+      "mlops"
+    ],
+    "data science": [
+      "data science",
+      "data scientist",
+      "ciência de dados"
+    ],
+    "data engineering": [
+      "data engineering",
+      "engenharia de dados"
+    ],
+    "data analysis": [
+      "data analysis",
+      "data analyst",
+      "análise de dados",
+      "analista de dados"
+    ],
+    "data mining": [
+      "data mining",
+      "mineração de dados"
+    ],
+    "data visualization": [
+      "data visualization",
+      "visualização de dados"
+    ],
+    "data pipeline": [
+      "data pipeline",
+      "pipeline de dados"
+    ],
+    "data warehouse": [
+      "data warehouse",
+      "repositório de dados"
+    ],
+    "database": [
+      "banco de dados"
+    ],
+    "database administration": [
+      "database administration",
+      "dba",
+      "administração de banco de dados"
+    ],
+    "vector database": [
+      "vector database",
+      "banco de dados vetorial",
+      "banco vetorial"
+    ],
+    "etl": [
+      "extract transform load"
+    ],
+    "batch processing": [
+      "batch processing",
+      "processamento em lote",
+      "processamento batch"
+    ],
+    "stream processing": [
+      "stream processing",
+      "processamento de streaming"
+    ],
+    "real time": [
+      "real time",
+      "tempo real"
+    ],
+    "business intelligence": [
+      "business intelligence",
+      "inteligência de negócios"
+    ],
+    "business analysis": [
+      "business analysis",
+      "business analyst",
+      "análise de negócio",
+      "analista de negócios"
+    ],
+    "cloud computing": [
+      "cloud computing",
+      "computação em nuvem"
+    ],
+    "cloud architecture": [
+      "cloud architecture",
+      "arquitetura de nuvem",
+      "arquitetura cloud"
+    ],
+    "amazon web services": [
+      "amazon web services",
+      "aws"
+    ],
+    "google cloud": [
+      "google cloud",
+      "gcp"
+    ],
+    "infrastructure as code": [
+      "infrastructure as code",
+      "iac"
+    ],
+    "site reliability engineering": [
+      "site reliability engineering",
+      "sre",
+      "confiabilidade de site"
+    ],
+    "disaster recovery": [
+      "disaster recovery",
+      "recuperação de desastres"
+    ],
+    "high availability": [
+      "high availability",
+      "alta disponibilidade"
+    ],
+    "zero trust": [
+      "zero trust",
+      "confiança zero"
+    ],
+    "load balancer": [
+      "load balancer",
+      "balanceamento de carga"
+    ],
+    "observability": [
+      "observability",
+      "observabilidade"
+    ],
+    "microservices": [
+      "microservices",
+      "microsserviços"
+    ],
+    "distributed systems": [
+      "distributed systems",
+      "sistemas distribuídos"
+    ],
+    "event driven": [
+      "event driven",
+      "orientado a eventos"
+    ],
+    "message queue": [
+      "message queue",
+      "fila de mensagens"
+    ],
+    "information security": [
+      "information security",
+      "segurança da informação"
+    ],
+    "cybersecurity": [
+      "cybersecurity",
+      "cibersegurança"
+    ],
+    "data protection": [
+      "data protection",
+      "proteção de dados"
+    ],
+    "penetration testing": [
+      "penetration testing",
+      "testes de penetração",
+      "pentest"
+    ],
+    "multi factor authentication": [
+      "multi factor authentication",
+      "mfa",
+      "autenticação multifator"
+    ],
+    "identity and access management": [
+      "identity and access management",
+      "iam"
+    ],
+    "privileged access management": [
+      "privileged access management"
+    ],
+    "single sign on": [
+      "single sign on",
+      "single sign-on",
+      "sso",
+      "logon único"
+    ],
+    "full stack": [
+      "full stack",
+      "fullstack"
+    ],
+    "frontend": [
+      "front end",
+      "front-end"
+    ],
+    "backend": [
+      "back end",
+      "back-end"
+    ],
+    "web development": [
+      "web development",
+      "desenvolvimento web"
+    ],
+    "mobile development": [
+      "mobile development",
+      "desenvolvimento mobile"
+    ],
+    "game development": [
+      "game development",
+      "desenvolvimento de jogos",
+      "desenvolvimento de games"
+    ],
+    "software architecture": [
+      "software architecture",
+      "arquitetura de software"
+    ],
+    "system design": [
+      "system design",
+      "desenho de sistemas"
+    ],
+    "design patterns": [
+      "design patterns",
+      "padrões de projeto"
+    ],
+    "api design": [
+      "api design",
+      "desenho de api"
+    ],
+    "rest api": [
+      "rest api",
+      "restful api",
+      "api rest",
+      "apis rest"
+    ],
+    "object oriented": [
+      "object oriented",
+      "orientado a objetos"
+    ],
+    "object oriented programming": [
+      "object oriented programming",
+      "oop",
+      "programação orientada a objetos"
+    ],
+    "functional programming": [
+      "functional programming",
+      "programação funcional"
+    ],
+    "software testing": [
+      "software testing",
+      "testes de software"
+    ],
+    "unit testing": [
+      "unit testing",
+      "unit tests",
+      "testes unitários"
+    ],
+    "integration testing": [
+      "integration testing",
+      "testes de integração"
+    ],
+    "load testing": [
+      "load testing",
+      "testes de carga"
+    ],
+    "test automation": [
+      "test automation",
+      "automação de testes"
+    ],
+    "test driven development": [
+      "test driven development",
+      "tdd"
+    ],
+    "requirements engineering": [
+      "requirements engineering",
+      "engenharia de requisitos"
+    ],
+    "embedded systems": [
+      "embedded systems",
+      "sistemas embarcados"
+    ],
+    "version control": [
+      "version control",
+      "controle de versão"
+    ],
+    "continuous integration": [
+      "continuous integration",
+      "integração contínua"
+    ],
+    "continuous delivery": [
+      "continuous delivery",
+      "entrega contínua"
+    ],
+    "continuous deployment": [
+      "continuous deployment",
+      "implantação contínua"
+    ],
+    "ci cd": [
+      "ci/cd",
+      "ci cd"
+    ],
+    "github actions": [
+      "github actions"
+    ],
+    "nextjs": [
+      "next js",
+      "nextjs"
+    ],
+    "node": [
+      "node js",
+      "node.js"
+    ],
+    "nosql": [
+      "no sql"
+    ],
+    "postgresql": [
+      "postgres",
+      "postgre sql"
+    ],
+    "product management": [
+      "product management",
+      "gestão de produto"
+    ],
+    "project management": [
+      "project management",
+      "gestão de projetos"
+    ],
+    "user experience": [
+      "user experience",
+      "experiência do usuário",
+      "ux design"
+    ],
+    "user interface": [
+      "user interface",
+      "interface do usuário",
+      "ui design"
+    ],
+    "design system": [
+      "design system",
+      "sistema de design"
+    ],
+    "accessibility": [
+      "accessibility",
+      "acessibilidade",
+      "a11y"
+    ],
+    "internationalization": [
+      "internationalization",
+      "i18n"
+    ],
+    "localization": [
+      "localization",
+      "l10n"
+    ],
+    "technical support": [
+      "technical support",
+      "suporte técnico"
+    ],
+    "developer experience": [
+      "developer experience",
+      "experiência do desenvolvedor"
+    ],
+    "technical writing": [
+      "technical writing",
+      "redação técnica"
+    ],
+    "agile": [
+      "ágil",
+      "metodologia ágil",
+      "framework ágil"
+    ],
+    "quality assurance": [
+      "quality assurance",
+      "garantia de qualidade"
+    ],
+    "help desk": [
+      "help desk",
+      "central de ajuda"
+    ],
+    "service desk": [
+      "service desk",
+      "mesa de serviço"
+    ]
+  }
+}

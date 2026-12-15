@@ -24,7 +24,7 @@ from job_tracker_api.domain.validation import (
     PortfolioId,
     PortfolioNotFoundError,
 )
-from job_tracker_api.services.matching import MatchService
+from job_tracker_api.services.matching import MatchService, RankJobsOptions
 from tests.support.fakes import (
     FakeApplicationRepository,
     FakeJobRepository,
@@ -192,6 +192,40 @@ class TestRankJobs:
         with pytest.raises(DomainValidationError, match="at most"):
             service.rank_jobs(tuple(JobId(i) for i in range(1, 202)))
 
+    def test_fresher_posting_ranks_first_on_equal_score(self) -> None:
+        from dataclasses import replace
+        from datetime import timedelta
+
+        fresh = replace(job(2), posted_at=NOW + timedelta(days=1), title="Senior Python")
+        stale = replace(job(1), posted_at=NOW - timedelta(days=60), title="Senior Python")
+        jobs = FakeJobRepository([stale, fresh])
+        service = MatchService(
+            jobs,
+            FakePortfolioRepository(portfolio()),
+            FakeResumeRepository(),
+            FakeApplicationRepository(),
+        )
+        results = service.rank_jobs((JobId(1), JobId(2)), options=RankJobsOptions(as_of=NOW))
+        scores = {item.job_id: item.result.score for item in results}
+        assert scores[JobId(1)] == scores[JobId(2)]
+        assert results[0].job_id == JobId(2)
+
+    def test_recency_bonus_is_bounded_and_expires(self) -> None:
+        from dataclasses import replace
+        from datetime import timedelta
+
+        ancient = replace(job(1), posted_at=NOW - timedelta(days=3650), title="Senior Python")
+        yesterday = replace(job(2), posted_at=NOW - timedelta(days=1), title="Senior Python")
+        jobs = FakeJobRepository([ancient, yesterday])
+        service = MatchService(
+            jobs,
+            FakePortfolioRepository(portfolio()),
+            FakeResumeRepository(),
+            FakeApplicationRepository(),
+        )
+        results = service.rank_jobs((JobId(1), JobId(2)), options=RankJobsOptions(as_of=NOW))
+        assert results[0].job_id == JobId(2)
+
     def test_application_resume_baseline_for_whole_batch(self) -> None:
         service, jobs = self._rank_service()
         apps = FakeApplicationRepository()
@@ -204,7 +238,9 @@ class TestRankJobs:
         )
         app = apps.add(ApplicationDraft(job_id=JobId(1)), PortfolioId(1))
         resumes.upsert_for_application(app.id, resume_content(), submitted=False)
-        results = service.rank_jobs((JobId(1), JobId(2)), application_id=app.id)
+        results = service.rank_jobs(
+            (JobId(1), JobId(2)), options=RankJobsOptions(application_id=app.id)
+        )
         assert len(results) == 2
         for item in results:
             assert item.result.baseline.kind is MatchBaselineKind.RESUME

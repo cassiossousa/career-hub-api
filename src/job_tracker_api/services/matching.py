@@ -7,6 +7,7 @@ Scores are never persisted — every call recomputes deterministically via
 from __future__ import annotations
 
 from dataclasses import dataclass
+from datetime import UTC, datetime
 
 from job_tracker_api.domain.application_jobs import resolve_application_job
 from job_tracker_api.domain.applications import ApplicationNotFoundError, ApplicationRepository
@@ -22,6 +23,7 @@ from job_tracker_api.domain.matching import (
     RankedMatchResult,
     score_match,
 )
+from job_tracker_api.domain.matching_recency import recency_bonus
 from job_tracker_api.domain.portfolio import Portfolio, PortfolioRepository
 from job_tracker_api.domain.resumes import ResumeContent, ResumeRepository
 from job_tracker_api.domain.validation import (
@@ -80,31 +82,38 @@ class MatchService:
         self,
         job_ids: tuple[JobId, ...],
         *,
-        algorithm: MatchAlgorithm = DEFAULT_MATCH_ALGORITHM,
-        application_id: ApplicationId | None = None,
-        locale: str | None = None,
+        options: RankJobsOptions | None = None,
     ) -> list[RankedMatchResult]:
         """Score many jobs against one resolved baseline, best first.
 
         The baseline (application resume or best portfolio locale) is
         resolved once for the whole batch; missing jobs are skipped and the
         result is sorted by score desc, then job id asc for determinism.
+        A bounded posting-recency bonus (``matching_recency``) nudges the
+        ordering toward fresher listings without touching ``result.score``.
         """
+        opts = options or RankJobsOptions()
         unique_ids = tuple(dict.fromkeys(job_ids))
         if len(unique_ids) > MAX_RANK_JOB_IDS:
             raise DomainValidationError(f"jobIds must have at most {MAX_RANK_JOB_IDS} entries")
         jobs = self._jobs.get_many(unique_ids)
-        resolved = self._resolve_baseline(application_id, locale)
+        resolved = self._resolve_baseline(opts.application_id, opts.locale)
         portfolio = None if resolved.resume is not None else self._require_portfolio()
+        now = opts.as_of if opts.as_of is not None else datetime.now(UTC)
         results = [
             RankedMatchResult(
                 job_id=job_id,
-                result=self._score_resolved(job, resolved, algorithm, portfolio=portfolio),
+                result=self._score_resolved(job, resolved, opts.algorithm, portfolio=portfolio),
             )
             for job_id in unique_ids
             if (job := jobs.get(job_id)) is not None
         ]
-        results.sort(key=lambda item: (-item.result.score, int(item.job_id)))
+        results.sort(
+            key=lambda item: (
+                -(item.result.score + recency_bonus(jobs[item.job_id].posted_at, now)),
+                int(item.job_id),
+            )
+        )
         return results
 
     def match_inline(
@@ -204,6 +213,16 @@ class MatchService:
             # Unreachable: PortfolioContent enforces at least one document.
             raise PortfolioNotFoundError("portfolio has no documents")
         return best
+
+
+@dataclass(frozen=True, slots=True)
+class RankJobsOptions:
+    """Optional knobs for ``MatchService.rank_jobs`` (keeps arity <= 4)."""
+
+    algorithm: MatchAlgorithm = DEFAULT_MATCH_ALGORITHM
+    application_id: ApplicationId | None = None
+    locale: str | None = None
+    as_of: datetime | None = None
 
 
 @dataclass(frozen=True, slots=True)

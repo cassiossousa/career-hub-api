@@ -151,3 +151,13 @@ class TestEmphasisScore:
             BASELINE,
         )
         assert emphasized.score > plain.score
+
+
+def test_key_term_weight_sits_between_required_and_emphasis() -> None:
+    from job_tracker_api.domain.requirement_emphasis import (
+        EMPHASIS_WEIGHT,
+        KEY_TERM_WEIGHT,
+    )
+    from job_tracker_api.domain.requirement_extract import REQUIRED_SECTION_WEIGHT
+
+    assert REQUIRED_SECTION_WEIGHT < KEY_TERM_WEIGHT < EMPHASIS_WEIGHT

@@ -124,12 +124,16 @@ class TestPhrases:
         )
 
     def test_contiguous_phrase_scores_higher(self) -> None:
+        # Canonical phrase fusion collapses "machine learning" to one
+        # token, so the contiguous-vs-scattered signal now lives in
+        # keyword coverage (requirement frac 1.0 vs 0.0).
         job = self._job_with_req("machine learning")
         contiguous = self._candidate_with_text("Built machine learning pipelines")
         scattered = self._candidate_with_text("Machine vision and learning ops")
         score_contig = score_match(job, contiguous, MatchAlgorithm.HYBRID, BASELINE)
         score_scatter = score_match(job, scattered, MatchAlgorithm.HYBRID, BASELINE)
-        assert score_contig.components["phrases"] > score_scatter.components["phrases"]
+        assert score_contig.components["keyword"] > score_scatter.components["keyword"]
+        assert score_contig.score > score_scatter.score
 
     def test_phrases_component_present(self) -> None:
         result = score_match(_job(), _candidate(), MatchAlgorithm.HYBRID, BASELINE)
@@ -192,6 +196,6 @@ class TestCandidateSide:
         result = score_match(_job(), candidate, MatchAlgorithm.HYBRID, BASELINE)
         candidate_terms = _content_tokens(" ".join(_candidate_sections(candidate)))
         assert "english" in candidate_terms
-        assert "machine" in candidate_terms
-        assert "learning" in candidate_terms
+        # "machine learning" fuses to its canonical phrase id.
+        assert "machine learning" in candidate_terms
         assert result.score > 0

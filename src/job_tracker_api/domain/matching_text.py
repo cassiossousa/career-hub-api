@@ -16,6 +16,7 @@ import re
 import unicodedata
 
 from job_tracker_api.domain.matching_lexicon import SKILL_ALIASES
+from job_tracker_api.domain.matching_phrases import SKILL_PHRASES
 from job_tracker_api.domain.matching_stopwords import _STOPWORDS
 
 __all__ = ["_content_token_seq", "_content_tokens", "_tokens"]
@@ -76,12 +77,43 @@ def _canonical(raw: str) -> str:
     return SKILL_ALIASES.get(_stem(raw), _stem(raw))
 
 
-def _tokens(text: str) -> tuple[str, ...]:
+def _canonical_tokens(text: str) -> tuple[str, ...]:
+    """Canonical per-token stream *without* phrase fusion.
+
+    Used to derive ``SKILL_PHRASES`` variant keys, so phrase detection and
+    real tokenization can never drift apart.
+    """
     return tuple(
         _canonical(raw)
         for raw in _TOKEN_RE.findall(_normalize(text))
         if len(raw) >= _MIN_TOKEN_LENGTH
     )
+
+
+def _fuse_phrases(tokens: tuple[str, ...]) -> tuple[str, ...]:
+    """Greedy longest-match fusion of canonical skill phrases.
+
+    A matched variant is replaced by its canonical id (constituents do
+    not survive): partial unigram overlap must not half-satisfy a
+    canonical skill, and cross-language variants must score identically.
+    """
+    fused: list[str] = []
+    i = 0
+    while i < len(tokens):
+        for size in range(min(_PHRASE_MAX_LEN, len(tokens) - i), 0, -1):
+            canonical = _PHRASE_LOOKUP.get(tokens[i : i + size])
+            if canonical is not None:
+                fused.append(canonical)
+                i += size
+                break
+        else:
+            fused.append(tokens[i])
+            i += 1
+    return tuple(fused)
+
+
+def _tokens(text: str) -> tuple[str, ...]:
+    return _fuse_phrases(_canonical_tokens(text))
 
 
 def _content_tokens(text: str) -> frozenset[str]:
@@ -92,3 +124,15 @@ def _content_tokens(text: str) -> frozenset[str]:
 def _content_token_seq(text: str) -> tuple[str, ...]:
     """Ordered, stopword-free token stream (for n-gram extraction)."""
     return tuple(token for token in _tokens(text) if token not in _STOPWORDS)
+
+
+# Phrase lookup: canonical-token variant sequence -> canonical id. Built
+# once at import; variants canonicalize through the same pipeline as real
+# text, so keys are always in post-alias/post-stem token space.
+_PHRASE_LOOKUP: dict[tuple[str, ...], str] = {
+    seq: canonical
+    for canonical, variants in SKILL_PHRASES.items()
+    for variant in variants
+    if (seq := _canonical_tokens(variant))
+}
+_PHRASE_MAX_LEN = max((len(seq) for seq in _PHRASE_LOOKUP), default=0)

@@ -44,6 +44,10 @@ from job_tracker_api.domain.validation import clean_text
 # required-section items (7) but stay under the weight cap (10).
 EMPHASIS_WEIGHT = 9
 EMPHASIS_PRESERVE_MIN_WEIGHT = EMPHASIS_WEIGHT
+# LLM-extracted key terms: semantically emphasized by the posting but
+# below posting-explicit bold/required markers (9) — between required
+# section items (7) and emphasis (9).
+KEY_TERM_WEIGHT = 8
 _EMPHASIS_MIN_CHARS = 2
 _EMPHASIS_MAX_CHARS = EMPHASIS_TERM_MAX_LENGTH
 _EMPHASIS_MAX_ITEMS = 10

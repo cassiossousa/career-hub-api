@@ -160,6 +160,26 @@ def _candidate_all_text(doc: PortfolioContent | ResumeContent) -> str:
     return _join([*_candidate_sections(doc), *_candidate_skill_texts(doc)])
 
 
+# Candidate-side evidence tiers: structured skill declarations
+# (skill groups, bullet skills, technologies, topics) are explicit
+# claims; prose mentions are weaker evidence and count half.
+_STRUCTURED_EVIDENCE = 1.0
+_PROSE_EVIDENCE = 0.5
+
+
+def _candidate_skill_tokens(doc: PortfolioContent | ResumeContent) -> frozenset[str]:
+    return _content_tokens(_join(_candidate_skill_texts(doc)))
+
+
+def _candidate_evidence(doc: PortfolioContent | ResumeContent) -> dict[str, float]:
+    """Per-token evidence weight: 1.0 structured, 0.5 prose-only."""
+    skill_tokens = _candidate_skill_tokens(doc)
+    prose_tokens = _content_tokens(_join(_candidate_sections(doc))) - skill_tokens
+    evidence = dict.fromkeys(prose_tokens, _PROSE_EVIDENCE)
+    evidence.update((token, _STRUCTURED_EVIDENCE) for token in skill_tokens)
+    return evidence
+
+
 def _job_sections(job: Job | JobDraft) -> list[str]:
     sections = [job.title]
     if job.description:

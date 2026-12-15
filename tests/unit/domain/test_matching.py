@@ -41,6 +41,7 @@ class TestDeterminism:
             assert set(result.components) == {
                 "keyword",
                 "tfidf",
+                "bm25",
                 "skill_coverage",
                 "phrases",
             }

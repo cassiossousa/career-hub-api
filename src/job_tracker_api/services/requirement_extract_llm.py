@@ -13,36 +13,25 @@ that the monthly cap is per-process, not global.
 
 from __future__ import annotations
 
-import json
-from collections.abc import Mapping
 from datetime import UTC, datetime
 
 from job_tracker_api.domain.job_documents import (
     JobPatch,
     Requirement,
-    RequirementClassification,
 )
 from job_tracker_api.domain.job_types import REQUIREMENTS_MAX_COUNT
 from job_tracker_api.domain.jobs import Job, JobRepository
 from job_tracker_api.domain.llm import LlmGateway
 from job_tracker_api.domain.requirement_emphasis import EMPHASIS_PRESERVE_MIN_WEIGHT
 from job_tracker_api.domain.requirement_extract import (
-    MAX_ITEM_CHARS,
-    NICE_SECTION_WEIGHT,
-    REQUIRED_SECTION_WEIGHT,
     RequirementExtractor,
     _fold,
 )
-from job_tracker_api.domain.validation import (
-    DomainValidationError,
-    JobId,
-    as_mapping,
-    clean_text,
-)
+from job_tracker_api.domain.validation import JobId
+from job_tracker_api.services.requirement_extract_llm_parse import _parse_requirements
 
 LLM_REQ_MAX_COMPLETION_TOKENS = 2_000
 LLM_REQ_MAX_DESCRIPTION_CHARS = 8_000
-LLM_REQ_MAX_ITEMS_PER_LIST = 15
 
 # Post-ingest enrichment bounds: per-run call cap and the description
 # floor below which the LLM is not worth a completion.
@@ -56,73 +45,20 @@ EnrichCandidate = tuple[JobId, str, str, float | None]
 _SYSTEM_PROMPT = (
     "You extract hiring requirements from job postings. "
     "Respond with a single JSON object, no prose: "
-    '{"required": ["..."], "preferred": ["..."]}. '
+    '{"required": ["..."], "preferred": ["..."], "key_terms": ["..."]}. '
     '"required" holds must-have qualifications; "preferred" holds '
-    "nice-to-have items. Each item is a short noun phrase in the "
-    "posting's own language. Return empty lists when the posting has "
-    "no discernible requirements. Never invent requirements."
+    'nice-to-have items; "key_terms" holds the short skill or '
+    "technology phrases the posting most emphasizes (Gupy-style "
+    "termos-chave) — they may overlap the other lists. Each item is a "
+    "short noun phrase in the posting's own language. Return empty "
+    "lists when the posting has no discernible requirements. Never "
+    "invent requirements."
 )
 
 
 def _month_start() -> datetime:
     now = datetime.now(UTC)
     return now.replace(day=1, hour=0, minute=0, second=0, microsecond=0)
-
-
-def _clean_item(item: object, weight: int) -> Requirement | None:
-    if not isinstance(item, str):
-        return None
-    text = clean_text(item.strip(), field="requirement text", max_length=MAX_ITEM_CHARS)
-    if not text:
-        return None
-    return Requirement(
-        text=text,
-        classification=RequirementClassification.UNPROVEN,
-        weight=weight,
-    )
-
-
-def _clean_list(items: object, weight: int) -> list[Requirement]:
-    if not isinstance(items, list):
-        return []
-    cleaned: list[Requirement] = []
-    for item in items[:LLM_REQ_MAX_ITEMS_PER_LIST]:
-        requirement = _clean_item(item, weight)
-        if requirement is not None:
-            cleaned.append(requirement)
-    return cleaned
-
-
-def _requirements_from_payload(payload: Mapping[str, object]) -> tuple[Requirement, ...]:
-    requirements: list[Requirement] = []
-    for key, weight in (
-        ("required", REQUIRED_SECTION_WEIGHT),
-        ("preferred", NICE_SECTION_WEIGHT),
-    ):
-        remaining = REQUIREMENTS_MAX_COUNT - len(requirements)
-        requirements.extend(_clean_list(payload.get(key), weight)[:remaining])
-        if len(requirements) >= REQUIREMENTS_MAX_COUNT:
-            return tuple(requirements)
-    return tuple(requirements)
-
-
-def _parse_requirements(text: str) -> tuple[Requirement, ...] | None:
-    """Strict-parse ``{"required": [...], "preferred": [...]}``."""
-    stripped = text.strip()
-    if stripped.startswith("```"):
-        newline = stripped.find("\n")
-        if newline != -1:
-            stripped = stripped[newline + 1 :]
-        stripped = stripped.strip("`").strip()
-    start = stripped.find("{")
-    end = stripped.rfind("}")
-    if start == -1 or end <= start:
-        return None
-    try:
-        payload = as_mapping(json.loads(stripped[start : end + 1]))
-    except (ValueError, DomainValidationError):
-        return None
-    return _requirements_from_payload(payload)
 
 
 class LlmRequirementExtractor:

@@ -114,7 +114,7 @@ class TestHybridAlgorithm:
         components = result.components
         expected = round(
             0.45 * components["keyword"]
-            + 0.20 * components["tfidf"]
+            + 0.20 * components["bm25"]
             + 0.15 * components["skill_coverage"]
             + 0.20 * components["phrases"]
         )

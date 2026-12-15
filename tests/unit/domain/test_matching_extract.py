@@ -2,7 +2,15 @@
 
 from __future__ import annotations
 
-from job_tracker_api.domain.matching_extract import _job_body_text
+from job_tracker_api.domain.matching_extract import (
+    _candidate_evidence,
+    _job_body_text,
+)
+from job_tracker_api.domain.portfolio import (
+    PortfolioBasics,
+    PortfolioContent,
+    SkillGroup,
+)
 
 
 def test_legal_section_is_stripped_until_next_heading() -> None:
@@ -40,3 +48,45 @@ def test_benefits_section_is_stripped() -> None:
 def test_plain_description_passes_through() -> None:
     text = _job_body_text("Line one.\nLine two.\n")
     assert text == "Line one.\nLine two."
+
+
+class TestCandidateEvidence:
+    """Structured declarations weigh 1.0; prose-only mentions 0.5."""
+
+    def test_declared_skill_gets_full_evidence(self) -> None:
+        doc = PortfolioContent(
+            basics=PortfolioBasics(full_name="C", headline="", subtitle="", location=""),
+            skill_groups=(SkillGroup(category="infra", items=("Kubernetes",)),),
+        )
+        assert _candidate_evidence(doc)["kubernetes"] == 1.0
+
+    def test_prose_only_token_gets_half_evidence(self) -> None:
+        doc = PortfolioContent(
+            basics=PortfolioBasics(full_name="C", headline="", subtitle="", location=""),
+            summary="Worked with Kubernetes clusters daily.",
+        )
+        assert _candidate_evidence(doc)["kubernetes"] == 0.5
+
+    def test_declared_token_in_prose_still_gets_full_evidence(self) -> None:
+        doc = PortfolioContent(
+            basics=PortfolioBasics(full_name="C", headline="", subtitle="", location=""),
+            summary="Kubernetes everywhere.",
+            skill_groups=(SkillGroup(category="infra", items=("Kubernetes",)),),
+        )
+        assert _candidate_evidence(doc)["kubernetes"] == 1.0
+
+    def test_absent_token_has_no_evidence(self) -> None:
+        doc = PortfolioContent(
+            basics=PortfolioBasics(full_name="C", headline="", subtitle="", location=""),
+        )
+        assert "kubernetes" not in _candidate_evidence(doc)
+
+    def test_prose_phrase_gets_half_evidence_under_canonical_key(self) -> None:
+        doc = PortfolioContent(
+            basics=PortfolioBasics(full_name="C", headline="", subtitle="", location=""),
+            summary="Built machine learning pipelines.",
+        )
+        evidence = _candidate_evidence(doc)
+        assert evidence["machine learning"] == 0.5
+        assert "machine" not in evidence
+        assert "learning" not in evidence
