@@ -20,7 +20,6 @@ from job_tracker_api.api.schemas import (
 )
 from job_tracker_api.api.schemas.common import iso_date
 from job_tracker_api.api.session_route import SessionCommitRoute
-from job_tracker_api.domain.touchpoint_patch import TouchpointPatch as DomainTouchpointPatch
 from job_tracker_api.domain.touchpoint_query import TouchpointQuery
 from job_tracker_api.domain.touchpoints import (
     TouchpointChannel,
@@ -29,6 +28,7 @@ from job_tracker_api.domain.touchpoints import (
     TouchpointOutcome,
     TouchpointSort,
 )
+from job_tracker_api.domain.touchpoints import TouchpointPatch as DomainTouchpointPatch
 from job_tracker_api.domain.validation import (
     BIGINT_MAX,
     DEFAULT_PAGE_SIZE,

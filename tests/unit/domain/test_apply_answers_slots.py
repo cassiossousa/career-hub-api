@@ -4,8 +4,9 @@ from __future__ import annotations
 
 from dataclasses import replace
 
-from job_tracker_api.domain.apply_answers import llm_candidate_fields, slot_values
+from job_tracker_api.domain.apply_answers import llm_candidate_fields
 from job_tracker_api.domain.apply_forms import ApplyFormField, ApplyFormFieldKind
+from job_tracker_api.domain.apply_slot_values import slot_values
 
 from .apply_answers_fixtures import _basics, _fact
 

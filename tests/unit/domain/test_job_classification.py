@@ -115,3 +115,24 @@ def test_matching_title_ignores_description(title: str, description: str) -> Non
 @given(_TEXT)
 def test_classify_area_whitespace_only_is_other(text: str) -> None:
     assert classify_area(f"  {text.strip()}  ", "") is classify_area(text.strip(), "")
+
+
+class TestFoldText:
+    def test_strips_accents_and_case(self) -> None:
+        from job_tracker_api.domain.job_classification import fold_text
+
+        assert fold_text("Pleno") == "pleno"
+        assert fold_text("Análise de Dados") == "analise de dados"
+        assert fold_text("Back-End") == "back-end"
+
+
+class TestCompile:
+    def test_word_boundaries_block_substrings(self) -> None:
+        import re
+
+        from job_tracker_api.domain.job_classification import _compile, fold_text
+
+        qa = _compile("qa")
+        assert qa.search(fold_text("Analista de QA"))
+        assert not qa.search(fold_text("Analista de Qualidade"))
+        assert isinstance(qa, re.Pattern)

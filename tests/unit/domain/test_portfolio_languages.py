@@ -6,7 +6,7 @@ from collections.abc import Mapping
 
 import pytest
 
-from job_tracker_api.domain import portfolio_languages as lang_domain
+from job_tracker_api.domain import portfolio as lang_domain
 from job_tracker_api.domain import validation as val
 
 PT = lang_domain.LanguageName.PORTUGUESE

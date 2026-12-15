@@ -11,7 +11,6 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from scripts.db_utils import (
     DEFAULT_BACKUP_DIR,
-    latest_dump,
     load_env_file,
     pg_restore_argv,
     require_env,
@@ -20,6 +19,13 @@ from scripts.db_utils import (
     run,
     validate_dump,
 )
+
+
+def latest_dump(backup_dir: Path, prefix: str) -> Path:
+    dumps = sorted(backup_dir.glob(f"{prefix}-*.dump"), key=lambda path: path.name, reverse=True)
+    if not dumps:
+        raise SystemExit(f"No backups found in {backup_dir} matching {prefix}-*.dump")
+    return dumps[0]
 
 
 def main() -> int:

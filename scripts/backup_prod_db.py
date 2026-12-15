@@ -7,6 +7,7 @@ import argparse
 import os
 import shutil
 import sys
+from datetime import UTC, datetime
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
@@ -15,15 +16,27 @@ from scripts.db_utils import (
     DEFAULT_BACKUP_DIR,
     load_env_file,
     pg_restore_argv,
-    prune_backups,
     require_env,
     resolve_backup_dir,
     resolve_tool,
     run,
-    truthy,
-    utc_timestamp,
     validate_dump,
 )
+
+
+def truthy(value: str | None) -> bool:
+    return bool(value and value.strip().lower() in {"1", "true", "yes", "on"})
+
+
+def utc_timestamp() -> str:
+    return datetime.now(UTC).strftime("%Y%m%dT%H%M%SZ")
+
+
+def prune_backups(backup_dir: Path, prefix: str, retention: int) -> None:
+    dumps = sorted(backup_dir.glob(f"{prefix}-*.dump"), key=lambda path: path.name)
+    for old_dump in dumps[:-retention]:
+        old_dump.unlink()
+        print(f"Pruned old backup: {old_dump}")
 
 
 def _parse_args() -> argparse.Namespace:

@@ -7,11 +7,11 @@ import pytest
 from job_tracker_api.domain.applications import ApplicationNotFoundError
 from job_tracker_api.domain.contacts import ContactDraft, ContactNotFoundError
 from job_tracker_api.domain.resumes import ResumeNotFoundError
-from job_tracker_api.domain.touchpoint_patch import TouchpointPatch
 from job_tracker_api.domain.touchpoints import (
     TouchpointDraft,
     TouchpointKind,
     TouchpointNotFoundError,
+    TouchpointPatch,
 )
 from job_tracker_api.domain.validation import (
     ApplicationId,

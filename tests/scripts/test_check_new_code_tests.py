@@ -207,3 +207,20 @@ class TestGitHelperDelegation:
         assert vars(gate)["_git"] is gate_lib.git
         assert vars(gate)["_merge_base"] is gate_lib.merge_base
         assert vars(gate)["_split_paths"] is gate_lib.split_paths
+
+
+class TestAllowlistCovers:
+    def test_exact_path_match(self) -> None:
+        assert gate.allowlist_covers("scripts/x.py", "scripts/x.py")
+
+    def test_prefix_match_requires_trailing_slash(self) -> None:
+        assert gate.allowlist_covers(
+            "src/job_tracker_api/api/", "src/job_tracker_api/api/routes/jobs.py"
+        )
+        assert not gate.allowlist_covers(
+            "src/job_tracker_api/api", "src/job_tracker_api/api/routes/jobs.py"
+        )
+
+    def test_unrelated_path_not_covered(self) -> None:
+        assert not gate.allowlist_covers("scripts/x.py", "scripts/y.py")
+        assert not gate.allowlist_covers("scripts/", "alembic/env.py")

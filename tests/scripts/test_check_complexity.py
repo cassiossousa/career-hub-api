@@ -5,11 +5,20 @@ Run with ``pytest tests/scripts/test_check_complexity.py``.
 
 from __future__ import annotations
 
+import ast
+import textwrap
 from pathlib import Path
 
 import pytest
 
-from scripts.check_complexity import BASELINE_PATH, check, find_violations
+from scripts.check_complexity import (
+    BASELINE_PATH,
+    check,
+    elif_nodes,
+    find_violations,
+    function_nodes,
+    metrics_for,
+)
 
 
 def _write(root: Path, rel: str, content: str) -> None:
@@ -139,3 +148,67 @@ def test_self_excluded_files_not_scanned(tmp_path: Path) -> None:
 def test_real_baseline_file_parses() -> None:
     # The checked-in baseline must use the documented format.
     assert BASELINE_PATH.is_file()
+
+
+class TestMergedMetrics:
+    """Coverage for the complexity_metrics merge: elif/cyclomatic/cognitive."""
+
+    def _module(self, source: str) -> ast.Module:
+        return ast.parse(textwrap.dedent(source))
+
+    def test_elif_nodes_marks_only_elif_branches(self) -> None:
+        tree = self._module("""
+            def f(a, b):
+                if a:
+                    return 1
+                elif b:
+                    return 2
+                else:
+                    return 3
+            """)
+        assert len(elif_nodes(tree)) == 1
+
+    def test_function_nodes_finds_defs(self) -> None:
+        tree = self._module("""
+            def top():
+                def inner():
+                    return 1
+                return inner
+            async def afunc():
+                return 2
+            """)
+        names = [n.name for n in function_nodes(tree)]
+        # ast.walk is breadth-first: siblings before nested defs.
+        assert names == ["top", "afunc", "inner"]
+
+    def test_metrics_for_counts_branches_params_depth(self) -> None:
+        source = textwrap.dedent("""
+            def f(a, b, *, c=1):
+                if a:
+                    return 1
+                elif b:
+                    return 2
+                return c
+            """)
+        tree = self._module(source)
+        func = function_nodes(tree)[0]
+        metrics = metrics_for(func, source.splitlines(), elif_nodes(tree))
+        assert metrics["cyclomatic"] == 3
+        assert metrics["params"] == 3
+        assert metrics["depth"] >= 1
+        assert metrics["length"] > 0
+
+    def test_metrics_for_skips_nested_function_bodies(self) -> None:
+        source = textwrap.dedent("""
+            def outer(x):
+                def inner(y):
+                    if y:
+                        return 1
+                    return 0
+                return inner(x)
+            """)
+        tree = self._module(source)
+        outer = next(n for n in function_nodes(tree) if n.name == "outer")
+        metrics = metrics_for(outer, source.splitlines(), elif_nodes(tree))
+        # The inner `if` belongs to inner()'s scope, not outer's.
+        assert metrics["cyclomatic"] == 1

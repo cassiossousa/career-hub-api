@@ -18,7 +18,6 @@ from job_tracker_api.domain.application_events import (
     ApplicationEventKind,
     ApplicationEventRepository,
 )
-from job_tracker_api.domain.apply_answers import slot_values
 from job_tracker_api.domain.apply_fill import ApplyFillPlan, FillReport
 from job_tracker_api.domain.apply_runs import (
     ApplyRun,
@@ -29,6 +28,7 @@ from job_tracker_api.domain.apply_runs import (
     ApplyRunStatus,
     require_transition,
 )
+from job_tracker_api.domain.apply_slot_values import slot_values
 from job_tracker_api.domain.apply_urls import apply_url_for
 from job_tracker_api.domain.jobs import JobRepository
 from job_tracker_api.domain.portfolio import PortfolioRepository

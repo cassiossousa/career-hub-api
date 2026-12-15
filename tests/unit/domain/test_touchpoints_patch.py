@@ -7,7 +7,7 @@ from datetime import UTC, date, datetime
 import pytest
 
 from job_tracker_api.domain import validation as val
-from job_tracker_api.domain.touchpoint_patch import TouchpointPatch
+from job_tracker_api.domain.touchpoints import TouchpointPatch
 
 AT = datetime(2026, 1, 10, 14, 0, tzinfo=UTC)
 

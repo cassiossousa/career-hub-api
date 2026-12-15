@@ -1,4 +1,4 @@
-"""Unit tests for ``scripts/new_code_test_rules.py`` (ADR 0043 mapping rules)."""
+"""Unit tests for ``scripts/check_new_code_tests.py`` (ADR 0043 mapping rules)."""
 
 from __future__ import annotations
 
@@ -6,7 +6,7 @@ from pathlib import Path
 
 import pytest
 
-from scripts import new_code_test_rules as rules
+from scripts import check_new_code_tests as rules
 
 
 def _write(root: Path, rel: str, source: str) -> Path:

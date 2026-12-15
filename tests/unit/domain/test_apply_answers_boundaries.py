@@ -8,7 +8,7 @@ collision that used to hijack EEO fields into the ``location`` slot.
 
 from __future__ import annotations
 
-from job_tracker_api.domain.apply_answer_slots import _field_text_and_starts, _match_slot
+from job_tracker_api.domain.apply_answers import _field_text_and_starts, _match_slot
 from job_tracker_api.domain.apply_forms import ApplyFormField
 
 

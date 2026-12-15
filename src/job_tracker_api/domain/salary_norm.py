@@ -11,13 +11,11 @@ from __future__ import annotations
 from typing import Literal, Protocol
 
 from job_tracker_api.domain.job_types import SalaryPeriod
-from job_tracker_api.domain.jobs import Job
 
 __all__ = [
     "FxRateProvider",
     "format_salary_expectation",
     "from_annual",
-    "normalize_midpoint",
     "to_annual",
 ]
 
@@ -78,44 +76,3 @@ def format_salary_expectation(
         return str(value)
     symbol = _CURRENCY_SYMBOLS.get(currency.upper(), currency.upper())
     return f"{symbol} {_group_thousands(value, currency.upper())}"
-
-
-def normalize_midpoint(
-    job: Job,
-    *,
-    currency: str,
-    period: SalaryPeriod,
-    fx_rates: dict[str, float] | None,
-) -> int | None:
-    """Peer midpoint in target ``currency``/``period``; ``None`` if unconvertible.
-
-    Period conversion annualizes then re-expresses; currency conversion
-    multiplies by ``fx_rates[job.currency]`` (target units per source unit).
-    Same-currency peers need no rate entry.
-    """
-    if job.salary_min is None or job.salary_max is None:
-        return None
-    mid = (job.salary_min + job.salary_max) // 2
-    annual = to_annual(mid, job.salary_period)
-    if annual is None:
-        return None
-    converted_period = from_annual(annual, period)
-    if converted_period is None:
-        return None
-    return _convert_currency(converted_period, job, currency=currency, fx_rates=fx_rates)
-
-
-def _convert_currency(
-    value: int,
-    job: Job,
-    *,
-    currency: str,
-    fx_rates: dict[str, float] | None,
-) -> int | None:
-    """Re-express ``value`` (in ``job.currency``) into target ``currency``."""
-    if job.currency == currency:
-        return value
-    rate = (fx_rates or {}).get(job.currency)
-    if rate is None or rate <= 0:
-        return None
-    return round(value * rate)

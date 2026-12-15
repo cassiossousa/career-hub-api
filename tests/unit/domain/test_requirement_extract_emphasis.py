@@ -15,13 +15,13 @@ from job_tracker_api.domain.job_types import (
 )
 from job_tracker_api.domain.matching import MatchAlgorithm, score_match
 from job_tracker_api.domain.portfolio import PortfolioContent, SkillGroup
-from job_tracker_api.domain.requirement_emphasis import (
+from job_tracker_api.domain.requirement_extract import (
     _EMPHASIS_MAX_ITEMS,
     EMPHASIS_WEIGHT,
+    REQUIRED_SECTION_WEIGHT,
     extract_requirements,
     merge_emphasis_terms,
 )
-from job_tracker_api.domain.requirement_extract import REQUIRED_SECTION_WEIGHT
 
 from .matching_fixtures import BASELINE, _basics
 
@@ -154,10 +154,10 @@ class TestEmphasisScore:
 
 
 def test_key_term_weight_sits_between_required_and_emphasis() -> None:
-    from job_tracker_api.domain.requirement_emphasis import (
+    from job_tracker_api.domain.requirement_extract import (
         EMPHASIS_WEIGHT,
         KEY_TERM_WEIGHT,
+        REQUIRED_SECTION_WEIGHT,
     )
-    from job_tracker_api.domain.requirement_extract import REQUIRED_SECTION_WEIGHT
 
     assert REQUIRED_SECTION_WEIGHT < KEY_TERM_WEIGHT < EMPHASIS_WEIGHT

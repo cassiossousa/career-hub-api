@@ -46,13 +46,6 @@ def _as_str_list(value: object) -> tuple[str, ...]:
     return tuple(str(item) for item in value)
 
 
-def _text_tuple(value: object) -> tuple[str, ...]:
-    if not isinstance(value, list):
-        return ()
-    items = tuple(item for item in value if isinstance(item, str))
-    return _clean_items(items, field_name="highlight", max_length=TEXT_MAX_LENGTH)
-
-
 def _clean_items(items: tuple[str, ...], *, field_name: str, max_length: int) -> tuple[str, ...]:
     return tuple(clean_text(item, field=field_name, max_length=max_length) for item in items)
 

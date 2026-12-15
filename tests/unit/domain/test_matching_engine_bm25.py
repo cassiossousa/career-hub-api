@@ -8,7 +8,7 @@ padded long ones. Deterministic, stdlib-only, fraction in [0, 1).
 
 from __future__ import annotations
 
-from job_tracker_api.domain.matching_bm25 import bm25_fraction
+from job_tracker_api.domain.matching_engine import bm25_fraction
 
 
 def test_empty_inputs_score_zero() -> None:
@@ -81,6 +81,6 @@ def test_blank_job_texts_score_zero() -> None:
 def test_doc_score_empty_document_scores_zero() -> None:
     from collections import Counter
 
-    from job_tracker_api.domain.matching_bm25 import _doc_score
+    from job_tracker_api.domain.matching_engine import _doc_score
 
     assert _doc_score(frozenset({"python"}), Counter(), {}, 1.0) == 0.0

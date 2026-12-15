@@ -2,7 +2,7 @@
 
 Pure and deterministic — the service fetches candidate ``Job`` rows and this
 module decides peer scope, unit normalization, statistics, and confidence.
-Unit conversion (period annualization, FX) lives in ``salary_norm``.
+Period annualization lives in ``salary_norm``.
 """
 
 from __future__ import annotations
@@ -14,7 +14,7 @@ from typing import Literal
 
 from job_tracker_api.domain.job_types import JobArea, JobLevel, JobSource, SalaryPeriod
 from job_tracker_api.domain.jobs import Job
-from job_tracker_api.domain.salary_norm import normalize_midpoint
+from job_tracker_api.domain.salary_norm import from_annual, to_annual
 from job_tracker_api.domain.validation import JobId
 
 __all__ = [
@@ -237,3 +237,44 @@ def _posted_window(counted: list[Job]) -> tuple[datetime | None, datetime | None
     if not posted:
         return None, None
     return max(posted), min(posted)
+
+
+def normalize_midpoint(
+    job: Job,
+    *,
+    currency: str,
+    period: SalaryPeriod,
+    fx_rates: dict[str, float] | None,
+) -> int | None:
+    """Peer midpoint in target ``currency``/``period``; ``None`` if unconvertible.
+
+    Period conversion annualizes then re-expresses; currency conversion
+    multiplies by ``fx_rates[job.currency]`` (target units per source unit).
+    Same-currency peers need no rate entry.
+    """
+    if job.salary_min is None or job.salary_max is None:
+        return None
+    mid = (job.salary_min + job.salary_max) // 2
+    annual = to_annual(mid, job.salary_period)
+    if annual is None:
+        return None
+    converted_period = from_annual(annual, period)
+    if converted_period is None:
+        return None
+    return _convert_currency(converted_period, job, currency=currency, fx_rates=fx_rates)
+
+
+def _convert_currency(
+    value: int,
+    job: Job,
+    *,
+    currency: str,
+    fx_rates: dict[str, float] | None,
+) -> int | None:
+    """Re-express ``value`` (in ``job.currency``) into target ``currency``."""
+    if job.currency == currency:
+        return value
+    rate = (fx_rates or {}).get(job.currency)
+    if rate is None or rate <= 0:
+        return None
+    return round(value * rate)

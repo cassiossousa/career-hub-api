@@ -13,7 +13,7 @@ from pathlib import Path
 
 import pytest
 
-from scripts import context_hook_lib
+from scripts import context_hook as context_hook_lib
 from tests.scripts.context_hook_helpers import (
     SCRIPT,
     make_project,

@@ -6,7 +6,6 @@ from dataclasses import dataclass
 from datetime import date, datetime
 from typing import Protocol
 
-from job_tracker_api.domain.touchpoint_patch import TouchpointPatch
 from job_tracker_api.domain.touchpoints import (
     TOUCHPOINT_Q_MAX_LENGTH,
     Touchpoint,
@@ -14,6 +13,7 @@ from job_tracker_api.domain.touchpoints import (
     TouchpointDraft,
     TouchpointKind,
     TouchpointOutcome,
+    TouchpointPatch,
     TouchpointSort,
     _coerce_opt_enum,
 )

@@ -17,6 +17,7 @@ from job_tracker_api.domain.jobs import JobArea, JobLevel
 from job_tracker_api.domain.portfolio import (
     COMPANY_MAX_LENGTH,
     ITEM_MAX_LENGTH,
+    LANGUAGE_LABEL_MAX_LENGTH,
     LINK_LABEL_MAX_LENGTH,
     LINK_URL_MAX_LENGTH,
     MAX_BULLETS_PER_ENTRY,
@@ -29,6 +30,7 @@ from job_tracker_api.domain.portfolio import (
     MAX_PROJECTS,
     MAX_SKILL_GROUPS,
     NAME_MAX_LENGTH,
+    PROFICIENCY_MAX_LENGTH,
     REPO_MAX_LENGTH,
     SLUG_MAX_LENGTH,
     TITLE_MAX_LENGTH,
@@ -36,10 +38,6 @@ from job_tracker_api.domain.portfolio import (
     URL_MAX_LENGTH,
     LanguageName,
     PortfolioLinkKind,
-)
-from job_tracker_api.domain.portfolio_languages import (
-    LANGUAGE_LABEL_MAX_LENGTH,
-    PROFICIENCY_MAX_LENGTH,
 )
 from job_tracker_api.domain.validation import (
     LOCALE_MAX_LENGTH,

@@ -1,4 +1,4 @@
-"""Tests for scripts/check_architecture.py layer rules."""
+"""Tests for scripts/check_architecture.py layer, env, and test-tree rules."""
 
 from __future__ import annotations
 
@@ -10,22 +10,54 @@ from pathlib import Path
 import pytest
 
 from scripts import check_architecture as arch
-from scripts import check_test_layout as layout
 from scripts.check_architecture import (
     _check_api,
     _check_domain,
     _check_env_access,
     _check_services,
+    _unit_layer,
+    module_imports,
 )
 
 
 @pytest.fixture(autouse=True)
 def _clean_violations() -> Iterator[None]:
     arch.violations.clear()
-    layout.violations.clear()
     yield
     arch.violations.clear()
-    layout.violations.clear()
+
+
+def _imports(source: str) -> list[str]:
+    return module_imports(ast.parse(textwrap.dedent(source)))
+
+
+class TestModuleImports:
+    def test_collects_plain_and_from_imports(self) -> None:
+        found = _imports("""
+            import os
+            import job_tracker_api.domain.jobs
+            from job_tracker_api.services import apply_runs
+            from job_tracker_api import domain
+            """)
+        assert "os" in found
+        assert "job_tracker_api.domain.jobs" in found
+        assert "job_tracker_api.services" in found
+        assert "job_tracker_api" in found
+
+    def test_type_checking_imports_are_skipped(self) -> None:
+        found = _imports("""
+            from __future__ import annotations
+            from typing import TYPE_CHECKING
+
+            if TYPE_CHECKING:
+                import job_tracker_api.api.routes
+                from job_tracker_api.services import secret
+
+            import job_tracker_api.domain.jobs
+            """)
+        assert "job_tracker_api.domain.jobs" in found
+        assert "job_tracker_api.api.routes" not in found
+        assert "job_tracker_api.services.secret" not in found
 
 
 class TestDomainRules:
@@ -76,6 +108,60 @@ class TestEnvAccess:
     def test_ignores_clean_module(self) -> None:
         _check_env_access(Path("main.py"), self._tree("X = 1\n"))
         assert arch.violations == []
+
+
+class TestUnitLayer:
+    def test_maps_layer_dirs(self) -> None:
+        path = arch.TESTS / "unit" / "domain" / "test_jobs.py"
+        assert _unit_layer(("unit", "domain", "test_jobs.py"), path) == "domain"
+
+    def test_rejects_unknown_layer(self) -> None:
+        path = arch.TESTS / "unit" / "misc" / "test_x.py"
+        assert _unit_layer(("unit", "misc", "test_x.py"), path) is None
+
+
+def _write_probe(rel: str, source: str) -> Path:
+    path = arch.TESTS / rel
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(source, encoding="utf-8")
+    return path
+
+
+def _remove(path: Path) -> None:
+    path.unlink(missing_ok=True)
+    for parent in path.parents:
+        if parent == arch.TESTS:
+            break
+        try:
+            parent.rmdir()
+        except OSError:
+            break
+
+
+class TestCheckTestFile:
+    def test_clean_file_adds_no_violations(self) -> None:
+        before = len(arch.violations)
+        arch.check_test_file(arch.TESTS / "unit" / "domain" / "test_jobs.py")
+        assert len(arch.violations) == before
+
+    def test_flags_file_outside_layer_dirs(self) -> None:
+        probe = _write_probe("unit/notalayer/test_probe_tmp.py", "X = 1\n")
+        try:
+            arch.check_test_file(probe)
+        finally:
+            _remove(probe)
+        assert any("must live at tests/unit/" in v for v in arch.violations)
+
+    def test_flags_upward_import_in_unit_domain(self) -> None:
+        probe = _write_probe(
+            "unit/domain/test_probe_tmp.py",
+            "import job_tracker_api.services.jobs\n",
+        )
+        try:
+            arch.check_test_file(probe)
+        finally:
+            _remove(probe)
+        assert any("job_tracker_api.services" in v for v in arch.violations)
 
 
 class TestCheckFile:

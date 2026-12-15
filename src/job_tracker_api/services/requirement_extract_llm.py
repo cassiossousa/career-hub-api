@@ -22,8 +22,8 @@ from job_tracker_api.domain.job_documents import (
 from job_tracker_api.domain.job_types import REQUIREMENTS_MAX_COUNT
 from job_tracker_api.domain.jobs import Job, JobRepository
 from job_tracker_api.domain.llm import LlmGateway
-from job_tracker_api.domain.requirement_emphasis import EMPHASIS_PRESERVE_MIN_WEIGHT
 from job_tracker_api.domain.requirement_extract import (
+    EMPHASIS_PRESERVE_MIN_WEIGHT,
     RequirementExtractor,
     _fold,
 )

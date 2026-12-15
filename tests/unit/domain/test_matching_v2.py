@@ -21,13 +21,13 @@ from job_tracker_api.domain.matching_text import _content_tokens
 from job_tracker_api.domain.portfolio import (
     ExperienceBullet,
     ExperienceEntry,
+    LanguageName,
     PortfolioBasics,
     PortfolioContent,
     PortfolioLanguage,
     ProjectEntry,
     SkillGroup,
 )
-from job_tracker_api.domain.portfolio_languages import LanguageName
 
 from .matching_fixtures import BASELINE, _basics, _candidate, _job, _pt_job
 

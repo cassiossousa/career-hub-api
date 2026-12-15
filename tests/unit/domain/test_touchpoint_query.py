@@ -30,3 +30,18 @@ class TestTouchpointQuery:
     def test_sort_ascending(self) -> None:
         query = TouchpointQuery(sort=ia.TouchpointSort.OCCURRED_ASC)
         assert query.sort is ia.TouchpointSort.OCCURRED_ASC
+
+    def test_enum_filters_accepted(self) -> None:
+        query = TouchpointQuery(
+            kind=ia.TouchpointKind.INTERVIEW,
+            channel=ia.TouchpointChannel.EMAIL,
+            outcome=ia.TouchpointOutcome.POSITIVE,
+        )
+        assert query.kind is ia.TouchpointKind.INTERVIEW
+        assert query.channel is ia.TouchpointChannel.EMAIL
+        assert query.outcome is ia.TouchpointOutcome.POSITIVE
+
+    def test_occurred_range_accepted_when_ordered(self) -> None:
+        query = TouchpointQuery(occurred_from=date(2026, 1, 1), occurred_to=date(2026, 1, 31))
+        assert query.occurred_from == date(2026, 1, 1)
+        assert query.occurred_to == date(2026, 1, 31)

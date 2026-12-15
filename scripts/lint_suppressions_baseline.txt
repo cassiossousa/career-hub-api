@@ -1,7 +1,7 @@
 alembic/env.py|noqa=1
 alembic/versions/0002_resumes_localized_docs.py|pylint-disable=1
 alembic/versions/0004_application_depth.py|pylint-disable=1
-scripts/audit_deep_lib.py|noqa=2
+scripts/audit_deep.py|noqa=2
 scripts/chaos_db.py|noqa=2
 scripts/fuzz_api.py|noqa=1
 scripts/fuzz_api.py|pylint-disable=1
@@ -23,7 +23,7 @@ tests/unit/domain/test_llm.py|type-ignore=2
 tests/unit/domain/test_offers.py|noqa=1
 tests/unit/domain/test_profile_facts.py|type-ignore=3
 tests/unit/domain/test_resumes.py|noqa=1
-tests/unit/domain/test_touchpoint_patch.py|noqa=1
+tests/unit/domain/test_touchpoints_patch.py|noqa=1
 tests/unit/domain/test_touchpoints.py|noqa=2
 tests/unit/infrastructure/test_models.py|noqa=1
 tests/unit/infrastructure/test_types.py|type-ignore=1

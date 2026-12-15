@@ -10,13 +10,13 @@ them per ``MatchAlgorithm``. Pure functions only — see
 
 from __future__ import annotations
 
+import math
 from collections import Counter
 from collections.abc import Mapping
 
 from job_tracker_api.domain.job_documents import JobDraft
 from job_tracker_api.domain.job_types import MATCH_SCORE_MAX, MATCH_SCORE_MIN
 from job_tracker_api.domain.jobs import Job
-from job_tracker_api.domain.matching_bm25 import bm25_fraction
 from job_tracker_api.domain.matching_extract import (
     _candidate_all_text,
     _candidate_evidence,
@@ -29,8 +29,7 @@ from job_tracker_api.domain.matching_extract import (
     _join,
     _text_ngrams,
 )
-from job_tracker_api.domain.matching_text import _content_tokens
-from job_tracker_api.domain.matching_tfidf import cosine, tfidf_vectors
+from job_tracker_api.domain.matching_text import _content_token_seq, _content_tokens
 from job_tracker_api.domain.matching_types import (
     MatchAlgorithm,
     MatchBaseline,
@@ -211,3 +210,134 @@ def score_match(
         requirements=requirements,
         baseline=baseline,
     )
+
+
+# --- matching_bm25 ----------------------------------------------------------
+
+
+_BM25_K1 = 1.2
+_BM25_B = 0.75
+
+
+def _doc_counter(text: str) -> Counter[str]:
+    return Counter(_content_token_seq(text))
+
+
+def _idf(df: Counter[str], total_docs: int) -> dict[str, float]:
+    """BM25 inverse document frequency over the per-pair corpus."""
+    return {
+        term: math.log(1 + (total_docs - freq + 0.5) / (freq + 0.5)) for term, freq in df.items()
+    }
+
+
+def _doc_score(
+    query_terms: frozenset[str],
+    doc: Counter[str],
+    idf: dict[str, float],
+    avg_len: float,
+) -> float:
+    """BM25 score of one candidate document against the query terms."""
+    if not doc:
+        return 0.0
+    doc_len = sum(doc.values())
+    length_norm = _BM25_K1 * (1 - _BM25_B + _BM25_B * doc_len / avg_len)
+    score = 0.0
+    for term in query_terms:
+        tf = doc.get(term, 0)
+        if not tf:
+            continue
+        saturated = tf * (_BM25_K1 + 1) / (tf + length_norm)
+        score += idf.get(term, 0.0) * saturated
+    return score
+
+
+def _nonempty_counters(texts: list[str]) -> list[Counter[str]]:
+    return [doc for doc in (_doc_counter(t) for t in texts if t) if doc]
+
+
+def _idf_table(corpus: list[Counter[str]]) -> dict[str, float]:
+    df: Counter[str] = Counter()
+    for doc in corpus:
+        df.update(doc.keys())
+    return _idf(df, len(corpus))
+
+
+def _idf_corpus(
+    job_texts: list[str], candidate_texts: list[str]
+) -> tuple[frozenset[str], list[Counter[str]], dict[str, float], float] | None:
+    """Build query terms, candidate docs, IDF table, and avg length.
+
+    Returns ``None`` when either side has no usable content.
+    """
+    job_docs = _nonempty_counters(job_texts)
+    cand_docs = _nonempty_counters(candidate_texts)
+    query_terms = frozenset().union(*job_docs)
+    if not cand_docs or not query_terms:
+        return None
+    corpus = [doc for doc in (*job_docs, *cand_docs) if doc]
+    # cand_docs holds only non-empty counters, so avg_len is always > 0.
+    avg_len = sum(sum(doc.values()) for doc in cand_docs) / len(cand_docs)
+    return query_terms, cand_docs, _idf_table(corpus), avg_len
+
+
+def bm25_fraction(job_texts: list[str], candidate_texts: list[str]) -> float:
+    """Best-section BM25 relevance of the job against the candidate.
+
+    Job texts form one query (binary term presence, idf-weighted);
+    each candidate text is an independent document. Returns the best
+    document's score normalized by the theoretical per-term ceiling.
+    """
+    prepared = _idf_corpus(job_texts, candidate_texts)
+    if prepared is None:
+        return 0.0
+    query_terms, cand_docs, idf, avg_len = prepared
+
+    # Ceiling: every query term at tf=1 in an average-length doc yields
+    # f = (k1+1)/(1+k1) = 1.0 per term, so the ideal score is sum(idf).
+    # Every query term appears in the corpus with df >= 1, so idf > 0 and
+    # the ceiling is strictly positive whenever query_terms is non-empty.
+    ceiling = sum(idf.get(term, 0.0) for term in query_terms)
+    best = max(_doc_score(query_terms, doc, idf, avg_len) for doc in cand_docs)
+    return min(1.0, best / ceiling)
+
+
+# --- matching_tfidf ----------------------------------------------------------
+
+
+def tfidf_vectors(
+    job_texts: list[str], candidate_texts: list[str]
+) -> tuple[Counter[str], Counter[str], dict[str, float]]:
+    """TF-IDF vectors; IDF corpus = job + candidate section documents."""
+    job_docs = [_content_tokens(text) for text in job_texts]
+    cand_docs = [_content_tokens(text) for text in candidate_texts]
+    all_docs = [doc for doc in (*job_docs, *cand_docs) if doc]
+    df: Counter[str] = Counter()
+    for doc in all_docs:
+        df.update(doc)
+    idf = {term: math.log(1 + len(all_docs) / count) for term, count in df.items()}
+    job_tf: Counter[str] = Counter()
+    cand_tf: Counter[str] = Counter()
+    for doc in job_docs:
+        job_tf.update(doc)
+    for doc in cand_docs:
+        cand_tf.update(doc)
+    return job_tf, cand_tf, idf
+
+
+def cosine(job_tf: Counter[str], cand_tf: Counter[str], idf: Mapping[str, float]) -> float:
+    vocab = set(job_tf) | set(cand_tf)
+    if not vocab:
+        return 0.0
+    dot = 0.0
+    job_norm = 0.0
+    cand_norm = 0.0
+    for term in vocab:
+        weight = idf.get(term, 0.0)
+        j = job_tf.get(term, 0) * weight
+        c = cand_tf.get(term, 0) * weight
+        dot += j * c
+        job_norm += j * j
+        cand_norm += c * c
+    if job_norm == 0.0 or cand_norm == 0.0:
+        return 0.0
+    return dot / math.sqrt(job_norm * cand_norm)

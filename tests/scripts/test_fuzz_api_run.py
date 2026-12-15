@@ -8,7 +8,7 @@ from unittest.mock import MagicMock
 
 import pytest
 
-from scripts import fuzz_api_run
+from scripts import fuzz_api as fuzz_api_run
 
 
 def test_run_schemathesis_missing_cli(monkeypatch: pytest.MonkeyPatch) -> None:

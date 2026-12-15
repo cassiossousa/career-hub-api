@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from job_tracker_api.domain.job_documents import RequirementClassification
-from job_tracker_api.domain.requirement_emphasis import extract_requirements
+from job_tracker_api.domain.requirement_extract import extract_requirements
 
 _PT_DESCRIPTION = """\
 Sobre a empresa

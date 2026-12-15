@@ -209,3 +209,11 @@ class TestSalaryExpectationSlot:
         run = harness.inspected()
         plan = _service(harness).fill_plan(run.id)
         assert "salary_expectation" not in plan.slots
+
+    def test_plan_omits_slots_without_values(self, harness: ApplyHarness) -> None:
+        # slot_values only emits resolvable slots — unseeded facts stay absent
+        # rather than shipping empty strings to the extension.
+        run = harness.inspected()
+        plan = _service(harness).fill_plan(run.id)
+        assert "cpf" not in plan.slots
+        assert all(isinstance(v, str) and v for v in plan.slots.values())
