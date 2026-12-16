@@ -5,6 +5,8 @@ from __future__ import annotations
 import pytest
 
 from job_tracker_api.domain.apply_forms import (
+    APPLY_FORM_MAX_OPTIONS,
+    APPLY_FORM_OPTION_MAX_LENGTH,
     APPLY_FORM_SECTION_MAX_LENGTH,
     ApplyAnswerSource,
     ApplyFormField,
@@ -28,7 +30,10 @@ class TestApplyFormField:
             ApplyFormField(key="  ", label="Email")
 
     def test_too_many_options_rejected(self) -> None:
-        with pytest.raises(DomainValidationError):
+        with pytest.raises(
+            DomainValidationError,
+            match=rf"^field options must have at most {APPLY_FORM_MAX_OPTIONS} entries$",
+        ):
             ApplyFormField(key="q", label="Q", options=tuple(f"o{i}" for i in range(101)))
 
     def test_blank_option_rejected(self) -> None:
@@ -38,7 +43,10 @@ class TestApplyFormField:
     def test_section_is_bounded_and_cleaned(self) -> None:
         field = ApplyFormField(key="q", label="Q", section="  Education  ")
         assert field.section == "Education"
-        with pytest.raises(DomainValidationError):
+        with pytest.raises(
+            DomainValidationError,
+            match=rf"^field section must be at most {APPLY_FORM_SECTION_MAX_LENGTH} characters$",
+        ):
             ApplyFormField(key="q", label="Q", section="x" * (APPLY_FORM_SECTION_MAX_LENGTH + 1))
 
     def test_kind_coerces_string_at_runtime(self) -> None:
@@ -58,7 +66,8 @@ class TestApplyFormField:
         field = ApplyFormField(key="q", label="Q", options=("x" * 200,))
         assert field.options == ("x" * 200,)
         with pytest.raises(
-            DomainValidationError, match=r"^field option must be at most 200 characters$"
+            DomainValidationError,
+            match=rf"^field option must be at most {APPLY_FORM_OPTION_MAX_LENGTH} characters$",
         ):
             ApplyFormField(key="q", label="Q", options=("x" * 201,))
 

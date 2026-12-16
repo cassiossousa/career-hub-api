@@ -369,3 +369,27 @@ class TestGoldenRendering:
             "Ada Lovelace\n"
             "ada@example.com | https://github.com/ada"
         )
+
+
+class TestArtifactEdgeRendering:
+    def test_education_comma_field_collapses_double_comma(self) -> None:
+        content = replace(
+            resume_content(),
+            education=(EducationEntry(institution="U", degree="BSc", field_of_study=","),),
+        )
+        text = resume_to_text(content)
+        assert "BSc, - U" in text
+        assert ", ," not in text
+
+    def test_signature_keeps_mailto_prefix_on_non_email_links(self) -> None:
+        basics = PortfolioBasics(
+            full_name="Ada",
+            links=(PortfolioLink(kind=PortfolioLinkKind.GITHUB, url="mailto:ada@x.com"),),
+        )
+        text = cover_letter_template(job=job(7), resume=None, basics=basics)
+        assert text.endswith("mailto:ada@x.com")
+
+    def test_letter_headline_trailing_x_is_preserved(self) -> None:
+        basics = PortfolioBasics(full_name="Ada", headline="Dev X")
+        text = cover_letter_template(job=job(7), resume=None, basics=basics)
+        assert " Dev X." in text
