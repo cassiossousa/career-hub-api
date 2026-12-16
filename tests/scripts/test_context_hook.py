@@ -7,6 +7,7 @@ PostToolUse/Stop coverage lives in test_context_hook_stop.py.
 
 from __future__ import annotations
 
+import ast
 import json
 import os
 from pathlib import Path
@@ -163,3 +164,11 @@ def test_unknown_event_is_silent(tmp_path: Path) -> None:
 @pytest.fixture(autouse=True)
 def _script_exists() -> None:
     assert SCRIPT.is_file()
+
+
+def test_module_docstring_names_repo() -> None:
+    # context_hook.py runs main() on import (hook entrypoint), so read the
+    # docstring from the AST instead of importing the module.
+    doc = ast.get_docstring(ast.parse(SCRIPT.read_text(encoding="utf-8")))
+    assert doc is not None
+    assert "career-hub-api" in doc

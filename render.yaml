@@ -1,6 +1,6 @@
 services:
   - type: web
-    name: job-tracker-api
+    name: career-hub-api
     runtime: image
     image:
       url: ghcr.io/cassiossousa/career-hub-api:latest

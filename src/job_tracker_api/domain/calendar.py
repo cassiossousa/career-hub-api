@@ -12,7 +12,7 @@ from dataclasses import dataclass
 from datetime import UTC, date, datetime, timedelta
 
 _ICS_LINE_LIMIT = 75
-_PRODID = "-//job-tracker-api//interviews//EN"
+_PRODID = "-//career-hub-api//interviews//EN"
 
 
 @dataclass(frozen=True, slots=True)

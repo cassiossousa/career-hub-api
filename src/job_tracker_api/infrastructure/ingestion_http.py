@@ -9,7 +9,7 @@ from urllib.parse import urlparse
 
 import httpx
 
-USER_AGENT = "job-tracker-api/0.1 (+https://github.com/cassi/job-tracker-api)"
+USER_AGENT = "career-hub-api/0.1 (+https://github.com/cassi/career-hub-api)"
 DEFAULT_TIMEOUT_SECONDS = 15.0
 DEFAULT_MIN_INTERVAL_SECONDS = 1.5
 # Bounded 429 retries: backoff base doubles per attempt, capped, and any

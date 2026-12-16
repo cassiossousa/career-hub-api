@@ -94,7 +94,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     engine, session_factory = build_session_factory(resolved)
 
     app = FastAPI(
-        title="job-tracker-api",
+        title="career-hub-api",
         version="0.1.0",
         docs_url="/docs" if resolved.docs_enabled else None,
         redoc_url="/redoc" if resolved.docs_enabled else None,

@@ -81,5 +81,5 @@ The orchestrator (you) is the counselor:
 
 This file is mirrored byte-identically at
 `career-hub/.agents/skills/review-council/SKILL.md` and
-`job-tracker-api/.agents/skills/review-council/SKILL.md`. Any edit must
+`career-hub-api/.agents/skills/review-council/SKILL.md`. Any edit must
 be applied to BOTH copies in the same change.
