@@ -1,6 +1,6 @@
 ---
 name: multi-part-change
-description: Orchestrates any change spanning more than one workspace, app, package, or the frontend-backend API contract — enforces one agent per part, contract-first sequencing, and per-part verification. Load at planning start whenever a task may touch career-hub workspaces AND/OR the job-tracker-api backend.
+description: Orchestrates any change spanning more than one workspace, app, package, or the frontend-backend API contract — enforces one agent per part, contract-first sequencing, and per-part verification. Load at planning start whenever a task may touch career-hub workspaces AND/OR the career-hub-api backend.
 ---
 
 # Multi-Part Change Orchestration
@@ -14,7 +14,7 @@ cross-part integration; part agents own only their slice.
 ## When this applies
 
 - The task touches two or more rows of the parts map below, OR
-- It changes the API contract between `job-tracker-api` and the frontends.
+- It changes the API contract between `career-hub-api` and the frontends.
 
 Work confined to a single part proceeds normally under that part's own
 AGENTS.md and skills — this skill adds nothing there.
@@ -26,8 +26,8 @@ AGENTS.md and skills — this skill adds nothing there.
 | Portfolio app     | `apps/professional-portfolio`                                             | Public portfolio SPA                                                   | Hand-typed fetch of public `GET /api/portfolio/languages` (`src/services/portfolio/languages.ts`)                                                   |
 | Job tracker app   | `apps/job-tracker`                                                        | Tracker SPA + MSW mocks (`src/mocks/`)                                 | Generated client `src/services/api/generated/openapi.ts` + `contract/openapi.json`; every `apiClient` call needs an MSW handler (`check:api-mocks`) |
 | Shared UI package | `packages/ui` (`@career-hub/ui`)                                          | Components, theme, i18n, testkit — raw TS source, no build             | None — consumed as source by both apps                                                                                                              |
-| Backend API       | `job-tracker-api` (sibling repo, whole repo is one part)                  | FastAPI app, services, domain, infrastructure, Alembic, `openapi.json` | Owns the contract source of truth                                                                                                                   |
-| Contract seam     | `job-tracker-api/openapi.json` → `apps/job-tracker/contract/openapi.json` | Generated artifacts only                                               | `npm run sync:api-contract --workspace job-tracker`; `check:api-contract` verifies freshness                                                        |
+| Backend API       | `career-hub-api` (sibling repo, whole repo is one part)                  | FastAPI app, services, domain, infrastructure, Alembic, `openapi.json` | Owns the contract source of truth                                                                                                                   |
+| Contract seam     | `career-hub-api/openapi.json` → `apps/job-tracker/contract/openapi.json` | Generated artifacts only                                               | `npm run sync:api-contract --workspace job-tracker`; `check:api-contract` verifies freshness                                                        |
 | Repo-root tooling | `career-hub/scripts/`, `content/projects/`                                | Cross-workspace gates, GitHub-synced MDX                               | Assign to the part that owns the gated surface                                                                                                      |
 
 ## Core rules
@@ -58,7 +58,7 @@ AGENTS.md and skills — this skill adds nothing there.
    orchestrator — not any single agent — owns cross-part integration
    verification.
 7. **Verification per part** (run inside that part's repo/workspace):
-   - Backend (`job-tracker-api`): `uv run python scripts/verify_all.py`; add
+   - Backend (`career-hub-api`): `uv run python scripts/verify_all.py`; add
      `scripts/audit_deep.py` when runtime/deploy files are touched and
      `scripts/check_mutation_diff.py` for domain/services logic changes.
    - Job tracker app: `npm run check:types` (root `tsc -b` covers all
@@ -104,5 +104,5 @@ single agent. When multiple parts are needed and you cannot spawn agents:
 
 This file is mirrored byte-identically at
 `career-hub/.agents/skills/multi-part-change/SKILL.md` and
-`job-tracker-api/.agents/skills/multi-part-change/SKILL.md`. Any edit must be
+`career-hub-api/.agents/skills/multi-part-change/SKILL.md`. Any edit must be
 applied to BOTH copies in the same change.

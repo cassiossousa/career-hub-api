@@ -5,7 +5,7 @@ argument-hint: "[area]"
 agent: scout
 ---
 
-Refresh the job-tracker-api project context store.
+Refresh the career-hub-api project context store.
 
 1. Read `.agents/context/index.md` to learn the area files and protocol.
 2. If an area argument was provided (e.g. `automation`), scope the review to that file; otherwise determine scope from `git status` and `git log` since the oldest `last-reviewed:` SHA in the area files' frontmatter.

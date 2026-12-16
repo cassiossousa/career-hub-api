@@ -1,4 +1,4 @@
-# Agent context — job-tracker-api
+# Agent context — career-hub-api
 
 FastAPI + SQLAlchemy 2 + PostgreSQL backend for a personal job-application tracker: job postings + match scoring, applications pipeline, tailored resumes/portfolio documents, skills catalog, ingestion pipeline, and automated-apply runs. The frontend lives in the sibling repo `career-hub` (`apps/job-tracker` consumes this API; `apps/professional-portfolio` reads the public portfolio endpoints). This index is auto-injected into agent sessions; freshness is tracked per file via the `last-reviewed` frontmatter SHA.
 

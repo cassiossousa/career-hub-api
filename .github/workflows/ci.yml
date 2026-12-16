@@ -179,7 +179,7 @@ jobs:
           context: .
           file: Dockerfile
           load: true
-          tags: job-tracker-api:ci
+          tags: career-hub-api:ci
           # Fresh value per run busts the cached apt-get upgrade layer so
           # Debian security fixes published since the last build are pulled.
           build-args: |
@@ -189,14 +189,14 @@ jobs:
       - name: Trivy vulnerability + misconfig scan
         uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
         with:
-          image-ref: job-tracker-api:ci
+          image-ref: career-hub-api:ci
           severity: CRITICAL,HIGH
           ignore-unfixed: true
           exit-code: '1'
       - name: Syft SBOM
         uses: anchore/sbom-action@dfcb83b97731532d72be422cbc51ee64adb6fd56 # v0.24.4
         with:
-          image: job-tracker-api:ci
+          image: career-hub-api:ci
           format: cyclonedx-json
           output-file: sbom.cyclonedx.json
           syft-version: v1.57.2
@@ -217,9 +217,9 @@ jobs:
       - name: Push image
         if: github.event_name == 'push' && github.ref == 'refs/heads/main'
         run: |
-          image="ghcr.io/${{ github.repository_owner }}/job-tracker-api"
-          docker tag job-tracker-api:ci "${image}:sha-${{ github.sha }}"
-          docker tag job-tracker-api:ci "${image}:latest"
+          image="ghcr.io/${{ github.repository_owner }}/career-hub-api"
+          docker tag career-hub-api:ci "${image}:sha-${{ github.sha }}"
+          docker tag career-hub-api:ci "${image}:latest"
           docker push "${image}:sha-${{ github.sha }}"
           docker push "${image}:latest"
 

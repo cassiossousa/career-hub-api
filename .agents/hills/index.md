@@ -1,4 +1,4 @@
-# Hills index — job-tracker-api
+# Hills index — career-hub-api
 
 One loop = measure → one bounded improvement → record, per hill. See
 `README.md` for the file contract and integrity rules. Baselines are

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""PreToolUse policy hook — job-tracker-api implementation.
+"""PreToolUse policy hook — career-hub-api implementation.
 
 Wired for ``write|edit|apply_patch|notebook_edit|exec`` in
 ``.devin/hooks.v1.json``. Blocks tool calls that would write secret env
