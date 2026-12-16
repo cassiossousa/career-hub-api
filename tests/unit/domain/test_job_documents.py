@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from dataclasses import replace
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, datetime, timedelta, tzinfo
 
 import pytest
 
@@ -125,12 +125,11 @@ class TestJobDraftSalaryAndDates:
             replace(_base_draft(), posted_at=datetime(2026, 1, 1))  # noqa: DTZ001
 
     def test_posted_at_equal_to_now_allowed(self, monkeypatch: pytest.MonkeyPatch) -> None:
-        fixed = datetime(2026, 6, 1, tzinfo=UTC)
-
         class _FixedDateTime(datetime):
             @classmethod
-            def now(cls, tz: object = None) -> datetime:
-                return fixed
+            def now(cls, tz: tzinfo | None = None) -> _FixedDateTime:
+                return cls(2026, 6, 1, tzinfo=UTC)
 
+        fixed = _FixedDateTime.now(UTC)
         monkeypatch.setattr(job_types, "datetime", _FixedDateTime)
         assert replace(_base_draft(), posted_at=fixed).posted_at == fixed
