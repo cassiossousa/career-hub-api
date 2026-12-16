@@ -172,3 +172,50 @@ class TestCosineEdgeCases:
     def test_identical_vectors_score_one(self) -> None:
         tf = Counter({"a": 2, "b": 1})
         assert cosine(tf, tf, {"a": 1.0, "b": 1.0}) == pytest.approx(1.0)
+
+
+class TestRequirementFamilyCoverage:
+    """Requirement tokens count family-member evidence (matching_families)."""
+
+    @staticmethod
+    def _job(text: str) -> JobDraft:
+        return JobDraft(
+            source=JobSource.MANUAL,
+            url="https://example.com/job/1",
+            title="Backend Developer",
+            company="Acme",
+            location="Remote",
+            area=JobArea.BACKEND,
+            level=JobLevel.SENIOR,
+            requirements=(
+                Requirement(
+                    text=text,
+                    classification=RequirementClassification.UNPROVEN,
+                    weight=5,
+                ),
+            ),
+        )
+
+    @staticmethod
+    def _candidate(*skills: str) -> PortfolioContent:
+        return PortfolioContent(
+            basics=_basics(),
+            skill_groups=(SkillGroup(category="db", items=skills),),
+        )
+
+    @staticmethod
+    def _matched(job: JobDraft, candidate: PortfolioContent) -> bool:
+        result = score_match(job, candidate, MatchAlgorithm.KEYWORD, BASELINE)
+        return result.requirements[0].matched
+
+    def test_nosql_requirement_matches_mongodb_evidence(self) -> None:
+        assert self._matched(self._job("NoSQL databases"), self._candidate("MongoDB"))
+
+    def test_sql_requirement_matches_postgresql_evidence(self) -> None:
+        assert self._matched(self._job("SQL databases"), self._candidate("PostgreSQL"))
+
+    def test_mongodb_does_not_satisfy_sql_requirement(self) -> None:
+        assert not self._matched(self._job("SQL databases"), self._candidate("MongoDB"))
+
+    def test_postgresql_does_not_satisfy_nosql_requirement(self) -> None:
+        assert not self._matched(self._job("NoSQL databases"), self._candidate("PostgreSQL"))

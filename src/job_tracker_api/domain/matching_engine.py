@@ -29,6 +29,7 @@ from job_tracker_api.domain.matching_extract import (
     _join,
     _text_ngrams,
 )
+from job_tracker_api.domain.matching_families import family_members
 from job_tracker_api.domain.matching_text import _content_token_seq, _content_tokens
 from job_tracker_api.domain.matching_types import (
     MatchAlgorithm,
@@ -78,6 +79,19 @@ def _weighted_term_coverage(
     return numerator / denominator if denominator else 0.0
 
 
+def _req_token_evidence(term: str, evidence: Mapping[str, float]) -> float:
+    """Best candidate evidence for a requirement token.
+
+    Family members count as equivalent (``nosql`` is covered by MongoDB or
+    DynamoDB evidence; ``sql`` by PostgreSQL) — families are disjoint, so
+    non-relational evidence never satisfies a relational requirement.
+    """
+    best = evidence.get(term, 0.0)
+    for member in family_members(term):
+        best = max(best, evidence.get(member, 0.0))
+    return best
+
+
 def _keyword_components(
     job: Job | JobDraft,
     evidence: Mapping[str, float],
@@ -90,7 +104,7 @@ def _keyword_components(
         frac = (
             1.0
             if not req_tokens
-            else sum(evidence.get(term, 0.0) for term in req_tokens) / len(req_tokens)
+            else sum(_req_token_evidence(term, evidence) for term in req_tokens) / len(req_tokens)
         )
         matched = frac >= _REQUIREMENT_MATCH_THRESHOLD
         req_matches.append(

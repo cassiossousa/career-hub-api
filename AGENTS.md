@@ -92,6 +92,12 @@ scout never writes there.
   runtime API responses, NEVER in tracked files, fixtures, snapshots, tests,
   docs, or commit messages. Tests/fixtures use synthetic values only. Contact
   happens via public profiles (LinkedIn/GitHub), not a committed email.
+- **NO em-dashes or AI-tool giveaways in tailored documents:** content
+  written via `PUT /api/portfolio` and `PUT /api/resumes/{id}` (summaries,
+  bullets, projects, skill items) must not contain em-dashes (—, –, ―) or
+  obvious "written with AI" giveaways — no Cursor/Claude/AI-assistant tool
+  names, no "used AI"/"AI-assisted development" phrasing. Rewrite in plain
+  first-person professional prose instead.
 - **NO tautological tests:** no snapshot-only tests, no mocks that assert
   their own configuration, no tests that pass when the logic is broken.
   Assert behavior and state.
