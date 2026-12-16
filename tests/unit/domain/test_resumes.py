@@ -7,6 +7,9 @@ from datetime import UTC, datetime
 import pytest
 
 from job_tracker_api.domain.portfolio import PortfolioBasics
+from job_tracker_api.domain.portfolio_content import SkillGroup
+from job_tracker_api.domain.portfolio_experience import ExperienceEntry
+from job_tracker_api.domain.portfolio_projects import ProjectEntry
 from job_tracker_api.domain.resumes import (
     CertificationEntry,
     EducationEntry,
@@ -96,6 +99,51 @@ class TestResumeContent:
                 basics=_basics(),
                 languages=tuple(LanguageEntry(name=f"L{i}") for i in range(51)),
             )
+
+    def test_experience_bound_reports_name_limit_and_unit(self) -> None:
+        entries = tuple(
+            ExperienceEntry(company=f"C{i}", role="Dev", location=None, start="2020-01", end=None)
+            for i in range(101)
+        )
+        with pytest.raises(DomainValidationError) as excinfo:
+            ResumeContent(locale="en", summary="s", basics=_basics(), experience=entries)
+        assert str(excinfo.value) == "experience must have at most 100 entries"
+
+    def test_education_bound_reports_name_limit_and_unit(self) -> None:
+        entries = tuple(EducationEntry(institution=f"U{i}", degree="BSc") for i in range(51))
+        with pytest.raises(DomainValidationError) as excinfo:
+            ResumeContent(locale="en", summary="s", basics=_basics(), education=entries)
+        assert str(excinfo.value) == "education must have at most 50 entries"
+
+    def test_skill_groups_bound_reports_name_limit_and_unit(self) -> None:
+        entries = tuple(SkillGroup(category=f"group-{i}") for i in range(51))
+        with pytest.raises(DomainValidationError) as excinfo:
+            ResumeContent(locale="en", summary="s", basics=_basics(), skill_groups=entries)
+        assert str(excinfo.value) == "skill_groups must have at most 50 groups"
+
+    def test_certifications_bound_reports_name_limit_and_unit(self) -> None:
+        entries = tuple(CertificationEntry(name=f"Cert {i}") for i in range(51))
+        with pytest.raises(DomainValidationError) as excinfo:
+            ResumeContent(locale="en", summary="s", basics=_basics(), certifications=entries)
+        assert str(excinfo.value) == "certifications must have at most 50 entries"
+
+    def test_projects_bound_reports_name_limit_and_unit(self) -> None:
+        entries = tuple(ProjectEntry(slug=f"p{i}", title=f"P{i}", summary="s") for i in range(201))
+        with pytest.raises(DomainValidationError) as excinfo:
+            ResumeContent(locale="en", summary="s", basics=_basics(), projects=entries)
+        assert str(excinfo.value) == "projects must have at most 200 entries"
+
+    def test_languages_bound_reports_name_limit_and_unit(self) -> None:
+        entries = tuple(LanguageEntry(name=f"Lang {i}") for i in range(51))
+        with pytest.raises(DomainValidationError) as excinfo:
+            ResumeContent(locale="en", summary="s", basics=_basics(), languages=entries)
+        assert str(excinfo.value) == "languages must have at most 50 entries"
+
+    def test_schema_version_rejects_bool_and_negative(self) -> None:
+        for bad in (True, -1):
+            with pytest.raises(DomainValidationError) as excinfo:
+                ResumeContent(locale="en", summary="s", basics=_basics(), schema_version=bad)
+            assert "schema_version must be a non-negative integer" in str(excinfo.value)
 
     def test_missing_required_fields_rejected(self) -> None:
         with pytest.raises((KeyError, DomainValidationError)):
