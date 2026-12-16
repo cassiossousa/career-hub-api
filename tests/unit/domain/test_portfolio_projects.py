@@ -49,13 +49,20 @@ class TestProjectEntry:
             _entry(title="")
 
     def test_negative_stars_rejected(self) -> None:
-        with pytest.raises(DomainValidationError, match="stars"):
+        with pytest.raises(DomainValidationError, match=r"^stars must be non-negative$"):
             _entry(stars=-1)
 
     def test_topics_capped(self) -> None:
         topics = tuple(f"t{i}" for i in range(MAX_ITEMS_PER_GROUP + 1))
-        with pytest.raises(DomainValidationError, match="topics"):
+        with pytest.raises(
+            DomainValidationError,
+            match=rf"^topics must have at most {MAX_ITEMS_PER_GROUP} items$",
+        ):
             _entry(topics=topics)
+
+    def test_topics_at_limit_accepted(self) -> None:
+        topics = tuple(f"t{i}" for i in range(MAX_ITEMS_PER_GROUP))
+        assert _entry(topics=topics).topics == topics
 
     def test_dict_roundtrip(self) -> None:
         entry = _entry(
@@ -63,8 +70,26 @@ class TestProjectEntry:
             technologies=("Python",),
             featured=True,
             stars=10,
+            repo_url="https://github.com/x/y",
+            demo_url="https://demo.example.com",
+            category="backend",
         )
         assert ProjectEntry.from_dict(entry.to_dict()) == entry
+
+    def test_from_dict_preserves_optional_urls_and_category(self) -> None:
+        entry = ProjectEntry.from_dict(
+            {
+                "slug": "s",
+                "title": "t",
+                "summary": "s",
+                "repo_url": "https://repo.example.com",
+                "demo_url": "https://demo.example.com",
+                "category": "backend",
+            }
+        )
+        assert entry.repo_url == "https://repo.example.com"
+        assert entry.demo_url == "https://demo.example.com"
+        assert entry.category == "backend"
 
     def test_from_dict_missing_optionals(self) -> None:
         entry = ProjectEntry.from_dict({"slug": "s", "title": "t", "summary": "s"})
@@ -90,7 +115,10 @@ class TestProjectEntry:
         assert getattr(ok, field) == "x" * limit
         bad = _entry()
         object.__setattr__(bad, field, "x" * (limit + 1))
-        with pytest.raises(DomainValidationError):
+        with pytest.raises(
+            DomainValidationError,
+            match=rf"^{field} must be at most {limit} characters$",
+        ):
             ProjectEntry.__post_init__(bad)
 
     def test_optional_urls_and_category_blank_become_none(self) -> None:
@@ -100,11 +128,15 @@ class TestProjectEntry:
         assert entry.category is None
 
     def test_highlights_and_technologies_items_bounded(self) -> None:
-        with pytest.raises(DomainValidationError):
+        with pytest.raises(
+            DomainValidationError, match=r"^highlight must be at most 2000 characters$"
+        ):
             _entry(highlights=("h" * 2001,))
-        with pytest.raises(DomainValidationError):
+        with pytest.raises(
+            DomainValidationError, match=r"^technology must be at most 100 characters$"
+        ):
             _entry(technologies=("t" * 101,))
-        with pytest.raises(DomainValidationError):
+        with pytest.raises(DomainValidationError, match=r"^topic must be at most 80 characters$"):
             _entry(topics=("t" * 81,))
         ok = _entry(highlights=("h" * 2000,), technologies=("t" * 100,), topics=("t" * 80,))
         assert ok.highlights == ("h" * 2000,)

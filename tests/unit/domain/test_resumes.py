@@ -366,3 +366,124 @@ class TestResume:
                 created_at=NOW,
                 updated_at=naive,
             )
+
+
+class TestResumeFieldMessages:
+    def test_aware_field_names_in_errors(self) -> None:
+        naive = datetime(2025, 1, 1, tzinfo=UTC).replace(tzinfo=None)
+        with pytest.raises(DomainValidationError, match=r"^submitted_at must be timezone-aware$"):
+            Resume(
+                id=ResumeId(1),
+                application_id=ApplicationId(1),
+                content=_content(),
+                submitted_at=naive,
+                created_at=NOW,
+                updated_at=NOW,
+            )
+        with pytest.raises(DomainValidationError, match=r"^created_at must be timezone-aware$"):
+            Resume(
+                id=ResumeId(1),
+                application_id=ApplicationId(1),
+                content=_content(),
+                submitted_at=None,
+                created_at=naive,
+                updated_at=NOW,
+            )
+        with pytest.raises(DomainValidationError, match=r"^updated_at must be timezone-aware$"):
+            Resume(
+                id=ResumeId(1),
+                application_id=ApplicationId(1),
+                content=_content(),
+                submitted_at=None,
+                created_at=NOW,
+                updated_at=naive,
+            )
+
+    def test_schema_version_zero_accepted(self) -> None:
+        content = ResumeContent(locale="en", summary="s", basics=_basics(), schema_version=0)
+        assert content.schema_version == 0
+
+    def test_schema_version_message_exact(self) -> None:
+        with pytest.raises(
+            DomainValidationError,
+            match=r"^schema_version must be a non-negative integer$",
+        ):
+            ResumeContent(locale="en", summary="s", basics=_basics(), schema_version=-1)
+
+    def test_summary_field_message(self) -> None:
+        with pytest.raises(
+            DomainValidationError, match=r"^summary must be at most 2000 characters$"
+        ):
+            ResumeContent(locale="en", summary="x" * 2001, basics=_basics())
+
+    def test_education_field_messages(self) -> None:
+        with pytest.raises(
+            DomainValidationError, match=r"^institution must be at most 200 characters$"
+        ):
+            EducationEntry(institution="x" * 201, degree="D")
+        with pytest.raises(
+            DomainValidationError, match=r"^degree must be at most 2000 characters$"
+        ):
+            EducationEntry(institution="X", degree="x" * 2001)
+        with pytest.raises(
+            DomainValidationError, match=r"^field of study must be at most 2000 characters$"
+        ):
+            EducationEntry(institution="X", degree="D", field_of_study="x" * 2001)
+        with pytest.raises(
+            DomainValidationError, match=r"^education details must be at most 2000 characters$"
+        ):
+            EducationEntry(institution="X", degree="D", details="x" * 2001)
+        with pytest.raises(DomainValidationError, match=r"^start must be YYYY-MM$"):
+            EducationEntry(institution="X", degree="D", start="bad")
+        with pytest.raises(DomainValidationError, match=r"^end must be YYYY-MM$"):
+            EducationEntry(institution="X", degree="D", end="bad")
+        with pytest.raises(DomainValidationError, match=r"^start must not be after end$"):
+            EducationEntry(institution="X", degree="D", start="2021-01", end="2020-12")
+
+    def test_certification_field_messages(self) -> None:
+        with pytest.raises(
+            DomainValidationError,
+            match=r"^certification name must be at most 200 characters$",
+        ):
+            CertificationEntry(name="x" * 201)
+        with pytest.raises(
+            DomainValidationError,
+            match=r"^certification issuer must be at most 200 characters$",
+        ):
+            CertificationEntry(name="X", issuer="x" * 201)
+        with pytest.raises(
+            DomainValidationError,
+            match=r"^certification url must be at most 2000 characters$",
+        ):
+            CertificationEntry(name="X", url="x" * 2001)
+        with pytest.raises(
+            DomainValidationError,
+            match=r"^certification year must be between 1900 and 2100$",
+        ):
+            CertificationEntry(name="X", year=1899)
+
+    def test_language_field_messages(self) -> None:
+        with pytest.raises(
+            DomainValidationError, match=r"^language name must be at most 100 characters$"
+        ):
+            LanguageEntry(name="x" * 101)
+        with pytest.raises(
+            DomainValidationError,
+            match=r"^language proficiency must be at most 100 characters$",
+        ):
+            LanguageEntry(name="X", proficiency="x" * 101)
+
+    def test_certification_from_dict_preserves_all_fields(self) -> None:
+        entry = CertificationEntry.from_dict(
+            {"name": "AWS", "issuer": "Amazon", "year": 2024, "url": "https://aws.example"}
+        )
+        assert entry.issuer == "Amazon"
+        assert entry.year == 2024
+        assert entry.url == "https://aws.example"
+
+    def test_education_from_dict_minimal_optionals_become_none(self) -> None:
+        entry = EducationEntry.from_dict({"institution": "X", "degree": "D"})
+        assert entry.field_of_study is None
+        assert entry.start is None
+        assert entry.end is None
+        assert entry.details is None
