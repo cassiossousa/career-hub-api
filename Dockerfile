@@ -1,5 +1,5 @@
 # syntax=docker/dockerfile:1
-FROM python:3.12-slim AS deps
+FROM python:3.15-slim AS deps
 
 COPY --from=ghcr.io/astral-sh/uv:0.13.9 /uv /usr/local/bin/uv
 
@@ -12,7 +12,7 @@ COPY pyproject.toml uv.lock README.md ./
 COPY src ./src
 RUN uv sync --locked --no-dev --no-editable
 
-FROM python:3.12-slim
+FROM python:3.15-slim
 
 # Pull Debian security fixes the slim base hasn't picked up yet
 # (e.g. zlib1g CVE-2026-85091) so the Trivy image-scan gate stays green.
@@ -25,6 +25,7 @@ RUN echo "apt refresh marker: ${APT_REFRESH}" \
     && apt-get update \
     && apt-get upgrade -y \
     && rm -rf /var/lib/apt/lists/* \
+    && python -m pip uninstall -y pip setuptools \
     && groupadd --system app \
     && useradd --system --gid app --no-create-home app
 
