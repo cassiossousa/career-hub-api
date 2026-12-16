@@ -99,10 +99,18 @@ class TestPortfolioEntity:
         )
         skill_groups = tuple(SkillGroup(category=f"g{i}") for i in range(51))
         projects = tuple(ProjectEntry(slug=f"p{i}", title="t", summary="s") for i in range(201))
+        languages = tuple(
+            port_domain.PortfolioLanguage(
+                language=port_domain.LanguageName.ENGLISH,
+                proficiency="a1",
+            )
+            for _ in range(port_domain.MAX_PORTFOLIO_LANGUAGES + 1)
+        )
         cases: list[tuple[str, tuple[object, ...], str]] = [
             ("experience", experience, "experience must have at most 100 entries"),
             ("skill_groups", skill_groups, "skill_groups must have at most 50 groups"),
             ("projects", projects, "projects must have at most 200 entries"),
+            ("languages", languages, "languages must have at most 20 entries"),
             (
                 "summary_skills",
                 tuple(f"s{i}" for i in range(101)),
@@ -115,6 +123,16 @@ class TestPortfolioEntity:
             with pytest.raises(val.DomainValidationError) as excinfo:
                 port_domain.PortfolioContent.__post_init__(content)
             assert str(excinfo.value) == message
+
+    def test_content_collection_at_limit_is_allowed(self) -> None:
+        content = port_domain.PortfolioContent(
+            basics=_base_basics(),
+            experience=tuple(
+                ExperienceEntry(company=f"C{i}", role="r", location=None, start="2020-01", end=None)
+                for i in range(port_domain.MAX_EXPERIENCE_ENTRIES)
+            ),
+        )
+        assert len(content.experience) == port_domain.MAX_EXPERIENCE_ENTRIES
 
     def test_documents_from_cleans_locale_keys(self) -> None:
         content = port_domain.PortfolioContent(basics=_base_basics())
