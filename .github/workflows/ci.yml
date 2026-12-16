@@ -217,7 +217,7 @@ jobs:
       - name: Push image
         if: github.event_name == 'push' && github.ref == 'refs/heads/main'
         run: |
-          image="ghcr.io/${{ github.repository_owner }}/job-tracker-api"
+          image="ghcr.io/${{ github.repository_owner }}/career-hub-api"
           docker tag job-tracker-api:ci "${image}:sha-${{ github.sha }}"
           docker tag job-tracker-api:ci "${image}:latest"
           docker push "${image}:sha-${{ github.sha }}"
