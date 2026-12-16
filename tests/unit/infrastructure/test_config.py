@@ -109,5 +109,6 @@ def test_get_database_url_reads_env(monkeypatch: pytest.MonkeyPatch) -> None:
 
 def test_get_database_url_requires_env(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.delenv("DATABASE_URL", raising=False)
-    with pytest.raises(RuntimeError, match="DATABASE_URL"):
+    with pytest.raises(RuntimeError) as excinfo:
         get_database_url()
+    assert str(excinfo.value) == "DATABASE_URL environment variable is required"

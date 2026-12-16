@@ -57,3 +57,53 @@ def test_request_id_header_present(client: TestClient) -> None:
     request_id = response.headers.get("x-request-id")
     assert request_id is not None
     assert len(request_id) == 32
+
+
+def _cors_client() -> TestClient:
+    settings = Settings(
+        database_url=SecretStr(TEST_DATABASE_URL),
+        api_key=SecretStr(TEST_API_KEY),
+        environment="test",
+        cors_allowed_origins="https://app.example.com, https://admin.example.com",
+        _env_file=None,
+    )
+    return TestClient(create_app(settings))
+
+
+def test_cors_allows_configured_origin() -> None:
+    with _cors_client() as client:
+        response = client.get("/api/health", headers={"Origin": "https://app.example.com"})
+        assert response.headers["access-control-allow-origin"] == "https://app.example.com"
+
+
+def test_cors_rejects_unlisted_origin() -> None:
+    with _cors_client() as client:
+        response = client.get("/api/health", headers={"Origin": "https://evil.example.com"})
+        assert "access-control-allow-origin" not in response.headers
+
+
+def test_cors_preflight_returns_configured_policy() -> None:
+    with _cors_client() as client:
+        response = client.options(
+            "/api/health",
+            headers={
+                "Origin": "https://app.example.com",
+                "Access-Control-Request-Method": "PATCH",
+                "Access-Control-Request-Headers": "authorization,content-type",
+            },
+        )
+        assert response.status_code == 200
+        assert response.headers["access-control-allow-origin"] == "https://app.example.com"
+        methods = {m.strip() for m in response.headers["access-control-allow-methods"].split(",")}
+        assert methods == {"GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"}
+        assert (
+            response.headers["access-control-allow-headers"]
+            == "Accept, Accept-Language, Authorization, Content-Language, Content-Type"
+        )
+        assert response.headers["access-control-max-age"] == "600"
+        assert response.headers.get("access-control-allow-credentials") in (None, "false")
+
+
+def test_cors_absent_without_configured_origins(client: TestClient) -> None:
+    response = client.get("/api/health", headers={"Origin": "https://app.example.com"})
+    assert "access-control-allow-origin" not in response.headers

@@ -86,3 +86,22 @@ def test_readyz_is_public(readyz_client: TestClient) -> None:
     """Readiness must not require the API key (probes can't hold secrets)."""
     response = readyz_client.get("/api/readyz")
     assert response.status_code in (200, 503)
+
+
+def test_app_metadata_and_lifespan(settings: Settings) -> None:
+    app = create_app(settings)
+    assert app.title == "career-hub-api"
+    assert app.version == "0.1.0"
+    assert app.docs_url == "/docs"
+    assert app.redoc_url == "/redoc"
+    assert app.openapi_url == "/openapi.json"
+    assert app.router.lifespan_context is not None
+    assert app.separate_input_output_schemas is False
+
+
+def test_docs_urls_disabled_in_production(settings: Settings) -> None:
+    prod = settings.model_copy(update={"environment": "production"})
+    app = create_app(prod)
+    assert app.docs_url is None
+    assert app.redoc_url is None
+    assert app.openapi_url is None
