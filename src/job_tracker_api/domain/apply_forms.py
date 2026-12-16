@@ -18,13 +18,16 @@ from urllib.parse import urlparse
 
 from job_tracker_api.domain.validation import (
     DomainValidationError,
+    clean_form_field_texts,
     clean_optional_text,
     clean_text,
 )
 
-APPLY_FORM_KEY_MAX_LENGTH = 200
-APPLY_FORM_LABEL_MAX_LENGTH = 300
 APPLY_FORM_MAX_OPTIONS = 100
+APPLY_FORM_SECTION_MAX_LENGTH = 300
+# Artifact filenames double as answer values for file-kind fields.
+RESUME_FILENAME = "resume.txt"
+COVER_LETTER_FILENAME = "cover_letter.txt"
 APPLY_FORM_OPTION_MAX_LENGTH = 200
 APPLY_MAX_FIELDS = 200
 APPLY_MAX_ANSWERS = 200
@@ -57,14 +60,6 @@ class ApplyAnswerSource(StrEnum):
     TEMPLATE = "template"
     MANUAL = "manual"
     NONE = "none"
-
-
-def clean_form_field_texts(key: str, label: str) -> tuple[str, str]:
-    """Shared key/label cleaning for form-field-like records."""
-    return (
-        clean_text(key, field="field key", max_length=APPLY_FORM_KEY_MAX_LENGTH),
-        clean_text(label, field="field label", max_length=APPLY_FORM_LABEL_MAX_LENGTH),
-    )
 
 
 @dataclass(frozen=True, slots=True)
@@ -100,7 +95,7 @@ class ApplyFormField:
             self,
             "section",
             clean_optional_text(
-                self.section, field="field section", max_length=APPLY_FORM_LABEL_MAX_LENGTH
+                self.section, field="field section", max_length=APPLY_FORM_SECTION_MAX_LENGTH
             ),
         )
 

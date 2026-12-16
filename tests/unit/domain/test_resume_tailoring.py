@@ -31,18 +31,18 @@ from job_tracker_api.domain.portfolio_experience import (
     ExperienceBullet,
     ExperienceEntry,
 )
-from job_tracker_api.domain.resume_entries import (
-    CertificationEntry,
-    EducationEntry,
-    LanguageEntry,
-)
 from job_tracker_api.domain.resume_tailoring import (
     TailoringGuidance,
     guard_report,
     suggest_tailoring,
     validate_tailored_resume,
 )
-from job_tracker_api.domain.resumes import ResumeContent
+from job_tracker_api.domain.resumes import (
+    CertificationEntry,
+    EducationEntry,
+    LanguageEntry,
+    ResumeContent,
+)
 from job_tracker_api.domain.validation import JobId
 from tests.support.fakes.builders import NOW
 

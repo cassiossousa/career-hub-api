@@ -1,7 +1,7 @@
-"""Canonical-slot answers derivable from resume/portfolio basics.
+"""Resume/portfolio-basics answers for canonical apply slots.
 
-Split from ``apply_answer_slots`` for the module-length gate; consumed by
-``apply_answers``. See ``.agents/context/0029-apply-runs.md``.
+Consumed by ``apply_answers`` (slot answers) and ``apply_slot_values``
+(fill-plan map); see ``.agents/context/0029-apply-runs.md``.
 """
 
 from __future__ import annotations

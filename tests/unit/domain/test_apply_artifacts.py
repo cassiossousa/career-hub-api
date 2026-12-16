@@ -3,10 +3,20 @@
 from __future__ import annotations
 
 from dataclasses import replace
+from datetime import UTC, datetime
 
-from job_tracker_api.domain.apply_artifacts import cover_letter_template, resume_to_text
+from job_tracker_api.domain.apply_artifacts import (
+    cover_letter_template,
+    resume_to_text,
+    submission_files,
+)
+from job_tracker_api.domain.apply_forms import COVER_LETTER_FILENAME, RESUME_FILENAME
+from job_tracker_api.domain.cover_letters import CoverLetter
 from job_tracker_api.domain.portfolio_experience import ExperienceBullet, ExperienceEntry
+from job_tracker_api.domain.validation import ApplicationId, CoverLetterId
 from tests.support.fakes.builders import job, portfolio_basics, resume_content
+
+NOW = datetime(2026, 1, 1, tzinfo=UTC)
 
 
 class TestResumeToText:
@@ -67,3 +77,27 @@ class TestCoverLetterTemplate:
         text = cover_letter_template(job=job(7), resume=None, basics=basics)
         assert "position at Acme" in text
         assert "Ada" in text
+
+
+class TestSubmissionFiles:
+    def test_keys_match_proposed_answer_filenames(self) -> None:
+        files = submission_files(resume=resume_content(), cover_letter=None)
+        assert list(files) == [RESUME_FILENAME]
+        assert files[RESUME_FILENAME].startswith(b"Ada")
+
+    def test_both_attachments_present(self) -> None:
+        letter = CoverLetter(
+            id=CoverLetterId(1),
+            application_id=ApplicationId(1),
+            locale="en",
+            subject=None,
+            body_text="Dear hiring team",
+            created_at=NOW,
+            updated_at=NOW,
+        )
+        files = submission_files(resume=resume_content(), cover_letter=letter)
+        assert set(files) == {RESUME_FILENAME, COVER_LETTER_FILENAME}
+        assert files[COVER_LETTER_FILENAME] == b"Dear hiring team"
+
+    def test_no_documents_no_files(self) -> None:
+        assert submission_files(resume=None, cover_letter=None) == {}

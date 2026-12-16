@@ -15,7 +15,6 @@ from job_tracker_api.domain.portfolio_content import (
     MAX_ITEMS_PER_GROUP,
     _as_str_list,
     _clean_items,
-    _text_tuple,
 )
 from job_tracker_api.domain.validation import (
     TEXT_MAX_LENGTH,
@@ -33,6 +32,13 @@ TOPIC_MAX_LENGTH = 80
 MAX_EXPERIENCE_ENTRIES = 100
 MAX_SKILL_GROUPS = 50
 MAX_PROJECTS = 200
+
+
+def _text_tuple(value: object) -> tuple[str, ...]:
+    if not isinstance(value, list):
+        return ()
+    items = tuple(item for item in value if isinstance(item, str))
+    return _clean_items(items, field_name="highlight", max_length=TEXT_MAX_LENGTH)
 
 
 @dataclass(frozen=True, slots=True)

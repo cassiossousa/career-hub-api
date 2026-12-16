@@ -20,7 +20,8 @@ from job_tracker_api.domain.portfolio import (
     MAX_PROJECTS,
     MAX_SKILL_GROUPS,
 )
-from job_tracker_api.domain.resume_entries import (
+from job_tracker_api.domain.resume_schema import RESUME_SCHEMA_VERSION
+from job_tracker_api.domain.resumes import (
     CERT_YEAR_MAX,
     CERT_YEAR_MIN,
     CERTIFICATION_ISSUER_MAX_LENGTH,
@@ -34,7 +35,6 @@ from job_tracker_api.domain.resume_entries import (
     MAX_EDUCATION_ENTRIES,
     MAX_LANGUAGES,
 )
-from job_tracker_api.domain.resume_schema import RESUME_SCHEMA_VERSION
 from job_tracker_api.domain.validation import ID_MAX
 
 _MONTH = r"^\d{4}-(0[1-9]|1[0-2])$"

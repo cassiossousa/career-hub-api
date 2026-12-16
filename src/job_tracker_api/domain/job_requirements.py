@@ -10,13 +10,12 @@ from __future__ import annotations
 from dataclasses import dataclass
 from enum import StrEnum
 
-from job_tracker_api.domain.job_types import (
-    DEFAULT_REQUIREMENT_WEIGHT,
-    REQUIREMENT_TEXT_MAX_LENGTH,
-    REQUIREMENT_WEIGHT_MAX,
-    REQUIREMENT_WEIGHT_MIN,
-)
+from job_tracker_api.domain.job_types import REQUIREMENT_TEXT_MAX_LENGTH
 from job_tracker_api.domain.validation import DomainValidationError, clean_text
+
+REQUIREMENT_WEIGHT_MIN = 1
+REQUIREMENT_WEIGHT_MAX = 10
+DEFAULT_REQUIREMENT_WEIGHT = 5
 
 
 class RequirementClassification(StrEnum):

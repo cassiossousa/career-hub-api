@@ -6,8 +6,9 @@ from collections.abc import Mapping
 
 import pytest
 
-from job_tracker_api.domain import portfolio_languages as lang_domain
+from job_tracker_api.domain import portfolio as lang_domain
 from job_tracker_api.domain import validation as val
+from job_tracker_api.domain.portfolio import _clean_enum
 
 PT = lang_domain.LanguageName.PORTUGUESE
 EN = lang_domain.LanguageName.ENGLISH
@@ -139,3 +140,24 @@ class TestPortfolioLanguage:
         assert language.labels == {}
         assert language.display_name("en") == "English"
         assert language.display_proficiency("en") == "B2"
+
+
+class TestCleanLanguageLabels:
+    def test_none_labels_give_empty_mapping(self) -> None:
+        assert lang_domain.clean_language_labels(None) == {}
+
+    def test_raw_mapping_normalizes_entries(self) -> None:
+        cleaned = lang_domain.clean_language_labels(
+            {"en": {"name": "English", "proficiency": "Native"}}
+        )
+        labels = cleaned["en"]
+        assert labels.name == "English"
+        assert labels.proficiency == "Native"
+
+    def test_non_mapping_labels_rejected(self) -> None:
+        with pytest.raises(val.DomainValidationError, match="labels must map"):
+            lang_domain.clean_language_labels({"en": "not-a-mapping"})
+
+    def test_language_accepts_plain_string_enum(self) -> None:
+        # __post_init__ coerces through _clean_enum for untyped callers.
+        assert _clean_enum("english", lang_domain.LanguageName) is EN

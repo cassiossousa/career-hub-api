@@ -7,7 +7,7 @@ from dataclasses import replace
 from job_tracker_api.domain.ingestion import IngestedJob
 from job_tracker_api.domain.job_types import JobSource, SalaryPeriod
 from job_tracker_api.domain.portfolio_filters import PortfolioFilters
-from job_tracker_api.domain.requirement_emphasis import EMPHASIS_WEIGHT
+from job_tracker_api.domain.requirement_extract import EMPHASIS_WEIGHT
 from job_tracker_api.services.ingestion_draft import to_job_draft
 
 _BASE = IngestedJob(

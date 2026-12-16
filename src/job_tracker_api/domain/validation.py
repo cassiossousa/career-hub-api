@@ -5,6 +5,7 @@ from __future__ import annotations
 import re
 from collections.abc import Callable, Mapping
 from enum import StrEnum
+from types import MappingProxyType
 from typing import NewType
 
 DEFAULT_PAGE_SIZE = 50
@@ -147,6 +148,51 @@ def as_enum_tuple[EnumT: StrEnum](
 ) -> tuple[EnumT, ...]:
     """Coerce each tuple item to the enum; members pass through unchanged."""
     return tuple(enum_cls(item) for item in value)
+
+
+def coerce_opt_enum[EnumT: StrEnum](
+    value: EnumT | str | None, enum_cls: type[EnumT]
+) -> EnumT | None:
+    """Coerce a str-or-member to the enum; ``None`` and members pass through."""
+    if value is None or isinstance(value, enum_cls):
+        return value
+    return enum_cls(value)
+
+
+FORM_FIELD_KEY_MAX_LENGTH = 200
+FORM_FIELD_LABEL_MAX_LENGTH = 300
+
+
+def clean_form_field_texts(key: str, label: str) -> tuple[str, str]:
+    """Shared key/label cleaning for form-field-like records."""
+    return (
+        clean_text(key, field="field key", max_length=FORM_FIELD_KEY_MAX_LENGTH),
+        clean_text(label, field="field label", max_length=FORM_FIELD_LABEL_MAX_LENGTH),
+    )
+
+
+SKILL_LABEL_MAX_LENGTH = 100
+MAX_SKILL_LABEL_LOCALES = 20
+
+
+def clean_labels(value: Mapping[str, str] | None) -> Mapping[str, str]:
+    """Normalize a locale -> label map: valid BCP-47 keys, bounded labels.
+
+    Blank labels drop their locale entry so callers can clear a translation
+    by omitting it; the result is read-only for frozen domain entities.
+    """
+    if value is None:
+        return MappingProxyType({})
+    cleaned: dict[str, str] = {}
+    for raw_locale, raw_label in value.items():
+        locale = clean_locale(raw_locale, field="labels")
+        label = clean_optional_text(raw_label, field="labels", max_length=SKILL_LABEL_MAX_LENGTH)
+        if label is None:
+            continue
+        cleaned[locale] = label
+    if len(cleaned) > MAX_SKILL_LABEL_LOCALES:
+        raise DomainValidationError(f"labels must have at most {MAX_SKILL_LABEL_LOCALES} locales")
+    return MappingProxyType(cleaned)
 
 
 def as_mapping(value: object) -> Mapping[str, object]:

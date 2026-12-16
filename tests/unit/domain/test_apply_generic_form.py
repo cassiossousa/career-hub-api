@@ -14,12 +14,10 @@ from job_tracker_api.domain.apply_answers import (
     llm_candidate_fields,
     resolve_answers,
 )
-from job_tracker_api.domain.apply_artifacts import (
-    COVER_LETTER_FILENAME,
-    RESUME_FILENAME,
-)
 from job_tracker_api.domain.apply_forms import (
     APPLY_MAX_FIELDS,
+    COVER_LETTER_FILENAME,
+    RESUME_FILENAME,
     ApplyAnswerSource,
     ApplyFormField,
     ApplyFormFieldKind,

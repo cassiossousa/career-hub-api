@@ -13,8 +13,11 @@ from job_tracker_api.domain.salary_benchmark import (
     benchmark_stats,
     classify_salary_confidence,
     compute_salary_percentiles,
+    from_annual,
     location_bucket,
+    normalize_midpoint,
     pick_peer_group,
+    to_annual,
 )
 from tests.support.fakes.builders import job
 
@@ -147,3 +150,69 @@ class TestLocationBucket:
         assert location_bucket("São Paulo, Brazil") == "br"
         assert location_bucket("New York, NY, USA") == "us"
         assert location_bucket("Berlin, Germany") == "other"
+
+
+class TestNormalizeMidpoint:
+    def test_same_currency_period_passthrough(self) -> None:
+        peer = _peer(9, 1000, 3000)
+        assert (
+            normalize_midpoint(peer, currency="BRL", period=SalaryPeriod.MONTHLY, fx_rates=None)
+            == 2000
+        )
+
+    def test_cross_period_monthly_to_annual(self) -> None:
+        peer = _peer(9, 1000, 3000)
+        assert (
+            normalize_midpoint(peer, currency="BRL", period=SalaryPeriod.ANNUAL, fx_rates=None)
+            == 24000
+        )
+
+    def test_cross_currency_uses_fx(self) -> None:
+        peer = _peer(9, 1000, 3000, _PeerSpec(currency="USD", period=SalaryPeriod.ANNUAL))
+        assert (
+            normalize_midpoint(
+                peer,
+                currency="BRL",
+                period=SalaryPeriod.ANNUAL,
+                fx_rates={"USD": 5.0},
+            )
+            == 10000
+        )
+
+    def test_missing_fx_excludes(self) -> None:
+        peer = _peer(9, 1000, 3000, _PeerSpec(currency="USD"))
+        assert (
+            normalize_midpoint(peer, currency="BRL", period=SalaryPeriod.MONTHLY, fx_rates={})
+            is None
+        )
+
+    def test_unknown_period_excludes(self) -> None:
+        peer = _peer(9, 1000, 3000, _PeerSpec(period=SalaryPeriod.UNKNOWN))
+        assert (
+            normalize_midpoint(peer, currency="BRL", period=SalaryPeriod.MONTHLY, fx_rates=None)
+            is None
+        )
+
+    def test_unknown_target_period_excludes(self) -> None:
+        peer = _peer(9, 1000, 3000)
+        assert (
+            normalize_midpoint(peer, currency="BRL", period=SalaryPeriod.UNKNOWN, fx_rates=None)
+            is None
+        )
+
+    def test_missing_salary_excludes(self) -> None:
+        peer = replace(_peer(9, 1000, 3000), salary_min=None)
+        assert (
+            normalize_midpoint(peer, currency="BRL", period=SalaryPeriod.MONTHLY, fx_rates=None)
+            is None
+        )
+
+
+class TestPeriodConversion:
+    def test_annualize_and_back(self) -> None:
+        assert to_annual(1000, SalaryPeriod.MONTHLY) == 12000
+        assert to_annual(50, SalaryPeriod.HOURLY) == 104000
+        assert to_annual(5000, SalaryPeriod.ANNUAL) == 5000
+        assert to_annual(5000, SalaryPeriod.UNKNOWN) is None
+        assert from_annual(12000, SalaryPeriod.MONTHLY) == 1000
+        assert from_annual(12000, SalaryPeriod.UNKNOWN) is None

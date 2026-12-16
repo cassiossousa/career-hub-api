@@ -11,7 +11,7 @@ from job_tracker_api.domain.job_documents import JobDraft
 from job_tracker_api.domain.job_filters import FilterSubject, evaluate_filter_result
 from job_tracker_api.domain.job_types import JobLevel, JobSource, SalaryPeriod
 from job_tracker_api.domain.portfolio import PortfolioFilters
-from job_tracker_api.domain.requirement_emphasis import (
+from job_tracker_api.domain.requirement_extract import (
     extract_requirements,
     merge_emphasis_terms,
 )
