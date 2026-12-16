@@ -19,11 +19,13 @@ class TestTouchpointQuery:
         assert query.offset == 0
 
     def test_date_range_order_enforced(self) -> None:
-        with pytest.raises(val.DomainValidationError, match="occurred_from"):
+        with pytest.raises(
+            val.DomainValidationError, match=r"^occurred_from must not be after occurred_to$"
+        ):
             TouchpointQuery(occurred_from=date(2026, 2, 1), occurred_to=date(2026, 1, 1))
 
     def test_q_bounded(self) -> None:
-        with pytest.raises(val.DomainValidationError, match="at most"):
+        with pytest.raises(val.DomainValidationError, match=r"^q must be at most"):
             TouchpointQuery(q="x" * 201)
         assert TouchpointQuery(q="  acme ").q == "acme"
 
@@ -50,9 +52,9 @@ class TestTouchpointQuery:
         assert TouchpointQuery(q="x" * 200).q == "x" * 200
 
     def test_q_empty_rejected(self) -> None:
-        with pytest.raises(val.DomainValidationError):
+        with pytest.raises(val.DomainValidationError, match=r"^q is required$"):
             TouchpointQuery(q="")
-        with pytest.raises(val.DomainValidationError):
+        with pytest.raises(val.DomainValidationError, match=r"^q is required$"):
             TouchpointQuery(q="   ")
 
     def test_same_day_range_accepted(self) -> None:

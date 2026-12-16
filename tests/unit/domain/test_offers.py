@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 
 import pytest
 
@@ -51,6 +51,10 @@ class TestOfferDraft:
     def test_accepts_aware_decided_at(self) -> None:
         offer = _draft(decided_at=datetime(2026, 1, 1, tzinfo=UTC))
         assert offer.decided_at is not None
+
+    def test_future_decided_at_allowed(self) -> None:
+        future = datetime.now(UTC) + timedelta(days=30)
+        assert _draft(decided_at=future).decided_at == future
 
 
 class TestOfferPatch:

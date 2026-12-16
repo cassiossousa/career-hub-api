@@ -49,11 +49,18 @@ class TestBuiltinAnswer:
         assert answer is not None
         assert answer.value == "Ada Lovelace"
         assert answer.source is ApplyAnswerSource.RESUME
+        assert answer.confidence == 0.9
 
     def test_first_and_last_name(self) -> None:
         basics = _basics()
-        assert _value("first_name", basics) == "Ada"
-        assert _value("last_name", basics) == "Lovelace"
+        first = builtin_answer("first_name", basics=basics)
+        last = builtin_answer("last_name", basics=basics)
+        assert first is not None
+        assert first.value == "Ada"
+        assert last is not None
+        assert last.value == "Lovelace"
+        assert first.confidence == 0.9
+        assert last.confidence == 0.9
 
     def test_attribute_slots(self) -> None:
         basics = _basics()
@@ -65,6 +72,13 @@ class TestBuiltinAnswer:
 
     def test_linkedin_url(self) -> None:
         assert _value("linkedin", _basics()) == "https://linkedin.com/in/ada"
+
+    def test_mailto_prefix_only_stripped_for_email(self) -> None:
+        basics = PortfolioBasics(
+            full_name="Ada",
+            links=(PortfolioLink(kind=PortfolioLinkKind.WEBSITE, url="mailto:keep@example.com"),),
+        )
+        assert _value("website", basics) == "mailto:keep@example.com"
 
     def test_missing_link_returns_none(self) -> None:
         basics = PortfolioBasics(full_name="Ada", links=())

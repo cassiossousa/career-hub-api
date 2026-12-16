@@ -79,7 +79,7 @@ class TestSkillGroupDefinition:
         assert group.name == "frontend"
 
     def test_negative_position_rejected(self) -> None:
-        with pytest.raises(DomainValidationError):
+        with pytest.raises(DomainValidationError, match=r"^position must be non-negative$"):
             SkillGroupDefinition(name="frontend", position=-1, created_at=NOW, updated_at=NOW)
 
 

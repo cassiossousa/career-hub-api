@@ -44,6 +44,13 @@ class TestKeyMatchesSlot:
     def test_unrelated_key_rejected(self) -> None:
         assert not _key_matches_slot("phone", "email")
 
+    def test_mid_string_containment_matches(self) -> None:
+        assert _key_matches_slot("theemailbackup", "email")
+        assert not _key_matches_slot("e-mailx", "email")
+
+    def test_four_char_key_matches(self) -> None:
+        assert _key_matches_slot("mail", "mail")
+
 
 class TestFindFact:
     def test_exact_key_wins(self) -> None:
@@ -66,3 +73,11 @@ class TestFindFact:
     def test_no_match_returns_none(self) -> None:
         assert _find_fact([_fact("phone")], "email") is None
         assert _find_fact([], "email") is None
+
+    def test_equal_length_tie_keeps_first(self) -> None:
+        facts = [_fact("work_mail", "first"), _fact("home_mail", "second")]
+        assert _find_fact(facts, "mail") is facts[0]
+
+    def test_four_char_fact_key_matches(self) -> None:
+        facts = [_fact("mail", "a@x.com")]
+        assert _find_fact(facts, "mail") is facts[0]

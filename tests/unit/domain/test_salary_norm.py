@@ -19,6 +19,18 @@ class TestFormatting:
             == "US$ 120,000"
         )
 
+    def test_unknown_currency_uses_code_as_symbol(self) -> None:
+        assert (
+            format_salary_expectation(1000, currency="JPY", period=SalaryPeriod.ANNUAL)
+            == "JPY 1,000"
+        )
+
+    def test_lowercase_currency_is_uppercased(self) -> None:
+        assert (
+            format_salary_expectation(5000, currency="brl", period=SalaryPeriod.MONTHLY)
+            == "R$ 5.000"
+        )
+
     def test_plain_style(self) -> None:
         assert (
             format_salary_expectation(
