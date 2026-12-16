@@ -177,3 +177,11 @@ class TestProjectEntry:
     def test_stars_zero_and_none_allowed(self) -> None:
         assert _entry(stars=0).stars == 0
         assert _entry(stars=None).stars is None
+
+    def test_from_dict_highlight_item_message(self) -> None:
+        with pytest.raises(
+            DomainValidationError, match=r"^highlight must be at most 2000 characters$"
+        ):
+            ProjectEntry.from_dict(
+                {"slug": "s", "title": "t", "summary": "s", "highlights": ["h" * 2001]}
+            )

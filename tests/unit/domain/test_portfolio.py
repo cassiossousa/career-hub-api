@@ -306,6 +306,10 @@ class TestExperienceFieldMessages:
         ):
             _exp(location="x" * 2001)
 
+    def test_entry_same_month_start_end_allowed(self) -> None:
+        entry = _exp(start="2020-01", end="2020-01")
+        assert entry.start == entry.end == "2020-01"
+
     def test_entry_from_dict_location_non_str_becomes_none(self) -> None:
         entry = port_domain.ExperienceEntry.from_dict(
             {

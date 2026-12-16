@@ -487,3 +487,14 @@ class TestResumeFieldMessages:
         assert entry.start is None
         assert entry.end is None
         assert entry.details is None
+
+    def test_certification_from_dict_minimal_optionals_become_none(self) -> None:
+        entry = CertificationEntry.from_dict({"name": "AWS"})
+        assert entry.issuer is None
+        assert entry.year is None
+        assert entry.url is None
+
+    def test_from_dict_preserves_skill_groups(self) -> None:
+        content = _full_content()
+        restored = ResumeContent.from_dict(content.to_dict())
+        assert restored.skill_groups == content.skill_groups
