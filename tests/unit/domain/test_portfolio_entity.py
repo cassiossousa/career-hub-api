@@ -8,6 +8,9 @@ import pytest
 
 from job_tracker_api.domain import portfolio as port_domain
 from job_tracker_api.domain import validation as val
+from job_tracker_api.domain.portfolio_content import SkillGroup
+from job_tracker_api.domain.portfolio_experience import ExperienceEntry
+from job_tracker_api.domain.portfolio_projects import ProjectEntry
 
 from .portfolio_fixtures import _base_basics
 
@@ -87,3 +90,47 @@ class TestPortfolioEntity:
                     for _ in range(port_domain.MAX_PORTFOLIO_LANGUAGES + 1)
                 ),
             )
+
+    def test_content_collection_bounds_report_name_limit_and_unit(self) -> None:
+        basics = _base_basics()
+        experience = tuple(
+            ExperienceEntry(company=f"C{i}", role="r", location=None, start="2020-01", end=None)
+            for i in range(101)
+        )
+        skill_groups = tuple(SkillGroup(category=f"g{i}") for i in range(51))
+        projects = tuple(ProjectEntry(slug=f"p{i}", title="t", summary="s") for i in range(201))
+        cases: list[tuple[str, tuple[object, ...], str]] = [
+            ("experience", experience, "experience must have at most 100 entries"),
+            ("skill_groups", skill_groups, "skill_groups must have at most 50 groups"),
+            ("projects", projects, "projects must have at most 200 entries"),
+            (
+                "summary_skills",
+                tuple(f"s{i}" for i in range(101)),
+                "summary_skills must have at most 100 items",
+            ),
+        ]
+        for field_name, value, message in cases:
+            content = port_domain.PortfolioContent(basics=basics)
+            object.__setattr__(content, field_name, value)
+            with pytest.raises(val.DomainValidationError) as excinfo:
+                port_domain.PortfolioContent.__post_init__(content)
+            assert str(excinfo.value) == message
+
+    def test_documents_from_cleans_locale_keys(self) -> None:
+        content = port_domain.PortfolioContent(basics=_base_basics())
+        docs = port_domain.documents_from({" en ": content.to_dict()})
+        assert set(docs) == {"en"}
+
+    def test_documents_from_rejects_non_mapping_document(self) -> None:
+        with pytest.raises(val.DomainValidationError):
+            port_domain.documents_from({"en": "junk"})
+
+    def test_content_summary_whitespace_becomes_empty(self) -> None:
+        content = port_domain.PortfolioContent(basics=_base_basics(), summary="   ")
+        assert content.summary == ""
+
+    def test_content_from_dict_missing_optionals(self) -> None:
+        doc = port_domain.PortfolioContent.from_dict({"basics": _base_basics().to_dict()})
+        assert doc.summary == ""
+        assert doc.summary_skills == ()
+        assert doc.experience == ()
