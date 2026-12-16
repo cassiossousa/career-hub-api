@@ -25,6 +25,7 @@ RUN echo "apt refresh marker: ${APT_REFRESH}" \
     && apt-get update \
     && apt-get upgrade -y \
     && rm -rf /var/lib/apt/lists/* \
+    && python -m pip install --no-cache-dir --upgrade "setuptools>=78.1.1" \
     && groupadd --system app \
     && useradd --system --gid app --no-create-home app
 
