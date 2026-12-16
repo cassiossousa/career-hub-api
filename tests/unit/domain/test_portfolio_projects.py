@@ -20,6 +20,9 @@ class _EntryKwargs(TypedDict, total=False):
     topics: tuple[str, ...]
     featured: bool
     stars: int | None
+    repo_url: str | None
+    demo_url: str | None
+    category: str | None
 
 
 def _entry(**kw: Unpack[_EntryKwargs]) -> ProjectEntry:
@@ -32,6 +35,9 @@ def _entry(**kw: Unpack[_EntryKwargs]) -> ProjectEntry:
         topics=kw.get("topics", ()),
         featured=kw.get("featured", False),
         stars=kw.get("stars"),
+        repo_url=kw.get("repo_url"),
+        demo_url=kw.get("demo_url"),
+        category=kw.get("category"),
     )
 
 
@@ -65,3 +71,77 @@ class TestProjectEntry:
         assert entry.featured is False
         assert entry.stars is None
         assert entry.highlights == ()
+
+    @pytest.mark.parametrize(
+        ("field", "limit"),
+        [
+            ("slug", 200),
+            ("title", 200),
+            ("summary", 2000),
+            ("repo_url", 200),
+            ("demo_url", 2000),
+            ("category", 80),
+        ],
+    )
+    def test_text_field_length_boundaries(self, field: str, limit: int) -> None:
+        ok = _entry()
+        object.__setattr__(ok, field, "x" * limit)
+        ProjectEntry.__post_init__(ok)
+        assert getattr(ok, field) == "x" * limit
+        bad = _entry()
+        object.__setattr__(bad, field, "x" * (limit + 1))
+        with pytest.raises(DomainValidationError):
+            ProjectEntry.__post_init__(bad)
+
+    def test_optional_urls_and_category_blank_become_none(self) -> None:
+        entry = _entry(repo_url="  ", demo_url=" ", category="\t")
+        assert entry.repo_url is None
+        assert entry.demo_url is None
+        assert entry.category is None
+
+    def test_highlights_and_technologies_items_bounded(self) -> None:
+        with pytest.raises(DomainValidationError):
+            _entry(highlights=("h" * 2001,))
+        with pytest.raises(DomainValidationError):
+            _entry(technologies=("t" * 101,))
+        with pytest.raises(DomainValidationError):
+            _entry(topics=("t" * 81,))
+        ok = _entry(highlights=("h" * 2000,), technologies=("t" * 100,), topics=("t" * 80,))
+        assert ok.highlights == ("h" * 2000,)
+
+    def test_from_dict_featured_and_stars_coercion(self) -> None:
+        entry = ProjectEntry.from_dict(
+            {"slug": "s", "title": "t", "summary": "s", "featured": "yes", "stars": "42"}
+        )
+        assert entry.featured is True
+        assert entry.stars == 42
+        falsy = ProjectEntry.from_dict(
+            {"slug": "s", "title": "t", "summary": "s", "featured": 0, "stars": None}
+        )
+        assert falsy.featured is False
+        assert falsy.stars is None
+
+    def test_from_dict_non_list_collections_become_empty(self) -> None:
+        entry = ProjectEntry.from_dict(
+            {
+                "slug": "s",
+                "title": "t",
+                "summary": "s",
+                "highlights": "junk",
+                "technologies": 5,
+                "topics": None,
+            }
+        )
+        assert entry.highlights == ()
+        assert entry.technologies == ()
+        assert entry.topics == ()
+
+    def test_from_dict_text_tuple_skips_non_strings(self) -> None:
+        entry = ProjectEntry.from_dict(
+            {"slug": "s", "title": "t", "summary": "s", "highlights": ["a", 1, "b"]}
+        )
+        assert entry.highlights == ("a", "b")
+
+    def test_stars_zero_and_none_allowed(self) -> None:
+        assert _entry(stars=0).stars == 0
+        assert _entry(stars=None).stars is None
