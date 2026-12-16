@@ -1,0 +1,141 @@
+"""Tests for scripts/check_complexity.py.
+
+Run with ``pytest tests/scripts/test_check_complexity.py``.
+"""
+
+from __future__ import annotations
+
+from pathlib import Path
+
+import pytest
+
+from scripts.check_complexity import BASELINE_PATH, check, find_violations
+
+
+def _write(root: Path, rel: str, content: str) -> None:
+    path = root / rel
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(content, encoding="utf-8")
+
+
+def _baseline(root: Path, text: str = "") -> Path:
+    path = root / "baseline.txt"
+    path.write_text(text, encoding="utf-8")
+    return path
+
+
+def test_pass_clean_tree(tmp_path: Path) -> None:
+    _write(tmp_path, "src/pkg/mod.py", "def f(x):\n    return x + 1\n")
+    assert check(tmp_path, _baseline(tmp_path)) == 0
+
+
+def test_falsification_cyclomatic_over_six(tmp_path: Path) -> None:
+    body = "\n".join(f"    if x == {i}:\n        y = {i}" for i in range(6))
+    _write(tmp_path, "src/pkg/mod.py", f"def f(x):\n{body}\n")
+    assert check(tmp_path, _baseline(tmp_path)) == 1
+
+
+def test_cyclomatic_exactly_six_decision_points_pass(tmp_path: Path) -> None:
+    body = "\n".join(f"    if x == {i}:\n        y = {i}" for i in range(5))
+    _write(tmp_path, "src/pkg/mod.py", f"def f(x):\n{body}\n    return y\n")
+    assert check(tmp_path, _baseline(tmp_path)) == 0
+
+
+def test_falsification_cognitive_nested_ifs(tmp_path: Path) -> None:
+    # 4 nested ifs: 1+2+3+4 = 10 cognitive > 8.
+    nested = "def f(x):\n"
+    for i in range(4):
+        nested += "    " * (i + 1) + f"if x > {i}:\n"
+    nested += "    " * 5 + "return x\n"
+    _write(tmp_path, "src/pkg/mod.py", nested)
+    assert check(tmp_path, _baseline(tmp_path)) == 1
+
+
+def test_falsification_depth_over_three(tmp_path: Path) -> None:
+    nested = "def f(x):\n"
+    for i in range(4):
+        nested += "    " * (i + 1) + f"if x > {i}:\n"
+    nested += "    " * 5 + "return x\n"
+    _write(tmp_path, "src/pkg/mod.py", nested)
+    violations = find_violations(tmp_path)
+    assert violations["src/pkg/mod.py"]["depth"] == 1
+
+
+def test_elif_chain_single_depth_level(tmp_path: Path) -> None:
+    src = (
+        "def f(x):\n"
+        "    if x == 1:\n"
+        "        return 1\n"
+        "    elif x == 2:\n"
+        "        return 2\n"
+        "    else:\n"
+        "        return 3\n"
+    )
+    _write(tmp_path, "src/pkg/mod.py", src)
+    assert check(tmp_path, _baseline(tmp_path)) == 0
+
+
+def test_falsification_length_over_45(tmp_path: Path) -> None:
+    body = "".join(f"    x{i} = {i}\n" for i in range(50))
+    _write(tmp_path, "src/pkg/mod.py", f"def f():\n{body}    return x0\n")
+    assert check(tmp_path, _baseline(tmp_path)) == 1
+
+
+def test_falsification_params_over_four(tmp_path: Path) -> None:
+    _write(
+        tmp_path,
+        "src/pkg/mod.py",
+        "def f(a, b, c, d, e):\n    return a\n",
+    )
+    assert check(tmp_path, _baseline(tmp_path)) == 1
+
+
+def test_self_param_not_counted(tmp_path: Path) -> None:
+    _write(
+        tmp_path,
+        "src/pkg/mod.py",
+        "class C:\n    def m(self, a, b, c, d):\n        return a\n",
+    )
+    assert check(tmp_path, _baseline(tmp_path)) == 0
+
+
+def test_baseline_allows_existing_violation(tmp_path: Path) -> None:
+    body = "\n".join(f"    if x == {i}:\n        y = {i}" for i in range(6))
+    _write(tmp_path, "src/pkg/mod.py", f"def f(x):\n{body}\n")
+    baseline = _baseline(tmp_path, "src/pkg/mod.py cyclomatic=1\n")
+    assert check(tmp_path, baseline) == 0
+
+
+def test_baseline_growth_fails(tmp_path: Path) -> None:
+    body = "\n".join(f"    if x == {i}:\n        y = {i}" for i in range(6))
+    other = "\n".join(f"    if y == {i}:\n        z = {i}" for i in range(6))
+    _write(tmp_path, "src/pkg/mod.py", f"def f(x):\n{body}\ndef g(y):\n{other}\n")
+    baseline = _baseline(tmp_path, "src/pkg/mod.py cyclomatic=1\n")
+    assert check(tmp_path, baseline) == 1
+
+
+def test_reduced_baseline_prints_shrink_hint(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    _write(tmp_path, "src/pkg/mod.py", "def f(x):\n    return x + 1\n")
+    baseline = _baseline(tmp_path, "src/pkg/mod.py cyclomatic=1\n")
+    assert check(tmp_path, baseline) == 0
+    out = capsys.readouterr().out
+    assert "shrink the baseline" in out
+    assert "src/pkg/mod.py cyclomatic: 0 found, 1 baselined" in out
+
+
+def test_unparseable_file_skipped(tmp_path: Path) -> None:
+    _write(tmp_path, "src/pkg/broken.py", "def broken(:\n")
+    assert check(tmp_path, _baseline(tmp_path)) == 0
+
+
+def test_self_excluded_files_not_scanned(tmp_path: Path) -> None:
+    body = "\n".join(f"    if x == {i}:\n        y = {i}" for i in range(6))
+    _write(tmp_path, "scripts/check_complexity.py", f"def f(x):\n{body}\n")
+    assert find_violations(tmp_path) == {}
+
+
+def test_real_baseline_file_parses() -> None:
+    # The checked-in baseline must use the documented format.
+    assert BASELINE_PATH.is_file()

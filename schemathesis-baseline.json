@@ -1,0 +1,46 @@
+{
+  "format_version": 1,
+  "schemathesis_version": "4.35.0",
+  "entries": [
+    {
+      "id": "45a566",
+      "operation": "GET /api/contacts",
+      "check": "negative_data_rejection",
+      "failure": "AcceptedNegativeData",
+      "signature": "200",
+      "first_seen": "2026-12-09",
+      "last_seen": "2026-12-09",
+      "reason": "Query-param coercion false positive: FastAPI/pydantic accepts offset=+0.0 (float-string coerced to int 0), which is schema-invalid per OpenAPI but valid lax coercion. Schemathesis 4.35.0's wire-validity filter does not model pydantic's numeric-string coercion; surfaced by the 4.34.4 -> 4.35.0 bump. Reproduced locally with --seed 168934255408455275007077529466939870045 via SCHEMATHESIS_SEED."
+    },
+    {
+      "id": "391b1b",
+      "operation": "GET /api/github/projects",
+      "check": "not_a_server_error",
+      "failure": "ServerError",
+      "signature": "503",
+      "first_seen": "2026-12-07",
+      "last_seen": "2026-12-07",
+      "reason": "503 service_unavailable is the documented response when GITHUB_USERNAME is unset (ADR 0041). The fuzz env intentionally leaves it unset - configuring it would make the endpoint call the live GitHub API, same convention as INGESTION_LIVE_FETCH=false."
+    },
+    {
+      "id": "1ee6d6",
+      "operation": "POST /api/applications/{application_id}/contacts/{contact_id}",
+      "check": "ensure_resource_availability",
+      "failure": "EnsureResourceAvailability",
+      "signature": "",
+      "first_seen": "2026-11-28",
+      "last_seen": "2026-11-28",
+      "reason": "Cascade-delete false positive: deleting the contact removes the application_contacts link (ADR 0018), so a later detach correctly returns 404. Schemathesis cannot see cross-endpoint cascades."
+    },
+    {
+      "id": "3c41cd",
+      "operation": "POST /api/applications",
+      "check": "ensure_resource_availability",
+      "failure": "EnsureResourceAvailability",
+      "signature": "",
+      "first_seen": "2026-12-15",
+      "last_seen": "2026-12-15",
+      "reason": "Optional sub-resource false positive: POST /api/applications creates the application row but not a cover letter, so GET .../cover-letter legitimately returns the documented 404 'has no cover letter'. Schemathesis assumes every created resource exposes all linked sub-resources."
+    }
+  ]
+}

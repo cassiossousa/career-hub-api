@@ -1,0 +1,103 @@
+services:
+  api:
+    build: .
+    ports:
+      - "8000:8000"
+    environment:
+      DATABASE_URL: postgres://postgres:postgres@db:5432/job_tracker
+      API_KEY: ${API_KEY:?Set API_KEY in .env (see .env.example)}
+      ENVIRONMENT: development
+      INGESTION_GREENHOUSE_BOARDS: ${INGESTION_GREENHOUSE_BOARDS:-}
+      INGESTION_LEVER_COMPANIES: ${INGESTION_LEVER_COMPANIES:-}
+      INGESTION_GOOGLE_JOBS_API_KEY: ${INGESTION_GOOGLE_JOBS_API_KEY:-}
+      INGESTION_GOOGLE_JOBS_QUERY: ${INGESTION_GOOGLE_JOBS_QUERY:-}
+      INGESTION_GOOGLE_JOBS_LOCATION: ${INGESTION_GOOGLE_JOBS_LOCATION:-}
+      INGESTION_GOOGLE_JOBS_GL: ${INGESTION_GOOGLE_JOBS_GL:-br}
+      GITHUB_USERNAME: ${GITHUB_USERNAME:-}
+      GITHUB_TOKEN: ${GITHUB_TOKEN:-}
+      GITHUB_PROJECTS_CACHE_TTL_SECONDS: ${GITHUB_PROJECTS_CACHE_TTL_SECONDS:-1800}
+    command: sh -c "alembic upgrade head && uvicorn job_tracker_api.main:app --host 0.0.0.0 --port 8000 --limit-max-requests ${UVICORN_MAX_REQUESTS:-1000} --limit-max-requests-jitter ${UVICORN_MAX_REQUESTS_JITTER:-100}"
+    depends_on:
+      db:
+        condition: service_healthy
+    restart: unless-stopped
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "python",
+          "-c",
+          "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/api/readyz', timeout=3)",
+        ]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+
+  db:
+    image: postgres:16.16-alpine
+    command: >
+      postgres
+      -c shared_preload_libraries=pg_stat_statements
+      -c auto_explain.log_min_duration=500
+      -c auto_explain.log_analyze=on
+      -c auto_explain.log_buffers=on
+      -c auto_explain.log_verbose=on
+      -c log_min_duration_statement=500
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+      POSTGRES_DB: job_tracker
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+      - ./docker/postgres/init:/docker-entrypoint-initdb.d:ro
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d job_tracker"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  # Opt-in ingestion worker: `docker compose --profile ingestion up worker`.
+  # Shares IngestionService with the API; interval via INGESTION_INTERVAL_SECONDS.
+  worker:
+    profiles: ["ingestion"]
+    build: .
+    environment:
+      DATABASE_URL: postgres://postgres:postgres@db:5432/job_tracker
+      API_KEY: ${API_KEY:?Set API_KEY in .env (see .env.example)}
+      ENVIRONMENT: development
+      INGESTION_INTERVAL_SECONDS: ${INGESTION_INTERVAL_SECONDS:-21600}
+      INGESTION_GREENHOUSE_BOARDS: ${INGESTION_GREENHOUSE_BOARDS:-}
+      INGESTION_LEVER_COMPANIES: ${INGESTION_LEVER_COMPANIES:-}
+      INGESTION_GOOGLE_JOBS_API_KEY: ${INGESTION_GOOGLE_JOBS_API_KEY:-}
+      INGESTION_GOOGLE_JOBS_QUERY: ${INGESTION_GOOGLE_JOBS_QUERY:-}
+      INGESTION_GOOGLE_JOBS_LOCATION: ${INGESTION_GOOGLE_JOBS_LOCATION:-}
+      INGESTION_GOOGLE_JOBS_GL: ${INGESTION_GOOGLE_JOBS_GL:-br}
+    command: sh -c "python -m job_tracker_api.ingestion_worker --interval $${INGESTION_INTERVAL_SECONDS}"
+    depends_on:
+      api:
+        condition: service_healthy
+    restart: unless-stopped
+
+  # Opt-in apply worker: `docker compose --profile apply up apply-worker`.
+  # Claims queued apply_runs, inspects the ATS form, and parks them at
+  # ready_for_review — submission is always manual (ADR 0032). Daily
+  # inspection caps + jitter via APPLY_INSPECT_* env vars (ADR 0034);
+  # interval via APPLY_INTERVAL_SECONDS.
+  apply-worker:
+    profiles: ["apply"]
+    build: .
+    environment:
+      DATABASE_URL: postgres://postgres:postgres@db:5432/job_tracker
+      API_KEY: ${API_KEY:?Set API_KEY in .env (see .env.example)}
+      ENVIRONMENT: development
+      APPLY_INTERVAL_SECONDS: ${APPLY_INTERVAL_SECONDS:-60}
+    command: sh -c "python -m job_tracker_api.apply_worker --interval $${APPLY_INTERVAL_SECONDS}"
+    depends_on:
+      api:
+        condition: service_healthy
+    restart: unless-stopped
+
+volumes:
+  postgres-data:

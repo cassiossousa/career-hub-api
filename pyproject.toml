@@ -1,0 +1,231 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "job-tracker-api"
+version = "0.1.0"
+description = "Private job-tracker API backed by FastAPI, SQLAlchemy, and PostgreSQL."
+readme = "README.md"
+requires-python = ">=3.12,<3.13"
+authors = [{ name = "cassiossousa" }]
+dependencies = [
+    "fastapi>=0.115,<1",
+    "uvicorn[standard]>=0.30,<1",
+    "sqlalchemy>=2.0,<3",
+    "psycopg[binary]>=3.2,<4",
+    "alembic>=1.13,<2",
+    "pydantic>=2.7,<3",
+    "pydantic-settings>=2.3,<3",
+    "structlog>=24.4",
+    "tenacity>=9.0,<10",
+    "opentelemetry-instrumentation-fastapi>=0.50b0,<1",
+    "opentelemetry-instrumentation-sqlalchemy>=0.50b0,<1",
+    "starlette>=1.0,<2",
+    "opentelemetry-sdk>=1.37,<2",
+    "opentelemetry-exporter-otlp-proto-http>=1.37,<2",
+    "beautifulsoup4>=4.12,<5",
+    "defusedxml>=0.7.1,<0.8",
+    "httpx>=0.27,<1",
+    "pyyaml>=6,<7",
+]
+
+[dependency-groups]
+dev = [
+    "pytest>=9.0.3,<10",
+    "pytest-cov>=6.0,<8",
+    "pytest-timeout>=2.3,<3",
+    "testcontainers[postgres]>=4.8,<5",
+    "ruff>=0.8,<1",
+    "mypy>=1.13,<3",
+    "import-linter>=2.1,<3",
+    "bandit>=1.8,<2",
+    "pip-audit>=2.7,<3",
+    "pylint>=4.0.9,<5",
+    "pre-commit>=4.0,<5",
+    "mutmut>=3.2,<4",
+    "zizmor>=1.0,<2",
+    "uv>=0.9,<1",
+    "vulture>=2.14,<3",
+    "deptry>=0.23,<1",
+    "schemathesis>=4.0,<5",
+    "hypothesis>=6.100,<7",
+    "pytest-xdist>=3.6,<4",
+    "locust>=2.32,<3",
+    "black>=26.3.1",
+    "types-defusedxml>=0.7.0.20260504",
+    "pytest-randomly>=5.1.0",
+    "types-pyyaml==6.0.12.20261206",
+]
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/job_tracker_api"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+src = [".", "src"]
+extend-exclude = [".venv", "mutants", ".mutmut"]
+
+[tool.ruff.lint]
+# Deferred families (evaluated, too noisy for current codebase — ADR 0028):
+# ARG (framework-mandated handler/fixture params), TRY/EM (192/185 style
+# rewrites), COM (569 trailing-comma churn), TCH (237 import-style churn),
+# PERF (11 append->extend suggestions, marginal value).
+# PLR families deferred per ADR 0028 disposition (measured 2026-12):
+# PLR0911 too-many-return-statements (5), PLR0913 too-many-arguments (24),
+# PLR0917 too-many-positional-arguments (6), PLR2004 magic-value-comparison
+# (572), mccabe max-complexity=6 (53) — FastAPI handlers and parsers
+# legitimately exceed pylint's defaults; revisit with the threshold pass.
+select = [
+    "E", "F", "W", "I", "UP", "B", "SIM", "RUF", "S", "C90", "PT", "T20", "DTZ",
+    "FAST", "FURB",
+    # Zero-violation families adopted in the catalog-delta-2 pass (ADR 0028).
+    "A", "C4", "ERA", "FLY", "G", "ICN", "INT", "ISC", "LOG", "PIE", "Q", "RET",
+    "RSE", "SLF", "SLOT", "TD", "TID", "YTT",
+]
+
+[tool.ruff.lint.mccabe]
+max-complexity = 10
+
+[tool.ruff.lint.isort]
+known-first-party = ["job_tracker_api", "scripts", "tests"]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/**" = ["S101", "S105", "S106", "S107", "T20"]
+"scripts/**" = ["S603", "S607", "T20"]
+
+[tool.mypy]
+python_version = "3.12"
+mypy_path = ["src", "."]
+strict = true
+plugins = ["pydantic.mypy"]
+disallow_any_explicit = true
+warn_return_any = true
+exclude = ["^\\.venv", "^mutants"]
+
+[[tool.mypy.overrides]]
+# opentelemetry-instrumentation-sqlalchemy ships no py.typed marker, so its
+# instrumentor call is untyped; scoped to the single call site module.
+module = "job_tracker_api.infrastructure.telemetry"
+disable_error_code = ["no-untyped-call"]
+
+[tool.black]
+line-length = 100
+target-version = ["py312"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]
+addopts = "-ra --strict-markers --strict-config"
+markers = ["integration: requires Docker/PostgreSQL"]
+timeout = 120
+timeout_method = "thread"
+
+[tool.coverage.run]
+source = ["src/job_tracker_api"]
+branch = true
+omit = ["*/__pycache__/*"]
+
+[tool.coverage.report]
+fail_under = 90
+show_missing = true
+skip_covered = false
+exclude_lines = [
+    "pragma: no cover",
+    "if TYPE_CHECKING:",
+    "raise NotImplementedError",
+]
+
+[tool.importlinter]
+root_package = "job_tracker_api"
+
+[[tool.importlinter.contracts]]
+name = "Layered architecture"
+type = "layers"
+layers = [
+    "job_tracker_api.api",
+    "job_tracker_api.services",
+    "job_tracker_api.infrastructure",
+    "job_tracker_api.domain",
+]
+
+[[tool.importlinter.contracts]]
+name = "API does not import persistence internals"
+type = "forbidden"
+source_modules = ["job_tracker_api.api"]
+allow_indirect_imports = true
+forbidden_modules = [
+    "job_tracker_api.infrastructure.models",
+    "job_tracker_api.infrastructure.repositories",
+]
+
+[[tool.importlinter.contracts]]
+name = "Services do not import API"
+type = "forbidden"
+source_modules = ["job_tracker_api.services"]
+forbidden_modules = ["job_tracker_api.api"]
+
+[[tool.importlinter.contracts]]
+name = "Infrastructure does not import API or services"
+type = "forbidden"
+source_modules = ["job_tracker_api.infrastructure"]
+forbidden_modules = ["job_tracker_api.api", "job_tracker_api.services"]
+
+[[tool.importlinter.contracts]]
+name = "Domain has no project dependencies"
+type = "forbidden"
+source_modules = ["job_tracker_api.domain"]
+forbidden_modules = [
+    "job_tracker_api.api",
+    "job_tracker_api.services",
+    "job_tracker_api.infrastructure",
+]
+
+[tool.deptry]
+# psycopg is the DBAPI driver referenced by the postgresql+psycopg:// URL dialect
+# name, never imported directly — deptry cannot see URL-based driver loading.
+per_rule_ignores = { DEP002 = ["psycopg"] }
+
+[tool.pylint.main]
+# Pylint is invoked with --disable=all --enable=<check> in verify_all.py.
+score = false
+
+[tool.pylint.format]
+# too-many-lines (C0302) counts physical lines; 400 matches the career-hub
+# frontend cap. Test files are exempt: verify_all's module-length step only
+# applies C0302 to src/, scripts/ and alembic/.
+# Escape hatch for immutable files (e.g. data migrations):
+# `# pylint: disable=too-many-lines`.
+max-module-lines = 400
+
+[tool.pylint.similar]
+# Keep clone detection aligned with the documented 5-line / ~40-token bar.
+min-similarity-lines = 5
+ignore-comments = true
+ignore-docstrings = true
+ignore-imports = true
+ignore-signatures = true
+
+[tool.bandit]
+# Bandit is invoked with explicit -r/-ll flags in verify_all.py.
+exclude_dirs = ["tests", ".venv", "mutants", ".mutmut"]
+skips = ["B101"]
+
+[tool.zizmor]
+# Zizmor is invoked against .github/workflows in CI/verify scripts.
+min-severity = "medium"
+min-confidence = "medium"
+
+[tool.mutmut]
+# Diff-scoped mutation runs are orchestrated by scripts/check_mutation_diff.py.
+also_copy = ["alembic", "alembic.ini", "scripts"]
+# mutmut 3.x ignores the mutmut-2 `runner` key; selection args scope pytest
+# to the unit+contract suites (integration/scripts need services the
+# mutants/ sandbox does not provide).
+pytest_add_cli_args_test_selection = ["tests/unit", "tests/contract"]
+paths_to_mutate = ["src/job_tracker_api"]
+pytest_add_cli_args = ["-p", "no:cacheprovider"]
+mutate_only_covered_lines = false
+max_duration = 300
+max_tries = 3

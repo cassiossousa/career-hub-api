@@ -1,0 +1,10 @@
+# Baseline for scripts/check_data_literals.py — oversized module-level
+# collection literals (>15 elements) that predate the gate. Format:
+# relpath=count. Counts may only shrink; adding or growing fails the gate.
+src/job_tracker_api/api/schemas/__init__.py=1
+src/job_tracker_api/domain/apply_generic_form.py=1
+src/job_tracker_api/domain/export.py=1
+src/job_tracker_api/domain/jobs.py=1
+src/job_tracker_api/domain/matching_lexicon.py=1
+src/job_tracker_api/domain/portfolio.py=1
+src/job_tracker_api/infrastructure/models/__init__.py=1

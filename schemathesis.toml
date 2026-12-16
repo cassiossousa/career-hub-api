@@ -1,0 +1,60 @@
+# Schemathesis configuration — discovered from the repo root by `schemathesis run`.
+#
+# ST201 ("negative_data_rejection") ships a default expected-status list that
+# omits 413. Every mutating route documents "Payload Too Large" for the 256 KiB
+# body cap (ADR 0007), and an oversized schema-invalid body is still a correct
+# rejection — so 413 belongs in the accepted set.
+
+# Accepted known-false-positive failures. Entries are keyed by
+# (operation, check, failure class, signature); regenerate after triage with
+# `schemathesis run <url>/openapi.json --baseline-update` and commit the diff.
+# Never run --baseline-prune in CI: random seeds mean accepted flakes do not
+# reproduce every run, so pruning would drop still-valid entries.
+baseline = "schemathesis-baseline.json"
+
+[checks.negative_data_rejection]
+expected-statuses = [
+    "400",
+    "401",
+    "403",
+    "404",
+    "405",
+    "406",
+    "409",
+    "413",
+    "415",
+    "422",
+    "428",
+    "429",
+    "5xx",
+]
+
+# ST202 ("positive_data_acceptance") flags schema-valid requests answered 422.
+# JSON Schema cannot express the domain's cross-field invariants
+# (salary_min <= salary_max, experience/education start <= end) or "non-blank"
+# strings, so those payloads are valid per the spec yet correctly rejected.
+# Constraints that ARE expressible (bounds, enums, patterns) stay enforced —
+# e.g. negative `stars` is rejected by the schema itself, not by this list.
+[checks.positive_data_acceptance]
+expected-statuses = [
+    "2xx",
+    "3xx",
+    "401",
+    "403",
+    "404",
+    "409",
+    "422",
+    "429",
+    "5xx",
+]
+
+# Nested resource chains (job -> application -> apply-run -> fill ops,
+# application -> contacts list -> attach/detach) need more than the default
+# 6 steps per scenario for stateful testing to reach the leaf operations.
+[phases.stateful]
+max-steps = 12
+
+# Deeper link chains need more scenarios than the global --max-examples=60
+# budget leaves for this phase.
+[phases.stateful.generation]
+max-examples = 150

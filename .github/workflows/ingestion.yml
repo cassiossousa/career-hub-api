@@ -1,0 +1,42 @@
+name: ingestion
+
+# Scheduled job ingestion: calls the deployed API's POST /api/ingestion/runs,
+# which runs every ingestible source synchronously through IngestionService.
+# Replaces the former Render cron service — GitHub Actions schedules need no
+# DATABASE_URL secret (the API owns the DB connection). Requires
+# secrets.API_KEY and vars.API_BASE_URL (the deployed API's base URL — set it
+# in repo Settings → Secrets and variables → Actions → Variables; no default
+# is committed so the production host stays out of the repo).
+on:
+  schedule:
+    - cron: "0 */6 * * *"  # every 6h UTC
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ingestion
+  cancel-in-progress: false
+
+jobs:
+  ingest:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      API_BASE_URL: ${{ vars.API_BASE_URL }}
+      API_KEY: ${{ secrets.API_KEY }}
+    steps:
+      - name: Trigger ingestion runs
+        run: |
+          if [ -z "${API_BASE_URL}" ]; then
+            echo "vars.API_BASE_URL is not set — configure it in repo Settings → Secrets and variables → Actions → Variables." >&2
+            exit 1
+          fi
+          curl --fail-with-body --show-error \
+            --request POST \
+            --header "Authorization: Bearer ${API_KEY}" \
+            --header "Content-Type: application/json" \
+            --data '{}' \
+            --max-time 1500 \
+            "${API_BASE_URL}/api/ingestion/runs"

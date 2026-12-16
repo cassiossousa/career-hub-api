@@ -1,0 +1,193 @@
+"""ApplyRunService tests: enqueue rules, review decisions, run reads."""
+
+from __future__ import annotations
+
+from typing import TYPE_CHECKING
+
+import pytest
+
+from job_tracker_api.domain.application_events import ApplicationEventKind
+from job_tracker_api.domain.applications import (
+    ApplicationNotFoundError,
+    ApplicationStatus,
+)
+from job_tracker_api.domain.apply_forms import (
+    ApplyAnswerSource,
+    ApplyFormField,
+    ApplyFormFieldKind,
+    ApplyProvider,
+    AtsInspection,
+)
+from job_tracker_api.domain.apply_runs import (
+    ApplyReviewAction,
+    ApplyRunConflictError,
+    ApplyRunPatch,
+    ApplyRunStatus,
+    AtsFetchError,
+    InvalidApplyRunTransitionError,
+)
+from job_tracker_api.domain.validation import (
+    ApplicationId,
+    ApplyRunId,
+    DomainValidationError,
+)
+from tests.support.fakes import job
+
+if TYPE_CHECKING:
+    from .apply_harness import ApplyHarness
+
+
+class TestEnqueue:
+    def test_enqueue_creates_queued_run_and_event(self, harness: ApplyHarness) -> None:
+        app_id = harness.application()
+        run = harness.service.enqueue(app_id)
+        assert run.status is ApplyRunStatus.QUEUED
+        assert run.provider is ApplyProvider.GREENHOUSE
+        assert ApplicationEventKind.APPLY_ENQUEUED in [e.kind for e in harness.events.events]
+
+    def test_enqueue_detects_unknown_provider(self, harness: ApplyHarness) -> None:
+        harness.jobs.jobs = [job(7)]  # example.com url -> unknown
+        app_id = harness.application()
+        run = harness.service.enqueue(app_id)
+        assert run.provider is ApplyProvider.UNKNOWN
+
+    def test_enqueue_rejects_invalid_application(self, harness: ApplyHarness) -> None:
+        with pytest.raises(ApplicationNotFoundError):
+            harness.service.enqueue(ApplicationId(999))
+        app_id = harness.application(status=ApplicationStatus.APPLIED)
+        with pytest.raises(ApplyRunConflictError):
+            harness.service.enqueue(app_id)
+
+    def test_enqueue_rejects_active_duplicate(self, harness: ApplyHarness) -> None:
+        app_id = harness.application()
+        harness.service.enqueue(app_id)
+        with pytest.raises(ApplyRunConflictError):
+            harness.service.enqueue(app_id)
+
+    def test_enqueue_allows_new_run_after_terminal(self, harness: ApplyHarness) -> None:
+        app_id = harness.application()
+        run = harness.service.enqueue(app_id)
+        harness.runs.update(run.id, ApplyRunPatch(status=ApplyRunStatus.FAILED))
+        second = harness.service.enqueue(app_id)
+        assert second.id != run.id
+
+
+class TestReview:
+    def test_approve_requires_answered_required_fields(self, harness: ApplyHarness) -> None:
+        run = harness.inspected()  # no facts seeded -> required fields unanswered
+        with pytest.raises(DomainValidationError, match="required fields unanswered"):
+            harness.service.review(run.id, action=ApplyReviewAction.APPROVE, answers=None)
+
+    def test_edit_then_approve(self, harness: ApplyHarness) -> None:
+        run = harness.inspected()
+        edited = harness.service.review(
+            run.id, action=ApplyReviewAction.EDIT, answers={"email": "me@x.com", "auth": "Yes"}
+        )
+        assert edited.proposed_answers["email"].source is ApplyAnswerSource.MANUAL
+        approved = harness.service.review(run.id, action=ApplyReviewAction.APPROVE, answers=None)
+        assert approved.status is ApplyRunStatus.APPROVED
+        assert ApplicationEventKind.APPLY_APPROVED in [e.kind for e in harness.events.events]
+
+    def test_reject_skips(self, harness: ApplyHarness) -> None:
+        run = harness.inspected()
+        rejected = harness.service.review(run.id, action=ApplyReviewAction.REJECT, answers=None)
+        assert rejected.status is ApplyRunStatus.SKIPPED
+        assert ApplicationEventKind.APPLY_REJECTED in [e.kind for e in harness.events.events]
+
+    def test_illegal_review_transition(self, harness: ApplyHarness) -> None:
+        app_id = harness.application()
+        run = harness.service.enqueue(app_id)
+        with pytest.raises(InvalidApplyRunTransitionError):
+            harness.service.review(run.id, action=ApplyReviewAction.APPROVE, answers=None)
+
+    def test_edit_rejects_unknown_field(self, harness: ApplyHarness) -> None:
+        run = harness.inspected()
+        with pytest.raises(DomainValidationError, match="unknown form field"):
+            harness.service.review(run.id, action=ApplyReviewAction.EDIT, answers={"nope": "x"})
+
+    def test_edit_clears_answer_with_empty_string(self, harness: ApplyHarness) -> None:
+        harness.seed_facts()
+        run = harness.inspected()
+        assert "email" in run.proposed_answers
+        edited = harness.service.review(
+            run.id, action=ApplyReviewAction.EDIT, answers={"email": "  "}
+        )
+        assert "email" not in edited.proposed_answers
+
+    def test_retry_requeues_failed_run(self, harness: ApplyHarness) -> None:
+        harness.ats.inspect_error = AtsFetchError("boom")
+        app_id = harness.application()
+        harness.service.enqueue(app_id)
+        harness.processor.inspect_next()
+        run = harness.runs.runs[-1]
+        assert run.status is ApplyRunStatus.FAILED
+        retried = harness.service.review(run.id, action=ApplyReviewAction.RETRY, answers=None)
+        assert retried.status is ApplyRunStatus.QUEUED
+
+    def test_edit_on_needs_human_returns_to_review(
+        self, harness: ApplyHarness, inspection: AtsInspection
+    ) -> None:
+        harness.ats.inspection = inspection
+        app_id = harness.application()
+        harness.service.enqueue(app_id)
+        harness.processor.inspect_next()
+        run = harness.runs.runs[-1]
+        # Park the run at needs_human directly — unsupported providers now
+        # fall back to the generic checklist instead (ADR 0037), so this
+        # status is reached through other paths (e.g. captcha fields).
+        harness.runs.update(run.id, ApplyRunPatch(status=ApplyRunStatus.NEEDS_HUMAN))
+        run = harness.runs.runs[-1]
+        assert run.status is ApplyRunStatus.NEEDS_HUMAN
+        edited = harness.service.review(
+            run.id, action=ApplyReviewAction.EDIT, answers={"email": "me@x.com"}
+        )
+        assert edited.status is ApplyRunStatus.READY_FOR_REVIEW
+        assert edited.proposed_answers["email"].value == "me@x.com"
+
+    def test_edit_rejects_terminal_run(self, harness: ApplyHarness) -> None:
+        run = harness.inspected()
+        harness.service.review(run.id, action=ApplyReviewAction.REJECT, answers=None)
+        with pytest.raises(InvalidApplyRunTransitionError):
+            harness.service.review(run.id, action=ApplyReviewAction.EDIT, answers={"email": "x"})
+
+    def test_approve_rejects_answer_outside_options(self, harness: ApplyHarness) -> None:
+        country = ApplyFormField(
+            key="country",
+            label="Country",
+            kind=ApplyFormFieldKind.SELECT,
+            required=True,
+            options=("US", "BR"),
+        )
+        harness.ats.inspection = AtsInspection(fields=(country,))
+        harness.seed_facts()
+        app_id = harness.application()
+        harness.service.enqueue(app_id)
+        harness.processor.inspect_next()
+        run = harness.runs.runs[-1]
+        with pytest.raises(DomainValidationError, match="allowed options"):
+            harness.service.review(
+                run.id, action=ApplyReviewAction.APPROVE, answers={"country": "Atlantis"}
+            )
+
+    def test_review_answers_over_max_rejected(self, harness: ApplyHarness) -> None:
+        run = harness.inspected()
+        too_many = {f"k{i}": "v" for i in range(201)}
+        with pytest.raises(DomainValidationError, match="at most"):
+            harness.service.review(run.id, action=ApplyReviewAction.EDIT, answers=too_many)
+
+
+class TestRunReads:
+    def test_list_and_get(self, harness: ApplyHarness) -> None:
+        app_id = harness.application()
+        created = harness.service.enqueue(app_id)
+        runs, total = harness.service.list_runs(
+            status=None, application_id=None, limit=10, offset=0
+        )
+        assert total == 1
+        assert runs[0].id == created.id
+        fetched = harness.service.get_run(created.id)
+        assert fetched.status is ApplyRunStatus.QUEUED
+
+    def test_get_missing_raises(self, harness: ApplyHarness) -> None:
+        with pytest.raises(LookupError):
+            harness.service.get_run(ApplyRunId(999))

@@ -1,0 +1,54 @@
+name: load
+
+# Nightly + manual load smoke. Non-blocking by design: load tests are scheduled
+# validation, not PR gates (Grafana k6 tiered-testing guidance; see
+# .agents/context/0009-toolkit-evidence-matrix.md).
+on:
+  schedule:
+    - cron: "17 4 * * *" # nightly, off-peak UTC
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: load-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  locust-smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          enable-cache: true
+      - run: uv sync --locked
+      - name: Start stack
+        # Throwaway CI-only key (>=32 chars); never a real credential.
+        run: docker compose --env-file .env.example up -d --build
+        env:
+          API_KEY: ci-load-test-key-0123456789abcdef012345
+      - name: Wait for health
+        run: |
+          for i in $(seq 1 60); do
+            if curl -fsS http://127.0.0.1:8000/api/health >/dev/null; then exit 0; fi
+            sleep 3
+          done
+          echo "API did not become healthy" >&2
+          exit 1
+      - name: Locust smoke (20 users, 90s)
+        run: >
+          uv run locust -f tests/load/locustfile.py
+          --host http://127.0.0.1:8000
+          --users 20 --spawn-rate 5 --run-time 90s --headless
+          --exit-code-on-error 1
+        env:
+          LOCUST_API_KEY: ci-load-test-key-0123456789abcdef012345
+      - name: Teardown
+        if: always()
+        run: docker compose --env-file .env.example down -v

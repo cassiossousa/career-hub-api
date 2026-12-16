@@ -1,0 +1,80 @@
+services:
+  - type: web
+    name: job-tracker-api
+    runtime: image
+    image:
+      url: ghcr.io/cassiossousa/job-tracker-api:latest
+      creds:
+        fromRegistryCreds:
+          name: ghcr
+    plan: free
+    healthCheckPath: /api/readyz  # deep check: 503 until Postgres serves queries
+    preDeployCommand: alembic upgrade head
+    envVars:
+      - key: DATABASE_URL
+        fromDatabase:
+          name: job-tracker-db
+          property: connectionString
+      - key: API_KEY
+        sync: false
+      - key: ENVIRONMENT
+        value: production
+      - key: WEB_CONCURRENCY
+        value: "2"
+      - key: UVICORN_MAX_REQUESTS
+        value: "1000"
+      - key: UVICORN_MAX_REQUESTS_JITTER
+        value: "100"
+      # Ingestion source config — set values in the Render dashboard.
+      - key: INGESTION_GREENHOUSE_BOARDS
+        sync: false
+      - key: INGESTION_LEVER_COMPANIES
+        sync: false
+      - key: INGESTION_GOOGLE_JOBS_API_KEY
+        sync: false
+      - key: INGESTION_GOOGLE_JOBS_QUERY
+        sync: false
+      - key: INGESTION_GOOGLE_JOBS_LOCATION
+        sync: false
+      # Public GitHub projects feed — set values in the Render dashboard.
+      - key: GITHUB_USERNAME
+        sync: false
+      - key: GITHUB_TOKEN
+        sync: false
+      - key: GITHUB_PROJECTS_CACHE_TTL_SECONDS
+        value: "1800"
+
+  # Apply worker as a cron drain (ADR 0034): runs once per tick, exits.
+  # Daily inspection caps bound volume, so a frequent cheap schedule is
+  # safe; switch to `type: worker` + `--interval` if always-on is needed.
+  - type: cron
+    name: job-tracker-apply-worker
+    runtime: image
+    image:
+      url: ghcr.io/cassiossousa/job-tracker-api:latest
+      creds:
+        fromRegistryCreds:
+          name: ghcr
+    schedule: "*/15 * * * *"
+    startCommand: python -m job_tracker_api.apply_worker
+    envVars:
+      - key: DATABASE_URL
+        fromDatabase:
+          name: job-tracker-db
+          property: connectionString
+      - key: API_KEY
+        sync: false
+      - key: ENVIRONMENT
+        value: production
+      - key: APPLY_INSPECT_GLOBAL_DAILY_LIMIT
+        value: "100"
+      - key: APPLY_INSPECT_DOMAIN_DAILY_LIMIT
+        value: "20"
+
+databases:
+  - name: job-tracker-db
+    databaseName: job_tracker
+    user: job_tracker
+    plan: free
+    postgresMajorVersion: "16"
+    ipAllowList: []

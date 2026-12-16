@@ -1,0 +1,5 @@
+# Baseline for scripts/check_complexity.py — per-file counts of
+# functions exceeding the career-hub ESLint complexity-pack limits
+# (cyclomatic 6, cognitive 8, depth 3, length 45, params 4). Format:
+# relpath metric=count. Counts may only shrink; adding or growing fails.
+# Burned down to zero — CI runs --strict, which ignores this file.
