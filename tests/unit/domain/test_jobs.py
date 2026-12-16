@@ -140,6 +140,36 @@ class TestJobDomain:
         with pytest.raises(val.DomainValidationError):
             job_domain.JobFilter(tag="Not A Slug")
 
+    def test_filter_max_age_and_location_boundaries(self) -> None:
+        assert job_domain.JobFilter(max_age_days=1).max_age_days == 1
+        assert job_domain.JobFilter(max_age_days=job_domain.MAX_AGE_DAYS).max_age_days == (
+            job_domain.MAX_AGE_DAYS
+        )
+        assert job_domain.JobFilter(location="x" * 200).location == "x" * 200
+        with pytest.raises(val.DomainValidationError, match="max_age_days"):
+            job_domain.JobFilter(max_age_days=-1)
+
+    def test_filter_tag_length_bound(self) -> None:
+        assert job_domain.JobFilter(tag="x" * 40).tag == "x" * 40
+        with pytest.raises(val.DomainValidationError):
+            job_domain.JobFilter(tag="x" * 41)
+
+    def test_filter_enum_fields_coerce_strings(self) -> None:
+        f = job_domain.JobFilter()
+        object.__setattr__(f, "source", "remote")
+        object.__setattr__(f, "level", "senior")
+        object.__setattr__(f, "area", "backend")
+        object.__setattr__(f, "sort", "posted_desc")
+        object.__setattr__(f, "levels", ("junior",))
+        object.__setattr__(f, "areas", ("data",))
+        job_domain.JobFilter.__post_init__(f)
+        assert f.source is job_domain.JobSource.REMOTE
+        assert f.level is job_domain.JobLevel.SENIOR
+        assert f.area is job_domain.JobArea.BACKEND
+        assert f.levels == (job_domain.JobLevel.JUNIOR,)
+        assert f.areas == (job_domain.JobArea.DATA,)
+        assert f.sort is job_domain.JobSortOrder.POSTED_DESC
+
     def test_filter_locations_are_cleaned(self) -> None:
         f = job_domain.JobFilter(locations=(" Remote ", "São Paulo"))
         assert f.locations == ("Remote", "São Paulo")

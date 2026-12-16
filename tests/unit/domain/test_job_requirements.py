@@ -42,3 +42,23 @@ class TestRequirementWeight:
                 classification=RequirementClassification.PROVEN,
                 weight=REQUIREMENT_WEIGHT_MAX + 1,
             )
+
+    def test_weight_message_reports_bounds(self) -> None:
+        with pytest.raises(
+            DomainValidationError,
+            match="requirement weight must be between 1 and 10",
+        ):
+            Requirement(text="x", classification=RequirementClassification.PROVEN, weight=0)
+
+    def test_text_max_boundary(self) -> None:
+        req = Requirement(text="x" * 500, classification=RequirementClassification.PROVEN)
+        assert req.text == "x" * 500
+
+    def test_classification_coerces_string(self) -> None:
+        req = Requirement(text="x", classification=RequirementClassification.PROVEN)
+        object.__setattr__(req, "classification", "partial")
+        Requirement.__post_init__(req)
+        assert req.classification is RequirementClassification.PARTIAL
+        object.__setattr__(req, "classification", "bogus")
+        with pytest.raises(ValueError, match="bogus"):
+            Requirement.__post_init__(req)
