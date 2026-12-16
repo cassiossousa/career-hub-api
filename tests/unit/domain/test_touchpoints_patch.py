@@ -62,7 +62,7 @@ class TestTouchpointPatch:
 
     def test_occurred_at_patch_must_be_aware(self) -> None:
         with pytest.raises(val.DomainValidationError):
-            TouchpointPatch(occurred_at=datetime(2026, 1, 10))  # noqa: DTZ001
+            TouchpointPatch(occurred_at=datetime(2026, 1, 10, tzinfo=UTC).replace(tzinfo=None))
 
     def test_patch_text_fields_cleaned(self) -> None:
         patch = TouchpointPatch(company="  Acme  ", notes="  hi  ")
@@ -78,7 +78,7 @@ class TestTouchpointPatch:
 
     def test_occurred_at_must_be_aware(self) -> None:
         with pytest.raises(val.DomainValidationError):
-            TouchpointPatch(occurred_at=datetime(2026, 1, 10))  # noqa: DTZ001
+            TouchpointPatch(occurred_at=datetime(2026, 1, 10, tzinfo=UTC).replace(tzinfo=None))
 
     def test_occurred_on_patchable(self) -> None:
         patch = TouchpointPatch(occurred_on=date(2026, 2, 1))

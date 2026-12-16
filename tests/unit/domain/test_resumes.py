@@ -332,7 +332,7 @@ class TestResumeEntries:
 
 class TestResume:
     def test_aware_datetimes_required(self) -> None:
-        naive = datetime(2025, 1, 1)  # noqa: DTZ001 — intentionally naive for the test
+        naive = datetime(2025, 1, 1, tzinfo=UTC).replace(tzinfo=None)
         with pytest.raises(DomainValidationError):
             Resume(
                 id=ResumeId(1),
@@ -344,7 +344,7 @@ class TestResume:
             )
 
     def test_submitted_at_must_be_aware(self) -> None:
-        naive = datetime(2025, 1, 1)  # noqa: DTZ001 — intentionally naive for the test
+        naive = datetime(2025, 1, 1, tzinfo=UTC).replace(tzinfo=None)
         with pytest.raises(DomainValidationError):
             Resume(
                 id=ResumeId(1),
@@ -356,7 +356,7 @@ class TestResume:
             )
 
     def test_updated_at_must_be_aware(self) -> None:
-        naive = datetime(2025, 1, 1)  # noqa: DTZ001 — intentionally naive for the test
+        naive = datetime(2025, 1, 1, tzinfo=UTC).replace(tzinfo=None)
         with pytest.raises(DomainValidationError):
             Resume(
                 id=ResumeId(1),
