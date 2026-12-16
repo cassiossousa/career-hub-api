@@ -149,6 +149,203 @@ class TestResumeContent:
         with pytest.raises((KeyError, DomainValidationError)):
             ResumeContent.from_dict({"basics": {}})
 
+    def test_at_limit_collections_are_accepted(self) -> None:
+        content = ResumeContent(
+            locale="en",
+            summary="s",
+            basics=_basics(),
+            experience=tuple(
+                ExperienceEntry(
+                    company=f"C{i}", role="Dev", location=None, start="2020-01", end=None
+                )
+                for i in range(100)
+            ),
+            education=tuple(EducationEntry(institution=f"U{i}", degree="B") for i in range(50)),
+            skill_groups=tuple(SkillGroup(category=f"g-{i}") for i in range(50)),
+            certifications=tuple(CertificationEntry(name=f"C{i}") for i in range(50)),
+            projects=tuple(
+                ProjectEntry(slug=f"p{i}", title=f"P{i}", summary="s") for i in range(200)
+            ),
+            languages=tuple(LanguageEntry(name=f"L{i}") for i in range(50)),
+        )
+        assert len(content.experience) == 100
+        assert len(content.projects) == 200
+
+    def test_schema_version_rejects_non_int_types(self) -> None:
+        content = _content()
+        for bad in ("1", 1.5, None):
+            object.__setattr__(content, "schema_version", bad)
+            with pytest.raises(DomainValidationError):
+                ResumeContent.__post_init__(content)
+
+    def test_to_dict_golden_all_fields(self) -> None:
+        content = ResumeContent(
+            locale="en",
+            summary="Sum",
+            basics=_basics(),
+            experience=(
+                ExperienceEntry(
+                    company="Acme", role="Dev", location="BR", start="2020-01", end=None
+                ),
+            ),
+            education=(
+                EducationEntry(
+                    institution="UFBA",
+                    degree="BSc",
+                    field_of_study="CS",
+                    start="2019-03",
+                    end="2023-12",
+                    details="d",
+                ),
+            ),
+            skill_groups=(SkillGroup(category="python"),),
+            certifications=(CertificationEntry(name="AWS", issuer="Amazon", year=2024, url="u"),),
+            projects=(ProjectEntry(slug="p1", title="T", summary="s"),),
+            languages=(LanguageEntry(name="PT", proficiency="native"),),
+            schema_version=1,
+        )
+        assert content.to_dict() == {
+            "locale": "en",
+            "summary": "Sum",
+            "basics": _basics().to_dict(),
+            "experience": [
+                {
+                    "company": "Acme",
+                    "role": "Dev",
+                    "location": "BR",
+                    "start": "2020-01",
+                    "end": None,
+                    "present": False,
+                    "bullets": [],
+                }
+            ],
+            "education": [
+                {
+                    "institution": "UFBA",
+                    "degree": "BSc",
+                    "field_of_study": "CS",
+                    "start": "2019-03",
+                    "end": "2023-12",
+                    "details": "d",
+                }
+            ],
+            "skill_groups": [{"category": "python", "items": []}],
+            "certifications": [{"name": "AWS", "issuer": "Amazon", "year": 2024, "url": "u"}],
+            "projects": [
+                {
+                    "slug": "p1",
+                    "title": "T",
+                    "summary": "s",
+                    "highlights": [],
+                    "repo_url": None,
+                    "demo_url": None,
+                    "featured": False,
+                    "technologies": [],
+                    "topics": [],
+                    "category": None,
+                    "stars": None,
+                }
+            ],
+            "languages": [{"name": "PT", "proficiency": "native"}],
+            "schema_version": 1,
+        }
+
+    def test_from_dict_non_list_collections_become_empty(self) -> None:
+        content = ResumeContent.from_dict(
+            {"locale": "en", "summary": "s", "basics": _basics().to_dict(), "experience": "nope"}
+        )
+        assert content.experience == ()
+        assert content.projects == ()
+
+    def test_from_dict_preserves_schema_version(self) -> None:
+        content = _content()
+        restored = ResumeContent.from_dict(content.to_dict())
+        assert restored.schema_version == content.schema_version
+
+
+class TestResumeEntries:
+    def test_education_same_month_start_end_allowed(self) -> None:
+        entry = EducationEntry(institution="X", degree="D", start="2020-01", end="2020-01")
+        assert entry.start == "2020-01"
+
+    def test_education_end_without_start_allowed(self) -> None:
+        entry = EducationEntry(institution="X", degree="D", end="2020-01")
+        assert entry.end == "2020-01"
+
+    def test_education_invalid_end_month_rejected(self) -> None:
+        with pytest.raises(DomainValidationError):
+            EducationEntry(institution="X", degree="D", end="2020-13")
+
+    def test_education_institution_and_details_bounds(self) -> None:
+        with pytest.raises(DomainValidationError):
+            EducationEntry(institution="i" * 201, degree="D")
+        with pytest.raises(DomainValidationError):
+            EducationEntry(institution="X", degree="D", details="d" * 2001)
+        ok = EducationEntry(institution="i" * 200, degree="D", details="d" * 2000)
+        assert ok.details == "d" * 2000
+
+    def test_education_from_dict_optional_coercion(self) -> None:
+        entry = EducationEntry.from_dict(
+            {
+                "institution": "X",
+                "degree": "D",
+                "field_of_study": 123,
+                "start": "2020-01",
+                "end": "2023-12",
+                "details": ["x"],
+            }
+        )
+        assert entry.field_of_study is None
+        assert entry.details == str(["x"])
+
+    def test_education_from_dict_bad_month_raises(self) -> None:
+        with pytest.raises(DomainValidationError):
+            EducationEntry.from_dict({"institution": "X", "degree": "D", "end": 2020})
+
+    def test_certification_year_edges(self) -> None:
+        assert CertificationEntry(name="X", year=1900).year == 1900
+        assert CertificationEntry(name="X", year=2100).year == 2100
+        with pytest.raises(DomainValidationError):
+            CertificationEntry(name="X", year=1899)
+        with pytest.raises(DomainValidationError):
+            CertificationEntry(name="X", year=2101)
+
+    def test_certification_text_bounds(self) -> None:
+        with pytest.raises(DomainValidationError):
+            CertificationEntry(name="n" * 201)
+        with pytest.raises(DomainValidationError):
+            CertificationEntry(name="X", issuer="i" * 201)
+        with pytest.raises(DomainValidationError):
+            CertificationEntry(name="X", url="u" * 2001)
+        ok = CertificationEntry(name="n" * 200, issuer="i" * 200, url="u" * 2000)
+        assert ok.issuer == "i" * 200
+
+    def test_language_bounds_and_from_dict(self) -> None:
+        with pytest.raises(DomainValidationError):
+            LanguageEntry(name="n" * 101)
+        with pytest.raises(DomainValidationError):
+            LanguageEntry(name="X", proficiency="p" * 101)
+        entry = LanguageEntry.from_dict({"name": "PT", "proficiency": 5})
+        assert entry.proficiency == "5"
+        assert LanguageEntry.from_dict({"name": "PT"}).proficiency is None
+
+    def test_entry_to_dict_golden(self) -> None:
+        assert EducationEntry(institution="X", degree="D").to_dict() == {
+            "institution": "X",
+            "degree": "D",
+            "field_of_study": None,
+            "start": None,
+            "end": None,
+            "details": None,
+        }
+        assert CertificationEntry(name="C").to_dict() == {
+            "name": "C",
+            "issuer": None,
+            "year": None,
+            "url": None,
+        }
+        assert LanguageEntry(name="L").to_dict() == {"name": "L", "proficiency": None}
+
 
 class TestResume:
     def test_aware_datetimes_required(self) -> None:
@@ -161,4 +358,28 @@ class TestResume:
                 submitted_at=None,
                 created_at=naive,
                 updated_at=NOW,
+            )
+
+    def test_submitted_at_must_be_aware(self) -> None:
+        naive = datetime(2025, 1, 1)  # noqa: DTZ001 — intentionally naive for the test
+        with pytest.raises(DomainValidationError):
+            Resume(
+                id=ResumeId(1),
+                application_id=ApplicationId(1),
+                content=_content(),
+                submitted_at=naive,
+                created_at=NOW,
+                updated_at=NOW,
+            )
+
+    def test_updated_at_must_be_aware(self) -> None:
+        naive = datetime(2025, 1, 1)  # noqa: DTZ001 — intentionally naive for the test
+        with pytest.raises(DomainValidationError):
+            Resume(
+                id=ResumeId(1),
+                application_id=ApplicationId(1),
+                content=_content(),
+                submitted_at=None,
+                created_at=NOW,
+                updated_at=naive,
             )
