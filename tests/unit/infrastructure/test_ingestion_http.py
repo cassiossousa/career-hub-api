@@ -152,12 +152,13 @@ def test_get_json_sends_json_accept_header() -> None:
     def handle(request: httpx.Request) -> httpx.Response:
         if request.url.path == "/robots.txt":
             return httpx.Response(404)
+        seen["method"] = request.method
         seen["accept"] = request.headers.get("accept", "")
         return httpx.Response(200, json={"a": 1})
 
     client = _client(httpx.MockTransport(handle), [])
     assert client.get_json(URL) == {"a": 1}
-    assert seen["accept"] == "application/json"
+    assert seen == {"method": "GET", "accept": "application/json"}
 
 
 def test_get_json_invalid_body_raises_with_url() -> None:
@@ -203,6 +204,25 @@ def test_client_follows_redirects() -> None:
     assert len(calls) == 3
 
 
+def test_header_names_use_canonical_case() -> None:
+    raw: list[tuple[bytes, bytes]] = []
+
+    def handle(request: httpx.Request) -> httpx.Response:
+        if request.url.path == "/robots.txt":
+            return httpx.Response(404)
+        raw.extend(request.headers.raw)
+        return httpx.Response(200, json={"a": 1})
+
+    client = _client(httpx.MockTransport(handle), [])
+    client.get_text(URL)
+    client.get_json(URL)
+    client.post(URL, {"p": 1})
+    assert (b"User-Agent", USER_AGENT.encode()) in raw
+    assert (b"Accept", b"text/html,application/json") in raw
+    assert (b"Accept", b"application/json") in raw
+    assert (b"Accept", b"application/json, text/event-stream") in raw
+
+
 def _throttle_client(
     monkeypatch: pytest.MonkeyPatch, ticks: list[float]
 ) -> tuple[PoliteHttpClient, list[float]]:
@@ -237,6 +257,19 @@ def test_throttle_tracks_hosts_independently(monkeypatch: pytest.MonkeyPatch) ->
     client.get_text("https://a.com/x")
     client.get_text("https://b.com/x")
     assert sleeps == []
+
+
+def test_throttle_first_hit_baselines_at_zero(monkeypatch: pytest.MonkeyPatch) -> None:
+    it = iter([0.5, 0.5])
+    monkeypatch.setattr(time, "monotonic", lambda: next(it))
+    sleeps: list[float] = []
+    client = PoliteHttpClient(
+        min_interval_seconds=1.0,
+        sleep=sleeps.append,
+        transport=_ok_transport(),
+    )
+    client.get_text("https://a.com/x")
+    assert sleeps == pytest.approx([0.5])
 
 
 def test_throttle_sub_second_interval_still_paces(monkeypatch: pytest.MonkeyPatch) -> None:

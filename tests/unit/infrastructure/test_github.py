@@ -142,7 +142,7 @@ class TestListRepos:
         def handler(request: httpx.Request) -> httpx.Response:
             return httpx.Response(500, json={"message": "boom"})
 
-        with pytest.raises(GithubApiError):
+        with pytest.raises(GithubApiError, match="GET /users/octo/repos failed"):
             client_with(handler).list_repos("octo")
 
     def test_non_list_payload_raises(self) -> None:
@@ -239,3 +239,28 @@ class TestGetReadmeErrors:
 
         with pytest.raises(GithubApiError, match="/repos/octo/demo/readme"):
             client_with(handler).get_readme("octo", "demo")
+
+
+class TestHeaderCasing:
+    def test_client_headers_use_github_casing(self) -> None:
+        seen: list[tuple[bytes, bytes]] = []
+
+        def handler(request: httpx.Request) -> httpx.Response:
+            seen.extend(request.headers.raw)
+            return httpx.Response(200, json=[])
+
+        GithubRestClient(token="tok", transport=httpx.MockTransport(handler)).list_repos("octo")
+        assert (b"Accept", b"application/vnd.github+json") in seen
+        assert (b"X-GitHub-Api-Version", b"2022-11-28") in seen
+        assert (b"User-Agent", b"career-hub-api") in seen
+        assert (b"Authorization", b"Bearer tok") in seen
+
+    def test_readme_accept_header_uses_canonical_case(self) -> None:
+        seen: list[tuple[bytes, bytes]] = []
+
+        def handler(request: httpx.Request) -> httpx.Response:
+            seen.extend(request.headers.raw)
+            return httpx.Response(200, text="x")
+
+        client_with(handler).get_readme("octo", "demo")
+        assert (b"Accept", b"application/vnd.github.raw+json") in seen

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import pytest
 from fastapi.testclient import TestClient
 from pydantic import SecretStr
 
@@ -107,3 +108,36 @@ def test_cors_preflight_returns_configured_policy() -> None:
 def test_cors_absent_without_configured_origins(client: TestClient) -> None:
     response = client.get("/api/health", headers={"Origin": "https://app.example.com"})
     assert "access-control-allow-origin" not in response.headers
+
+
+def test_cors_middleware_kwargs_are_explicit() -> None:
+    settings = Settings(
+        database_url=SecretStr(TEST_DATABASE_URL),
+        api_key=SecretStr(TEST_API_KEY),
+        environment="test",
+        cors_allowed_origins="https://app.example.com",
+        _env_file=None,
+    )
+    app = create_app(settings)
+    cors = [m for m in app.user_middleware if "allow_origins" in m.kwargs]
+    assert len(cors) == 1
+    assert cors[0].kwargs["allow_origins"] == ["https://app.example.com"]
+    assert cors[0].kwargs["allow_credentials"] is False
+    assert cors[0].kwargs["max_age"] == 600
+
+
+def test_create_app_registers_lifespan(settings: Settings) -> None:
+    app = create_app(settings)
+    assert app.router.lifespan_context is not None
+
+
+def test_create_app_wires_telemetry_with_app_engine_settings(
+    settings: Settings, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    calls: list[tuple[object, ...]] = []
+    monkeypatch.setattr(
+        "job_tracker_api.api.application.configure_telemetry",
+        lambda *args: calls.append(args),
+    )
+    app = create_app(settings)
+    assert calls == [(app, app.state.engine, settings)]
