@@ -110,6 +110,13 @@ scout never writes there.
   baselines, or CI workflows to make a failure pass — fix the code instead.
   The only sanctioned exceptions are documented pressure valves (e.g.
   mutmut's POSIX-only limitation on Windows).
+- **NO gate allowlists:** never add entries to `.regression-gate-allowlist.json`
+  or create any other exemption/allowlist file to silence a gate — every
+  changed `src/`/`scripts/` file must ship a mapped `tests/**/test_*.py`
+  containing a real assertion in the same diff; update the test instead.
+  Shrink-only baselines (`complexity_baseline.txt`,
+  `data_literals_baseline.txt`, `lint_suppressions_baseline.txt`) are not
+  allowlists and remain sanctioned.
 - **NO Flask/Gunicorn/psycopg2-era leftovers:** the stack is FastAPI +
   Uvicorn + SQLAlchemy 2 + psycopg 3 + Alembic. Do not reintroduce
   `app.py`, `requirements.txt`, `schema.sql`, or startup schema execution.
@@ -310,8 +317,8 @@ merge-base diff vs `origin/main` exceeds 120 files unless a commit carries
 the `large-change` marker; warns above 40),
 the new-code regression-test gate (`check_new_code_tests.py` — diff-scoped:
 every changed `src/`/`scripts/` file needs a mapped `tests/**/test_*.py`
-with a real assertion in the same diff; `.regression-gate-allowlist.json`
-exempts justified paths — ADR 0043), the or-chain gate (`check_or_chains.py` — no `or` BoolOp with >5 operands;
+with a real assertion in the same diff — no allowlist exemptions —
+ADR 0043), the or-chain gate (`check_or_chains.py` — no `or` BoolOp with >5 operands;
 lookup tables belong in data contracts like `apply_slot_rules.json`), the
 data-literal gate (`check_data_literals.py` — no new module-level collection
 literals >15 elements in `src/`; baselined counts may only shrink), the
@@ -511,7 +518,7 @@ suite:
 - `scripts/check_new_code_tests.py` — diff-scoped gate (ADR 0043): changed
   `src/job_tracker_api/**.py` (non-barrel) and `scripts/**.py` files need a
   mapped `tests/**/test_*.py` containing a real assertion in the same diff;
-  `.regression-gate-allowlist.json` exempts paths with a mandatory `reason`.
+  no allowlist exemptions.
 - `scripts/check_data_literals.py` — AST gate: no NEW module-level
   `Tuple`/`List`/`Set`/`Dict` literals >15 elements under `src/`
   (`scripts/data_literals_baseline.txt` counts may only shrink).
