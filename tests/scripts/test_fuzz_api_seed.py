@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from scripts.fuzz_api_seed import seed_fuzz_target
+from scripts.fuzz_api import seed_fuzz_target
 
 
 class _FakeClient:

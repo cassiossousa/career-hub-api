@@ -9,6 +9,7 @@ See ADR 0029 and ADR 0032.
 
 from __future__ import annotations
 
+from job_tracker_api.domain.apply_forms import COVER_LETTER_FILENAME, RESUME_FILENAME
 from job_tracker_api.domain.cover_letters import CoverLetter
 from job_tracker_api.domain.jobs import Job
 from job_tracker_api.domain.portfolio_content import (
@@ -17,8 +18,6 @@ from job_tracker_api.domain.portfolio_content import (
 )
 from job_tracker_api.domain.resumes import ResumeContent
 
-RESUME_FILENAME = "resume.txt"
-COVER_LETTER_FILENAME = "cover_letter.txt"
 RESUME_CONTENT_TYPE = "text/plain"
 _RESUME_TEXT_MAX_CHARS = 30_000
 

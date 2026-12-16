@@ -14,9 +14,9 @@ from pathlib import Path
 
 import pytest
 
-from job_tracker_api.domain.matching_phrases import SKILL_PHRASES
 from job_tracker_api.domain.matching_stopwords import _STOPWORDS
 from job_tracker_api.domain.matching_text import (
+    SKILL_PHRASES,
     _canonical_tokens,
     _content_tokens,
     _tokens,
@@ -68,10 +68,9 @@ def test_variant_sequences_are_unique_across_canonicals() -> None:
         for variant in variants:
             key = _canonical_tokens(variant)
             assert key, f"variant {variant!r} canonicalizes to nothing"
-            assert key not in seen or seen[key] == canonical, (
-                f"variant {variant!r} ({key}) claimed by both "
-                f"{seen.get(key)!r} and {canonical!r}"
-            )
+            assert (
+                key not in seen or seen[key] == canonical
+            ), f"variant {variant!r} ({key}) claimed by both {seen.get(key)!r} and {canonical!r}"
             seen[key] = canonical
 
 
@@ -90,7 +89,7 @@ def test_no_canonical_is_a_stopword() -> None:
 def test_load_skill_phrases_rejects_malformed_payload(tmp_path: Path) -> None:
     import json
 
-    from job_tracker_api.domain.matching_phrases import load_skill_phrases
+    from job_tracker_api.domain.matching_text import load_skill_phrases
 
     bad = tmp_path / "phrases.json"
     bad.write_text(json.dumps({"version": 2, "phrases": {}}), encoding="utf-8")
@@ -103,7 +102,7 @@ def test_load_skill_phrases_rejects_malformed_payload(tmp_path: Path) -> None:
 def test_load_skill_phrases_rejects_empty_phrases_object(tmp_path: Path) -> None:
     import json
 
-    from job_tracker_api.domain.matching_phrases import load_skill_phrases
+    from job_tracker_api.domain.matching_text import load_skill_phrases
 
     bad = tmp_path / "phrases.json"
     bad.write_text(json.dumps({"version": 1, "phrases": {}}), encoding="utf-8")
@@ -116,7 +115,7 @@ def test_load_skill_phrases_rejects_empty_phrases_object(tmp_path: Path) -> None
 def test_load_skill_phrases_accepts_path_override(tmp_path: Path) -> None:
     import json
 
-    from job_tracker_api.domain.matching_phrases import load_skill_phrases
+    from job_tracker_api.domain.matching_text import load_skill_phrases
 
     good = tmp_path / "phrases.json"
     good.write_text(
@@ -131,7 +130,7 @@ def test_load_skill_phrases_accepts_path_override(tmp_path: Path) -> None:
 def test_load_skill_phrases_rejects_non_string_variant(tmp_path: Path) -> None:
     import json
 
-    from job_tracker_api.domain.matching_phrases import load_skill_phrases
+    from job_tracker_api.domain.matching_text import load_skill_phrases
 
     bad = tmp_path / "phrases.json"
     bad.write_text(
@@ -147,7 +146,7 @@ def test_load_skill_phrases_rejects_non_string_variant(tmp_path: Path) -> None:
 def test_load_skill_phrases_rejects_non_list_variants(tmp_path: Path) -> None:
     import json
 
-    from job_tracker_api.domain.matching_phrases import load_skill_phrases
+    from job_tracker_api.domain.matching_text import load_skill_phrases
 
     bad = tmp_path / "phrases.json"
     bad.write_text(

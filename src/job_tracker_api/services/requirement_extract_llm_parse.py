@@ -15,8 +15,8 @@ from job_tracker_api.domain.job_documents import (
     Requirement,
     RequirementClassification,
 )
-from job_tracker_api.domain.requirement_emphasis import KEY_TERM_WEIGHT
 from job_tracker_api.domain.requirement_extract import (
+    KEY_TERM_WEIGHT,
     MAX_ITEM_CHARS,
     NICE_SECTION_WEIGHT,
     REQUIRED_SECTION_WEIGHT,

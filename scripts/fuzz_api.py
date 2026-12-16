@@ -21,14 +21,13 @@ import sys
 import time
 import urllib.request
 from pathlib import Path
+from typing import Protocol
 
 from testcontainers.community.postgres import PostgresContainer
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from scripts.db_utils import plain_postgres_url
-from scripts.fuzz_api_run import fuzz_env, run_schemathesis, upgrade_db
-from scripts.fuzz_api_seed import seed_fuzz_target
 
 ROOT = Path(__file__).resolve().parents[1]
 API_KEY = "fuzz-api-key-0123456789abcdef012345"
@@ -184,6 +183,137 @@ def main() -> int:
     if args.base_url:
         return external_mode(args.base_url)
     return ephemeral_mode()
+
+
+MAX_EXAMPLES = "60"
+
+
+def run_schemathesis(base: str, api_key: str) -> int:
+    schemathesis = shutil.which("schemathesis")
+    if schemathesis is None:
+        print("schemathesis CLI not found on PATH (it ships with the dev deps).", file=sys.stderr)
+        return 2
+    env = os.environ.copy()
+    # Schemathesis prints a Unicode banner; Windows consoles default to cp1252.
+    env.setdefault("PYTHONUTF8", "1")
+    env.setdefault("PYTHONIOENCODING", "utf-8")
+    args = [
+        schemathesis,
+        "run",
+        f"{base}/openapi.json",
+        "--checks",
+        "all",
+        "--max-examples",
+        MAX_EXAMPLES,
+        "--header",
+        f"Authorization: Bearer {api_key}",
+        "--report",
+        "junit",
+        "--report-junit-path",
+        "schemathesis-junit.xml",
+    ]
+    seed = os.environ.get("SCHEMATHESIS_SEED")
+    if seed:
+        args += ["--seed", seed]
+    return subprocess.run(args, cwd=ROOT, env=env).returncode
+
+
+def fuzz_env(db_url: str, api_key: str) -> dict[str, str]:
+    env = os.environ.copy()
+    env["DATABASE_URL"] = db_url
+    env["API_KEY"] = api_key
+    env["ENVIRONMENT"] = "test"
+    env["ENABLE_DOCS"] = "true"
+    # Fetchers must not hit live third-party boards: a single
+    # POST /api/ingestion/runs can scrape for minutes, far beyond the
+    # schemathesis request timeout. Disabled fetchers record honest
+    # failed runs, so the endpoint contract is still fully exercised.
+    env["INGESTION_LIVE_FETCH"] = "false"
+    return env
+
+
+def upgrade_db(env: dict[str, str]) -> int:
+    upgrade = subprocess.run(
+        [sys.executable, "-m", "alembic", "upgrade", "head"],
+        cwd=ROOT,
+        env=env,
+        capture_output=True,
+        text=True,
+        timeout=300,
+    )
+    if upgrade.returncode != 0:
+        print(upgrade.stdout + upgrade.stderr, file=sys.stderr)
+    return upgrade.returncode
+
+
+class SeedClient(Protocol):
+    """Structural type for the fuzz target's best-effort JSON client."""
+
+    def request(
+        self, method: str, path: str, payload: dict[str, object] | None = None
+    ) -> dict[str, object] | None: ...
+
+
+def _seed_application(client: SeedClient, job_id: object) -> dict[str, object] | None:
+    # Applications require an existing portfolio (service-level invariant).
+    client.request(
+        "PUT",
+        "/api/portfolio",
+        {"locale": "en", "basics": {"fullName": "Fuzz Seed"}},
+    )
+    application = client.request("POST", "/api/applications", {"jobId": job_id, "status": "saved"})
+    if application is None or "id" not in application:
+        print("fuzz seed: application creation failed", file=sys.stderr)
+        return None
+    return application
+
+
+def _seed_contact_graph(client: SeedClient, app_id: object) -> None:
+    contact = client.request("POST", "/api/contacts", {"name": "Fuzz Seed Contact"})
+    contact_id = contact.get("id") if isinstance(contact, dict) else None
+    if contact_id is None:
+        return
+    client.request("POST", f"/api/applications/{app_id}/contacts/{contact_id}")
+    client.request(
+        "POST",
+        "/api/touchpoints",
+        {
+            "occurredOn": "2026-01-15",
+            "applicationId": app_id,
+            "contactId": contact_id,
+        },
+    )
+
+
+def seed_fuzz_target(client: SeedClient) -> None:
+    """Seed linked resources so stateful fuzzing reaches nested operations."""
+    job = client.request(
+        "POST",
+        "/api/jobs",
+        {
+            "source": "manual",
+            "url": "https://example.com/fuzz-seed/job",
+            "title": "Fuzz Seed Job",
+            "company": "Fuzz Seed Co",
+            "location": "Remote",
+            "area": "backend",
+            "level": "mid",
+        },
+    )
+    if job is None or "id" not in job:
+        print("fuzz seed: job creation failed; skipping dependent seeds", file=sys.stderr)
+        return
+    application = _seed_application(client, job["id"])
+    if application is None:
+        return
+    app_id = application["id"]
+    _seed_contact_graph(client, app_id)
+    client.request("POST", f"/api/applications/{app_id}/apply")
+    client.request(
+        "PUT",
+        "/api/facts/fuzz_seed_fact",
+        {"category": "identity", "value": "Fuzz seed fact"},
+    )
 
 
 if __name__ == "__main__":

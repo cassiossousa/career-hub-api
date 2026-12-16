@@ -13,13 +13,10 @@ from job_tracker_api.domain.jobs import (
     RequirementClassification,
 )
 from job_tracker_api.infrastructure.models import JobModel
+from job_tracker_api.infrastructure.repositories._common import escape_like
 
 
-def escape_like(value: str) -> str:
-    return value.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
-
-
-def like_clause(
+def _like_clause(
     column: sa.ColumnElement[str] | InstrumentedAttribute[str], needle: str
 ) -> sa.ColumnElement[bool]:
     return column.ilike(f"%{escape_like(needle)}%", escape="\\")
@@ -153,7 +150,7 @@ def categorical_clauses(filters: JobFilter) -> list[sa.ColumnElement[bool]]:
     """Level/area/location constraints: singular params override whitelists."""
     clauses = _level_clauses(filters) + _area_clauses(filters)
     if filters.location is not None:
-        clauses.append(like_clause(JobModel.location, filters.location))
+        clauses.append(_like_clause(JobModel.location, filters.location))
     for loc in filters.locations:
-        clauses.append(like_clause(JobModel.location, loc))
+        clauses.append(_like_clause(JobModel.location, loc))
     return clauses

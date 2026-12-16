@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from dataclasses import replace
+from typing import TypedDict, Unpack
 
 import pytest
 
@@ -225,3 +226,164 @@ class TestPortfolioDomain:
             bullets=(port_domain.ExperienceBullet(text="Shipped API", skills=("Go",)),),
         )
         assert port_domain.ExperienceEntry.from_dict(entry.to_dict()) == entry
+
+
+class _ExpKwargs(TypedDict, total=False):
+    company: str
+    role: str
+    location: str | None
+    start: str
+    end: str | None
+    present: bool
+    bullets: tuple[port_domain.ExperienceBullet, ...]
+
+
+def _exp(**kw: Unpack[_ExpKwargs]) -> port_domain.ExperienceEntry:
+    return port_domain.ExperienceEntry(
+        company=kw.get("company", "Acme"),
+        role=kw.get("role", "Dev"),
+        location=kw.get("location"),
+        start=kw.get("start", "2020-01"),
+        end=kw.get("end"),
+        present=kw.get("present", False),
+        bullets=kw.get("bullets", ()),
+    )
+
+
+class TestExperienceFieldMessages:
+    def test_bullet_field_names_in_errors(self) -> None:
+        with pytest.raises(
+            val.DomainValidationError, match=r"^bullet text must be at most 2000 characters$"
+        ):
+            port_domain.ExperienceBullet(text="x" * 2001)
+        with pytest.raises(
+            val.DomainValidationError, match=r"^skill must be at most 100 characters$"
+        ):
+            port_domain.ExperienceBullet(text="ok", skills=("x" * 101,))
+
+    def test_entry_month_field_names_in_errors(self) -> None:
+        with pytest.raises(val.DomainValidationError, match=r"^start must be YYYY-MM$"):
+            _exp(start="bad")
+        with pytest.raises(val.DomainValidationError, match=r"^end must be YYYY-MM$"):
+            _exp(start="2020-01", end="bad")
+
+    def test_entry_ordering_and_present_messages(self) -> None:
+        with pytest.raises(val.DomainValidationError, match=r"^start must not be after end$"):
+            _exp(start="2022-01", end="2021-12")
+        with pytest.raises(
+            val.DomainValidationError,
+            match=r"^present must be false when end is set$",
+        ):
+            _exp(start="2019-01", end="2021-02", present=True)
+
+    def test_entry_bullets_bound_message_and_limit(self) -> None:
+        bullets = tuple(
+            port_domain.ExperienceBullet(text=f"b{i}")
+            for i in range(port_domain.MAX_BULLETS_PER_ENTRY + 1)
+        )
+        with pytest.raises(
+            val.DomainValidationError,
+            match=rf"^bullets must have at most {port_domain.MAX_BULLETS_PER_ENTRY} items$",
+        ):
+            _exp(bullets=bullets)
+        at_limit = tuple(
+            port_domain.ExperienceBullet(text=f"b{i}")
+            for i in range(port_domain.MAX_BULLETS_PER_ENTRY)
+        )
+        assert len(_exp(bullets=at_limit).bullets) == port_domain.MAX_BULLETS_PER_ENTRY
+
+    def test_entry_text_field_messages(self) -> None:
+        with pytest.raises(
+            val.DomainValidationError, match=r"^company must be at most 200 characters$"
+        ):
+            _exp(company="x" * 201)
+        with pytest.raises(
+            val.DomainValidationError, match=r"^role must be at most 2000 characters$"
+        ):
+            _exp(role="x" * 2001)
+        with pytest.raises(
+            val.DomainValidationError, match=r"^location must be at most 2000 characters$"
+        ):
+            _exp(location="x" * 2001)
+
+    def test_entry_same_month_start_end_allowed(self) -> None:
+        entry = _exp(start="2020-01", end="2020-01")
+        assert entry.start == entry.end == "2020-01"
+
+    def test_entry_from_dict_location_non_str_becomes_none(self) -> None:
+        entry = port_domain.ExperienceEntry.from_dict(
+            {
+                "company": "Acme",
+                "role": "Dev",
+                "location": 123,
+                "start": "2020-01",
+                "end": None,
+                "bullets": [],
+            }
+        )
+        assert entry.location is None
+
+
+class TestContentFieldMessages:
+    def test_link_field_messages(self) -> None:
+        with pytest.raises(
+            val.DomainValidationError, match=r"^link url must be at most 2000 characters$"
+        ):
+            port_domain.PortfolioLink(kind=port_domain.PortfolioLinkKind.GITHUB, url="x" * 2001)
+        with pytest.raises(
+            val.DomainValidationError, match=r"^link label must be at most 100 characters$"
+        ):
+            port_domain.PortfolioLink(
+                kind=port_domain.PortfolioLinkKind.GITHUB, url="https://x", label="x" * 101
+            )
+
+    def test_basics_field_messages(self) -> None:
+        with pytest.raises(
+            val.DomainValidationError, match=r"^full_name must be at most 200 characters$"
+        ):
+            port_domain.PortfolioBasics(full_name="x" * 201)
+        with pytest.raises(
+            val.DomainValidationError, match=r"^headline must be at most 2000 characters$"
+        ):
+            port_domain.PortfolioBasics(full_name="Ada", headline="x" * 2001)
+        with pytest.raises(
+            val.DomainValidationError, match=r"^subtitle must be at most 2000 characters$"
+        ):
+            port_domain.PortfolioBasics(full_name="Ada", subtitle="x" * 2001)
+        with pytest.raises(
+            val.DomainValidationError, match=r"^location must be at most 2000 characters$"
+        ):
+            port_domain.PortfolioBasics(full_name="Ada", location="x" * 2001)
+        with pytest.raises(
+            val.DomainValidationError, match=r"^pronouns must be at most 2000 characters$"
+        ):
+            port_domain.PortfolioBasics(full_name="Ada", pronouns="x" * 2001)
+
+    def test_basics_pronouns_roundtrip(self) -> None:
+        basics = port_domain.PortfolioBasics(full_name="Ada", pronouns="she/her")
+        assert port_domain.PortfolioBasics.from_dict(basics.to_dict()).pronouns == "she/her"
+
+    def test_basics_links_bound_message(self) -> None:
+        links = tuple(
+            port_domain.PortfolioLink(kind=port_domain.PortfolioLinkKind.OTHER, url="u")
+            for _ in range(port_domain.MAX_LINKS + 1)
+        )
+        with pytest.raises(
+            val.DomainValidationError,
+            match=rf"^links must have at most {port_domain.MAX_LINKS} items$",
+        ):
+            port_domain.PortfolioBasics(full_name="Ada", links=links)
+
+    def test_skill_group_messages(self) -> None:
+        with pytest.raises(
+            val.DomainValidationError, match=r"^skill must be at most 100 characters$"
+        ):
+            port_domain.SkillGroup(category="frontend", items=("x" * 101,))
+        with pytest.raises(
+            val.DomainValidationError,
+            match=rf"^items must have at most {port_domain.MAX_ITEMS_PER_GROUP} per group$",
+        ):
+            port_domain.SkillGroup(
+                category="frontend",
+                items=tuple(f"s{i}" for i in range(port_domain.MAX_ITEMS_PER_GROUP + 1)),
+            )

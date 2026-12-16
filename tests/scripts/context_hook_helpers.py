@@ -8,7 +8,7 @@ import subprocess
 import sys
 from pathlib import Path
 
-from scripts.context_hook_lib import git as _lib_git
+from scripts.context_hook import git as _lib_git
 
 SCRIPT = Path(__file__).resolve().parents[2] / "scripts" / "context_hook.py"
 

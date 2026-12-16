@@ -4,7 +4,7 @@
 This is intentionally narrower than ``verify_all.py`` (no coverage-measured
 integration suite, semgrep, bandit, pip-audit, pylint clone/module checks).
 ``verify_all.py`` remains the mandatory Definition-of-Done and CI gate. Steps
-are selected from ``verify_all.STEPS`` by name so the shared commands cannot
+are selected from ``verify_pipeline.STEPS`` by name so the shared commands cannot
 drift apart.
 """
 
@@ -15,11 +15,11 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from scripts.verify_all import STEPS
+from scripts.verify_pipeline import STEPS
 from scripts.verify_steps import RunOptions, Step, run_steps
 
 # Cheapest-first ordering: lint/format, then the fast test slice, then the
-# slower static gates. Names must match ``verify_all.STEPS`` exactly.
+# slower static gates. Names must match ``verify_pipeline.STEPS`` exactly.
 PRE_PUSH_ORDER = [
     "ruff lint",
     "black",

@@ -5,11 +5,11 @@ from __future__ import annotations
 from dataclasses import replace
 from datetime import UTC, datetime
 
-from job_tracker_api.domain.touchpoint_patch import TouchpointPatch
 from job_tracker_api.domain.touchpoint_query import TouchpointQuery
 from job_tracker_api.domain.touchpoints import (
     Touchpoint,
     TouchpointDraft,
+    TouchpointPatch,
     TouchpointSort,
 )
 from job_tracker_api.domain.validation import TouchpointId
