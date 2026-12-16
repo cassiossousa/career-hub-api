@@ -2,12 +2,18 @@
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from datetime import UTC, date, datetime
 
 import pytest
 
 from job_tracker_api.domain import validation as val
-from job_tracker_api.domain.touchpoints import TouchpointPatch
+from job_tracker_api.domain.touchpoints import (
+    ResumeKind,
+    TouchpointChannel,
+    TouchpointOutcome,
+    TouchpointPatch,
+)
 
 AT = datetime(2026, 1, 10, 14, 0, tzinfo=UTC)
 
@@ -51,3 +57,46 @@ class TestTouchpointPatch:
     def test_tags_patch_normalized(self) -> None:
         patch = TouchpointPatch(tags=("Go", "go"))
         assert patch.tags == ("go",)
+
+
+def _conflicts() -> list[tuple[str, Callable[[], TouchpointPatch]]]:
+    return [
+        ("occurred_at", lambda: TouchpointPatch(clear_occurred_at=True, occurred_at=AT)),
+        ("channel", lambda: TouchpointPatch(clear_channel=True, channel=TouchpointChannel.PHONE)),
+        (
+            "outcome",
+            lambda: TouchpointPatch(clear_outcome=True, outcome=TouchpointOutcome.POSITIVE),
+        ),
+        ("contact_id", lambda: TouchpointPatch(clear_contact_id=True, contact_id=val.ContactId(1))),
+        (
+            "application_id",
+            lambda: TouchpointPatch(clear_application_id=True, application_id=val.ApplicationId(1)),
+        ),
+        ("company", lambda: TouchpointPatch(clear_company=True, company="Acme")),
+        ("role", lambda: TouchpointPatch(clear_role=True, role="Eng")),
+        ("salary_min", lambda: TouchpointPatch(clear_salary_min=True, salary_min=1)),
+        ("salary_max", lambda: TouchpointPatch(clear_salary_max=True, salary_max=1)),
+        (
+            "salary_currency",
+            lambda: TouchpointPatch(clear_salary_currency=True, salary_currency="BRL"),
+        ),
+        (
+            "resume_kind",
+            lambda: TouchpointPatch(clear_resume_kind=True, resume_kind=ResumeKind.PORTFOLIO),
+        ),
+        ("resume_ref", lambda: TouchpointPatch(clear_resume_ref=True, resume_ref="ref")),
+        ("resume_id", lambda: TouchpointPatch(clear_resume_id=True, resume_id=val.ResumeId(1))),
+        ("notes", lambda: TouchpointPatch(clear_notes=True, notes="n")),
+        ("transcript", lambda: TouchpointPatch(clear_transcript=True, transcript="t")),
+    ]
+
+
+@pytest.mark.parametrize(("field_name", "make"), _conflicts())
+def test_every_clear_flag_conflicts_with_its_value(
+    field_name: str, make: Callable[[], TouchpointPatch]
+) -> None:
+    with pytest.raises(
+        val.DomainValidationError,
+        match=rf"clear_{field_name} cannot be combined with {field_name}",
+    ):
+        make()
