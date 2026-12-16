@@ -6,13 +6,12 @@ from collections.abc import Sequence
 
 from job_tracker_api.domain.apply_answers import (
     AnswerContext,
+    propose_cover_letter_uploads,
     resolve_answers,
 )
-from job_tracker_api.domain.apply_artifacts import (
+from job_tracker_api.domain.apply_forms import (
     COVER_LETTER_FILENAME,
     RESUME_FILENAME,
-)
-from job_tracker_api.domain.apply_forms import (
     ApplyAnswerSource,
     ApplyFormField,
     ApplyFormFieldKind,
@@ -99,6 +98,45 @@ class TestResolveAnswers:
         )
         assert answers["email"].value == "ada@example.com"
 
+    def test_substring_fact_match_reports_confidence(self) -> None:
+        fields = (ApplyFormField(key="q1", label="Enter your email address"),)
+        answers = _resolve(
+            fields,
+            facts=[_fact("email", "ada@example.com")],
+            basics=_basics(),
+            has_resume=True,
+            has_cover_letter=False,
+        )
+        assert answers["q1"].value == "ada@example.com"
+        assert answers["q1"].source is ApplyAnswerSource.FACT
+        assert answers["q1"].confidence == 0.8
+
+    def test_slot_fact_match_reports_confidence(self) -> None:
+        fields = (ApplyFormField(key="salary", label="Salary expectation"),)
+        answers = _resolve_with_salary(
+            fields,
+            facts=[_fact("salary_expectation_usd", "15000")],
+            basics=_basics(),
+            salary_expectation=ProposedAnswer("12000", ApplyAnswerSource.JOB, 0.95),
+        )
+        assert answers["salary"].confidence == 0.9
+
+    def test_curriculum_vitae_label_maps_resume_upload(self) -> None:
+        fields = (
+            ApplyFormField(key="vitae", label="Curriculum Vitae", kind=ApplyFormFieldKind.FILE),
+        )
+        answers = _resolve(
+            fields, facts=[], basics=_basics(), has_resume=True, has_cover_letter=False
+        )
+        assert answers["vitae"].value == RESUME_FILENAME
+
+    def test_cv_label_maps_resume_upload(self) -> None:
+        fields = (ApplyFormField(key="upload", label="Upload CV", kind=ApplyFormFieldKind.FILE),)
+        answers = _resolve(
+            fields, facts=[], basics=_basics(), has_resume=True, has_cover_letter=False
+        )
+        assert answers["upload"].value == RESUME_FILENAME
+
     def test_unmatched_field_absent(self) -> None:
         fields = (ApplyFormField(key="essay", label="Why do you want to work here?"),)
         answers = _resolve(
@@ -163,6 +201,30 @@ class TestResolveAnswers:
             fields, facts=[], basics=_basics(), has_resume=True, has_cover_letter=False
         )
         assert answers == {}
+
+
+class TestProposeCoverLetterUploads:
+    def test_only_unanswered_cover_letter_fields_are_proposed(self) -> None:
+        fields = (
+            ApplyFormField(key="bio", label="Bio", kind=ApplyFormFieldKind.TEXTAREA),
+            ApplyFormField(key="cl", label="Cover letter", kind=ApplyFormFieldKind.FILE),
+        )
+        answers: dict[str, ProposedAnswer] = {}
+        propose_cover_letter_uploads(
+            fields, answers, source=ApplyAnswerSource.TEMPLATE, confidence=0.6
+        )
+        assert "bio" not in answers
+        assert answers["cl"].value == COVER_LETTER_FILENAME
+        assert answers["cl"].source is ApplyAnswerSource.TEMPLATE
+        assert answers["cl"].confidence == 0.6
+
+    def test_existing_answer_is_not_overwritten(self) -> None:
+        fields = (ApplyFormField(key="cl", label="Cover letter", kind=ApplyFormFieldKind.FILE),)
+        answers = {"cl": ProposedAnswer("custom.txt", ApplyAnswerSource.MANUAL, 1.0)}
+        propose_cover_letter_uploads(
+            fields, answers, source=ApplyAnswerSource.TEMPLATE, confidence=0.6
+        )
+        assert answers["cl"].value == "custom.txt"
 
 
 class TestSlotBoundaries:

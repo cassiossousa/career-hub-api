@@ -3,11 +3,13 @@
 from __future__ import annotations
 
 from collections.abc import Mapping
+from types import MappingProxyType
 
 import pytest
 
-from job_tracker_api.domain import portfolio_languages as lang_domain
+from job_tracker_api.domain import portfolio as lang_domain
 from job_tracker_api.domain import validation as val
+from job_tracker_api.domain.portfolio import _clean_enum
 
 PT = lang_domain.LanguageName.PORTUGUESE
 EN = lang_domain.LanguageName.ENGLISH
@@ -139,3 +141,56 @@ class TestPortfolioLanguage:
         assert language.labels == {}
         assert language.display_name("en") == "English"
         assert language.display_proficiency("en") == "B2"
+
+
+class TestCleanLanguageLabels:
+    def test_none_labels_give_empty_mapping(self) -> None:
+        assert lang_domain.clean_language_labels(None) == {}
+
+    def test_raw_mapping_normalizes_entries(self) -> None:
+        cleaned = lang_domain.clean_language_labels(
+            {"en": {"name": "English", "proficiency": "Native"}}
+        )
+        labels = cleaned["en"]
+        assert labels.name == "English"
+        assert labels.proficiency == "Native"
+
+    def test_non_mapping_labels_rejected(self) -> None:
+        with pytest.raises(val.DomainValidationError, match="labels must map"):
+            lang_domain.clean_language_labels({"en": "not-a-mapping"})
+
+    def test_language_accepts_plain_string_enum(self) -> None:
+        # __post_init__ coerces through _clean_enum for untyped callers.
+        assert _clean_enum("english", lang_domain.LanguageName) is EN
+
+    def test_uppercase_proficiency_still_humanizes(self) -> None:
+        language = _language(proficiency="C1")
+        assert language.display_proficiency("en") == "C1"
+
+    def test_from_dict_non_mapping_labels_become_empty(self) -> None:
+        language = _from_dict({"language": "english", "proficiency": "b2", "labels": "junk"})
+        assert language.labels == {}
+
+    def test_labels_result_is_read_only(self) -> None:
+        cleaned = lang_domain.clean_language_labels({"en": {"name": "English"}})
+        assert isinstance(cleaned, MappingProxyType)
+
+    def test_duplicate_locales_after_cleaning_last_wins(self) -> None:
+        cleaned = lang_domain.clean_language_labels(
+            {"en": {"name": "First"}, " en ": {"name": "Second"}}
+        )
+        assert set(cleaned) == {"en"}
+        assert cleaned["en"].name == "Second"
+
+    def test_language_labels_field_bounds(self) -> None:
+        with pytest.raises(val.DomainValidationError):
+            lang_domain.LanguageLabels(name="n" * 101)
+        with pytest.raises(val.DomainValidationError):
+            lang_domain.LanguageLabels(proficiency="p" * 101)
+        labels = lang_domain.LanguageLabels(name="n" * 100, proficiency="p" * 100)
+        assert labels.name == "n" * 100
+
+    def test_language_labels_from_mapping_coerces_values(self) -> None:
+        labels = lang_domain.LanguageLabels.from_mapping({"name": 123, "proficiency": None})
+        assert labels.name == "123"
+        assert labels.proficiency is None

@@ -98,6 +98,10 @@ def test_enable_docs_overrides_environment() -> None:
     assert _settings(environment="development", enable_docs=False).docs_enabled is False
 
 
+def test_otel_service_name_defaults_to_repo_name() -> None:
+    assert _settings().otel_service_name == "career-hub-api"
+
+
 def test_get_database_url_reads_env(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("DATABASE_URL", "postgres://u:p@h/db")
     assert get_database_url() == "postgresql+psycopg://u:p@h/db"
@@ -105,5 +109,6 @@ def test_get_database_url_reads_env(monkeypatch: pytest.MonkeyPatch) -> None:
 
 def test_get_database_url_requires_env(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.delenv("DATABASE_URL", raising=False)
-    with pytest.raises(RuntimeError, match="DATABASE_URL"):
+    with pytest.raises(RuntimeError) as excinfo:
         get_database_url()
+    assert str(excinfo.value) == "DATABASE_URL environment variable is required"

@@ -18,6 +18,7 @@ from job_tracker_api.domain.skills import (
 from job_tracker_api.domain.validation import (
     SKILL_GROUP_NAME_MAX_LENGTH,
     DomainValidationError,
+    clean_labels,
     clean_skill_group_name,
 )
 from tests.support.fakes.builders import NOW
@@ -78,7 +79,7 @@ class TestSkillGroupDefinition:
         assert group.name == "frontend"
 
     def test_negative_position_rejected(self) -> None:
-        with pytest.raises(DomainValidationError):
+        with pytest.raises(DomainValidationError, match=r"^position must be non-negative$"):
             SkillGroupDefinition(name="frontend", position=-1, created_at=NOW, updated_at=NOW)
 
 
@@ -133,3 +134,16 @@ class TestLabels:
 class TestErrors:
     def test_duplicate_skill_is_conflict(self) -> None:
         assert issubclass(DuplicateSkillError, ValueError)
+
+
+class TestCleanLabels:
+    def test_none_returns_empty_mapping(self) -> None:
+        assert dict(clean_labels(None)) == {}
+
+    def test_locales_validated_and_labels_bounded(self) -> None:
+        cleaned = clean_labels({"en": " React ", "pt-br": "React", "fr": "  "})
+        assert dict(cleaned) == {"en": "React", "pt-br": "React"}
+        with pytest.raises(DomainValidationError):
+            clean_labels({"not a locale": "x"})
+        with pytest.raises(DomainValidationError):
+            clean_labels({"en": "x" * 101})

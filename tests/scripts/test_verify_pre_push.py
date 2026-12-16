@@ -45,3 +45,15 @@ def test_main_forwards_keep_going_flag(monkeypatch: pytest.MonkeyPatch) -> None:
     options = captured["options"]
     assert options is not None
     assert options.keep_going is True
+
+
+def test_pre_push_steps_follow_declared_order() -> None:
+    from scripts import verify_pipeline
+
+    steps = verify_pre_push.pre_push_steps()
+    assert [step.name for step in steps] == verify_pre_push.PRE_PUSH_ORDER
+    # Every name except the locally-injected unit+contract step must resolve
+    # to a real pipeline step.
+    pipeline_names = {step.name for step in verify_pipeline.STEPS}
+    local_only = {verify_pre_push.UNIT_CONTRACT_TESTS.name}
+    assert set(verify_pre_push.PRE_PUSH_ORDER) - local_only <= pipeline_names

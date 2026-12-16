@@ -1,4 +1,4 @@
-# Incident Response Runbook — job-tracker-api
+# Incident Response Runbook — career-hub-api
 
 Scope: the FastAPI + SQLAlchemy + PostgreSQL messages API (Render deploy,
 Docker Compose for local/staging). Keep this file executable: every step is a

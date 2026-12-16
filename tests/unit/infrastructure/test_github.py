@@ -40,8 +40,82 @@ class TestListRepos:
         (item,) = repos
         assert item.name == "demo"
         assert item.html_url == "https://github.com/octo/demo"
+        assert item.description == "desc"
+        assert item.homepage == "https://demo.example.com"
+        assert item.language == "Python"
         assert item.stargazers_count == 7
         assert item.topics == ("featured",)
+
+    def test_optional_fields_default_when_missing_or_wrong_type(self) -> None:
+        payload = repo_payload(
+            description=123,
+            homepage=["not", "a", "str"],
+            language=None,
+            stargazers_count="many",
+            topics="python",
+        )
+
+        def handler(request: httpx.Request) -> httpx.Response:
+            return httpx.Response(200, json=[payload])
+
+        (item,) = client_with(handler).list_repos("octo")
+        assert item.description is None
+        assert item.homepage is None
+        assert item.language is None
+        assert item.stargazers_count == 0
+        assert item.topics == ()
+
+    def test_missing_stargazers_count_defaults_to_zero(self) -> None:
+        payload = repo_payload()
+        del payload["stargazers_count"]
+
+        def handler(request: httpx.Request) -> httpx.Response:
+            return httpx.Response(200, json=[payload])
+
+        (item,) = client_with(handler).list_repos("octo")
+        assert item.stargazers_count == 0
+
+    def test_entry_with_missing_html_url_is_skipped(self) -> None:
+        def handler(request: httpx.Request) -> httpx.Response:
+            return httpx.Response(200, json=[{"name": "no-url"}, repo_payload()])
+
+        repos = client_with(handler).list_repos("octo")
+        assert [r.name for r in repos] == ["demo"]
+
+    def test_stops_after_max_pages_of_full_results(self) -> None:
+        pages: list[int] = []
+
+        def handler(request: httpx.Request) -> httpx.Response:
+            page = int(request.url.params["page"])
+            pages.append(page)
+            assert request.url.params["per_page"] == "100"
+            return httpx.Response(200, json=[repo_payload(f"p{page}-{i}") for i in range(100)])
+
+        client_with(handler).list_repos("octo")
+        assert pages == [1, 2, 3, 4, 5]
+
+    def test_bad_json_raises_with_path_in_message(self) -> None:
+        def handler(request: httpx.Request) -> httpx.Response:
+            return httpx.Response(200, text="not json")
+
+        with pytest.raises(GithubApiError, match="bad JSON") as excinfo:
+            client_with(handler).list_repos("octo")
+        assert "/users/octo/repos" in str(excinfo.value)
+
+    def test_non_list_payload_error_names_endpoint(self) -> None:
+        def handler(request: httpx.Request) -> httpx.Response:
+            return httpx.Response(200, json={"message": "nope"})
+
+        with pytest.raises(GithubApiError, match="expected a list") as excinfo:
+            client_with(handler).list_repos("octo")
+        assert "/users/octo/repos" in str(excinfo.value)
+
+    def test_transport_error_message_names_path(self) -> None:
+        def handler(request: httpx.Request) -> httpx.Response:
+            raise httpx.ConnectError("refused")
+
+        with pytest.raises(GithubApiError, match="/users/octo/repos"):
+            client_with(handler).list_repos("octo")
 
     def test_paginates_until_short_page(self) -> None:
         pages: list[int] = []
@@ -68,7 +142,7 @@ class TestListRepos:
         def handler(request: httpx.Request) -> httpx.Response:
             return httpx.Response(500, json={"message": "boom"})
 
-        with pytest.raises(GithubApiError):
+        with pytest.raises(GithubApiError, match="GET /users/octo/repos failed"):
             client_with(handler).list_repos("octo")
 
     def test_non_list_payload_raises(self) -> None:
@@ -115,3 +189,78 @@ class TestGetReadme:
         client = client_with(handler)
         client.list_repos("octo")
         assert seen["auth"] == ""
+
+    def test_user_agent_identifies_repo(self) -> None:
+        seen: dict[str, str] = {}
+
+        def handler(request: httpx.Request) -> httpx.Response:
+            seen["ua"] = request.headers.get("user-agent", "")
+            return httpx.Response(200, json=[])
+
+        client_with(handler).list_repos("octo")
+        assert seen["ua"] == "career-hub-api"
+
+    def test_request_headers_exact(self) -> None:
+        seen: dict[str, str] = {}
+
+        def handler(request: httpx.Request) -> httpx.Response:
+            seen["accept"] = request.headers.get("accept", "")
+            seen["api_version"] = request.headers.get("x-github-api-version", "")
+            return httpx.Response(200, json=[])
+
+        client_with(handler).list_repos("octo")
+        assert seen["accept"] == "application/vnd.github+json"
+        assert seen["api_version"] == "2022-11-28"
+
+    def test_client_follows_redirects(self) -> None:
+        calls: list[str] = []
+
+        def handler(request: httpx.Request) -> httpx.Response:
+            calls.append(str(request.url))
+            if len(calls) == 1:
+                return httpx.Response(302, headers={"Location": "/users/octo/repos?page=2"})
+            return httpx.Response(200, json=[])
+
+        client_with(handler).list_repos("octo")
+        assert len(calls) == 2
+
+
+class TestGetReadmeErrors:
+    def test_transport_error_names_path(self) -> None:
+        def handler(request: httpx.Request) -> httpx.Response:
+            raise httpx.ConnectError("refused")
+
+        with pytest.raises(GithubApiError, match="/repos/octo/demo/readme"):
+            client_with(handler).get_readme("octo", "demo")
+
+    def test_server_error_names_path(self) -> None:
+        def handler(request: httpx.Request) -> httpx.Response:
+            return httpx.Response(500, json={"message": "boom"})
+
+        with pytest.raises(GithubApiError, match="/repos/octo/demo/readme"):
+            client_with(handler).get_readme("octo", "demo")
+
+
+class TestHeaderCasing:
+    def test_client_headers_use_github_casing(self) -> None:
+        seen: list[tuple[bytes, bytes]] = []
+
+        def handler(request: httpx.Request) -> httpx.Response:
+            seen.extend(request.headers.raw)
+            return httpx.Response(200, json=[])
+
+        GithubRestClient(token="tok", transport=httpx.MockTransport(handler)).list_repos("octo")
+        assert (b"Accept", b"application/vnd.github+json") in seen
+        assert (b"X-GitHub-Api-Version", b"2022-11-28") in seen
+        assert (b"User-Agent", b"career-hub-api") in seen
+        assert (b"Authorization", b"Bearer tok") in seen
+
+    def test_readme_accept_header_uses_canonical_case(self) -> None:
+        seen: list[tuple[bytes, bytes]] = []
+
+        def handler(request: httpx.Request) -> httpx.Response:
+            seen.extend(request.headers.raw)
+            return httpx.Response(200, text="x")
+
+        client_with(handler).get_readme("octo", "demo")
+        assert (b"Accept", b"application/vnd.github.raw+json") in seen

@@ -5,7 +5,18 @@
       "Write(.env.local)",
       "Write(**/.env)",
       "Write(**/.env.local)",
-      "Write(**/.env.*.local)"
+      "Write(**/.env.*.local)",
+      "Exec(git push origin main",
+      "Exec(git push origin HEAD:main",
+      "Exec(git push origin HEAD:refs/heads/main",
+      "Exec(git push -u origin main",
+      "Exec(git push origin :main",
+      "Exec(git push origin --delete main",
+      "Exec(git push --delete origin main",
+      "Exec(git push --force origin main",
+      "Exec(git push -f origin main",
+      "Exec(git push --force-with-lease origin main",
+      "Exec(git push --force-with-lease= origin main"
     ],
     "ask": [
       "Exec(git push --force",

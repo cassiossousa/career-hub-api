@@ -2,7 +2,7 @@
 
 Pure and deterministic — the service fetches candidate ``Job`` rows and this
 module decides peer scope, unit normalization, statistics, and confidence.
-Unit conversion (period annualization, FX) lives in ``salary_norm``.
+Period annualization and FX conversion live in ``salary_norm``.
 """
 
 from __future__ import annotations
@@ -14,7 +14,6 @@ from typing import Literal
 
 from job_tracker_api.domain.job_types import JobArea, JobLevel, JobSource, SalaryPeriod
 from job_tracker_api.domain.jobs import Job
-from job_tracker_api.domain.salary_norm import normalize_midpoint
 from job_tracker_api.domain.validation import JobId
 
 __all__ = [
@@ -31,6 +30,29 @@ __all__ = [
 ]
 
 SalaryConfidenceTier = Literal["high", "medium", "low", "none"]
+
+# Annualization factors: hourly assumes 40h/week x 52 weeks = 2080h/year.
+_PERIOD_TO_ANNUAL: dict[SalaryPeriod, int | None] = {
+    SalaryPeriod.ANNUAL: 1,
+    SalaryPeriod.MONTHLY: 12,
+    SalaryPeriod.HOURLY: 2080,
+    SalaryPeriod.UNKNOWN: None,
+}
+
+
+def to_annual(value: int, period: SalaryPeriod) -> int | None:
+    """Convert a salary figure to its annual equivalent; ``None`` if unknown."""
+    factor = _PERIOD_TO_ANNUAL.get(period)
+    return None if factor is None else value * factor
+
+
+def from_annual(value: int, period: SalaryPeriod) -> int | None:
+    """Convert an annual figure to ``period``; ``None`` when not convertible."""
+    factor = _PERIOD_TO_ANNUAL.get(period)
+    if factor is None or factor == 0:
+        return None
+    return round(value / factor)
+
 
 _CONFIDENCE_HIGH = 10
 _CONFIDENCE_MEDIUM = 4
@@ -159,8 +181,10 @@ def pick_peer_group(target: Job, candidates: list[Job]) -> tuple[list[Job], str]
     rules: tuple[tuple[Callable[[Job], bool], str], ...] = (
         (lambda c: _peer_match(target, c), "role-market"),
         (
-            lambda c: c.area == target.area
-            and location_bucket(c.location) == location_bucket(target.location),
+            lambda c: (
+                c.area == target.area
+                and location_bucket(c.location) == location_bucket(target.location)
+            ),
             "area-location",
         ),
         (lambda c: c.area == target.area, "area"),
@@ -237,3 +261,44 @@ def _posted_window(counted: list[Job]) -> tuple[datetime | None, datetime | None
     if not posted:
         return None, None
     return max(posted), min(posted)
+
+
+def normalize_midpoint(
+    job: Job,
+    *,
+    currency: str,
+    period: SalaryPeriod,
+    fx_rates: dict[str, float] | None,
+) -> int | None:
+    """Peer midpoint in target ``currency``/``period``; ``None`` if unconvertible.
+
+    Period conversion annualizes then re-expresses; currency conversion
+    multiplies by ``fx_rates[job.currency]`` (target units per source unit).
+    Same-currency peers need no rate entry.
+    """
+    if job.salary_min is None or job.salary_max is None:
+        return None
+    mid = (job.salary_min + job.salary_max) // 2
+    annual = to_annual(mid, job.salary_period)
+    if annual is None:
+        return None
+    converted_period = from_annual(annual, period)
+    if converted_period is None:
+        return None
+    return _convert_currency(converted_period, job, currency=currency, fx_rates=fx_rates)
+
+
+def _convert_currency(
+    value: int,
+    job: Job,
+    *,
+    currency: str,
+    fx_rates: dict[str, float] | None,
+) -> int | None:
+    """Re-express ``value`` (in ``job.currency``) into target ``currency``."""
+    if job.currency == currency:
+        return value
+    rate = (fx_rates or {}).get(job.currency)
+    if rate is None or rate <= 0:
+        return None
+    return round(value * rate)

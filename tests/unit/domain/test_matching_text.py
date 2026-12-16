@@ -74,3 +74,25 @@ def test_skill_phrase_fuses_to_canonical_token() -> None:
     assert _tokens("Machine Learning") == ("machine learning",)
     assert _tokens("aprendizado de máquina") == ("machine learning",)
     assert _content_tokens("banco de dados") == frozenset({"database"})
+
+
+def test_alias_lookup_beats_stemmed_fallback() -> None:
+    # "nodejs" is an alias key that also plural-stems; the direct alias hit
+    # must win over the stemmed lookup path.
+    assert _tokens("nodejs") == ("node",)
+
+
+def test_coes_stem_length_boundary() -> None:
+    assert _tokens("acoes") == ("acoes",)
+    assert _tokens("xxcoes") == ("xxcao",)
+
+
+def test_ses_stem_length_and_suffixes() -> None:
+    assert _tokens("xises") == ("xises",)
+    assert _tokens("xxises") == ("xxis",)
+    assert _tokens("reposes") == ("repos",)
+
+
+def test_plural_s_requires_consonant_and_length() -> None:
+    assert _tokens("texas") == ("texas",)
+    assert _tokens("jets") == ("jet",)

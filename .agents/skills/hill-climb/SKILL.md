@@ -4,7 +4,7 @@ description: Run one hill-climbing loop across every registered hill in .agents/
 argument-hint: '[hill-slug]'
 ---
 
-# Hill-Climb Loop (job-tracker-api)
+# Hill-Climb Loop (career-hub-api)
 
 One invocation = **one loop per registered hill**: measure → at most one
 bounded improvement → record. The registry lives in `.agents/hills/`

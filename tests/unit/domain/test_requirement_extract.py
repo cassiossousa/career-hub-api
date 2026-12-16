@@ -3,7 +3,11 @@
 from __future__ import annotations
 
 from job_tracker_api.domain.job_documents import RequirementClassification
-from job_tracker_api.domain.requirement_emphasis import extract_requirements
+from job_tracker_api.domain.requirement_extract import (
+    _heading_key_valid,
+    _looks_like_heading,
+    extract_requirements,
+)
 
 _PT_DESCRIPTION = """\
 Sobre a empresa
@@ -92,6 +96,36 @@ def test_heading_variants_recognized() -> None:
 def test_item_length_bounds() -> None:
     reqs = extract_requirements("Dev", "Requisitos\n- ab\n- " + "x" * 400 + "\n- ok item\n")
     assert [r.text for r in reqs] == ["ok item"]
+
+
+def test_item_length_boundaries_are_inclusive() -> None:
+    reqs = extract_requirements("Dev", "Requisitos\n- abcd\n- " + "x" * 300 + "\n")
+    assert [r.text for r in reqs] == ["abcd", "x" * 300]
+
+
+def test_item_text_strips_dash_characters() -> None:
+    reqs = extract_requirements("Dev", "Requisitos\n- \u2013 Python \u2013\n")
+    assert [r.text for r in reqs] == ["Python"]
+
+
+class TestHeadingHelpers:
+    def test_heading_key_validity_bounds(self) -> None:
+        assert _heading_key_valid("x" * 80)
+        assert not _heading_key_valid("x" * 81)
+        assert not _heading_key_valid("has.period")
+        assert not _heading_key_valid("has;semi")
+        assert not _heading_key_valid("")
+
+    def test_unknown_heading_needs_title_case_or_hash(self) -> None:
+        assert _looks_like_heading("Some Heading", "some heading")
+        assert not _looks_like_heading("some heading", "some heading")
+        assert _looks_like_heading("# note", "note")
+
+    def test_heading_word_count_boundary(self) -> None:
+        six_words = "One Two Three Four Five Six"
+        seven_words = "One Two Three Four Five Six Seven"
+        assert _looks_like_heading(six_words, "one two three four five six")
+        assert not _looks_like_heading(seven_words, "one two three four five six seven")
 
 
 def test_max_items_bounded() -> None:

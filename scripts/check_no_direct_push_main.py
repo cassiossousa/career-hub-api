@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Pre-push guard: reject ALL pushes to ``main``.
 
-job-tracker-api is a private repo on GitHub Free, so server-side branch
+career-hub-api is a private repo on GitHub Free, so server-side branch
 protection and rulesets are unavailable (the APIs return 403). All changes
 to ``main`` must merge through a pull request (AGENTS.md); this script is
 the local enforcement, wired as a ``pre-push`` hook in

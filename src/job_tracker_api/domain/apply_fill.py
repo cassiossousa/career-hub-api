@@ -14,12 +14,10 @@ from __future__ import annotations
 from collections.abc import Mapping
 from dataclasses import dataclass, field
 
-from job_tracker_api.domain.apply_forms import (
-    clean_form_field_texts,
-)
 from job_tracker_api.domain.apply_runs import ApplyRun
 from job_tracker_api.domain.validation import (
     DomainValidationError,
+    clean_form_field_texts,
     clean_optional_text,
 )
 

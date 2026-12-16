@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from types import MappingProxyType
+
 import pytest
 from hypothesis import HealthCheck, given, settings
 from hypothesis import strategies as st
@@ -136,3 +138,75 @@ def test_clean_locale_rejects_non_alpha(raw: str) -> None:
     # Digits/symbols can never form a valid locale tag.
     with pytest.raises(val.DomainValidationError):
         val.clean_locale(raw)
+
+
+class TestValidationEdges:
+    def test_clean_locale_field_name_in_message(self) -> None:
+        with pytest.raises(val.DomainValidationError, match="labels must match"):
+            val.clean_locale("EN", field="labels")
+        assert val.clean_locale(" en ") == "en"
+
+    def test_clean_tags_exact_output_and_bounds(self) -> None:
+        assert val.clean_tags(("b", "a", "B", "a")) == ("a", "b")
+        with pytest.raises(val.DomainValidationError):
+            val.clean_tags(["a b"])
+        with pytest.raises(val.DomainValidationError):
+            val.clean_tags(["x" * (val.TAG_MAX_LENGTH + 1)])
+        assert val.clean_tags(["x" * val.TAG_MAX_LENGTH]) == ("x" * val.TAG_MAX_LENGTH,)
+        with pytest.raises(val.DomainValidationError):
+            val.clean_tags([f"t{i}" for i in range(val.TAG_MAX_COUNT + 1)])
+        ok = val.clean_tags([f"t{i}" for i in range(val.TAG_MAX_COUNT)])
+        assert len(ok) == val.TAG_MAX_COUNT
+
+    def test_clean_skill_group_name_bounds_and_pattern(self) -> None:
+        with pytest.raises(val.DomainValidationError):
+            val.clean_skill_group_name("has space")
+        with pytest.raises(val.DomainValidationError):
+            val.clean_skill_group_name("x" * (val.SKILL_GROUP_NAME_MAX_LENGTH + 1))
+        assert val.clean_skill_group_name("My-Group") == "my-group"
+
+    def test_clean_form_field_texts_bounds_and_order(self) -> None:
+        assert val.clean_form_field_texts(" key ", " label ") == ("key", "label")
+        with pytest.raises(val.DomainValidationError):
+            val.clean_form_field_texts("k" * 201, "l")
+        with pytest.raises(val.DomainValidationError):
+            val.clean_form_field_texts("k", "l" * 301)
+        ok = val.clean_form_field_texts("k" * 200, "l" * 300)
+        assert ok == ("k" * 200, "l" * 300)
+
+    def test_clean_labels_edges(self) -> None:
+        assert isinstance(val.clean_labels(None), MappingProxyType)
+        cleaned = val.clean_labels({"en": "  Hello  ", "pt-BR": "   "})
+        assert dict(cleaned) == {"en": "Hello"}
+        with pytest.raises(val.DomainValidationError):
+            val.clean_labels({"EN": "x"})
+        with pytest.raises(val.DomainValidationError):
+            val.clean_labels({"en": "x" * 101})
+        with pytest.raises(val.DomainValidationError):
+            val.clean_labels(
+                {
+                    f"{chr(97 + i // 26)}{chr(97 + i % 26)}": "x"
+                    for i in range(val.MAX_SKILL_LABEL_LOCALES + 1)
+                }
+            )
+
+    def test_as_mapping_and_as_opt_int(self) -> None:
+        assert val.as_mapping({"a": 1}) == {"a": 1}
+        bad_values: list[object] = [[], "x", 5]
+        for bad in bad_values:
+            with pytest.raises(val.DomainValidationError, match="expected an object"):
+                val.as_mapping(bad)
+        assert val.as_opt_int(None) is None
+        assert val.as_opt_int(7) == 7
+        assert val.as_opt_int("42") == 42
+        with pytest.raises(val.DomainValidationError, match="expected an integer"):
+            val.as_opt_int(True)
+        with pytest.raises(ValueError, match="invalid literal"):
+            val.as_opt_int("not-a-number")
+
+    def test_validate_month_edges(self) -> None:
+        assert val.validate_month("2020-01", field_name="start") == "2020-01"
+        assert val.validate_month("2020-12", field_name="start") == "2020-12"
+        for bad in ("2020-00", "2020-13", "2020-1", "20-01", "202001"):
+            with pytest.raises(val.DomainValidationError, match="YYYY-MM"):
+                val.validate_month(bad, field_name="start")

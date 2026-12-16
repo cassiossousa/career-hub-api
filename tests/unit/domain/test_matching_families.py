@@ -17,7 +17,7 @@ from job_tracker_api.domain.job_documents import (
 )
 from job_tracker_api.domain.job_types import JobArea, JobLevel, JobSource
 from job_tracker_api.domain.matching import MatchAlgorithm, score_match
-from job_tracker_api.domain.matching_families import FAMILIES, family_members
+from job_tracker_api.domain.matching_engine import FAMILIES, family_members
 from job_tracker_api.domain.matching_text import _canonical_tokens
 from job_tracker_api.domain.portfolio import (
     PortfolioBasics,

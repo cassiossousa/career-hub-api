@@ -1,4 +1,4 @@
-"""Edge-case tests for the Lever form parser (``leverparse``/``leveremit``).
+"""Edge-case tests for the Lever form parser (``leverparse``).
 
 Malformed markup and defensive branches: empty labels, nameless/skipped/
 duplicate controls, selects without fields, self-closing tags, and broken

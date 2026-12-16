@@ -62,6 +62,10 @@ class TestRenderIcs:
         assert "DESCRIPTION:Notes\\, with\\; escapes" in ics
         assert "\n" not in ics.replace("\r\n", "")
 
+    def test_prodid_identifies_career_hub_api(self) -> None:
+        ics = render_ics([_item()])
+        assert "PRODID:-//career-hub-api//interviews//EN" in ics
+
     def test_all_day_event_uses_date_values(self) -> None:
         ics = render_ics([_item(all_day=True)])
         assert "DTSTART;VALUE=DATE:20260110" in ics
@@ -73,3 +77,72 @@ class TestRenderIcs:
         assert folded, "expected continuation lines"
         for line in ics.split("\r\n"):
             assert len(line.encode("utf-8")) <= 75
+
+    def test_vcalendar_and_event_markers_exact(self) -> None:
+        lines = render_ics([_item()]).split("\r\n")
+        assert lines[:5] == [
+            "BEGIN:VCALENDAR",
+            "VERSION:2.0",
+            "PRODID:-//career-hub-api//interviews//EN",
+            "CALSCALE:GREGORIAN",
+            "METHOD:PUBLISH",
+        ]
+        assert "BEGIN:VEVENT" in lines
+        assert lines[-3:-1] == ["END:VEVENT", "END:VCALENDAR"]
+
+    def test_all_day_explicit_dtend_wins_over_fallback(self) -> None:
+        ics = render_ics(
+            [
+                _item(
+                    all_day=True,
+                    dtstart=datetime(2026, 1, 10, tzinfo=UTC),
+                    dtend=datetime(2026, 1, 13, 9, 0, tzinfo=UTC),
+                )
+            ]
+        )
+        assert "DTSTART;VALUE=DATE:20260110" in ics
+        assert "DTEND;VALUE=DATE:20260113" in ics
+
+    def test_crlf_and_lone_cr_escape_to_backslash_n(self) -> None:
+        ics = render_ics([_item(summary="a\r\nb\rc")])
+        assert "SUMMARY:a\\nb\\nc" in ics
+
+    def test_naive_datetimes_are_treated_as_utc(self) -> None:
+        naive = datetime(2026, 1, 10, 14, 0, tzinfo=UTC).replace(tzinfo=None)
+        ics = render_ics([_item(dtstart=naive, last_modified=naive)])
+        assert "DTSTART:20260110T140000Z" in ics
+        assert "DTSTAMP:20260110T140000Z" in ics
+
+    def test_line_of_exactly_75_bytes_is_not_folded(self) -> None:
+        ics = render_ics([_item(summary="y" * 67)])
+        assert "SUMMARY:" + "y" * 67 in ics.split("\r\n")
+
+    def test_fold_ascii_produces_exact_continuation_lines(self) -> None:
+        ics = render_ics([_item(summary="x" * 200)])
+        lines = ics.split("\r\n")
+        idx = lines.index("SUMMARY:" + "x" * 67)
+        assert lines[idx : idx + 3] == [
+            "SUMMARY:" + "x" * 67,
+            " " + "x" * 74,
+            " " + "x" * 59,
+        ]
+
+    def test_fold_backs_off_multibyte_char_at_boundary(self) -> None:
+        ics = render_ics([_item(summary="s" * 67 + "C" * 72 + "é" + "D" * 60)])
+        lines = ics.split("\r\n")
+        idx = lines.index("SUMMARY:" + "s" * 67)
+        assert lines[idx : idx + 3] == [
+            "SUMMARY:" + "s" * 67,
+            " " + "C" * 72,
+            " " + "D" * 60,
+        ]
+
+    def test_fold_drops_multibyte_split_at_first_boundary(self) -> None:
+        ics = render_ics([_item(summary="s" * 66 + "é" + "D" * 80)])
+        lines = ics.split("\r\n")
+        idx = lines.index("SUMMARY:" + "s" * 66)
+        assert lines[idx : idx + 3] == [
+            "SUMMARY:" + "s" * 66,
+            " " + "D" * 73,
+            " " + "D" * 7,
+        ]

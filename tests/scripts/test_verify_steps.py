@@ -1,4 +1,4 @@
-"""Behavior tests for the shared verify step runner (keep-going semantics)."""
+"""Behavior tests for the shared verify step runner and gate logger."""
 
 from __future__ import annotations
 
@@ -7,10 +7,27 @@ import subprocess
 import sys
 from collections.abc import Callable
 from contextlib import redirect_stderr, redirect_stdout
+from types import SimpleNamespace
 
 import pytest
 
-from scripts.verify_steps import RunOptions, Step, _stream_process, run_steps
+from scripts.verify_steps import (
+    ParallelConfig,
+    RunOptions,
+    Step,
+    StepResult,
+    _blocked_result,
+    _colorize,
+    _deps_failed,
+    _resolve_concurrency,
+    _stream_process,
+    _timestamp,
+    _validate_plan,
+    log_line,
+    log_step_done,
+    run_parallel,
+    run_steps,
+)
 
 
 def _steps(count: int) -> list[Step]:
@@ -170,3 +187,106 @@ def test_stream_process_rejects_missing_stdout(monkeypatch: pytest.MonkeyPatch) 
     monkeypatch.setattr(subprocess, "Popen", lambda *args, **kwargs: FakeProc())
     with pytest.raises(RuntimeError, match="stdout pipe unavailable"):
         _stream_process(Step("x", ["true"]))
+
+
+def _ok(step: Step) -> StepResult:
+    return StepResult(step=step, code=0, seconds=0.01, tail="")
+
+
+def test_resolve_concurrency_is_bounded() -> None:
+    assert _resolve_concurrency(0) == 1
+    assert _resolve_concurrency(3) == 3
+    assert _resolve_concurrency(999) == 8
+    resolved = _resolve_concurrency(None)
+    assert 1 <= resolved <= 8
+
+
+def test_validate_plan_rejects_duplicate_names() -> None:
+    steps = [Step("a", ["true"]), Step("a", ["true"])]
+    with pytest.raises(ValueError, match="duplicate"):
+        _validate_plan(steps)
+
+
+def test_validate_plan_rejects_unknown_prerequisite() -> None:
+    steps = [Step("a", ["true"], depends_on=("ghost",))]
+    with pytest.raises(ValueError, match="unknown prerequisite"):
+        _validate_plan(steps)
+
+
+def test_validate_plan_rejects_cycle() -> None:
+    steps = [
+        Step("a", ["true"], depends_on=("b",)),
+        Step("b", ["true"], depends_on=("a",)),
+    ]
+    with pytest.raises(ValueError, match="cycle"):
+        _validate_plan(steps)
+
+
+def test_deps_failed_states() -> None:
+    dep = Step("dep", ["true"])
+    child = Step("child", ["true"], depends_on=("dep",))
+    waiting = _deps_failed(child, {})
+    assert waiting is None
+    ready = _deps_failed(child, {"dep": _ok(dep)})
+    assert ready == []
+    failed_dep = StepResult(step=dep, code=1, seconds=0.0, tail="")
+    assert _deps_failed(child, {"dep": failed_dep}) == ["dep"]
+
+
+def test_blocked_result_marks_not_run() -> None:
+    step = Step("child", ["true"], depends_on=("bad",))
+    result = _blocked_result(step, ["bad"])
+    assert result.code == 0
+    assert "not run because prerequisite(s) failed: bad" in result.tail
+
+
+def test_run_parallel_executes_all_ready_steps() -> None:
+    steps = [Step(f"s{i}", ["true"]) for i in range(3)]
+    config = ParallelConfig(keep_going=True, concurrency=2, execute=_ok)
+    results = run_parallel(steps, "gate", config)
+    assert [r.step.name for r in results] == ["s0", "s1", "s2"]
+    assert all(r.code == 0 for r in results)
+
+
+def test_log_done_failure_tail_keeps_early_violation_lines(
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    # Pylint prints violations above its ~10-line rating block; the failure
+    # replay must reach past the old 15-line window to keep the cause visible.
+    step = Step("module length", ["pylint"])
+    lines = [f"src/mod.py:{i}:0: C0302: too many lines" for i in range(1, 31)]
+    lines.append("Your code has been rated at 4.50/10")
+    result = StepResult(step=step, code=1, seconds=0.1, tail="\n".join(lines))
+    log_step_done("verify", result)
+    err = capsys.readouterr().err
+    assert "src/mod.py:1:0: C0302" in err
+    assert "src/mod.py:30:0: C0302" in err
+
+
+def test_timestamp_is_iso_utc() -> None:
+    stamp = _timestamp()
+    assert stamp.endswith("Z")
+    assert "T" in stamp
+
+
+def test_log_line_plain_format_without_tty() -> None:
+    out = io.StringIO()
+    with redirect_stdout(out):
+        log_line("INFO", "comp", "hello")
+    line = out.getvalue().strip()
+    assert "[INFO ] [comp] hello" in line
+    assert "\x1b[" not in line
+
+
+def test_log_line_error_goes_to_stderr() -> None:
+    out, err = io.StringIO(), io.StringIO()
+    with redirect_stdout(out), redirect_stderr(err):
+        log_line("ERROR", "comp", "boom")
+    assert out.getvalue() == ""
+    assert "[ERROR] [comp] boom" in err.getvalue()
+
+
+def test_colorize_wraps_level_when_tty(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(sys, "stdout", SimpleNamespace(isatty=lambda: True))
+    assert _colorize("INFO", "INFO ") == "\x1b[34mINFO \x1b[0m"
+    assert _colorize("ERROR", "ERROR") == "\x1b[31mERROR\x1b[0m"

@@ -48,7 +48,7 @@ DoD without chunk N+1, the boundary is wrong - redraw it.
    Behavior changes still need failing-first tests per repo rules.
 3. The final chunk runs the integration gate for the whole epic
    (`npm run verify:push` / `npm run verify:all` in career-hub;
-   `uv run python scripts/verify_all.py` in job-tracker-api) plus any
+   `uv run python scripts/verify_all.py` in career-hub-api) plus any
    cross-chunk checks (contract sync, visual baselines, API steps).
 4. Chunks that turn out to be wrong get reverted independently - never
    "fix forward" across three chunks at once.
@@ -78,5 +78,5 @@ DoD without chunk N+1, the boundary is wrong - redraw it.
 
 This file is mirrored byte-identically at
 `career-hub/.agents/skills/epic-chunk/SKILL.md` and
-`job-tracker-api/.agents/skills/epic-chunk/SKILL.md`. Any edit must be
+`career-hub-api/.agents/skills/epic-chunk/SKILL.md`. Any edit must be
 applied to BOTH copies in the same change.

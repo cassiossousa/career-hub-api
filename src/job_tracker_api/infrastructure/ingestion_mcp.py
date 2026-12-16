@@ -21,7 +21,7 @@ from job_tracker_api.infrastructure.ingestion_http import (
 )
 
 PROTOCOL_VERSION = "2025-03-26"
-_CLIENT_INFO = {"name": "job-tracker-api", "version": "0.1"}
+_CLIENT_INFO = {"name": "career-hub-api", "version": "0.1"}
 
 JsonDict = dict[str, object]
 

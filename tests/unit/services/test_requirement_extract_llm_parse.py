@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from job_tracker_api.domain.requirement_emphasis import KEY_TERM_WEIGHT
+from job_tracker_api.domain.requirement_extract import KEY_TERM_WEIGHT
 from job_tracker_api.services.requirement_extract_llm_parse import _parse_requirements
 
 

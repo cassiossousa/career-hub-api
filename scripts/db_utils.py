@@ -5,7 +5,6 @@ from __future__ import annotations
 import os
 import shutil
 import subprocess
-from datetime import UTC, datetime
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -29,10 +28,6 @@ def require_env(name: str) -> str:
     if not value:
         raise SystemExit(f"Missing required environment variable: {name}")
     return value
-
-
-def truthy(value: str | None) -> bool:
-    return bool(value and value.strip().lower() in {"1", "true", "yes", "on"})
 
 
 def resolve_tool(name: str) -> str:
@@ -83,21 +78,3 @@ def plain_postgres_url(url: str) -> str:
         if url.startswith(prefix):
             return "postgresql://" + url[len(prefix) :]
     return url
-
-
-def utc_timestamp() -> str:
-    return datetime.now(UTC).strftime("%Y%m%dT%H%M%SZ")
-
-
-def latest_dump(backup_dir: Path, prefix: str) -> Path:
-    dumps = sorted(backup_dir.glob(f"{prefix}-*.dump"), key=lambda path: path.name, reverse=True)
-    if not dumps:
-        raise SystemExit(f"No backups found in {backup_dir} matching {prefix}-*.dump")
-    return dumps[0]
-
-
-def prune_backups(backup_dir: Path, prefix: str, retention: int) -> None:
-    dumps = sorted(backup_dir.glob(f"{prefix}-*.dump"), key=lambda path: path.name)
-    for old_dump in dumps[:-retention]:
-        old_dump.unlink()
-        print(f"Pruned old backup: {old_dump}")

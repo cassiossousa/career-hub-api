@@ -1,4 +1,4 @@
-# Hills — agent-maintained metrics registry (job-tracker-api)
+# Hills — agent-maintained metrics registry (career-hub-api)
 
 A **hill** is a measurable property of this repo with a fitness command, a
 baseline, a target, and integrity rules. Hill-climbing = raise the metric
