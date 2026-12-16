@@ -75,3 +75,8 @@ class TestMain:
         with pytest.raises(SystemExit) as excinfo:
             runpy.run_path(str(_SCRIPT_PATH), run_name="__main__")
         assert excinfo.value.code == 0
+
+
+def test_module_docstring_names_repo() -> None:
+    assert guard.__doc__ is not None
+    assert "career-hub-api" in guard.__doc__

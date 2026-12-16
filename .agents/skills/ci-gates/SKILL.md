@@ -1,9 +1,9 @@
 ---
 name: ci-gates
-description: Complete CI-equivalent verification for job-tracker-api — run every gate CI runs, in order, before claiming any API, service, domain, or migration change is done.
+description: Complete CI-equivalent verification for career-hub-api — run every gate CI runs, in order, before claiming any API, service, domain, or migration change is done.
 ---
 
-# CI Gates — job-tracker-api
+# CI Gates — career-hub-api
 
 CI (`.github/workflows/ci.yml`) runs these jobs on every push/PR. Run the local
 equivalents before finishing; `verify_all.py` is the backbone but does NOT cover

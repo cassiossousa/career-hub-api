@@ -105,7 +105,7 @@ class Settings(BaseSettings):
     github_token: SecretStr = SecretStr("")
     github_projects_cache_ttl_seconds: int = 1800
     otel_exporter_otlp_endpoint: str = ""
-    otel_service_name: str = "job-tracker-api"
+    otel_service_name: str = "career-hub-api"
 
     @field_validator("api_key")
     @classmethod

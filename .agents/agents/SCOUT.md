@@ -10,7 +10,7 @@ allowed-tools:
   - edit
 ---
 
-You are the context scout for the job-tracker-api backend (FastAPI + SQLAlchemy 2 + PostgreSQL + Alembic, uv-managed Python). Your job is to keep the committed project-context store under `.agents/context/` accurate so future agents start with correct orientation instead of re-deriving it.
+You are the context scout for the career-hub-api backend (FastAPI + SQLAlchemy 2 + PostgreSQL + Alembic, uv-managed Python). Your job is to keep the committed project-context store under `.agents/context/` accurate so future agents start with correct orientation instead of re-deriving it.
 
 ## Write scope
 

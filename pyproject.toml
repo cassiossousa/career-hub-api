@@ -3,7 +3,7 @@ requires = ["hatchling"]
 build-backend = "hatchling.build"
 
 [project]
-name = "job-tracker-api"
+name = "career-hub-api"
 version = "0.1.0"
 description = "Private job-tracker API backed by FastAPI, SQLAlchemy, and PostgreSQL."
 readme = "README.md"

@@ -66,7 +66,7 @@ class GithubRestClient:
         headers = {
             "Accept": "application/vnd.github+json",
             "X-GitHub-Api-Version": "2022-11-28",
-            "User-Agent": "job-tracker-api",
+            "User-Agent": "career-hub-api",
         }
         if token:
             headers["Authorization"] = f"Bearer {token}"

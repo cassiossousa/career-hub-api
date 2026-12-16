@@ -7,6 +7,7 @@ PostToolUse/Stop coverage lives in test_context_hook_stop.py.
 
 from __future__ import annotations
 
+import ast
 import json
 import os
 import runpy
@@ -539,3 +540,11 @@ class TestMainEntryPoint:
         with pytest.raises(SystemExit) as exc_info:
             runpy.run_module("scripts.context_hook", run_name="__main__")
         assert exc_info.value.code == 0
+
+
+def test_module_docstring_names_repo() -> None:
+    # context_hook.py runs main() on import (hook entrypoint), so read the
+    # docstring from the AST instead of importing the module.
+    doc = ast.get_docstring(ast.parse(SCRIPT.read_text(encoding="utf-8")))
+    assert doc is not None
+    assert "career-hub-api" in doc

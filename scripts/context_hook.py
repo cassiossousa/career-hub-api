@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-""".agents/context lifecycle hook — job-tracker-api implementation.
+""".agents/context lifecycle hook — career-hub-api implementation.
 
 Wired for SessionStart, PostCompaction, PostToolUse, Stop, and SessionEnd:
 PostToolUse only writes the unsurveyed-edits flag (silent), and the Stop

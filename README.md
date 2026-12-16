@@ -1,4 +1,4 @@
-# job-tracker-api
+# career-hub-api
 
 Private job-tracker API. FastAPI + SQLAlchemy 2 + Alembic + PostgreSQL, deployed as a single container (Render) or via Docker Compose locally.
 

@@ -172,3 +172,8 @@ class TestRobustness:
         assert guard_hook.decide(payload("write", {"file_path": ".env"})) is not None
         assert guard_hook.decide(payload("exec", {"command": "ls"})) is None
         assert guard_hook.decide({}) is None
+
+
+def test_module_docstring_names_repo() -> None:
+    assert guard_hook.__doc__ is not None
+    assert "career-hub-api" in guard_hook.__doc__
