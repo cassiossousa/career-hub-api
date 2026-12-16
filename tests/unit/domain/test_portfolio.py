@@ -149,7 +149,7 @@ class TestPortfolioDomain:
             skill_groups=(port_domain.SkillGroup(category="backend", items=("Python",)),),
         )
         restored = port_domain.PortfolioContent.from_dict(content.to_dict())
-        assert restored.basics.full_name == "Cassio Sousa"
+        assert restored.basics.full_name == "Ada Lovelace"
         assert restored.summary == "Builds APIs"
         assert restored.skill_groups[0].items == ("Python",)
         empty = port_domain.PortfolioContent(basics=_base_basics())
@@ -185,7 +185,7 @@ class TestPortfolioDomain:
             port_domain.PortfolioContent(basics=_base_basics(), summary="x" * 2001)
 
     def test_basics_optional_fields(self) -> None:
-        minimal = port_domain.PortfolioBasics(full_name="Cassio")
+        minimal = port_domain.PortfolioBasics(full_name="Ada")
         assert minimal.headline is None
         assert minimal.subtitle is None
         assert minimal.location is None

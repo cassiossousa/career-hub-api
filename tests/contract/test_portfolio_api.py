@@ -13,7 +13,7 @@ class TestPortfolio:
     ) -> None:
         fetched = api_client.get("/api/portfolio", headers=auth_headers)
         assert fetched.status_code == 200
-        assert fetched.json()["documents"]["en"]["basics"]["fullName"] == "Cassio"
+        assert fetched.json()["documents"]["en"]["basics"]["fullName"] == "Ada"
 
         updated = api_client.put(
             "/api/portfolio",
@@ -33,7 +33,7 @@ class TestPortfolio:
         )
         # second locale PUT without filters keeps the stored rules
         pt_basics = {
-            "fullName": "Cássio",
+            "fullName": "Ada",
             "headline": "Desenvolvedor backend",
             "subtitle": "Constrói APIs",
             "location": "Brasil",
@@ -46,7 +46,7 @@ class TestPortfolio:
         assert pt.status_code == 200, pt.text
         body = pt.json()
         assert set(body["documents"]) == {"en", "pt-BR"}
-        assert body["documents"]["pt-BR"]["basics"]["fullName"] == "Cássio"
+        assert body["documents"]["pt-BR"]["basics"]["fullName"] == "Ada"
         assert body["filters"]["remoteOnly"] is True
 
     def test_skill_group_category_slug_boundary(
@@ -72,13 +72,13 @@ class TestPortfolio:
             "/api/portfolio",
             json={
                 "locale": "en",
-                "basics": {"fullName": "Cassio"},
+                "basics": {"fullName": "Ada"},
             },
             headers=auth_headers,
         )
         assert response.status_code == 200, response.text
         basics = response.json()["documents"]["en"]["basics"]
-        assert basics["fullName"] == "Cassio"
+        assert basics["fullName"] == "Ada"
         assert basics["headline"] is None
         assert basics["subtitle"] is None
         assert basics["location"] is None
@@ -94,7 +94,7 @@ class TestPortfolio:
         # Omitting summary keeps the field optional and defaults to "".
         minimal = api_client.put(
             "/api/portfolio",
-            json={"locale": "en", "basics": {"fullName": "Cassio"}},
+            json={"locale": "en", "basics": {"fullName": "Ada"}},
             headers=auth_headers,
         )
         assert minimal.status_code == 200, minimal.text

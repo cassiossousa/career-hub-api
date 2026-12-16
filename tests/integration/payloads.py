@@ -24,7 +24,7 @@ JOB_PAYLOAD: dict[str, object] = {
 PORTFOLIO_PAYLOAD: dict[str, object] = {
     "locale": "en",
     "basics": {
-        "fullName": "Cassio",
+        "fullName": "Ada",
         "headline": "Backend developer",
         "subtitle": "Builds APIs",
         "location": "Brazil",
@@ -45,7 +45,7 @@ RESUME_PAYLOAD: dict[str, object] = {
     "locale": "en",
     "summary": "Backend developer focused on APIs",
     "basics": {
-        "fullName": "Cassio",
+        "fullName": "Ada",
         "headline": "Backend developer",
         "subtitle": "Builds APIs",
         "location": "Brazil",

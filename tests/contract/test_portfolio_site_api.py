@@ -68,7 +68,7 @@ class TestPortfolioSite:
         assert "filters" not in body
         assert "createdAt" not in body
         assert "updatedAt" not in body
-        assert doc["basics"]["fullName"] == "Cassio"
+        assert doc["basics"]["fullName"] == "Ada"
         (language,) = doc["languages"]
         assert language["language"] == "portuguese"
         assert language["name"] == "Portuguese"
@@ -97,7 +97,7 @@ class TestPortfolioSite:
             json={
                 **PORTFOLIO_PAYLOAD,
                 "locale": "pt-BR",
-                "basics": {"fullName": "Cássio"},
+                "basics": {"fullName": "Ada"},
                 "languages": languages,
             },
             headers=auth_headers,

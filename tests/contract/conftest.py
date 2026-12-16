@@ -42,7 +42,7 @@ def enqueue_apply(client: TestClient, headers: dict[str, str], app_id: object) -
 PORTFOLIO_PAYLOAD = {
     "locale": "en",
     "basics": {
-        "fullName": "Cassio",
+        "fullName": "Ada",
         "headline": "Backend developer",
         "subtitle": "Builds APIs",
         "location": "Brazil",

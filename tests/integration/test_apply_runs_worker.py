@@ -90,7 +90,7 @@ class TestApplyWorkerFlow:
         assert stored.proposed_answers["email"].value == "ada@example.com"
         artifact = h.service.get_artifact(stored.id, "resume.txt")
         assert artifact["contentType"] == "text/plain"
-        assert "Cassio" in artifact["text"]
+        assert "Ada" in artifact["text"]
 
         approved = h.service.review(stored.id, action=ApplyReviewAction.APPROVE, answers=None)
         assert approved.status is ApplyRunStatus.APPROVED

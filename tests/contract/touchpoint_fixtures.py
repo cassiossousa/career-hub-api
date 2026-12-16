@@ -28,7 +28,7 @@ def _seed_resume(
     resume_payload = {
         "locale": "en",
         "summary": "Tailored",
-        "basics": {"fullName": "Cassio"},
+        "basics": {"fullName": "Ada"},
     }
     put = api_client.put(
         f"/api/applications/{application_id}/resume", json=resume_payload, headers=auth_headers

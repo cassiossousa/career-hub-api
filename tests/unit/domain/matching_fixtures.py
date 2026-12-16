@@ -29,7 +29,7 @@ from job_tracker_api.domain.resumes import ResumeContent
 
 def _basics() -> PortfolioBasics:
     return PortfolioBasics(
-        full_name="Cassio",
+        full_name="Ada",
         headline="Backend developer",
         subtitle="Builds APIs",
         location="Brazil",

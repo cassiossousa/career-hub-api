@@ -8,7 +8,7 @@ version = "0.1.0"
 description = "Private job-tracker API backed by FastAPI, SQLAlchemy, and PostgreSQL."
 readme = "README.md"
 requires-python = ">=3.12,<3.13"
-authors = [{ name = "Cássio dos Santos Sousa" }]
+authors = [{ name = "cassiossousa" }]
 dependencies = [
     "fastapi>=0.115,<1",
     "uvicorn[standard]>=0.30,<1",

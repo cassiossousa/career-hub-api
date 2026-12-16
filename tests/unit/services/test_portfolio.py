@@ -28,7 +28,7 @@ class TestPortfolioService:
         service = PortfolioService(repo)
         content = portfolio_content()
         portfolio_doc = service.upsert_portfolio("en", content, PortfolioFilters(remote_only=True))
-        assert portfolio_doc.documents["en"].basics.full_name == "Cassio"
+        assert portfolio_doc.documents["en"].basics.full_name == "Ada"
         assert portfolio_doc.filters.remote_only is True
         assert service.get_portfolio().id == portfolio_doc.id
         assert len(repo.upserts) == 1
@@ -44,7 +44,7 @@ class TestPortfolioService:
         service.upsert_portfolio("en", portfolio_content(), None)
         other = PortfolioContent(
             basics=PortfolioBasics(
-                full_name="Cassio R.",
+                full_name="Ada L.",
                 headline="Dev",
                 subtitle="Sub",
                 location="BR",
@@ -53,4 +53,4 @@ class TestPortfolioService:
         service.upsert_portfolio("en", other, None)
         documents = service.get_portfolio().documents
         assert set(documents) == {"en"}
-        assert documents["en"].basics.full_name == "Cassio R."
+        assert documents["en"].basics.full_name == "Ada L."

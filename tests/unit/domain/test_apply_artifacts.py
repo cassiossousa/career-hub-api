@@ -23,7 +23,7 @@ class TestResumeToText:
     def test_renders_sections(self) -> None:
         content = resume_content()
         text = resume_to_text(content)
-        assert "Cassio" in text
+        assert "Ada" in text
         assert "SUMMARY" in text
         assert "Tailored summary" in text
 
@@ -35,7 +35,7 @@ class TestCoverLetterTemplate:
         assert "Job 7" in text
         assert "position at Acme" in text
         assert "Tailored summary" in text
-        assert text.endswith("Cassio")
+        assert text.endswith("Ada")
 
     def test_includes_recent_role_and_bullets(self) -> None:
         content = replace(
@@ -76,14 +76,14 @@ class TestCoverLetterTemplate:
         basics = portfolio_basics()
         text = cover_letter_template(job=job(7), resume=None, basics=basics)
         assert "position at Acme" in text
-        assert "Cassio" in text
+        assert "Ada" in text
 
 
 class TestSubmissionFiles:
     def test_keys_match_proposed_answer_filenames(self) -> None:
         files = submission_files(resume=resume_content(), cover_letter=None)
         assert list(files) == [RESUME_FILENAME]
-        assert files[RESUME_FILENAME].startswith(b"Cassio")
+        assert files[RESUME_FILENAME].startswith(b"Ada")
 
     def test_both_attachments_present(self) -> None:
         letter = CoverLetter(

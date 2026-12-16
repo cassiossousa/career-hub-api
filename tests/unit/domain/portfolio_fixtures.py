@@ -7,7 +7,7 @@ from job_tracker_api.domain import portfolio as port_domain
 
 def _base_basics() -> port_domain.PortfolioBasics:
     return port_domain.PortfolioBasics(
-        full_name="Cassio Sousa",
+        full_name="Ada Lovelace",
         headline="Backend Engineer",
         subtitle="Open to work",
         location="Salvador, BR",

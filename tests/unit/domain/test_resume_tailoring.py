@@ -105,8 +105,8 @@ def _resume() -> ResumeContent:
         locale="en",
         summary="Backend engineer",
         basics=PortfolioBasics(
-            full_name="Cassio",
-            links=(PortfolioLink(kind=PortfolioLinkKind.WEBSITE, url="https://cassio.dev"),),
+            full_name="Ada",
+            links=(PortfolioLink(kind=PortfolioLinkKind.WEBSITE, url="https://example.com"),),
         ),
         experience=(
             ExperienceEntry(

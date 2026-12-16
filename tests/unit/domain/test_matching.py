@@ -67,7 +67,7 @@ class TestEdgeCases:
         )
         candidate = PortfolioContent(
             basics=PortfolioBasics(
-                full_name="Cassio",
+                full_name="Ada",
                 headline="Pastry chef",
                 subtitle="Bakes bread",
                 location="Brazil",

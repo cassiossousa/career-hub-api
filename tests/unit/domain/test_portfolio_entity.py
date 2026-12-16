@@ -41,7 +41,7 @@ class TestPortfolioEntity:
             )
         docs = port_domain.documents_from({"en": content.to_dict(), "pt-BR": content.to_dict()})
         assert set(docs) == {"en", "pt-BR"}
-        assert docs["en"].basics.full_name == "Cassio Sousa"
+        assert docs["en"].basics.full_name == "Ada Lovelace"
 
     def test_content_from_dict_skips_non_mapping_items(self) -> None:
         data = _base_basics().to_dict()

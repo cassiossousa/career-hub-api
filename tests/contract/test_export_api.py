@@ -16,7 +16,7 @@ AUTH = {"Authorization": "Bearer test-api-key-0123456789abcdef0123456789"}
 PORTFOLIO_PAYLOAD = {
     "locale": "en",
     "basics": {
-        "fullName": "Cassio",
+        "fullName": "Ada",
         "headline": "Backend developer",
         "subtitle": "Builds APIs",
         "location": "Brazil",

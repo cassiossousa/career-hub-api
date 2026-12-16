@@ -43,7 +43,7 @@ class TestCoverLetterTemplateFallback:
         preview = run.artifacts["cover_letter.txt"]
         assert isinstance(preview, dict)
         assert "position at Acme" in preview["text"]
-        assert "Cassio" in preview["text"]
+        assert "Ada" in preview["text"]
 
     def test_template_letter_when_llm_fails(self, harness: ApplyHarness) -> None:
         llm = FakeLlmGateway(json.dumps({"letter": "AI letter"}))

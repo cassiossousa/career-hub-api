@@ -145,7 +145,7 @@ class TestResumeLifecycle:
 
         fetched = api_client.get(f"/api/resumes/{resume_id}", headers=auth_headers)
         assert fetched.status_code == 200
-        assert fetched.json()["basics"]["fullName"] == "Cassio"
+        assert fetched.json()["basics"]["fullName"] == "Ada"
 
         replaced = api_client.put(
             f"/api/resumes/{resume_id}",

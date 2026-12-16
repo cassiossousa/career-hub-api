@@ -22,7 +22,7 @@ class TestPortfolio:
         put = integration_client.put("/api/portfolio", json=PORTFOLIO_PAYLOAD, headers=auth_headers)
         assert put.status_code == 200, put.text
         doc = put.json()
-        assert doc["documents"]["en"]["basics"]["fullName"] == "Cassio"
+        assert doc["documents"]["en"]["basics"]["fullName"] == "Ada"
         assert doc["filters"]["levels"] == ["mid", "senior"]
         assert doc["filters"]["remoteOnly"] is True
         assert doc["documents"]["en"]["skillGroups"][0]["category"] == "backend"
@@ -30,7 +30,7 @@ class TestPortfolio:
 
         # second PUT for another locale merges; same locale replaces that doc
         pt_basics = {
-            "fullName": "Cassio R.",
+            "fullName": "Ada L.",
             "headline": "Dev backend",
             "subtitle": "Faz APIs",
             "location": "Brasil",
@@ -44,7 +44,7 @@ class TestPortfolio:
         assert put2.status_code == 200
         assert put2.json()["id"] == doc["id"]
         assert set(put2.json()["documents"]) == {"en", "pt-BR"}
-        assert put2.json()["documents"]["pt-BR"]["basics"]["fullName"] == "Cassio R."
+        assert put2.json()["documents"]["pt-BR"]["basics"]["fullName"] == "Ada L."
         assert put2.json()["filters"]["remoteOnly"] is True
 
         got = integration_client.get("/api/portfolio", headers=auth_headers)

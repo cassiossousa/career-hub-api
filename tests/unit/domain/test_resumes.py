@@ -25,7 +25,7 @@ NOW = datetime(2025, 6, 1, 12, 0, 0, tzinfo=UTC)
 
 def _basics() -> PortfolioBasics:
     return PortfolioBasics(
-        full_name="Cassio",
+        full_name="Ada",
         headline="Dev",
         subtitle="Sub",
         location="BR",
