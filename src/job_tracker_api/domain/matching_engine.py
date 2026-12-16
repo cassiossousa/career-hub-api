@@ -13,6 +13,7 @@ from __future__ import annotations
 import math
 from collections import Counter
 from collections.abc import Mapping
+from functools import cache
 
 from job_tracker_api.domain.job_documents import JobDraft
 from job_tracker_api.domain.job_types import MATCH_SCORE_MAX, MATCH_SCORE_MIN
@@ -29,7 +30,6 @@ from job_tracker_api.domain.matching_extract import (
     _join,
     _text_ngrams,
 )
-from job_tracker_api.domain.matching_families import family_members
 from job_tracker_api.domain.matching_text import _content_token_seq, _content_tokens
 from job_tracker_api.domain.matching_types import (
     MatchAlgorithm,
@@ -355,3 +355,30 @@ def cosine(job_tf: Counter[str], cand_tf: Counter[str], idf: Mapping[str, float]
     if job_norm == 0.0 or cand_norm == 0.0:
         return 0.0
     return dot / math.sqrt(job_norm * cand_norm)
+
+
+# --- Equivalence families -----------------------------------------------------
+# Requirement tokens count family-member evidence (``nosql`` is covered by
+# MongoDB or DynamoDB evidence; ``sql`` by PostgreSQL) - families are disjoint,
+# so non-relational evidence never satisfies a relational requirement. Members
+# are canonical tokens; single-word surfaces only.
+
+_FAMILY_TERMS = (
+    "sql postgresql mysql mariadb oracle sqlite sqlserver mssql db2 relational",
+    (
+        "nosql mongodb mongo dynamodb dynamo redis elasticsearch cassandra "
+        "couchbase couchdb firestore neo4j arangodb rethinkdb hbase hive"
+    ),
+)
+FAMILIES: tuple[frozenset[str], ...] = tuple(frozenset(family.split()) for family in _FAMILY_TERMS)
+
+
+@cache
+def _family_member_index() -> Mapping[str, frozenset[str]]:
+    """token -> the other members of its family (empty for non-family)."""
+    return {member: family - {member} for family in FAMILIES for member in family}
+
+
+def family_members(token: str) -> frozenset[str]:
+    """Other canonical tokens equivalent to ``token``, or empty."""
+    return _family_member_index().get(token, frozenset())

@@ -175,7 +175,7 @@ class TestCosineEdgeCases:
 
 
 class TestRequirementFamilyCoverage:
-    """Requirement tokens count family-member evidence (matching_families)."""
+    """Requirement tokens count family-member evidence (matching_engine equivalence families)."""
 
     @staticmethod
     def _job(text: str) -> JobDraft:
