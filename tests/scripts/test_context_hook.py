@@ -131,16 +131,21 @@ def testinside_project_posix_branch(monkeypatch: pytest.MonkeyPatch) -> None:
     assert not context_hook_lib.inside_project("/opt/other.py")
 
 
-def testinside_project_nt_branch(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    # Windows agents report os.name == "nt"; tmp_path is absolute on every
-    # host, so the case-insensitive prefix branch always runs.
+def testinside_project_nt_branch(monkeypatch: pytest.MonkeyPatch) -> None:
+    # Path's flavour follows os.name at call time and WindowsPath cannot be
+    # instantiated off-Windows, so stub Path with posix-absolute semantics.
+    class _PosixAbsolutePath:
+        def __init__(self, value: str) -> None:
+            self._value = value
+
+        def is_absolute(self) -> bool:
+            return self._value.startswith("/")
+
     monkeypatch.setattr(os, "name", "nt")
-    project = tmp_path / "proj"
-    monkeypatch.setattr(context_hook_lib, "project_dir", project)
-    assert context_hook_lib.inside_project(str(project / "a.py"))
-    assert not context_hook_lib.inside_project(str(tmp_path / "other" / "b.py"))
+    monkeypatch.setattr(context_hook_lib, "Path", _PosixAbsolutePath)
+    monkeypatch.setattr(context_hook_lib, "project_dir", "/opt/proj")
+    assert context_hook_lib.inside_project("/opt/proj/a.py")
+    assert not context_hook_lib.inside_project("/opt/other.py")
 
 
 def test_handle_post_tool_use_arms_flag_only_for_project_files(
