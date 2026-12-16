@@ -123,6 +123,43 @@ class TestTouchpointDraft:
         draft = ia.TouchpointDraft(occurred_on=ON, tags=("Backend", "python", "BACKEND"))
         assert draft.tags == ("backend", "python")
 
+    def test_each_text_field_bounded_independently(self) -> None:
+        with pytest.raises(val.DomainValidationError, match="company"):
+            ia.TouchpointDraft(occurred_on=ON, company="c" * 201)
+        with pytest.raises(val.DomainValidationError, match="role"):
+            ia.TouchpointDraft(occurred_on=ON, role="r" * 201)
+        with pytest.raises(val.DomainValidationError, match="resume_ref"):
+            ia.TouchpointDraft(occurred_on=ON, resume_ref="r" * 501)
+        ok = ia.TouchpointDraft(
+            occurred_on=ON,
+            company="c" * 200,
+            role="r" * 200,
+            resume_ref="r" * 500,
+        )
+        assert ok.company == "c" * 200
+        assert ok.resume_ref == "r" * 500
+
+    def test_all_text_fields_cleaned_to_their_own_attribute(self) -> None:
+        draft = ia.TouchpointDraft(
+            occurred_on=ON,
+            company="  Acme  ",
+            role="  Eng  ",
+            resume_ref="  ref-1  ",
+            notes="  note  ",
+            transcript="  tr  ",
+        )
+        assert draft.company == "Acme"
+        assert draft.role == "Eng"
+        assert draft.resume_ref == "ref-1"
+        assert draft.notes == "note"
+        assert draft.transcript == "tr"
+
+    def test_blank_text_fields_become_none(self) -> None:
+        draft = ia.TouchpointDraft(occurred_on=ON, company="   ", resume_ref="\t", notes="")
+        assert draft.company is None
+        assert draft.resume_ref is None
+        assert draft.notes is None
+
 
 class TestTouchpointEntity:
     def test_roundtrip_shape(self) -> None:
@@ -135,5 +172,33 @@ class TestTouchpointEntity:
             dataclasses.replace(_base_entity(), salary_max=80_000)
 
     def test_entity_requires_aware_timestamps(self) -> None:
+        naive = datetime(2026, 1, 1)  # noqa: DTZ001 — intentionally naive for the test
         with pytest.raises(val.DomainValidationError):
-            dataclasses.replace(_base_entity(), updated_at=datetime(2026, 1, 1))  # noqa: DTZ001
+            dataclasses.replace(_base_entity(), updated_at=naive)
+        with pytest.raises(val.DomainValidationError):
+            dataclasses.replace(_base_entity(), created_at=naive)
+        with pytest.raises(val.DomainValidationError):
+            dataclasses.replace(_base_entity(), occurred_at=naive)
+
+    def test_entity_rejects_inverted_and_negative_salary(self) -> None:
+        with pytest.raises(val.DomainValidationError):
+            dataclasses.replace(
+                _base_entity(), salary_min=200_000, salary_max=100_000, salary_currency="BRL"
+            )
+        with pytest.raises(val.DomainValidationError):
+            dataclasses.replace(_base_entity(), salary_min=-1, salary_currency="BRL")
+
+    def test_entity_rejects_empty_currency_with_bounds(self) -> None:
+        with pytest.raises(val.DomainValidationError, match="salary_currency"):
+            dataclasses.replace(_base_entity(), salary_min=1, salary_currency="")
+
+    def test_entity_normalizes_tags_and_keeps_enums(self) -> None:
+        entity = dataclasses.replace(
+            _base_entity(),
+            outcome=ia.TouchpointOutcome.POSITIVE,
+            resume_kind=ia.ResumeKind.TAILORED,
+            tags=("Go", "go", "Rust"),
+        )
+        assert entity.outcome is ia.TouchpointOutcome.POSITIVE
+        assert entity.resume_kind is ia.ResumeKind.TAILORED
+        assert entity.tags == ("go", "rust")

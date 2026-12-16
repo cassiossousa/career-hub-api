@@ -40,6 +40,36 @@ class TestTouchpointPatch:
     def test_setting_bound_while_clearing_currency_rejected(self) -> None:
         with pytest.raises(val.DomainValidationError):
             TouchpointPatch(salary_min=5, clear_salary_currency=True)
+        with pytest.raises(val.DomainValidationError):
+            TouchpointPatch(salary_max=5, clear_salary_currency=True)
+        with pytest.raises(val.DomainValidationError):
+            TouchpointPatch(salary_min=5, salary_currency="BRL", clear_salary_currency=True)
+
+    def test_clearing_currency_without_bounds_is_allowed(self) -> None:
+        patch = TouchpointPatch(clear_salary_currency=True)
+        assert patch.clear_salary_currency
+
+    def test_inverted_salary_bounds_rejected(self) -> None:
+        with pytest.raises(val.DomainValidationError):
+            TouchpointPatch(salary_min=200, salary_max=100)
+        with pytest.raises(val.DomainValidationError):
+            TouchpointPatch(salary_min=-1)
+
+    def test_invalid_currency_rejected(self) -> None:
+        with pytest.raises(val.DomainValidationError):
+            TouchpointPatch(salary_currency="US")
+        assert TouchpointPatch(salary_currency="brl").salary_currency == "BRL"
+
+    def test_occurred_at_patch_must_be_aware(self) -> None:
+        with pytest.raises(val.DomainValidationError):
+            TouchpointPatch(occurred_at=datetime(2026, 1, 10))  # noqa: DTZ001
+
+    def test_patch_text_fields_cleaned(self) -> None:
+        patch = TouchpointPatch(company="  Acme  ", notes="  hi  ")
+        assert patch.company == "Acme"
+        assert patch.notes == "hi"
+        with pytest.raises(val.DomainValidationError):
+            TouchpointPatch(resume_ref="r" * 501)
 
     def test_partial_salary_patch_is_allowed(self) -> None:
         # currency may already exist on the stored row — service validates merge.
