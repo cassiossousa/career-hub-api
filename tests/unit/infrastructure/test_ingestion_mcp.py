@@ -194,7 +194,13 @@ def test_result_non_dict_raises_no_result_object() -> None:
 
 def test_notification_fetch_error_is_wrapped() -> None:
     class _FailSecondPost(_FakeHttp):
-        def post(self, url, payload, *, headers=None):  # type: ignore[no-untyped-def]
+        def post(
+            self,
+            url: str,
+            payload: object,
+            *,
+            headers: Mapping[str, str] | None = None,
+        ) -> httpx.Response:
             if len(self.posts) == 1:
                 self.posts.append((url, payload, headers))
                 raise FetchError("POST failed: boom")
@@ -238,10 +244,14 @@ def test_call_tool_error_wins_over_result() -> None:
 
 
 def test_fetch_error_is_wrapped_as_mcp_error() -> None:
-    from job_tracker_api.infrastructure.ingestion_http import FetchError
-
     class _FailingHttp(_FakeHttp):
-        def post(self, url, payload, *, headers=None):  # type: ignore[no-untyped-def]
+        def post(
+            self,
+            url: str,
+            payload: object,
+            *,
+            headers: Mapping[str, str] | None = None,
+        ) -> httpx.Response:
             raise FetchError("POST failed: boom")
 
     session = McpSession(_FailingHttp([]), ENDPOINT)
