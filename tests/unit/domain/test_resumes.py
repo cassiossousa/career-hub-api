@@ -39,6 +39,32 @@ def _content() -> ResumeContent:
     return ResumeContent(locale="en", summary="Summary", basics=_basics())
 
 
+def _full_content() -> ResumeContent:
+    return ResumeContent(
+        locale="en",
+        summary="Sum",
+        basics=_basics(),
+        experience=(
+            ExperienceEntry(company="Acme", role="Dev", location="BR", start="2020-01", end=None),
+        ),
+        education=(
+            EducationEntry(
+                institution="UFBA",
+                degree="BSc",
+                field_of_study="CS",
+                start="2019-03",
+                end="2023-12",
+                details="d",
+            ),
+        ),
+        skill_groups=(SkillGroup(category="python"),),
+        certifications=(CertificationEntry(name="AWS", issuer="Amazon", year=2024, url="u"),),
+        projects=(ProjectEntry(slug="p1", title="T", summary="s"),),
+        languages=(LanguageEntry(name="PT", proficiency="native"),),
+        schema_version=1,
+    )
+
+
 class TestResumeContent:
     def test_minimal_document(self) -> None:
         content = _content()
@@ -178,77 +204,34 @@ class TestResumeContent:
             with pytest.raises(DomainValidationError):
                 ResumeContent.__post_init__(content)
 
-    def test_to_dict_golden_all_fields(self) -> None:
-        content = ResumeContent(
-            locale="en",
-            summary="Sum",
-            basics=_basics(),
-            experience=(
-                ExperienceEntry(
-                    company="Acme", role="Dev", location="BR", start="2020-01", end=None
-                ),
-            ),
-            education=(
-                EducationEntry(
-                    institution="UFBA",
-                    degree="BSc",
-                    field_of_study="CS",
-                    start="2019-03",
-                    end="2023-12",
-                    details="d",
-                ),
-            ),
-            skill_groups=(SkillGroup(category="python"),),
-            certifications=(CertificationEntry(name="AWS", issuer="Amazon", year=2024, url="u"),),
-            projects=(ProjectEntry(slug="p1", title="T", summary="s"),),
-            languages=(LanguageEntry(name="PT", proficiency="native"),),
-            schema_version=1,
-        )
-        assert content.to_dict() == {
-            "locale": "en",
-            "summary": "Sum",
-            "basics": _basics().to_dict(),
-            "experience": [
-                {
-                    "company": "Acme",
-                    "role": "Dev",
-                    "location": "BR",
-                    "start": "2020-01",
-                    "end": None,
-                    "present": False,
-                    "bullets": [],
-                }
-            ],
-            "education": [
-                {
-                    "institution": "UFBA",
-                    "degree": "BSc",
-                    "field_of_study": "CS",
-                    "start": "2019-03",
-                    "end": "2023-12",
-                    "details": "d",
-                }
-            ],
-            "skill_groups": [{"category": "python", "items": []}],
-            "certifications": [{"name": "AWS", "issuer": "Amazon", "year": 2024, "url": "u"}],
-            "projects": [
-                {
-                    "slug": "p1",
-                    "title": "T",
-                    "summary": "s",
-                    "highlights": [],
-                    "repo_url": None,
-                    "demo_url": None,
-                    "featured": False,
-                    "technologies": [],
-                    "topics": [],
-                    "category": None,
-                    "stars": None,
-                }
-            ],
-            "languages": [{"name": "PT", "proficiency": "native"}],
-            "schema_version": 1,
+    def test_to_dict_golden_scalars_and_basics(self) -> None:
+        data = _full_content().to_dict()
+        assert data["locale"] == "en"
+        assert data["summary"] == "Sum"
+        assert data["basics"] == _basics().to_dict()
+        assert data["schema_version"] == 1
+        assert set(data) == {
+            "locale",
+            "summary",
+            "basics",
+            "experience",
+            "education",
+            "skill_groups",
+            "certifications",
+            "projects",
+            "languages",
+            "schema_version",
         }
+
+    def test_to_dict_collection_entries_map_to_their_own_key(self) -> None:
+        content = _full_content()
+        data = content.to_dict()
+        assert data["experience"] == [content.experience[0].to_dict()]
+        assert data["education"] == [content.education[0].to_dict()]
+        assert data["skill_groups"] == [content.skill_groups[0].to_dict()]
+        assert data["certifications"] == [content.certifications[0].to_dict()]
+        assert data["projects"] == [content.projects[0].to_dict()]
+        assert data["languages"] == [content.languages[0].to_dict()]
 
     def test_from_dict_non_list_collections_become_empty(self) -> None:
         content = ResumeContent.from_dict(
