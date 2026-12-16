@@ -136,3 +136,13 @@ class TestRenderIcs:
             " " + "C" * 72,
             " " + "D" * 60,
         ]
+
+    def test_fold_drops_multibyte_split_at_first_boundary(self) -> None:
+        ics = render_ics([_item(summary="s" * 66 + "é" + "D" * 80)])
+        lines = ics.split("\r\n")
+        idx = lines.index("SUMMARY:" + "s" * 66)
+        assert lines[idx : idx + 3] == [
+            "SUMMARY:" + "s" * 66,
+            " " + "D" * 73,
+            " " + "D" * 7,
+        ]

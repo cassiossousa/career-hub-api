@@ -97,9 +97,22 @@ def test_non_429_error_does_not_retry() -> None:
     sleeps: list[float] = []
     transport = _handler([httpx.Response(500)], calls)
     client = _client(transport, sleeps)
-    with pytest.raises(FetchError):
+    with pytest.raises(FetchError) as excinfo:
         client.get_text(URL)
+    assert str(excinfo.value).startswith("GET https://example.com/feed failed")
     assert sleeps == []
+
+
+def test_transport_error_names_method_and_url() -> None:
+    def handle(request: httpx.Request) -> httpx.Response:
+        if request.url.path == "/robots.txt":
+            return httpx.Response(404)
+        raise httpx.ConnectError("refused")
+
+    client = _client(httpx.MockTransport(handle), [])
+    with pytest.raises(FetchError) as excinfo:
+        client.get_text(URL)
+    assert str(excinfo.value).startswith("GET https://example.com/feed failed")
 
 
 def _ok_transport() -> httpx.MockTransport:
@@ -224,6 +237,20 @@ def test_throttle_tracks_hosts_independently(monkeypatch: pytest.MonkeyPatch) ->
     client.get_text("https://a.com/x")
     client.get_text("https://b.com/x")
     assert sleeps == []
+
+
+def test_throttle_sub_second_interval_still_paces(monkeypatch: pytest.MonkeyPatch) -> None:
+    it = iter([100.0, 100.0, 100.4, 100.4])
+    monkeypatch.setattr(time, "monotonic", lambda: next(it))
+    sleeps: list[float] = []
+    client = PoliteHttpClient(
+        min_interval_seconds=0.5,
+        sleep=sleeps.append,
+        transport=_ok_transport(),
+    )
+    client.get_text("https://a.com/x")
+    client.get_text("https://a.com/y")
+    assert sleeps == pytest.approx([0.1])
 
 
 def test_robots_disallow_blocks_fetch() -> None:
