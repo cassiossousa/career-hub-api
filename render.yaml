@@ -3,7 +3,7 @@ services:
     name: job-tracker-api
     runtime: image
     image:
-      url: ghcr.io/cassiossousa/job-tracker-api:latest
+      url: ghcr.io/cassiossousa/career-hub-api:latest
       creds:
         fromRegistryCreds:
           name: ghcr
@@ -51,7 +51,7 @@ services:
     name: job-tracker-apply-worker
     runtime: image
     image:
-      url: ghcr.io/cassiossousa/job-tracker-api:latest
+      url: ghcr.io/cassiossousa/career-hub-api:latest
       creds:
         fromRegistryCreds:
           name: ghcr

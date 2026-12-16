@@ -456,7 +456,7 @@ re-adopt covered or N/A items.
   `main`-push-only `deploy-render` job (see Deploy below).
 - **Deploy** (`deploy-render` job in `.github/workflows/ci.yml`): runs only
   after every push job succeeds on `main` and curls the Render deploy hooks
-  with the immutable `ghcr.io/cassiossousa/job-tracker-api:sha-<commit>`
+  with the immutable `ghcr.io/cassiossousa/career-hub-api:sha-<commit>`
   image. `render.yaml` services are image-backed (`runtime: image`); Git
   pushes do not deploy.
 - **Pre-commit** (`.pre-commit-config.yaml`): Ruff lint --fix + Black on
