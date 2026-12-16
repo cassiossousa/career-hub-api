@@ -95,6 +95,133 @@ class TestCoverLetterTemplate:
         assert "Ada" in text
 
 
+class TestSectionRenderingEdges:
+    def test_empty_sections_are_omitted(self) -> None:
+        text = resume_to_text(resume_content())
+        for absent in (
+            "EXPERIENCE",
+            "EDUCATION",
+            "SKILLS",
+            "CERTIFICATIONS",
+            "PROJECTS",
+            "LANGUAGES",
+        ):
+            assert absent not in text
+        assert "SUMMARY" in text
+
+    def test_minimal_document_renders_name_summary_and_contact(self) -> None:
+        text = resume_to_text(resume_content())
+        lines = text.split("\n")
+        assert lines[0] == "Ada"
+        assert "SUMMARY" in lines
+
+    def test_headline_and_contact_parts(self) -> None:
+        content = replace(
+            resume_content(),
+            basics=PortfolioBasics(full_name="Ada", headline="  Engineer.  ", location="BR"),
+        )
+        text = resume_to_text(content)
+        assert "Engineer." in text
+        assert "BR" in text
+
+    def test_experience_end_none_renders_present(self) -> None:
+        content = replace(
+            resume_content(),
+            experience=(
+                ExperienceEntry(
+                    company="Globex",
+                    role="Engineer",
+                    location=None,
+                    start="2020-01",
+                    end=None,
+                ),
+            ),
+        )
+        text = resume_to_text(content)
+        assert "Engineer @ Globex (2020-01 - present)" in text
+        assert "Location:" not in text
+
+    def test_education_period_combinations(self) -> None:
+        base = resume_content()
+        start_only = replace(
+            base,
+            education=(EducationEntry(institution="U", degree="BSc", start="2015-03"),),
+        )
+        assert "BSc,  - U (2015-03)" in resume_to_text(start_only)
+        end_only = replace(
+            base,
+            education=(EducationEntry(institution="U", degree="BSc", end="2019-12"),),
+        )
+        assert "BSc,  - U (2019-12)" in resume_to_text(end_only)
+        neither = replace(base, education=(EducationEntry(institution="U", degree="BSc"),))
+        assert "BSc,  - U\n" in resume_to_text(neither) + "\n"
+
+    def test_certification_optional_parts(self) -> None:
+        base = resume_content()
+        name_only = replace(base, certifications=(CertificationEntry(name="N"),))
+        assert "\nN\n" in "\n" + resume_to_text(name_only) + "\n"
+        issuer_only = replace(
+            base, certifications=(CertificationEntry(name="N", issuer="I", year=None),)
+        )
+        assert "\nN - I\n" in "\n" + resume_to_text(issuer_only) + "\n"
+        year_only = replace(base, certifications=(CertificationEntry(name="N", year=2020),))
+        assert "\nN - 2020\n" in "\n" + resume_to_text(year_only) + "\n"
+
+    def test_language_without_proficiency_renders_name_only(self) -> None:
+        content = replace(resume_content(), languages=(LanguageEntry(name="English"),))
+        assert "\nEnglish\n" in "\n" + resume_to_text(content) + "\n"
+        assert "English (" not in resume_to_text(content)
+
+    def test_project_without_repo_url_omits_url_line(self) -> None:
+        content = replace(
+            resume_content(),
+            projects=(ProjectEntry(slug="s", title="T", summary="S"),),
+        )
+        section = resume_to_text(content).split("PROJECTS\n", 1)[1]
+        assert section.startswith("T\nS")
+
+    def test_skill_group_without_items_renders_empty_join(self) -> None:
+        content = replace(resume_content(), skill_groups=(SkillGroup(category="c"),))
+        assert resume_to_text(content).endswith("SKILLS\nc:")
+
+    def test_resume_text_truncated_at_max_chars(self) -> None:
+        content = replace(
+            resume_content(),
+            projects=tuple(
+                ProjectEntry(slug=f"p{i}", title=f"T{i}", summary="s" * 1900) for i in range(200)
+            ),
+        )
+        text = resume_to_text(content)
+        assert len(text) == 30_000
+
+    def test_letter_signature_strips_mailto_only_for_email_links(self) -> None:
+        basics = PortfolioBasics(
+            full_name="Ada",
+            links=(
+                PortfolioLink(kind=PortfolioLinkKind.EMAIL, url="mailto:ada@x.com"),
+                PortfolioLink(kind=PortfolioLinkKind.GITHUB, url="https://gh.example/ada"),
+            ),
+        )
+        text = cover_letter_template(job=job(7), resume=None, basics=basics)
+        assert text.endswith("ada@x.com | https://gh.example/ada")
+
+    def test_letter_signature_without_links_is_name_only(self) -> None:
+        basics = PortfolioBasics(full_name="Ada")
+        text = cover_letter_template(job=job(7), resume=None, basics=basics)
+        assert text.endswith("\n\nAda")
+
+    def test_letter_omits_experience_paragraph_when_no_experience(self) -> None:
+        content = replace(resume_content(), experience=())
+        text = cover_letter_template(job=job(7), resume=content, basics=content.basics)
+        assert "most recent role" not in text
+
+    def test_letter_headline_trailing_period_not_doubled(self) -> None:
+        basics = PortfolioBasics(full_name="Ada", headline="Senior Engineer.")
+        text = cover_letter_template(job=job(7), resume=None, basics=basics)
+        assert "Senior Engineer.." not in text
+        assert "Senior Engineer." in text
+
+
 class TestSubmissionFiles:
     def test_keys_match_proposed_answer_filenames(self) -> None:
         files = submission_files(resume=resume_content(), cover_letter=None)
