@@ -62,6 +62,10 @@ class TestRenderIcs:
         assert "DESCRIPTION:Notes\\, with\\; escapes" in ics
         assert "\n" not in ics.replace("\r\n", "")
 
+    def test_prodid_identifies_career_hub_api(self) -> None:
+        ics = render_ics([_item()])
+        assert "PRODID:-//career-hub-api//interviews//EN" in ics
+
     def test_all_day_event_uses_date_values(self) -> None:
         ics = render_ics([_item(all_day=True)])
         assert "DTSTART;VALUE=DATE:20260110" in ics

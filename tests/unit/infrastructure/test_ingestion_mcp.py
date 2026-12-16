@@ -90,6 +90,15 @@ def test_initialize_captures_session_id_and_notifies() -> None:
     assert http.posts[1][2] == {"mcp-session-id": "sess-1"}
 
 
+def test_initialize_sends_repo_client_info() -> None:
+    session, http = _session([])
+    session.initialize()
+    payload = http.posts[0][1]
+    assert isinstance(payload, dict)
+    params = payload["params"]
+    assert params["clientInfo"] == {"name": "career-hub-api", "version": "0.1"}
+
+
 def test_call_tool_parses_text_content_json() -> None:
     inner = json.dumps({"vagas": [{"id": 1}]})
     session, _ = _session([_tool_response({"content": [{"type": "text", "text": inner}]})])

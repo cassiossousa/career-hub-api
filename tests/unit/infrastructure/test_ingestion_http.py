@@ -75,6 +75,20 @@ def test_persistent_429_fails_after_bounded_retries() -> None:
     assert len(page_calls) == MAX_RATE_LIMIT_RETRIES + 1
 
 
+def test_user_agent_identifies_repo() -> None:
+    seen: dict[str, str] = {}
+
+    def handle(request: httpx.Request) -> httpx.Response:
+        if request.url.path == "/robots.txt":
+            return httpx.Response(404)
+        seen["ua"] = request.headers.get("user-agent", "")
+        return httpx.Response(200, text="ok")
+
+    client = _client(httpx.MockTransport(handle), [])
+    assert client.get_text(URL) == "ok"
+    assert seen["ua"].startswith("career-hub-api/")
+
+
 def test_non_429_error_does_not_retry() -> None:
     calls: list[str] = []
     sleeps: list[float] = []

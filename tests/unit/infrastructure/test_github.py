@@ -115,3 +115,13 @@ class TestGetReadme:
         client = client_with(handler)
         client.list_repos("octo")
         assert seen["auth"] == ""
+
+    def test_user_agent_identifies_repo(self) -> None:
+        seen: dict[str, str] = {}
+
+        def handler(request: httpx.Request) -> httpx.Response:
+            seen["ua"] = request.headers.get("user-agent", "")
+            return httpx.Response(200, json=[])
+
+        client_with(handler).list_repos("octo")
+        assert seen["ua"] == "career-hub-api"

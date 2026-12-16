@@ -98,6 +98,10 @@ def test_enable_docs_overrides_environment() -> None:
     assert _settings(environment="development", enable_docs=False).docs_enabled is False
 
 
+def test_otel_service_name_defaults_to_repo_name() -> None:
+    assert _settings().otel_service_name == "career-hub-api"
+
+
 def test_get_database_url_reads_env(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("DATABASE_URL", "postgres://u:p@h/db")
     assert get_database_url() == "postgresql+psycopg://u:p@h/db"
