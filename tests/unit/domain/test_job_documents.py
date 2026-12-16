@@ -122,7 +122,10 @@ class TestJobDraftSalaryAndDates:
 
     def test_naive_posted_at_message_names_field(self) -> None:
         with pytest.raises(val.DomainValidationError, match=r"^posted_at must be timezone-aware$"):
-            replace(_base_draft(), posted_at=datetime(2026, 1, 1))  # noqa: DTZ001
+            replace(
+                _base_draft(),
+                posted_at=datetime(2026, 1, 1, tzinfo=UTC).replace(tzinfo=None),
+            )
 
     def test_posted_at_equal_to_now_allowed(self, monkeypatch: pytest.MonkeyPatch) -> None:
         class _FixedDateTime(datetime):
