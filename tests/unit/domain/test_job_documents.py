@@ -128,7 +128,7 @@ class TestJobDraftSalaryAndDates:
         class _FixedDateTime(datetime):
             @classmethod
             def now(cls, tz: tzinfo | None = None) -> _FixedDateTime:
-                return cls(2026, 6, 1, tzinfo=UTC)
+                return cls(2026, 6, 1, tzinfo=tz or UTC)
 
         fixed = _FixedDateTime.now(UTC)
         monkeypatch.setattr(job_types, "datetime", _FixedDateTime)
