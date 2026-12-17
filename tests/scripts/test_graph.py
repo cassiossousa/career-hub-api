@@ -147,6 +147,29 @@ class TestR2SingleConsumerSymbols:
         _, r2 = evaluate(mods)
         assert len(r2) == 1
 
+    def test_single_consumer_symbol_in_shared_module_passes(self) -> None:
+        # _priv has one consumer but the module has two - the module earns
+        # its keep, so export granularity is not sprawl.
+        provider = _mod(
+            "src/job_tracker_api/domain/foo.py",
+            "job_tracker_api.domain.foo",
+            defs=("_priv", "pub"),
+        )
+        solo = _mod(
+            "src/job_tracker_api/domain/c0.py",
+            "job_tracker_api.domain.c0",
+            from_imports=[_from("job_tracker_api.domain.foo", "_priv")],
+            used=("_priv",),
+        )
+        other = _mod(
+            "src/job_tracker_api/domain/c1.py",
+            "job_tracker_api.domain.c1",
+            from_imports=[_from("job_tracker_api.domain.foo", "pub")],
+            used=("pub",),
+        )
+        _, r2 = evaluate({m.rel: m for m in [provider, solo, other]})
+        assert r2 == []
+
     def test_cross_directory_consumer_out_of_scope(self) -> None:
         provider = _mod(
             "src/job_tracker_api/domain/foo.py",
