@@ -4317,12 +4317,23 @@
       },
       "PortfolioSiteResponse": {
         "additionalProperties": false,
+        "description": "Site payload: per-locale documents plus GitHub-sourced projects.\n\n``projects`` is keyed by locale \u2014 each entry is the localized\n``GithubProject`` list for that locale, resolved from\n``README.<locale>.md`` siblings with base-README fallback (ADR 0047).\nEmpty when the GitHub feed is unavailable or unconfigured; the SPA\nfalls back to its bundled snapshot on non-2xx, not on empty projects.",
         "properties": {
           "documents": {
             "additionalProperties": {
               "$ref": "#/components/schemas/PortfolioSiteDocumentSchema"
             },
             "title": "Documents",
+            "type": "object"
+          },
+          "projects": {
+            "additionalProperties": {
+              "items": {
+                "$ref": "#/components/schemas/GithubProjectSchema"
+              },
+              "type": "array"
+            },
+            "title": "Projects",
             "type": "object"
           }
         },
@@ -11404,7 +11415,23 @@
     },
     "/api/github/projects": {
       "get": {
+        "description": "Featured projects localized for ``locale``.\n\nEditorial fields resolve from ``README.<locale>.md`` when present,\nfalling back per-field to the default README (ADR 0047).",
         "operationId": "get_github_projects_api_github_projects_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "locale",
+            "required": false,
+            "schema": {
+              "default": "en",
+              "maxLength": 16,
+              "minLength": 2,
+              "pattern": "^[a-z]{2}(-[A-Za-z]{2})?$",
+              "title": "Locale",
+              "type": "string"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "content": {
@@ -11415,6 +11442,16 @@
               }
             },
             "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Request validation failed"
           },
           "500": {
             "content": {
@@ -14180,7 +14217,7 @@
     },
     "/api/portfolio/site": {
       "get": {
-        "description": "Public read: all locale documents shaped for the portfolio site.\n\nUnlike ``GET /api/portfolio`` this is unauthenticated and strips\n``projects`` (served by ``/api/github/projects``), ``filters``, and\ntimestamps. 404 when no portfolio exists \u2014 the site falls back to its\nbundled snapshot on any non-2xx.",
+        "description": "Public read: all locale documents shaped for the portfolio site.\n\nUnlike ``GET /api/portfolio`` this is unauthenticated and strips\n``filters`` and timestamps. ``projects`` carries the GitHub-sourced\nproject feed localized per document locale (plus the base locale) \u2014\nGitHub remains the project source of truth (ADR 0041, amended by\nADR 0047). 404 when no portfolio exists \u2014 the site falls back to its\nbundled snapshot on any non-2xx.",
         "operationId": "get_portfolio_site_api_portfolio_site_get",
         "responses": {
           "200": {

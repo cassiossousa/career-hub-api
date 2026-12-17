@@ -45,12 +45,15 @@ class StubSource:
         self,
         repos: tuple[GithubRepo, ...] = (),
         readmes: dict[str, str | None] | None = None,
+        localized_readmes: dict[tuple[str, str], str | None] | None = None,
         fail: bool = False,
     ) -> None:
         self.repos = repos
         self.readmes = readmes or {}
+        self.localized_readmes = localized_readmes or {}
         self.fail = fail
         self.readme_calls: list[tuple[str, str]] = []
+        self.variant_calls: list[tuple[str, str, str]] = []
 
     def list_repos(self, username: str) -> tuple[GithubRepo, ...]:
         if self.fail:
@@ -62,6 +65,12 @@ class StubSource:
         if self.fail:
             raise GithubApiError("boom")
         return self.readmes.get(name)
+
+    def get_readme_variant(self, owner: str, name: str, filename: str) -> str | None:
+        self.variant_calls.append((owner, name, filename))
+        if self.fail:
+            raise GithubApiError("boom")
+        return self.localized_readmes.get((name, filename))
 
 
 class TestNormalize:
@@ -102,6 +111,16 @@ class TestNormalize:
 
     def test_frontmatter_featured_flag(self) -> None:
         project = normalize_repo(repo(topics=("resume",)), "---\nfeatured: true\n---\n")
+        assert project.featured is True
+
+    def test_frontmatter_topics_cannot_erase_repo_featured_marker(self) -> None:
+        """Regression: frontmatter ``topics:`` replaces repo topics for display,
+        but the curation marker must still come from the repo itself."""
+        project = normalize_repo(
+            repo(topics=("resume", "python")),
+            "---\ntopics: [react]\n---\n",
+        )
+        assert project.topics == ("react",)
         assert project.featured is True
 
 
@@ -171,3 +190,107 @@ class TestService:
         )
         (project,) = service.list_projects()
         assert isinstance(project, GithubProject)
+
+
+class TestLocalizedProjects:
+    BASE_README = """---
+summary:
+  - Base summary
+highlights:
+  - Base highlight
+---
+# demo-app
+
+Base description.
+"""
+    PT_README = """---
+summary:
+  - Resumo traduzido
+---
+# demo-app
+
+Descrição traduzida.
+"""
+
+    def test_localized_fields_override_with_fallback(self) -> None:
+        source = StubSource(
+            repos=(repo(topics=("featured",)),),
+            readmes={"demo-app": self.BASE_README},
+            localized_readmes={("demo-app", "README.pt-BR.md"): self.PT_README},
+        )
+        service = GithubProjectsService(source, username="octo")
+        (project,) = service.list_projects("pt-BR")
+        assert project.summary == ("Resumo traduzido",)
+        # highlights missing from the localized README fall back to base.
+        assert project.highlights == ("Base highlight",)
+        assert project.description == "Descrição traduzida."
+        assert project.technologies  # locale-neutral fields untouched
+        assert source.variant_calls == [("octo", "demo-app", "README.pt-BR.md")]
+
+    def test_base_locale_fetches_no_variant(self) -> None:
+        source = StubSource(
+            repos=(repo(topics=("featured",)),),
+            readmes={"demo-app": self.BASE_README},
+        )
+        service = GithubProjectsService(source, username="octo")
+        service.list_projects()
+        assert source.variant_calls == []
+
+    def test_missing_variant_falls_back_to_base(self) -> None:
+        source = StubSource(
+            repos=(repo(topics=("featured",)),),
+            readmes={"demo-app": self.BASE_README},
+        )
+        service = GithubProjectsService(source, username="octo")
+        (project,) = service.list_projects("pt-BR")
+        assert project.summary == ("Base summary",)
+        assert project.description == "Base description."
+
+    def test_variant_failure_degrades_to_base(self) -> None:
+        class FlakyVariant(StubSource):
+            def get_readme_variant(self, owner: str, name: str, filename: str) -> str | None:
+                raise GithubApiError("variant boom")
+
+        source = FlakyVariant(
+            repos=(repo(topics=("featured",)),),
+            readmes={"demo-app": self.BASE_README},
+        )
+        service = GithubProjectsService(source, username="octo")
+        (project,) = service.list_projects("pt-BR")
+        assert project.summary == ("Base summary",)
+
+    def test_cache_is_per_locale(self) -> None:
+        source = StubSource(
+            repos=(repo(topics=("featured",)),),
+            readmes={"demo-app": self.BASE_README},
+            localized_readmes={("demo-app", "README.pt-BR.md"): self.PT_README},
+        )
+        now = [0.0]
+        service = GithubProjectsService(
+            source, username="octo", ttl_seconds=60, clock=lambda: now[0]
+        )
+        en = service.list_projects("en")
+        pt = service.list_projects("pt-BR")
+        assert en[0].summary == ("Base summary",)
+        assert pt[0].summary == ("Resumo traduzido",)
+        now[0] = 30.0
+        source.repos = ()
+        assert service.list_projects("en") == en
+        assert service.list_projects("pt-BR") == pt
+
+    def test_stale_served_per_locale(self) -> None:
+        source = StubSource(
+            repos=(repo(topics=("featured",)),),
+            readmes={"demo-app": self.BASE_README},
+        )
+        now = [0.0]
+        service = GithubProjectsService(
+            source, username="octo", ttl_seconds=60, clock=lambda: now[0]
+        )
+        first = service.list_projects("pt-BR")
+        now[0] = 120.0
+        source.fail = True
+        assert service.list_projects("pt-BR") == first
+        # A locale with no warm cache still raises on cold failure.
+        with pytest.raises(GithubProjectsUnavailableError):
+            service.list_projects("fr")

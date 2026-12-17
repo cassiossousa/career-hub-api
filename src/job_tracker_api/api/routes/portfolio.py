@@ -11,8 +11,13 @@ from typing import Annotated
 
 from fastapi import APIRouter, Depends, Query
 
-from job_tracker_api.api.dependencies import get_portfolio_service, require_api_key
+from job_tracker_api.api.dependencies import (
+    get_github_projects_service_optional,
+    get_portfolio_service,
+    require_api_key,
+)
 from job_tracker_api.api.schemas import (
+    GithubProjectSchema,
     PortfolioDocument,
     PortfolioLanguagePublicResponse,
     PortfolioLanguagesResponse,
@@ -23,12 +28,18 @@ from job_tracker_api.api.schemas import (
 )
 from job_tracker_api.api.schemas.portfolio import LocaleSchema
 from job_tracker_api.api.session_route import SessionCommitRoute
+from job_tracker_api.domain.github_projects import (
+    BASE_LOCALE,
+    GithubProjectsNotConfiguredError,
+    GithubProjectsUnavailableError,
+)
 from job_tracker_api.domain.portfolio import (
     Portfolio,
     PortfolioContent,
     PortfolioFilters,
 )
 from job_tracker_api.domain.validation import PortfolioNotFoundError
+from job_tracker_api.services.github_projects import GithubProjectsService
 from job_tracker_api.services.portfolio import PortfolioService
 
 router = APIRouter(dependencies=[Depends(require_api_key)], route_class=SessionCommitRoute)
@@ -131,21 +142,52 @@ def _site_document(content: PortfolioContent, locale: str) -> PortfolioSiteDocum
     return PortfolioSiteDocumentSchema.model_validate(data)
 
 
+def _site_projects(
+    github: GithubProjectsService | None, locales: list[str]
+) -> dict[str, list[GithubProjectSchema]]:
+    """Localized GitHub projects per site locale; degradable to empty.
+
+    Documents are the critical payload — a missing service, missing
+    ``GITHUB_USERNAME``, or an upstream failure yields an empty/partial
+    map rather than failing the whole site read (ADR 0047).
+    """
+    if github is None:
+        return {}
+    projects: dict[str, list[GithubProjectSchema]] = {}
+    for locale in locales:
+        try:
+            feed = github.list_projects(locale)
+        except (GithubProjectsNotConfiguredError, GithubProjectsUnavailableError):
+            continue
+        projects[locale] = [
+            GithubProjectSchema.model_validate(project.to_dict()) for project in feed
+        ]
+    return projects
+
+
 @public_router.get(
     "/api/portfolio/site",
     response_model=PortfolioSiteResponse,
     responses=error_response_docs(404, 500),
 )
-def get_portfolio_site(service: PortfolioServiceDep) -> PortfolioSiteResponse:
+def get_portfolio_site(
+    service: PortfolioServiceDep,
+    github: Annotated[
+        GithubProjectsService | None, Depends(get_github_projects_service_optional)
+    ] = None,
+) -> PortfolioSiteResponse:
     """Public read: all locale documents shaped for the portfolio site.
 
     Unlike ``GET /api/portfolio`` this is unauthenticated and strips
-    ``projects`` (served by ``/api/github/projects``), ``filters``, and
-    timestamps. 404 when no portfolio exists — the site falls back to its
+    ``filters`` and timestamps. ``projects`` carries the GitHub-sourced
+    project feed localized per document locale (plus the base locale) —
+    GitHub remains the project source of truth (ADR 0041, amended by
+    ADR 0047). 404 when no portfolio exists — the site falls back to its
     bundled snapshot on any non-2xx.
     """
     portfolio = service.get_portfolio()
     documents = {
         locale: _site_document(content, locale) for locale, content in portfolio.documents.items()
     }
-    return PortfolioSiteResponse(documents=documents)
+    locales = sorted({*documents, BASE_LOCALE})
+    return PortfolioSiteResponse(documents=documents, projects=_site_projects(github, locales))

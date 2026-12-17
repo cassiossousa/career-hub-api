@@ -13,6 +13,7 @@ from job_tracker_api.api.schemas.common import (
     SkillGroupName,
     str_enum,
 )
+from job_tracker_api.api.schemas.github import GithubProjectSchema
 from job_tracker_api.domain.jobs import JobArea, JobLevel
 from job_tracker_api.domain.portfolio import (
     COMPANY_MAX_LENGTH,
@@ -217,4 +218,14 @@ class PortfolioSiteDocumentSchema(ApiModel):
 
 
 class PortfolioSiteResponse(ApiModel):
+    """Site payload: per-locale documents plus GitHub-sourced projects.
+
+    ``projects`` is keyed by locale — each entry is the localized
+    ``GithubProject`` list for that locale, resolved from
+    ``README.<locale>.md`` siblings with base-README fallback (ADR 0047).
+    Empty when the GitHub feed is unavailable or unconfigured; the SPA
+    falls back to its bundled snapshot on non-2xx, not on empty projects.
+    """
+
     documents: dict[str, PortfolioSiteDocumentSchema]
+    projects: dict[str, list[GithubProjectSchema]] = Field(default_factory=dict)

@@ -83,3 +83,22 @@ Does things.
     def test_malformed_yaml_frontmatter_is_ignored(self) -> None:
         readme = "---\n: bad: yaml: [\n---\n## Project Summary\n\n- Bullet\n"
         assert parse_readme(readme).summary == ("Bullet",)
+
+    def test_locale_switcher_and_title_heading_are_not_description(self) -> None:
+        readme = """---
+title: demo
+---
+[English](README.md) | [Português (pt-BR)](README.pt-BR.md)
+
+# demo
+
+Real description line.
+"""
+        assert parse_readme(readme).description == "Real description line."
+
+    def test_switcher_with_extra_prose_is_description(self) -> None:
+        readme = """[English](README.md) | [Português (pt-BR)](README.pt-BR.md)
+
+A normal intro line.
+"""
+        assert parse_readme(readme).description == "A normal intro line."
