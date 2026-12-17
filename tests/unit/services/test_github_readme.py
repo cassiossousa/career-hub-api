@@ -2,7 +2,31 @@
 
 from __future__ import annotations
 
-from job_tracker_api.services.github_readme import parse_readme
+from typing import TypedDict, Unpack
+
+from job_tracker_api.domain.github_projects import GithubRepo
+from job_tracker_api.services.github_readme import normalize_repo, parse_readme
+
+
+class RepoOverrides(TypedDict, total=False):
+    html_url: str
+    description: str | None
+    homepage: str | None
+    stargazers_count: int
+    language: str | None
+    topics: tuple[str, ...]
+
+
+def repo(name: str = "demo-app", **overrides: Unpack[RepoOverrides]) -> GithubRepo:
+    return GithubRepo(
+        name=name,
+        html_url=overrides.get("html_url", "https://github.com/octo/demo-app"),
+        description=overrides.get("description", "A demo"),
+        homepage=overrides.get("homepage", ""),
+        stargazers_count=overrides.get("stargazers_count", 10),
+        language=overrides.get("language", "TypeScript"),
+        topics=overrides.get("topics", ("featured", "resume", "react")),
+    )
 
 
 class TestParseReadme:
@@ -102,3 +126,54 @@ Real description line.
 A normal intro line.
 """
         assert parse_readme(readme).description == "A normal intro line."
+
+
+class TestNormalize:
+    def test_frontmatter_wins_over_repo_metadata(self) -> None:
+        project = normalize_repo(repo(), "---\ntitle: T\n---\n")
+        assert project.slug == "demo-app"
+        assert project.title == "T"
+        assert project.repo_url == "https://github.com/octo/demo-app"
+        assert project.stars == 10
+        assert project.featured is True  # 'featured' in topics
+
+    def test_fallbacks_without_readme(self) -> None:
+        project = normalize_repo(
+            repo(
+                homepage="https://demo.example.com",
+                topics=("featured", "react", "typescript"),
+                language="Python",
+            ),
+            None,
+        )
+        assert project.title == "demo-app"
+        assert project.description == "A demo"
+        assert project.demo_url == "https://demo.example.com"
+        assert project.technologies == ("Python", "react", "typescript")
+        assert project.summary == ()
+        assert project.featured is True
+
+    def test_tech_stack_excludes_curation_topics(self) -> None:
+        project = normalize_repo(
+            repo(language=None, topics=("featured", "resume", "portfolio", "demo", "go")),
+            None,
+        )
+        assert project.technologies == ("go",)
+
+    def test_zero_stars_becomes_none(self) -> None:
+        project = normalize_repo(repo(stargazers_count=0), None)
+        assert project.stars is None
+
+    def test_frontmatter_featured_flag(self) -> None:
+        project = normalize_repo(repo(topics=("resume",)), "---\nfeatured: true\n---\n")
+        assert project.featured is True
+
+    def test_frontmatter_topics_ignored_repo_topics_win(self) -> None:
+        """Topics come only from the GitHub repo Topics section; a frontmatter
+        ``topics:`` field is ignored for display."""
+        project = normalize_repo(
+            repo(topics=("resume", "python")),
+            "---\ntopics: [react]\n---\n",
+        )
+        assert project.topics == ("resume", "python")
+        assert project.featured is True
