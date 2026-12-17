@@ -1,4 +1,7 @@
-"""Import-graph resolution and R1/R2 rules for the single-use gate."""
+"""Import-graph resolution and the R1 rule for the single-use gate.
+
+R2 lives in ``scripts.single_use.r2``; ``evaluate`` wires both together.
+"""
 
 from __future__ import annotations
 
@@ -7,6 +10,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from scripts.single_use.model import Module, _FromImport, _Imp
+from scripts.single_use.r2 import _r2_lines
 
 MIN_CONSUMERS = 2
 MODULE_NAME = "<module>"
@@ -295,76 +299,6 @@ def _r1_lines(modules: dict[str, Module]) -> list[str]:
     return lines
 
 
-def _is_data_module(module: Module) -> bool:
-    """Pure-table modules (assignments only, no funcs/classes) are declarative
-    data — lexicons, stopword lists, bound tables — not inlinable helpers."""
-    return bool(module.defs) and all(k == "assign" for k in module.def_kinds.values())
-
-
-def _r2_in_scope(provider_rel: str, consumer_rel: str) -> bool:
-    """Same-directory siblings only, minus boundary layers.
-
-    ``api/`` is the HTTP contract surface, ``services/`` is the app-layer
-    boundary consumed by routes/factory, and the ``infrastructure/`` root
-    holds wiring plus the fetcher/parser plugin registry — a single consumer
-    is legitimate in all three. Deeper infrastructure packages (``ats/``,
-    ``repositories/``, …) are internal implementation where single-use
-    helpers are the actual smell.
-    """
-    if Path(provider_rel).parent != Path(consumer_rel).parent:
-        return False
-    if consumer_rel == "src/job_tracker_api/infrastructure/ats/gateway.py":
-        # ATS provider modules expose ``inspect`` to the gateway dispatcher —
-        # the plugin registry boundary, one consumer by design.
-        return False
-    if provider_rel.startswith("src/job_tracker_api/api/"):
-        return False
-    if provider_rel.startswith("src/job_tracker_api/services/"):
-        return False
-    if provider_rel.startswith("src/job_tracker_api/infrastructure/"):
-        # Direct children of infrastructure/ are wiring plus the
-        # fetcher/parser plugin registry; only subpackages count.
-        inner = provider_rel.removeprefix("src/job_tracker_api/infrastructure/")
-        return "/" in inner
-    return True
-
-
-def _r2_exempt(provider: Module, key: str, consumer_rel: str) -> bool:
-    return (
-        not provider.target
-        or provider.is_test
-        or _is_data_module(provider)
-        or not _r2_in_scope(key, consumer_rel)
-    )
-
-
-def _r2_line(
-    modules: dict[str, Module],
-    key: str,
-    name: str,
-    consumers: set[str],
-) -> str | None:
-    # Test files legitimately poke internals (white-box); R2 measures
-    # production coupling only.
-    prod_consumers = {c for c in consumers if not c.startswith("tests/")}
-    if len(prod_consumers) != 1 or name not in modules[key].defs:
-        return None
-    provider = modules[key]
-    consumer_rel = next(iter(prod_consumers))
-    if _r2_exempt(provider, key, consumer_rel):
-        return None
-    return f"{provider.rel}:{name} (only consumer: {consumer_rel})"
-
-
-def _r2_lines(modules: dict[str, Module]) -> list[str]:
-    lines: list[str] = []
-    for (key, name), consumers in sorted(_used_by.items()):
-        line = _r2_line(modules, key, name, consumers)
-        if line is not None:
-            lines.append(line)
-    return lines
-
-
 def evaluate(modules: dict[str, Module]) -> tuple[list[str], list[str]]:
     """Return (r1_violations, r2_violations) as report lines."""
     g = _Graph(modules=modules, by_dotted=_by_dotted(modules))
@@ -377,4 +311,4 @@ def evaluate(modules: dict[str, Module]) -> tuple[list[str], list[str]]:
         _pass1(g, consumer)
     for consumer in modules.values():
         _resolve_edges(g, consumer)
-    return _r1_lines(modules), _r2_lines(modules)
+    return _r1_lines(modules), _r2_lines(modules, _used_by)
