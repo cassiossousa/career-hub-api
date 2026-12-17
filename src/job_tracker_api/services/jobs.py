@@ -1,11 +1,18 @@
-"""Job service: list/get/create/update/stats with preset-profile merging."""
+"""Job service: list/get/create/update/stats plus user annotations."""
 
 from __future__ import annotations
 
 from dataclasses import replace
+from datetime import UTC, datetime
 
 from job_tracker_api.domain.applications import Application, ApplicationRepository
 from job_tracker_api.domain.job_dedup import DuplicateGroup, find_duplicate_groups
+from job_tracker_api.domain.job_notes import (
+    JobNote,
+    JobNoteDraft,
+    JobNoteNotFoundError,
+    JobNoteRepository,
+)
 from job_tracker_api.domain.jobs import (
     Job,
     JobDraft,
@@ -19,6 +26,7 @@ from job_tracker_api.domain.validation import (
     DomainValidationError,
     DuplicateJobError,
     JobId,
+    JobNoteId,
     JobNotFoundError,
 )
 
@@ -49,10 +57,12 @@ class JobService:
         jobs: JobRepository,
         portfolio: PortfolioRepository,
         applications: ApplicationRepository,
+        notes: JobNoteRepository,
     ) -> None:
         self._jobs = jobs
         self._portfolio = portfolio
         self._applications = applications
+        self._notes = notes
 
     def list_jobs(
         self,
@@ -108,6 +118,40 @@ class JobService:
 
     def stats(self) -> JobStats:
         return self._jobs.stats()
+
+    def set_favorite(self, job_id: JobId, favorite: bool) -> Job:
+        job = self._jobs.set_favorite(job_id, favorite)
+        if job is None:
+            raise JobNotFoundError(f"job {job_id} not found")
+        return self._with_application(job)
+
+    def discard(self, job_id: JobId) -> Job:
+        return self._set_discarded(job_id, datetime.now(UTC))
+
+    def restore(self, job_id: JobId) -> Job:
+        return self._set_discarded(job_id, None)
+
+    def _set_discarded(self, job_id: JobId, discarded_at: datetime | None) -> Job:
+        job = self._jobs.set_discarded(job_id, discarded_at)
+        if job is None:
+            raise JobNotFoundError(f"job {job_id} not found")
+        return self._with_application(job)
+
+    def add_note(self, job_id: JobId, body: str) -> JobNote:
+        self._require_job(job_id)
+        return self._notes.add(JobNoteDraft(job_id=job_id, body=body))
+
+    def list_notes(self, job_id: JobId) -> tuple[JobNote, ...]:
+        self._require_job(job_id)
+        return self._notes.list_by_job(job_id)
+
+    def delete_note(self, note_id: JobNoteId) -> None:
+        if not self._notes.delete(note_id):
+            raise JobNoteNotFoundError(f"job note {note_id} not found")
+
+    def _require_job(self, job_id: JobId) -> None:
+        if self._jobs.get(job_id) is None:
+            raise JobNotFoundError(f"job {job_id} not found")
 
     def find_duplicates(self, *, limit: int) -> tuple[DuplicateGroup, ...]:
         """Advisory cross-source duplicate scan over the newest ``limit`` jobs."""

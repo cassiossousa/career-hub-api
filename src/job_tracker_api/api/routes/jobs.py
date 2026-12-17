@@ -6,6 +6,7 @@ from dataclasses import dataclass
 from typing import Annotated, Literal
 
 from fastapi import APIRouter, Depends, Path, Query, status
+from pydantic import BaseModel, Field
 
 from job_tracker_api.api.dependencies import get_job_service, require_api_key
 from job_tracker_api.api.schemas import (
@@ -23,6 +24,7 @@ from job_tracker_api.api.session_route import SessionCommitRoute
 from job_tracker_api.domain.jobs import (
     MAX_AGE_DAYS,
     JobArea,
+    JobDiscardedFilter,
     JobFilter,
     JobLevel,
     JobSortOrder,
@@ -66,6 +68,8 @@ class JobListRefinements:
     max_age_days: int | None
     sort: JobSortOrder
     tag: str | None
+    favorite: bool | None
+    discarded: JobDiscardedFilter
 
 
 def _job_list_page(
@@ -85,17 +89,25 @@ def _job_list_scope(
     return JobListScope(source=source, level=level, area=area, location=location)
 
 
+class JobListRefinementsQuery(BaseModel):
+    remote_only: bool | None = Field(default=None, alias="remoteOnly")
+    max_age_days: int | None = Field(default=None, alias="maxAgeDays", ge=1, le=MAX_AGE_DAYS)
+    sort: JobSortOrder = JobSortOrder.POSTED_DESC
+    tag: str | None = None
+    favorite: bool | None = None
+    discarded: JobDiscardedFilter = JobDiscardedFilter.EXCLUDE
+
+
 def _job_list_refinements(
-    remote_only: Annotated[bool | None, Query(alias="remoteOnly")] = None,
-    max_age_days: Annotated[int | None, Query(alias="maxAgeDays", ge=1, le=MAX_AGE_DAYS)] = None,
-    sort: JobSortOrder = JobSortOrder.POSTED_DESC,
-    tag: str | None = None,
+    query: Annotated[JobListRefinementsQuery, Query()],
 ) -> JobListRefinements:
     return JobListRefinements(
-        remote_only=remote_only,
-        max_age_days=max_age_days,
-        sort=sort,
-        tag=tag,
+        remote_only=query.remote_only,
+        max_age_days=query.max_age_days,
+        sort=query.sort,
+        tag=query.tag,
+        favorite=query.favorite,
+        discarded=query.discarded,
     )
 
 
@@ -151,6 +163,8 @@ def list_jobs(
         max_age_days=refinements.max_age_days,
         sort=refinements.sort,
         tag=refinements.tag,
+        favorite_only=refinements.favorite is True,
+        discarded=refinements.discarded,
     )
     jobs, total = service.list_jobs(
         filters=filters, limit=page.limit, offset=page.offset, preset=page.preset

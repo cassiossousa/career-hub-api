@@ -190,6 +190,27 @@ class TestValidationEdges:
                 }
             )
 
+    def test_clean_labels_boundaries_and_normalization(self) -> None:
+        max_locales = {
+            f"{chr(97 + i // 26)}{chr(97 + i % 26)}": "x"
+            for i in range(val.MAX_SKILL_LABEL_LOCALES)
+        }
+        assert len(val.clean_labels(max_locales)) == val.MAX_SKILL_LABEL_LOCALES
+        assert val.clean_labels({"en": "x" * val.SKILL_LABEL_MAX_LENGTH}) == {
+            "en": "x" * val.SKILL_LABEL_MAX_LENGTH
+        }
+
+        result = val.clean_labels({"en": "x"})
+        assert isinstance(result, MappingProxyType)
+
+        # Locale keys are cleaned like values; NULs are stripped everywhere.
+        assert dict(val.clean_labels({" en ": "Hi\x00 there ", "pt-BR": "Oi"})) == {
+            "en": "Hi there",
+            "pt-BR": "Oi",
+        }
+        # Keys colliding after cleaning: last write wins, count stays bounded.
+        assert dict(val.clean_labels({"en": "first", " en ": "second"})) == {"en": "second"}
+
     def test_as_mapping_and_as_opt_int(self) -> None:
         assert val.as_mapping({"a": 1}) == {"a": 1}
         bad_values: list[object] = [[], "x", 5]

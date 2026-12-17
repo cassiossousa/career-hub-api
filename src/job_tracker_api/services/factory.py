@@ -26,6 +26,7 @@ from job_tracker_api.infrastructure.repositories import (
     SqlAlchemyFilterPresetRepository,
     SqlAlchemyIngestionRunRepository,
     SqlAlchemyInterviewRepository,
+    SqlAlchemyJobNoteRepository,
     SqlAlchemyJobRepository,
     SqlAlchemyOfferRepository,
     SqlAlchemyPortfolioRepository,
@@ -75,6 +76,7 @@ def build_job_service(session: Session) -> JobService:
         SqlAlchemyJobRepository(session),
         _portfolio_repo(session),
         _application_repo(session),
+        SqlAlchemyJobNoteRepository(session),
     )
 
 

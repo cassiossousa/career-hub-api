@@ -51,6 +51,7 @@ class JobModel(Base):
         sa.Index("ix_jobs_posted_at", "posted_at"),
         sa.Index("ix_jobs_last_seen_at", "last_seen_at"),
         sa.Index("ix_jobs_closed_at", "closed_at"),
+        sa.Index("ix_jobs_discarded_at", "discarded_at"),
         sa.CheckConstraint("salary_min IS NULL OR salary_min >= 0", name="ck_jobs_salary_min"),
         sa.CheckConstraint("salary_max IS NULL OR salary_max >= 0", name="ck_jobs_salary_max"),
         sa.CheckConstraint(
@@ -90,6 +91,10 @@ class JobModel(Base):
         JSONB, nullable=False, default=list
     )
     filter_result: Mapped[str] = mapped_column(sa.Text, nullable=False, default="unevaluated")
+    is_favorite: Mapped[bool] = mapped_column(
+        sa.Boolean, nullable=False, default=False, server_default=sa.false()
+    )
+    discarded_at: Mapped[datetime | None] = mapped_column(UtcDateTime)
     tags: Mapped[list[str]] = mapped_column(
         ARRAY(sa.Text), nullable=False, server_default=sa.text("'{}'::text[]")
     )

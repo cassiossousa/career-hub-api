@@ -89,6 +89,14 @@ class JobFilterResult(StrEnum):
     FILTERED_AGE = "filtered_age"
 
 
+class JobDiscardedFilter(StrEnum):
+    """How ``GET /api/jobs`` treats soft-discarded postings."""
+
+    EXCLUDE = "exclude"
+    ONLY = "only"
+    INCLUDE = "include"
+
+
 # Salary columns are sa.Integer (Postgres int4); values above this overflow
 # at the DB layer. Domain rejects them first so the API returns 422, not 500.
 MAX_SALARY_VALUE = 2_147_483_647

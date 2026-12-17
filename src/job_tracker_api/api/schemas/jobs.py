@@ -16,6 +16,7 @@ from job_tracker_api.api.schemas.common import (
     str_enum,
 )
 from job_tracker_api.domain.applications import ApplicationStatus
+from job_tracker_api.domain.job_notes import JOB_NOTE_BODY_MAX_LENGTH
 from job_tracker_api.domain.jobs import (
     COMPANY_MAX_LENGTH,
     CONTRACT_TYPE_MAX_LENGTH,
@@ -133,6 +134,23 @@ class JobResponse(ApiModel):
     application_status: Annotated[
         ApplicationStatus | None, BeforeValidator(str_enum(ApplicationStatus))
     ] = None
+    is_favorite: bool = False
+    discarded_at: datetime | None = None
+
+
+class JobNoteCreate(ApiModel):
+    body: str = Field(min_length=1, max_length=JOB_NOTE_BODY_MAX_LENGTH)
+
+
+class JobNoteResponse(ApiModel):
+    id: int
+    job_id: int
+    body: str
+    created_at: datetime
+
+
+class JobNoteListResponse(ApiModel):
+    notes: tuple[JobNoteResponse, ...]
 
 
 class JobListResponse(ApiModel):

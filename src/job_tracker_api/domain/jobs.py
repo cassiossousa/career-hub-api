@@ -31,6 +31,7 @@ from job_tracker_api.domain.job_types import (
     TITLE_MAX_LENGTH,
     URL_MAX_LENGTH,
     JobArea,
+    JobDiscardedFilter,
     JobFilterResult,
     JobLevel,
     JobSortOrder,
@@ -63,6 +64,7 @@ __all__ = [
     "URL_MAX_LENGTH",
     "Job",
     "JobArea",
+    "JobDiscardedFilter",
     "JobDraft",
     "JobFilter",
     "JobFilterResult",
@@ -109,6 +111,9 @@ class Job:
     application_id: ApplicationId | None = None
     application_status: ApplicationStatus | None = None
     salary_period: SalaryPeriod = SalaryPeriod.UNKNOWN
+    # User annotations: favorite star and soft-discard timestamp (trash).
+    is_favorite: bool = False
+    discarded_at: datetime | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -130,6 +135,8 @@ class JobFilter:
     remote_only: bool | None = None
     max_age_days: int | None = None
     tag: str | None = None
+    favorite_only: bool = False
+    discarded: JobDiscardedFilter = JobDiscardedFilter.EXCLUDE
     sort: JobSortOrder = JobSortOrder.POSTED_DESC
 
     def __post_init__(self) -> None:
@@ -137,6 +144,7 @@ class JobFilter:
         object.__setattr__(self, "level", _as_enum(self.level, JobLevel))
         object.__setattr__(self, "area", _as_enum(self.area, JobArea))
         object.__setattr__(self, "sort", _as_enum(self.sort, JobSortOrder))
+        object.__setattr__(self, "discarded", _as_enum(self.discarded, JobDiscardedFilter))
         object.__setattr__(self, "levels", as_enum_tuple(self.levels, JobLevel))
         object.__setattr__(self, "areas", as_enum_tuple(self.areas, JobArea))
         object.__setattr__(

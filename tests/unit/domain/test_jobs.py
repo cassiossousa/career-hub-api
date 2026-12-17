@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from dataclasses import replace
 from datetime import UTC, datetime
+from typing import cast
 
 import pytest
 
@@ -180,3 +181,22 @@ class TestJobDomain:
         assert make_job(1).salary_period is job_domain.SalaryPeriod.UNKNOWN
         patched = replace(make_job(1), salary_period=job_domain.SalaryPeriod.MONTHLY)
         assert patched.salary_period is job_domain.SalaryPeriod.MONTHLY
+
+    def test_filter_annotation_fields_defaults_and_coercion(self) -> None:
+        default = job_domain.JobFilter()
+        assert default.favorite_only is False
+        assert default.discarded is job_domain.JobDiscardedFilter.EXCLUDE
+
+        f = job_domain.JobFilter(
+            favorite_only=True, discarded=cast(job_domain.JobDiscardedFilter, "only")
+        )
+        assert f.favorite_only is True
+        assert f.discarded is job_domain.JobDiscardedFilter.ONLY
+
+        restored = job_domain.JobFilter(discarded=job_domain.JobDiscardedFilter.INCLUDE)
+        assert restored.discarded is job_domain.JobDiscardedFilter.INCLUDE
+
+    def test_job_entity_annotation_defaults(self) -> None:
+        job = make_job(1)
+        assert job.is_favorite is False
+        assert job.discarded_at is None

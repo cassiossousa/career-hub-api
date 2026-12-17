@@ -22,6 +22,7 @@ from job_tracker_api.api.routes import (
     health,
     ingestion,
     interviews,
+    job_annotations,
     jobs,
     matching,
     offers,
@@ -67,6 +68,7 @@ def _add_middleware(app: FastAPI, resolved: Settings) -> None:
 def _include_routers(app: FastAPI) -> None:
     app.include_router(health.router)
     app.include_router(jobs.router)
+    app.include_router(job_annotations.router)
     app.include_router(applications.router)
     app.include_router(portfolio.router)
     app.include_router(portfolio.public_router)

@@ -28,6 +28,7 @@ from job_tracker_api.domain.github_projects import (
 )
 from job_tracker_api.domain.ingestion import IngestionRunNotFoundError
 from job_tracker_api.domain.interviews import InterviewNotFoundError
+from job_tracker_api.domain.job_notes import JobNoteNotFoundError
 from job_tracker_api.domain.offers import OfferNotFoundError
 from job_tracker_api.domain.profile_facts import ProfileFactNotFoundError
 from job_tracker_api.domain.resumes import ResumeLockedError, ResumeNotFoundError
@@ -126,27 +127,30 @@ async def domain_validation_handler(request: Request, exc: Exception) -> JSONRes
     )
 
 
-_NOT_FOUND_ERRORS = (
-    JobNotFoundError,
-    PortfolioNotFoundError,
-    ApplicationNotFoundError,
-    InterviewNotFoundError,
-    ContactNotFoundError,
-    CoverLetterNotFoundError,
-    FilterPresetNotFoundError,
-    IngestionRunNotFoundError,
-    TouchpointNotFoundError,
-    OfferNotFoundError,
-    ProfileFactNotFoundError,
-    ResumeNotFoundError,
-    SkillGroupNotFoundError,
-    SkillNotFoundError,
-    ApplyRunNotFoundError,
+_NOT_FOUND_ERRORS = frozenset(
+    (
+        JobNotFoundError,
+        PortfolioNotFoundError,
+        ApplicationNotFoundError,
+        InterviewNotFoundError,
+        ContactNotFoundError,
+        CoverLetterNotFoundError,
+        FilterPresetNotFoundError,
+        IngestionRunNotFoundError,
+        JobNoteNotFoundError,
+        TouchpointNotFoundError,
+        OfferNotFoundError,
+        ProfileFactNotFoundError,
+        ResumeNotFoundError,
+        SkillGroupNotFoundError,
+        SkillNotFoundError,
+        ApplyRunNotFoundError,
+    )
 )
 
 
 async def not_found_handler(request: Request, exc: Exception) -> JSONResponse:
-    if not isinstance(exc, _NOT_FOUND_ERRORS):
+    if not any(isinstance(exc, not_found) for not_found in _NOT_FOUND_ERRORS):
         raise exc
     return _error_response(ErrorSpec(status.HTTP_404_NOT_FOUND, "not_found", str(exc)))
 

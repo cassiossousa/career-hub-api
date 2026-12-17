@@ -21,6 +21,7 @@ BIGINT_MAX = 9_223_372_036_854_775_807
 ID_MAX = 9_007_199_254_740_991
 
 JobId = NewType("JobId", int)
+JobNoteId = NewType("JobNoteId", int)
 ApplicationId = NewType("ApplicationId", int)
 ApplicationEventId = NewType("ApplicationEventId", int)
 InterviewId = NewType("InterviewId", int)
