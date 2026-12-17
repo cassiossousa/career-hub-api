@@ -43,6 +43,7 @@ STEPS: list[Step] = [
     Step("complexity gate", [sys.executable, "scripts/check_complexity.py"]),
     Step("migration lint", [sys.executable, "scripts/check_migrations.py"]),
     Step("single-migration gate", [sys.executable, "scripts/check_single_migration.py"]),
+    Step("single-use gate", [sys.executable, "scripts/check_single_use.py"]),
     Step("dead code (vulture)", [sys.executable, "scripts/check_dead_code.py"]),
     Step(
         "lint suppressions",

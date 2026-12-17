@@ -31,10 +31,11 @@ check ADR 0009 + ADR 0025 — covered and N/A items are already dispositioned.
    Integration tests need Docker (Testcontainers):
    `uv run pytest tests/integration/test_<module>.py -m integration -x -q`
 
-3. **Full deterministic gate** (18 steps: ruff, black, strict mypy, import-linter,
-   AST architecture, case check, migration lint, single-migration gate, vulture,
-   deptry, semgrep, all tests with ≥90% branch coverage, bandit, pip-audit, clone
-   detection, module-length cap, `openapi.json` snapshot, `uv lock --check`):
+3. **Full deterministic gate** (19 steps: ruff, black, strict mypy, import-linter,
+   AST architecture, case check, migration lint, single-migration gate,
+   single-use gate, vulture, deptry, semgrep, all tests with ≥90% branch
+   coverage, bandit, pip-audit, clone detection, module-length cap,
+   `openapi.json` snapshot, `uv lock --check`):
    `uv run python scripts/verify_all.py`
 
 4. **Mutation testing** — required when `src/` changed (CI runs it; mutmut is

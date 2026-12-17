@@ -34,6 +34,14 @@ def test_pre_push_order_has_no_duplicates() -> None:
     assert len(PRE_PUSH_ORDER) == len(set(PRE_PUSH_ORDER))
 
 
+def test_single_use_gate_follows_single_migration_gate() -> None:
+    names = [step.name for step in verify_pipeline.STEPS]
+    assert "single-use gate" in names
+    assert names.index("single-use gate") == names.index("single-migration gate") + 1
+    step = verify_pipeline.STEPS[names.index("single-use gate")]
+    assert step.argv[-1] == "scripts/check_single_use.py"
+
+
 def test_module_checks_exempt_tests_from_line_cap() -> None:
     assert "too-many-lines" in _MODULE_CHECKS
     assert "too-many-lines" not in _TEST_MODULE_CHECKS

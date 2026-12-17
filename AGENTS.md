@@ -308,7 +308,7 @@ error — do not claim completion on partial runs:
 uv run python scripts/verify_all.py
 ```
 
-`verify_all.py` runs 26 steps, aborting on first failure: Ruff lint, Black
+`verify_all.py` runs 28 steps, aborting on first failure: Ruff lint, Black
 format check (Black is the formatter — Ruff format is NOT used; Black/ruff-format
 are hardcoded to 4-space indent), strict mypy (with `pydantic.mypy` plugin),
 import-linter contracts, the AST architecture check, case-sensitivity check,
@@ -325,7 +325,9 @@ literals >15 elements in `src/`; baselined counts may only shrink), the
 complexity gate (`check_complexity.py` — career-hub ESLint-pack parity:
 cyclomatic ≤6, cognitive ≤8, depth ≤3, length ≤45, params ≤4 per function;
 baselined counts may only shrink),
-Alembic revision lint, the single-migration gate, vulture dead-code, deptry,
+Alembic revision lint, the single-migration gate, the single-use import
+gate (`check_single_use.py` — R1 helper modules need >=2 consumers, R2
+single-consumer symbols must be inlined or merged), vulture dead-code, deptry,
 Semgrep (via `uvx` — keeps
 Semgrep's vulnerable transitive deps out of the project env so pip-audit stays
 clean), ALL test suites (unit + contract + integration) in one pytest run with
