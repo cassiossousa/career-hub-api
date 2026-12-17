@@ -5,7 +5,11 @@ from __future__ import annotations
 from typing import TypedDict, Unpack
 
 from job_tracker_api.domain.github_projects import GithubRepo
-from job_tracker_api.services.github_readme import normalize_repo, parse_readme
+from job_tracker_api.services.github_readme import (
+    normalize_repo,
+    parse_readme,
+    readme_declared_locales,
+)
 
 
 class RepoOverrides(TypedDict, total=False):
@@ -177,3 +181,25 @@ class TestNormalize:
         )
         assert project.topics == ("resume", "python")
         assert project.featured is True
+
+
+class TestReadmeDeclaredLocales:
+    def test_returns_locale_to_path_map(self) -> None:
+        readme = "---\nlocales:\n  pt-BR: docs/README.pt.md\n  es: README.es.md\n---\n"
+        assert readme_declared_locales(readme) == {
+            "pt-BR": "docs/README.pt.md",
+            "es": "README.es.md",
+        }
+
+    def test_missing_or_empty_readme_returns_none(self) -> None:
+        assert readme_declared_locales(None) is None
+        assert readme_declared_locales("") is None
+        assert readme_declared_locales("# No frontmatter") is None
+
+    def test_malformed_locales_returns_none(self) -> None:
+        assert readme_declared_locales("---\nlocales: pt-BR\n---\n") is None
+        assert readme_declared_locales("---\nlocales: []\n---\n") is None
+        assert readme_declared_locales("---\nlocales:\n  pt-BR: 42\n---\n") is None
+
+    def test_empty_map_returns_none(self) -> None:
+        assert readme_declared_locales("---\nlocales: {}\n---\n") is None
