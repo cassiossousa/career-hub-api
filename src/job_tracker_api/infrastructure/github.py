@@ -136,3 +136,21 @@ class GithubRestClient:
         except httpx.HTTPError as exc:
             raise GithubApiError(f"GET /repos/{owner}/{repo}/readme failed: {exc}") from exc
         return response.text
+
+    def get_readme_variant(self, owner: str, repo: str, filename: str) -> str | None:
+        """Fetch an arbitrary repo file (e.g. ``README.pt-BR.md``) as raw text."""
+        path = f"/repos/{owner}/{repo}/contents/{filename}"
+        try:
+            response = self._client.get(
+                path,
+                headers={"Accept": README_ACCEPT},
+            )
+        except httpx.HTTPError as exc:
+            raise GithubApiError(f"GET {path} failed: {exc}") from exc
+        if response.status_code == 404:
+            return None
+        try:
+            response.raise_for_status()
+        except httpx.HTTPError as exc:
+            raise GithubApiError(f"GET {path} failed: {exc}") from exc
+        return response.text

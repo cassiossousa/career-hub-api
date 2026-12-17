@@ -241,6 +241,36 @@ class TestGetReadmeErrors:
             client_with(handler).get_readme("octo", "demo")
 
 
+class TestGetReadmeVariant:
+    def test_fetches_named_file_as_raw_text(self) -> None:
+        def handler(request: httpx.Request) -> httpx.Response:
+            assert request.url.path == "/repos/octo/demo/contents/README.pt-BR.md"
+            assert "raw" in request.headers["accept"]
+            return httpx.Response(200, text="# Olá")
+
+        assert client_with(handler).get_readme_variant("octo", "demo", "README.pt-BR.md") == "# Olá"
+
+    def test_404_returns_none(self) -> None:
+        def handler(request: httpx.Request) -> httpx.Response:
+            return httpx.Response(404, json={"message": "Not Found"})
+
+        assert client_with(handler).get_readme_variant("octo", "demo", "README.pt-BR.md") is None
+
+    def test_http_error_names_path(self) -> None:
+        def handler(request: httpx.Request) -> httpx.Response:
+            return httpx.Response(500, json={"message": "boom"})
+
+        with pytest.raises(GithubApiError, match=r"/repos/octo/demo/contents/README\.pt-BR\.md"):
+            client_with(handler).get_readme_variant("octo", "demo", "README.pt-BR.md")
+
+    def test_transport_error_names_path(self) -> None:
+        def handler(request: httpx.Request) -> httpx.Response:
+            raise httpx.ConnectError("refused")
+
+        with pytest.raises(GithubApiError, match=r"/repos/octo/demo/contents/README\.pt-BR\.md"):
+            client_with(handler).get_readme_variant("octo", "demo", "README.pt-BR.md")
+
+
 class TestHeaderCasing:
     def test_client_headers_use_github_casing(self) -> None:
         seen: list[tuple[bytes, bytes]] = []

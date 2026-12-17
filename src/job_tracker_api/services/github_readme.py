@@ -20,6 +20,11 @@ _SECTION_RE_TEMPLATE = r"##\s+{title}[\s\S]*?(?=\n##\s|$)"
 _BULLET_RE = re.compile(r"^- (.*)", re.MULTILINE)
 _FRONTMATTER_RE = re.compile(r"\A---[ \t]*\r?\n(.*?)\r?\n---[ \t]*\r?\n?", re.DOTALL)
 _HEADING_RE = re.compile(r"^#\s")
+_MD_LINK_RE = re.compile(r"\[[^\]]*\]\(([^)]*)\)")
+# README locale switchers ("[English](README.md) | [Português](README.pt-BR.md)")
+# are navigation, not prose — every link target is a README variant and no
+# other text remains once links are removed.
+_README_LINK_RE = re.compile(r"readme", re.IGNORECASE)
 
 
 def _frontmatter(text: str) -> tuple[Mapping[str, object], str]:
@@ -66,6 +71,14 @@ def _remove_top_heading(markdown: str) -> str:
     return "\n".join(lines).strip()
 
 
+def _is_locale_switcher(line: str) -> bool:
+    targets = _MD_LINK_RE.findall(line)
+    if not targets or not all(_README_LINK_RE.search(target) for target in targets):
+        return False
+    remainder = _MD_LINK_RE.sub("", line)
+    return not remainder.replace("|", "").strip()
+
+
 def _description(content: str) -> str | None:
     for line in content.split("\n"):
         trimmed = line.strip()
@@ -73,6 +86,8 @@ def _description(content: str) -> str | None:
             continue
         if trimmed.startswith("## "):
             break
+        if trimmed.startswith("# ") or _is_locale_switcher(trimmed):
+            continue
         return trimmed
     return None
 
@@ -160,9 +175,37 @@ def _repo_description(repo: GithubRepo) -> str:
     return repo.description or ""
 
 
-def normalize_repo(repo: GithubRepo, readme: str | None) -> GithubProject:
-    """Port of ``normalizeGithubRepo`` in githubMapper.ts."""
+def _merge_localized(base: ParsedReadme, localized: ParsedReadme) -> ParsedReadme:
+    """Overlay localized editorial fields; repo facts stay locale-neutral.
+
+    ``title``/``description``/``summary``/``highlights`` resolve per locale
+    with per-field fallback to the base README; ``demo``/``technologies``/
+    ``topics``/``category``/``featured`` always come from the base parse.
+    """
+    return ParsedReadme(
+        title=_coalesce(localized.title, base.title),
+        demo=base.demo,
+        description=_coalesce(localized.description, base.description),
+        technologies=base.technologies,
+        summary=_coalesce(localized.summary, base.summary),
+        highlights=_coalesce(localized.highlights, base.highlights),
+        topics=base.topics,
+        category=base.category,
+        featured=base.featured,
+    )
+
+
+def normalize_repo(
+    repo: GithubRepo, readme: str | None, localized_readme: str | None = None
+) -> GithubProject:
+    """Port of ``normalizeGithubRepo`` in githubMapper.ts.
+
+    ``localized_readme`` (e.g. ``README.pt-BR.md``) overlays the editorial
+    fields of the base parse; absent fields fall back per-field.
+    """
     parsed = parse_readme(readme)
+    if localized_readme:
+        parsed = _merge_localized(parsed, parse_readme(localized_readme))
     topics = _coalesce(parsed.topics, repo.topics)
     homepage = _strip_or_none(repo.homepage)
     return GithubProject(
@@ -177,5 +220,5 @@ def normalize_repo(repo: GithubRepo, readme: str | None) -> GithubProject:
         highlights=_coalesce(parsed.highlights, ()),
         topics=topics,
         category=parsed.category,
-        featured=_coalesce(parsed.featured, "featured" in topics),
+        featured=_coalesce(parsed.featured, repo.is_featured),
     )

@@ -21,6 +21,14 @@ NON_TECH_TOPICS = frozenset({"featured", "portfolio", "demo", "resume"})
 # Bound README fan-out: featured repos are few, but cap defensively.
 MAX_PROJECTS_FETCHED = 50
 DEFAULT_CACHE_TTL_SECONDS = 1800
+# Localized editorial content lives in ``README.<locale>.md`` siblings of the
+# default README; fields missing there fall back to the base README.
+BASE_LOCALE = "en"
+
+
+def localized_readme_filename(locale: str) -> str:
+    """Sibling README filename carrying ``locale`` editorial content."""
+    return f"README.{locale}.md"
 
 
 class GithubApiError(RuntimeError):
@@ -96,3 +104,6 @@ class GithubProjectsSource(Protocol):
     def get_readme(self, owner: str, repo: str) -> str | None:
         """Raw README markdown, or None when the repo has none."""
         ...
+
+    def get_readme_variant(self, owner: str, repo: str, filename: str) -> str | None:
+        """Raw markdown of ``filename`` (e.g. ``README.pt-BR.md``), or None."""

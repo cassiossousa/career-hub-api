@@ -53,3 +53,4 @@ justified it. When a decision changes, add a new ADR and mark the old one
 | [0044](0044-diff-coverage-gate.md) | Diff-coverage (patch coverage) gate |
 | [0045](0045-recruiter-touchpoints.md) | Recruiter touchpoints: conversation/interview log |
 | [0046](0046-salary-benchmarking.md) | Salary expectation benchmarking (percentiles, FX/period normalization) |
+| [0047](0047-localized-github-projects.md) | Localized GitHub projects inside the portfolio site payload |

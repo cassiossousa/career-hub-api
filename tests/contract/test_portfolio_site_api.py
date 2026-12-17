@@ -5,7 +5,10 @@ from __future__ import annotations
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
-from job_tracker_api.api.dependencies import get_github_projects_service
+from job_tracker_api.api.dependencies import (
+    get_github_projects_service,
+    get_github_projects_service_optional,
+)
 from job_tracker_api.domain.github_projects import GithubApiError, GithubRepo
 from job_tracker_api.services.github_projects import GithubProjectsService
 from tests.contract.conftest import PORTFOLIO_PAYLOAD
@@ -19,6 +22,9 @@ class StubGithubSource:
         return self._repos
 
     def get_readme(self, owner: str, repo: str) -> str | None:
+        return None
+
+    def get_readme_variant(self, owner: str, repo: str, filename: str) -> str | None:
         return None
 
 
@@ -115,6 +121,59 @@ class TestPortfolioSite:
         response = api_client.get("/api/portfolio/site")
         assert response.status_code == 200
 
+    def test_site_includes_localized_projects(
+        self, api_client: TestClient, auth_headers: dict[str, str]
+    ) -> None:
+        api_client.put("/api/portfolio", json=PORTFOLIO_PAYLOAD, headers=auth_headers)
+        api_client.put(
+            "/api/portfolio",
+            json={**PORTFOLIO_PAYLOAD, "locale": "pt-BR", "basics": {"fullName": "Ada"}},
+            headers=auth_headers,
+        )
+        service = GithubProjectsService(StubGithubSource((_featured_repo(),)), username="octo")
+        app = api_client.app
+        assert isinstance(app, FastAPI)
+        app.dependency_overrides[get_github_projects_service_optional] = lambda: service
+        try:
+            response = api_client.get("/api/portfolio/site")
+        finally:
+            app.dependency_overrides.pop(get_github_projects_service_optional, None)
+        assert response.status_code == 200, response.text
+        projects = response.json()["projects"]
+        assert set(projects) == {"en", "pt-BR"}
+        assert projects["en"][0]["slug"] == "demo"
+        assert projects["pt-BR"][0]["repoUrl"] == "https://github.com/octo/demo"
+
+    def test_site_projects_empty_when_github_service_absent(
+        self, api_client: TestClient, auth_headers: dict[str, str]
+    ) -> None:
+        api_client.put("/api/portfolio", json=PORTFOLIO_PAYLOAD, headers=auth_headers)
+        app = api_client.app
+        assert isinstance(app, FastAPI)
+        app.dependency_overrides[get_github_projects_service_optional] = lambda: None
+        try:
+            response = api_client.get("/api/portfolio/site")
+        finally:
+            app.dependency_overrides.pop(get_github_projects_service_optional, None)
+        assert response.status_code == 200, response.text
+        assert response.json()["projects"] == {}
+
+    def test_site_projects_empty_when_github_unconfigured(
+        self, api_client: TestClient, auth_headers: dict[str, str]
+    ) -> None:
+        api_client.put("/api/portfolio", json=PORTFOLIO_PAYLOAD, headers=auth_headers)
+        app = api_client.app
+        assert isinstance(app, FastAPI)
+        app.dependency_overrides[get_github_projects_service_optional] = lambda: (
+            GithubProjectsService(StubGithubSource(()), username="")
+        )
+        try:
+            response = api_client.get("/api/portfolio/site")
+        finally:
+            app.dependency_overrides.pop(get_github_projects_service_optional, None)
+        assert response.status_code == 200, response.text
+        assert response.json()["projects"] == {}
+
 
 class TestGithubProjects:
     def test_unconfigured_returns_503(self, api_client: TestClient) -> None:
@@ -146,6 +205,9 @@ class TestGithubProjects:
             def get_readme(self, owner: str, repo: str) -> str | None:
                 return None
 
+            def get_readme_variant(self, owner: str, repo: str, filename: str) -> str | None:
+                return None
+
         service = GithubProjectsService(FailingSource(), username="octo")
         app = api_client.app
         assert isinstance(app, FastAPI)
@@ -156,3 +218,26 @@ class TestGithubProjects:
             app.dependency_overrides.pop(get_github_projects_service, None)
         assert response.status_code == 502
         assert response.json()["error"]["code"] == "upstream_unavailable"
+
+    def test_locale_param_selects_localized_readme(self, api_client: TestClient) -> None:
+        class LocalizedSource(StubGithubSource):
+            def get_readme_variant(self, owner: str, repo: str, filename: str) -> str | None:
+                if filename == "README.pt-BR.md":
+                    return "---\nsummary:\n  - Resumo pt-BR\n---\n"
+                return None
+
+        service = GithubProjectsService(LocalizedSource((_featured_repo(),)), username="octo")
+        app = api_client.app
+        assert isinstance(app, FastAPI)
+        app.dependency_overrides[get_github_projects_service] = lambda: service
+        try:
+            en = api_client.get("/api/github/projects?locale=en")
+            pt = api_client.get("/api/github/projects?locale=pt-BR")
+            bad = api_client.get("/api/github/projects?locale=not a locale")
+        finally:
+            app.dependency_overrides.pop(get_github_projects_service, None)
+        assert en.status_code == 200
+        assert en.json()["projects"][0]["summary"] == []
+        assert pt.status_code == 200
+        assert pt.json()["projects"][0]["summary"] == ["Resumo pt-BR"]
+        assert bad.status_code == 422

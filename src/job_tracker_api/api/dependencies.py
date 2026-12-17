@@ -192,6 +192,12 @@ def get_github_projects_service(request: Request) -> GithubProjectsService:
     return service
 
 
+def get_github_projects_service_optional(request: Request) -> GithubProjectsService | None:
+    """Same feed for endpoints where GitHub is a degradable extra, not required."""
+    service = getattr(request.app.state, "github_projects_service", None)
+    return service if isinstance(service, GithubProjectsService) else None
+
+
 def get_ingestion_service(session: SessionDep, settings: SettingsDep) -> IngestionService:
     return build_ingestion_service(session, settings)
 
