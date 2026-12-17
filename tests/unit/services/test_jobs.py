@@ -20,10 +20,11 @@ from job_tracker_api.domain.validation import (
     DomainValidationError,
     DuplicateJobError,
     JobId,
+    JobNoteId,
     JobNotFoundError,
     PortfolioId,
 )
-from job_tracker_api.services.jobs import JobService
+from job_tracker_api.services.jobs import MAX_DUPLICATE_SCAN, JobService
 from tests.support.fakes import (
     FakeApplicationRepository,
     FakeJobNoteRepository,
@@ -248,5 +249,29 @@ class TestJobAnnotations:
 
     def test_find_duplicates_rejects_out_of_range_limit(self) -> None:
         service, _, _ = self._service()
-        with pytest.raises(DomainValidationError, match="limit"):
-            service.find_duplicates(limit=0)
+        for bad in (0, -1, MAX_DUPLICATE_SCAN + 1):
+            with pytest.raises(DomainValidationError, match="limit"):
+                service.find_duplicates(limit=bad)
+
+    def test_find_duplicates_accepts_boundary_limits(self) -> None:
+        service, _, _ = self._service()
+        assert service.find_duplicates(limit=1) == ()
+        assert service.find_duplicates(limit=MAX_DUPLICATE_SCAN) == ()
+
+    def test_annotation_404s_include_job_id_in_message(self) -> None:
+        service, _, _ = self._service()
+        with pytest.raises(JobNotFoundError, match="job 99 not found"):
+            service.set_favorite(JobId(99), True)
+        with pytest.raises(JobNotFoundError, match="job 99 not found"):
+            service.discard(JobId(99))
+        with pytest.raises(JobNotFoundError, match="job 99 not found"):
+            service.restore(JobId(99))
+        with pytest.raises(JobNotFoundError, match="job 99 not found"):
+            service.add_note(JobId(99), "x")
+        with pytest.raises(JobNotFoundError, match="job 99 not found"):
+            service.list_notes(JobId(99))
+
+    def test_delete_note_404_message_names_note(self) -> None:
+        service, _, _ = self._service()
+        with pytest.raises(JobNoteNotFoundError, match="job note 42 not found"):
+            service.delete_note(JobNoteId(42))
