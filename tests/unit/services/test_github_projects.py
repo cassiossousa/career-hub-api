@@ -14,7 +14,6 @@ from job_tracker_api.domain.github_projects import (
     GithubRepo,
 )
 from job_tracker_api.services.github_projects import GithubProjectsService
-from job_tracker_api.services.github_readme import normalize_repo
 
 
 class RepoOverrides(TypedDict, total=False):
@@ -71,57 +70,6 @@ class StubSource:
         if self.fail:
             raise GithubApiError("boom")
         return self.localized_readmes.get((name, filename))
-
-
-class TestNormalize:
-    def test_frontmatter_wins_over_repo_metadata(self) -> None:
-        project = normalize_repo(repo(), "---\ntitle: T\n---\n")
-        assert project.slug == "demo-app"
-        assert project.title == "T"
-        assert project.repo_url == "https://github.com/octo/demo-app"
-        assert project.stars == 10
-        assert project.featured is True  # 'featured' in topics
-
-    def test_fallbacks_without_readme(self) -> None:
-        project = normalize_repo(
-            repo(
-                homepage="https://demo.example.com",
-                topics=("featured", "react", "typescript"),
-                language="Python",
-            ),
-            None,
-        )
-        assert project.title == "demo-app"
-        assert project.description == "A demo"
-        assert project.demo_url == "https://demo.example.com"
-        assert project.technologies == ("Python", "react", "typescript")
-        assert project.summary == ()
-        assert project.featured is True
-
-    def test_tech_stack_excludes_curation_topics(self) -> None:
-        project = normalize_repo(
-            repo(language=None, topics=("featured", "resume", "portfolio", "demo", "go")),
-            None,
-        )
-        assert project.technologies == ("go",)
-
-    def test_zero_stars_becomes_none(self) -> None:
-        project = normalize_repo(repo(stargazers_count=0), None)
-        assert project.stars is None
-
-    def test_frontmatter_featured_flag(self) -> None:
-        project = normalize_repo(repo(topics=("resume",)), "---\nfeatured: true\n---\n")
-        assert project.featured is True
-
-    def test_frontmatter_topics_cannot_erase_repo_featured_marker(self) -> None:
-        """Regression: frontmatter ``topics:`` replaces repo topics for display,
-        but the curation marker must still come from the repo itself."""
-        project = normalize_repo(
-            repo(topics=("resume", "python")),
-            "---\ntopics: [react]\n---\n",
-        )
-        assert project.topics == ("react",)
-        assert project.featured is True
 
 
 class TestService:

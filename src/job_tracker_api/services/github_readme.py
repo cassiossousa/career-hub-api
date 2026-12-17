@@ -117,7 +117,6 @@ class ParsedReadme:
     technologies: tuple[str, ...] | None = None
     summary: tuple[str, ...] | None = None
     highlights: tuple[str, ...] | None = None
-    topics: tuple[str, ...] | None = None
     category: str | None = None
     featured: bool | None = None
 
@@ -145,7 +144,6 @@ def parse_readme(readme: str | None) -> ParsedReadme:
         technologies=pick("technologies", _technologies_from_section(tech_section)),
         summary=pick("summary", _bullets(_section(content, "Project Summary"))),
         highlights=pick("highlights", _bullets(_section(content, "Architecture Highlights"))),
-        topics=_str_list_field(data, "topics"),
         category=_str_field(data, "category"),
         featured=_bool_field(data, "featured"),
     )
@@ -180,7 +178,7 @@ def _merge_localized(base: ParsedReadme, localized: ParsedReadme) -> ParsedReadm
 
     ``title``/``description``/``summary``/``highlights`` resolve per locale
     with per-field fallback to the base README; ``demo``/``technologies``/
-    ``topics``/``category``/``featured`` always come from the base parse.
+    ``category``/``featured`` always come from the base parse.
     """
     return ParsedReadme(
         title=_coalesce(localized.title, base.title),
@@ -189,7 +187,6 @@ def _merge_localized(base: ParsedReadme, localized: ParsedReadme) -> ParsedReadm
         technologies=base.technologies,
         summary=_coalesce(localized.summary, base.summary),
         highlights=_coalesce(localized.highlights, base.highlights),
-        topics=base.topics,
         category=base.category,
         featured=base.featured,
     )
@@ -206,7 +203,6 @@ def normalize_repo(
     parsed = parse_readme(readme)
     if localized_readme:
         parsed = _merge_localized(parsed, parse_readme(localized_readme))
-    topics = _coalesce(parsed.topics, repo.topics)
     homepage = _strip_or_none(repo.homepage)
     return GithubProject(
         slug=repo.name,
@@ -218,7 +214,7 @@ def normalize_repo(
         technologies=_coalesce(parsed.technologies, _extract_stack(repo)),
         summary=_coalesce(parsed.summary, ()),
         highlights=_coalesce(parsed.highlights, ()),
-        topics=topics,
+        topics=repo.topics,
         category=parsed.category,
         featured=_coalesce(parsed.featured, repo.is_featured),
     )
