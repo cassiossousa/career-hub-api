@@ -12,9 +12,9 @@ technologies:
   - Docker
   - pytest
 summary:
-  - Private job-tracker API: FastAPI + SQLAlchemy 2 + Alembic + PostgreSQL backend
-  - Job postings, application pipeline, tailored resumes and cover letters, skills catalog, ingestion pipeline
-  - Deterministic match scoring and salary benchmarks; public portfolio endpoints
+  - "Private job-tracker API: FastAPI + SQLAlchemy 2 + Alembic + PostgreSQL backend"
+  - "Job postings, application pipeline, tailored resumes and cover letters, skills catalog, ingestion pipeline"
+  - "Deterministic match scoring and salary benchmarks; public portfolio endpoints"
 highlights:
   - Layered architecture enforced by import-linter contracts and AST gates
   - Alembic migrations with advisory-lock runner and readiness drift checks
