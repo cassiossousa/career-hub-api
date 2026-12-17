@@ -98,3 +98,51 @@ def test_http_exception_handler_405_includes_computed_allow() -> None:
     response = asyncio.run(errors.http_exception_handler(request, exc))
     assert response.status_code == 405
     assert response.headers["allow"] == "GET, POST"
+
+
+def test_not_found_handler_maps_job_note_not_found() -> None:
+    from job_tracker_api.domain.job_notes import JobNoteNotFoundError
+
+    response = asyncio.run(
+        errors.not_found_handler(_request(), JobNoteNotFoundError("job note 4 not found"))
+    )
+    assert response.status_code == 404
+    assert b'"not_found"' in response.body
+
+
+def test_request_validation_handler_maps_malformed_json_to_400() -> None:
+    from fastapi.exceptions import RequestValidationError
+
+    request = Request({"type": "http", "method": "POST", "path": "/api/jobs", "headers": []})
+    exc = RequestValidationError(
+        [{"type": "json_invalid", "loc": ("body",), "msg": "JSON decode error", "input": "{"}]
+    )
+    response = asyncio.run(errors.request_validation_handler(request, exc))
+    assert response.status_code == 400
+    assert b'"bad_request"' in response.body
+
+
+def test_request_validation_handler_maps_field_errors_to_422() -> None:
+    from fastapi.exceptions import RequestValidationError
+
+    request = Request({"type": "http", "method": "POST", "path": "/api/jobs", "headers": []})
+    exc = RequestValidationError(
+        [{"type": "missing", "loc": ("body", "title"), "msg": "Field required", "input": {}}]
+    )
+    response = asyncio.run(errors.request_validation_handler(request, exc))
+    assert response.status_code == 422
+
+
+def test_conflict_handler_rejects_foreign_exc() -> None:
+    with pytest.raises(RuntimeError, match="nope"):
+        asyncio.run(errors.conflict_handler(_request(), RuntimeError("nope")))
+
+
+def test_resume_locked_handler_rejects_foreign_exc() -> None:
+    with pytest.raises(RuntimeError, match="nope"):
+        asyncio.run(errors.resume_locked_handler(_request(), RuntimeError("nope")))
+
+
+def test_upstream_unavailable_handler_rejects_foreign_exc() -> None:
+    with pytest.raises(RuntimeError, match="nope"):
+        asyncio.run(errors.upstream_unavailable_handler(_request(), RuntimeError("nope")))

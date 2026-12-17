@@ -8,6 +8,7 @@ from datetime import UTC, datetime, timedelta
 from job_tracker_api.domain.job_repository import SeenSnapshot
 from job_tracker_api.domain.jobs import (
     Job,
+    JobDiscardedFilter,
     JobDraft,
     JobFilter,
     JobPatch,
@@ -23,6 +24,15 @@ def _still_listed(job: Job, source: JobSource, urls: set[str], ext_ids: set[str]
     return job.url in urls or (
         job.external_id is not None and job.source == source and job.external_id in ext_ids
     )
+
+
+def _annotation_rows(rows: list[Job], filters: JobFilter) -> list[Job]:
+    if filters.favorite_only:
+        rows = [j for j in rows if j.is_favorite]
+    if filters.discarded is JobDiscardedFilter.INCLUDE:
+        return rows
+    want_discarded = filters.discarded is JobDiscardedFilter.ONLY
+    return [j for j in rows if (j.discarded_at is not None) == want_discarded]
 
 
 def _closable(
@@ -55,6 +65,7 @@ class FakeJobRepository:
         rows = self.jobs
         if filters.tag is not None:
             rows = [j for j in rows if filters.tag in j.tags]
+        rows = _annotation_rows(rows, filters)
         return rows[offset : offset + limit], len(rows)
 
     def get(self, job_id: JobId) -> Job | None:
@@ -119,7 +130,25 @@ class FakeJobRepository:
             filter_result=pick(patch.filter_result, job.filter_result),
             tags=pick(patch.tags, job.tags),
             created_at=job.created_at,
+            is_favorite=job.is_favorite,
+            discarded_at=job.discarded_at,
         )
+        self.jobs = [updated if j.id == job_id else j for j in self.jobs]
+        return updated
+
+    def set_favorite(self, job_id: JobId, favorite: bool) -> Job | None:
+        job = self.get(job_id)
+        if job is None:
+            return None
+        updated = replace(job, is_favorite=favorite)
+        self.jobs = [updated if j.id == job_id else j for j in self.jobs]
+        return updated
+
+    def set_discarded(self, job_id: JobId, discarded_at: datetime | None) -> Job | None:
+        job = self.get(job_id)
+        if job is None:
+            return None
+        updated = replace(job, discarded_at=discarded_at)
         self.jobs = [updated if j.id == job_id else j for j in self.jobs]
         return updated
 

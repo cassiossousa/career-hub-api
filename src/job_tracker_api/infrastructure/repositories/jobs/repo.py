@@ -12,6 +12,7 @@ from job_tracker_api.domain.job_repository import SeenSnapshot
 from job_tracker_api.domain.jobs import (
     Job,
     JobArea,
+    JobDiscardedFilter,
     JobDraft,
     JobFilter,
     JobFilterResult,
@@ -75,6 +76,18 @@ def _where_clauses(filters: JobFilter) -> list[sa.ColumnElement[bool]]:
         clauses.append(JobModel.posted_at >= cutoff)
     if filters.tag is not None:
         clauses.append(JobModel.tags.contains([filters.tag]))
+    clauses.extend(_annotation_clauses(filters))
+    return clauses
+
+
+def _annotation_clauses(filters: JobFilter) -> list[sa.ColumnElement[bool]]:
+    clauses: list[sa.ColumnElement[bool]] = []
+    if filters.favorite_only:
+        clauses.append(JobModel.is_favorite.is_(True))
+    if filters.discarded is JobDiscardedFilter.EXCLUDE:
+        clauses.append(JobModel.discarded_at.is_(None))
+    elif filters.discarded is JobDiscardedFilter.ONLY:
+        clauses.append(JobModel.discarded_at.is_not(None))
     return clauses
 
 
@@ -108,6 +121,8 @@ def _to_domain(model: JobModel) -> Job:
         filter_result=JobFilterResult(model.filter_result),
         tags=tuple(model.tags or ()),
         created_at=model.created_at,
+        is_favorite=model.is_favorite,
+        discarded_at=model.discarded_at,
     )
 
 
@@ -214,6 +229,26 @@ class SqlAlchemyJobRepository:
         if model is None:
             return None
         apply_job_patch(model, patch)
+        flush_translating_errors(
+            self._session, constraint_message="job update violates a data constraint"
+        )
+        return _to_domain(model)
+
+    def set_favorite(self, job_id: JobId, favorite: bool) -> Job | None:
+        model = self._session.get(JobModel, int(job_id))
+        if model is None:
+            return None
+        model.is_favorite = favorite
+        flush_translating_errors(
+            self._session, constraint_message="job update violates a data constraint"
+        )
+        return _to_domain(model)
+
+    def set_discarded(self, job_id: JobId, discarded_at: datetime | None) -> Job | None:
+        model = self._session.get(JobModel, int(job_id))
+        if model is None:
+            return None
+        model.discarded_at = discarded_at
         flush_translating_errors(
             self._session, constraint_message="job update violates a data constraint"
         )

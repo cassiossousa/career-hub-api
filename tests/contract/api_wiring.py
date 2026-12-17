@@ -61,6 +61,7 @@ from tests.support.fakes import (
     FakeFilterPresetRepository,
     FakeIngestionRunRepository,
     FakeInterviewRepository,
+    FakeJobNoteRepository,
     FakeJobRepository,
     FakeOfferRepository,
     FakePortfolioRepository,
@@ -105,6 +106,7 @@ STUB_INGESTED_JOB = IngestedJob(
 @dataclass
 class ContractFakes:
     jobs: FakeJobRepository
+    job_notes: FakeJobNoteRepository
     apps: FakeApplicationRepository
     portfolio: FakePortfolioRepository
     resumes: FakeResumeRepository
@@ -124,6 +126,7 @@ class ContractFakes:
 def _fakes() -> ContractFakes:
     return ContractFakes(
         jobs=FakeJobRepository([job(1)]),
+        job_notes=FakeJobNoteRepository(),
         apps=FakeApplicationRepository(),
         portfolio=FakePortfolioRepository(portfolio()),
         resumes=FakeResumeRepository(),
@@ -142,7 +145,9 @@ def _fakes() -> ContractFakes:
 
 
 def _wire_core_services(app: FastAPI, f: ContractFakes) -> None:
-    app.dependency_overrides[get_job_service] = lambda: JobService(f.jobs, f.portfolio, f.apps)
+    app.dependency_overrides[get_job_service] = lambda: JobService(
+        f.jobs, f.portfolio, f.apps, f.job_notes
+    )
     app.dependency_overrides[get_application_service] = lambda: ApplicationService(
         ApplicationServiceDeps(
             applications=f.apps,

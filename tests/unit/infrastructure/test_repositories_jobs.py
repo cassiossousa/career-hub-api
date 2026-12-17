@@ -7,6 +7,7 @@ from datetime import UTC, datetime
 from job_tracker_api.domain.job_documents import JobDraft
 from job_tracker_api.domain.jobs import (
     JobArea,
+    JobDiscardedFilter,
     JobFilter,
     JobFilterResult,
     JobLevel,
@@ -98,16 +99,40 @@ class TestToDomain:
         assert job.tags == ("python",)
         assert job.remote is True
 
+    def test_model_maps_annotation_fields(self) -> None:
+        model = _model()
+        model.is_favorite = True
+        model.discarded_at = NOW
+        job = _to_domain(model)
+        assert job.is_favorite is True
+        assert job.discarded_at == NOW
+
 
 class TestWhereClauses:
-    def test_empty_filter_produces_no_clauses(self) -> None:
-        assert _where_clauses(JobFilter()) == []
+    def test_empty_filter_produces_only_the_discarded_exclusion(self) -> None:
+        clauses = _where_clauses(JobFilter())
+        assert len(clauses) == 1
+        assert "discarded_at IS NULL" in str(clauses[0])
 
     def test_scalar_filters_add_clauses(self) -> None:
         clauses = _where_clauses(
             JobFilter(source=JobSource.GUPY, remote_only=True, max_age_days=30, tag="python")
         )
-        assert len(clauses) == 4
+        assert len(clauses) == 5
+
+    def test_favorite_only_adds_clause(self) -> None:
+        clauses = _where_clauses(JobFilter(favorite_only=True))
+        assert len(clauses) == 2
+        assert any("is_favorite" in str(c) for c in clauses)
+
+    def test_discarded_only_adds_is_not_null_clause(self) -> None:
+        clauses = _where_clauses(JobFilter(discarded=JobDiscardedFilter.ONLY))
+        assert len(clauses) == 1
+        assert "discarded_at IS NOT NULL" in str(clauses[0])
+
+    def test_discarded_include_adds_no_clause(self) -> None:
+        clauses = _where_clauses(JobFilter(discarded=JobDiscardedFilter.INCLUDE))
+        assert clauses == []
 
     def test_order_by_is_posted_then_id(self) -> None:
         clauses = _order_by(JobSortOrder.POSTED_DESC)

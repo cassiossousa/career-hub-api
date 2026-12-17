@@ -53,3 +53,37 @@ def test_job_patch_to_domain_clears_requirements() -> None:
     patch = job_patch_to_domain(JobPatch.model_validate({"requirements": [], "posted_at": None}))
     assert patch.requirements == ()
     assert patch.posted_at is None
+
+
+def test_job_note_schemas_validate_wire_shape() -> None:
+    from job_tracker_api.api.schemas.jobs import (
+        JobNoteCreate,
+        JobNoteListResponse,
+        JobNoteResponse,
+    )
+
+    create = JobNoteCreate.model_validate({"body": "  hi  "})
+    assert create.body == "  hi  "
+
+    from datetime import UTC, datetime
+
+    response = JobNoteResponse.model_validate(
+        {"id": 1, "jobId": 2, "body": "hi", "createdAt": datetime(2026, 1, 1, tzinfo=UTC)}
+    )
+    assert response.job_id == 2
+    assert response.created_at is not None
+
+    listing = JobNoteListResponse.model_validate({"notes": (response,)})
+    assert len(listing.notes) == 1
+
+
+def test_job_note_create_rejects_empty_and_overlong_body() -> None:
+    import pytest
+    from pydantic import ValidationError
+
+    from job_tracker_api.api.schemas.jobs import JobNoteCreate
+
+    with pytest.raises(ValidationError):
+        JobNoteCreate.model_validate({"body": ""})
+    with pytest.raises(ValidationError):
+        JobNoteCreate.model_validate({"body": "x" * 5001})

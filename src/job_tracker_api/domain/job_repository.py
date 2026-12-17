@@ -34,27 +34,27 @@ class JobRepository(Protocol):
         self, *, filters: JobFilter, limit: int, offset: int
     ) -> tuple[list[Job], int]:
         """Return jobs matching filters, newest first by posted_at."""
-        ...
 
     def get(self, job_id: JobId) -> Job | None:
         """Return a single job by id, or None."""
-        ...
 
     def get_many(self, job_ids: tuple[JobId, ...]) -> dict[JobId, Job]:
         """Return jobs keyed by id for the given ids (batch lookup)."""
-        ...
 
     def add(self, draft: JobDraft) -> Job:
         """Persist a validated draft and return the stored job."""
-        ...
 
     def update(self, job_id: JobId, patch: JobPatch) -> Job | None:
         """Apply a partial update and return the updated job, or None."""
-        ...
+
+    def set_favorite(self, job_id: JobId, favorite: bool) -> Job | None:
+        """Set the favorite flag and return the job, or None when missing."""
+
+    def set_discarded(self, job_id: JobId, discarded_at: datetime | None) -> Job | None:
+        """Set or clear the discard timestamp and return the job, or None."""
 
     def find_by_dedup(self, *, source: JobSource, external_id: str | None, url: str) -> Job | None:
         """Return an existing job conflicting on url or (source, external_id)."""
-        ...
 
     def upsert_seen(self, draft: JobDraft, *, seen_at: datetime) -> tuple[Job, bool]:
         """Insert or refresh an ingested job; returns ``(job, created)``.
@@ -63,7 +63,6 @@ class JobRepository(Protocol):
         ``last_seen_at`` is stamped with ``seen_at``, and ``closed_at``
         is cleared — a reappearing posting reopens.
         """
-        ...
 
     def close_unseen(
         self,
@@ -83,11 +82,9 @@ class JobRepository(Protocol):
         that failed draft validation from being wrongly closed. Returns
         the number of jobs marked.
         """
-        ...
 
     def stats(self) -> JobStats:
         """Return aggregated statistics for the dashboard."""
-        ...
 
     def list_salary_candidates(self, *, max_age_days: int, limit: int) -> list[Job]:
         """Return salary-disclosed jobs within the age window, newest first.
@@ -96,4 +93,3 @@ class JobRepository(Protocol):
         non-null ``posted_at`` within ``max_age_days`` of now qualify.
         Currency/period normalization is the benchmark service's job.
         """
-        ...
