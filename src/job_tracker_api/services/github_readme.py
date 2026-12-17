@@ -149,6 +149,29 @@ def parse_readme(readme: str | None) -> ParsedReadme:
     )
 
 
+def readme_declared_locales(readme: str | None) -> dict[str, str] | None:
+    """Frontmatter ``locales:`` map (locale -> README path), or None.
+
+    Lets a README declare its localized variants explicitly, e.g.::
+
+        locales:
+          pt-BR: docs/README.pt.md
+
+    A present-but-malformed value returns None so callers fall back to the
+    ``README.<locale>.md`` filename convention.
+    """
+    if not readme:
+        return None
+    data, _ = _frontmatter(readme)
+    value = data.get("locales")
+    if not isinstance(value, dict):
+        return None
+    items = {
+        key: item for key, item in value.items() if isinstance(key, str) and isinstance(item, str)
+    }
+    return items or None
+
+
 def _extract_stack(repo: GithubRepo) -> tuple[str, ...]:
     stack: list[str] = []
     if repo.language:

@@ -242,3 +242,49 @@ Descrição traduzida.
         # A locale with no warm cache still raises on cold failure.
         with pytest.raises(GithubProjectsUnavailableError):
             service.list_projects("fr")
+
+    def test_declared_locale_link_selects_variant_file(self) -> None:
+        """Frontmatter ``locales:`` maps a locale to its README path, so a
+        variant may live outside the ``README.<locale>.md`` convention."""
+        readme = "---\nlocales:\n  pt-BR: docs/README.pt.md\n---\n# demo-app\n\nBase description.\n"
+        source = StubSource(
+            repos=(repo(topics=("featured",)),),
+            readmes={"demo-app": readme},
+            localized_readmes={("demo-app", "docs/README.pt.md"): self.PT_README},
+        )
+        service = GithubProjectsService(source, username="octo")
+        (project,) = service.list_projects("pt-BR")
+        assert project.summary == ("Resumo traduzido",)
+        assert source.variant_calls == [("octo", "demo-app", "docs/README.pt.md")]
+
+    def test_declared_locales_without_requested_locale_skip_fetch(self) -> None:
+        """A declared ``locales:`` map is authoritative: locales it does not
+        list get no variant fetch, even under the filename convention."""
+        readme = (
+            "---\nlocales:\n  es: README.es.md\nsummary:\n  - Base summary\n---\n"
+            "# demo-app\n\nBase description.\n"
+        )
+        source = StubSource(
+            repos=(repo(topics=("featured",)),),
+            readmes={"demo-app": readme},
+            localized_readmes={("demo-app", "README.pt-BR.md"): self.PT_README},
+        )
+        service = GithubProjectsService(source, username="octo")
+        (project,) = service.list_projects("pt-BR")
+        assert project.summary == ("Base summary",)
+        assert source.variant_calls == []
+
+    def test_malformed_locales_falls_back_to_convention(self) -> None:
+        readme = (
+            "---\nlocales: pt-BR\nsummary:\n  - Base summary\n---\n"
+            "# demo-app\n\nBase description.\n"
+        )
+        source = StubSource(
+            repos=(repo(topics=("featured",)),),
+            readmes={"demo-app": readme},
+            localized_readmes={("demo-app", "README.pt-BR.md"): self.PT_README},
+        )
+        service = GithubProjectsService(source, username="octo")
+        (project,) = service.list_projects("pt-BR")
+        assert project.summary == ("Resumo traduzido",)
+        assert source.variant_calls == [("octo", "demo-app", "README.pt-BR.md")]

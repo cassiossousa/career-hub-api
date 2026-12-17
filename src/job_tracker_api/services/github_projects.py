@@ -7,9 +7,11 @@ when GitHub is unavailable; only a cold cache + upstream failure raises
 ``GithubProjectsUnavailableError``. See
 ``.agents/context/0041-public-github-projects.md`` and ADR 0047.
 
-Projects are localized per request: ``README.<locale>.md`` siblings of the
-default README overlay the editorial fields (title, description, summary,
-highlights) with per-field fallback to the base README.
+Projects are localized per request: a frontmatter ``locales:`` map on the
+base README declares each locale's variant path (authoritative when
+present); otherwise ``README.<locale>.md`` siblings are fetched, overlaying
+the editorial fields (title, description, summary, highlights) with
+per-field fallback to the base README.
 """
 
 from __future__ import annotations
@@ -29,7 +31,10 @@ from job_tracker_api.domain.github_projects import (
     GithubRepo,
     localized_readme_filename,
 )
-from job_tracker_api.services.github_readme import normalize_repo
+from job_tracker_api.services.github_readme import (
+    normalize_repo,
+    readme_declared_locales,
+)
 
 
 class GithubProjectsService:
@@ -80,14 +85,11 @@ class GithubProjectsService:
     def _fetch(self, locale: str) -> tuple[GithubProject, ...]:
         repos = self._source.list_repos(self._username)
         featured = [repo for repo in repos if repo.is_featured][:MAX_PROJECTS_FETCHED]
-        return tuple(
-            normalize_repo(
-                repo,
-                self._safe_readme(repo),
-                self._safe_localized_readme(repo, locale),
-            )
-            for repo in featured
-        )
+        return tuple(self._normalize(repo, locale) for repo in featured)
+
+    def _normalize(self, repo: GithubRepo, locale: str) -> GithubProject:
+        readme = self._safe_readme(repo)
+        return normalize_repo(repo, readme, self._safe_localized_readme(repo, locale, readme))
 
     def _safe_readme(self, repo: GithubRepo) -> str | None:
         """A missing/unreadable README degrades to repo-metadata fallbacks."""
@@ -96,13 +98,22 @@ class GithubProjectsService:
         except GithubApiError:
             return None
 
-    def _safe_localized_readme(self, repo: GithubRepo, locale: str) -> str | None:
-        """Localized README sibling; the base locale has no variant to fetch."""
+    def _safe_localized_readme(
+        self, repo: GithubRepo, locale: str, readme: str | None
+    ) -> str | None:
+        """Localized README variant; the base locale has none to fetch.
+
+        A frontmatter ``locales:`` map on the base README is authoritative —
+        locales it omits get no variant fetch. Without the map, the
+        ``README.<locale>.md`` sibling convention applies.
+        """
         if locale == BASE_LOCALE:
             return None
+        declared = readme_declared_locales(readme)
+        filename = localized_readme_filename(locale) if declared is None else declared.get(locale)
+        if filename is None:
+            return None
         try:
-            return self._source.get_readme_variant(
-                self._username, repo.name, localized_readme_filename(locale)
-            )
+            return self._source.get_readme_variant(self._username, repo.name, filename)
         except GithubApiError:
             return None
