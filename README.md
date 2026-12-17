@@ -1,3 +1,29 @@
+---
+title: career-hub-api
+repo: https://github.com/cassiossousa/career-hub-api
+featured: true
+category: backend
+technologies:
+  - Python
+  - FastAPI
+  - SQLAlchemy
+  - PostgreSQL
+  - Alembic
+  - Docker
+  - pytest
+summary:
+  - Private job-tracker API: FastAPI + SQLAlchemy 2 + Alembic + PostgreSQL backend
+  - Job postings, application pipeline, tailored resumes and cover letters, skills catalog, ingestion pipeline
+  - Deterministic match scoring and salary benchmarks; public portfolio endpoints
+highlights:
+  - Layered architecture enforced by import-linter contracts and AST gates
+  - Alembic migrations with advisory-lock runner and readiness drift checks
+  - 90% branch-coverage gate across unit, contract, and integration suites
+  - Public GitHub-projects feed powering the portfolio site
+---
+
+[English](README.md) | [Português (pt-BR)](README.pt-BR.md)
+
 # career-hub-api
 
 Private job-tracker API. FastAPI + SQLAlchemy 2 + Alembic + PostgreSQL, deployed as a single container (Render) or via Docker Compose locally.
