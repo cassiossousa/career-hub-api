@@ -35,6 +35,7 @@ PRE_PUSH_ORDER = [
     "complexity gate",
     "migration lint",
     "single-migration gate",
+    "single-use gate",
     "dead code (vulture)",
     "deptry",
     "openapi snapshot",
