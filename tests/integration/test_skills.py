@@ -177,7 +177,7 @@ class TestSkills:
         assert backend_names == {"python", "fastapi"}
         assert groups["databases"]["items"][0]["name"] == "postgresql"
         assert groups["databases"]["items"][0]["evidence"][0]["source"] == "project"
-        assert "unmatched" not in body
+        assert body["unmatched"] == []
 
     def test_group_lifecycle_and_delete_guard(
         self, integration_client: TestClient, auth_headers: dict[str, str]

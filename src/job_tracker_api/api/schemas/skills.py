@@ -92,3 +92,6 @@ class DerivedSkillGroupResponse(ApiModel):
 
 class SkillsDerivationResponse(ApiModel):
     groups: list[DerivedSkillGroupResponse]
+    # Deprecated: text-derived skills always evidence catalog hits, so there
+    # is nothing unmatched. Kept required-but-empty for contract stability.
+    unmatched: list[str] = Field(deprecated=True)

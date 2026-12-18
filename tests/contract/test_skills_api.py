@@ -143,7 +143,7 @@ class TestSkillsDerivation:
         assert fastapi["evidence"][0]["label"] == "API Service"
 
         # Text that matches no catalog skill simply produces no group.
-        assert "unmatched" not in body
+        assert body["unmatched"] == []
 
     def test_derivation_without_resume_404(
         self, api_client: TestClient, auth_headers: dict[str, str]
