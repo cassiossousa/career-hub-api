@@ -1506,15 +1506,6 @@
       "ExperienceBulletSchema": {
         "additionalProperties": false,
         "properties": {
-          "skills": {
-            "items": {
-              "maxLength": 100,
-              "minLength": 1,
-              "type": "string"
-            },
-            "title": "Skills",
-            "type": "array"
-          },
           "text": {
             "maxLength": 2000,
             "minLength": 1,
@@ -3974,16 +3965,6 @@
             "maxLength": 2000,
             "title": "Summary",
             "type": "string"
-          },
-          "summarySkills": {
-            "items": {
-              "maxLength": 100,
-              "minLength": 1,
-              "type": "string"
-            },
-            "maxItems": 100,
-            "title": "Summaryskills",
-            "type": "array"
           }
         },
         "required": [
@@ -4053,16 +4034,6 @@
             "maxLength": 2000,
             "title": "Summary",
             "type": "string"
-          },
-          "summarySkills": {
-            "items": {
-              "maxLength": 100,
-              "minLength": 1,
-              "type": "string"
-            },
-            "maxItems": 100,
-            "title": "Summaryskills",
-            "type": "array"
           }
         },
         "required": [
@@ -4297,16 +4268,6 @@
             "maxLength": 2000,
             "title": "Summary",
             "type": "string"
-          },
-          "summarySkills": {
-            "items": {
-              "maxLength": 100,
-              "minLength": 1,
-              "type": "string"
-            },
-            "maxItems": 100,
-            "title": "Summaryskills",
-            "type": "array"
           }
         },
         "required": [
@@ -5599,18 +5560,10 @@
             },
             "title": "Groups",
             "type": "array"
-          },
-          "unmatched": {
-            "items": {
-              "type": "string"
-            },
-            "title": "Unmatched",
-            "type": "array"
           }
         },
         "required": [
-          "groups",
-          "unmatched"
+          "groups"
         ],
         "title": "SkillsDerivationResponse",
         "type": "object"
@@ -5656,7 +5609,6 @@
           "emphasize_matched_terms",
           "address_missing_terms",
           "strengthen_summary",
-          "tag_bullets_with_skills",
           "keep_facts_unchanged",
           "review_before_submit"
         ],
