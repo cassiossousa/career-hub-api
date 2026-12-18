@@ -5,6 +5,7 @@ from __future__ import annotations
 from typing import TypedDict, Unpack
 
 import pytest
+from structlog.testing import capture_logs
 
 from job_tracker_api.domain.github_projects import (
     GithubApiError,
@@ -288,3 +289,19 @@ Descrição traduzida.
         (project,) = service.list_projects("pt-BR")
         assert project.summary == ("Resumo traduzido",)
         assert source.variant_calls == [("octo", "demo-app", "README.pt-BR.md")]
+
+    def test_malformed_frontmatter_warns_with_repo_name(self) -> None:
+        """A YAML-broken README frontmatter degrades to fallbacks; the
+        warning must name the repo so production logs are actionable."""
+        readme = "---\n: bad: yaml: [\n---\n# demo-app\n\nBase description.\n"
+        source = StubSource(
+            repos=(repo(topics=("featured",)),),
+            readmes={"demo-app": readme},
+        )
+        service = GithubProjectsService(source, username="octo")
+        with capture_logs() as logs:
+            service.list_projects("pt-BR")
+        assert any(
+            event.get("log_level") == "warning" and event.get("repo_name") == "demo-app"
+            for event in logs
+        )

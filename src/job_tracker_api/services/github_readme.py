@@ -15,6 +15,9 @@ from dataclasses import dataclass
 import yaml
 
 from job_tracker_api.domain.github_projects import NON_TECH_TOPICS, GithubProject, GithubRepo
+from job_tracker_api.infrastructure.logging import get_logger
+
+logger = get_logger(__name__)
 
 _SECTION_RE_TEMPLATE = r"##\s+{title}[\s\S]*?(?=\n##\s|$)"
 _BULLET_RE = re.compile(r"^- (.*)", re.MULTILINE)
@@ -27,16 +30,26 @@ _MD_LINK_RE = re.compile(r"\[[^\]]*\]\(([^)]*)\)")
 _README_LINK_RE = re.compile(r"readme", re.IGNORECASE)
 
 
-def _frontmatter(text: str) -> tuple[Mapping[str, object], str]:
+def _frontmatter(text: str, repo_name: str | None = None) -> tuple[Mapping[str, object], str]:
     """Split a leading ``---`` YAML block; returns (data, remaining markdown)."""
     match = _FRONTMATTER_RE.match(text)
     if match is None:
         return {}, text
     try:
         data = yaml.safe_load(match.group(1))
-    except yaml.YAMLError:
+    except yaml.YAMLError as exc:
+        logger.warning(
+            "README frontmatter failed YAML parsing; falling back to sections/repo metadata",
+            repo_name=repo_name,
+            error=str(exc),
+        )
         data = None
     if not isinstance(data, dict):
+        if data is not None:
+            logger.warning(
+                "README frontmatter is not a mapping; ignoring it",
+                repo_name=repo_name,
+            )
         data = {}
     return data, text[match.end() :]
 
@@ -121,15 +134,16 @@ class ParsedReadme:
     featured: bool | None = None
 
 
-def parse_readme(readme: str | None) -> ParsedReadme:
+def parse_readme(readme: str | None, repo_name: str | None = None) -> ParsedReadme:
     """Port of ``parseReadme`` in githubMapper.ts.
 
     ``??`` semantics are preserved: an explicit frontmatter value — even an
-    empty list — wins over section extraction.
+    empty list — wins over section extraction. ``repo_name`` only labels
+    warnings when frontmatter parsing fails.
     """
     if not readme:
         return ParsedReadme()
-    data, raw_content = _frontmatter(readme)
+    data, raw_content = _frontmatter(readme, repo_name)
     content = _remove_top_heading(raw_content.strip())
 
     def pick(key: str, fallback: tuple[str, ...] | None) -> tuple[str, ...] | None:
@@ -149,7 +163,9 @@ def parse_readme(readme: str | None) -> ParsedReadme:
     )
 
 
-def readme_declared_locales(readme: str | None) -> dict[str, str] | None:
+def readme_declared_locales(
+    readme: str | None, repo_name: str | None = None
+) -> dict[str, str] | None:
     """Frontmatter ``locales:`` map (locale -> README path), or None.
 
     Lets a README declare its localized variants explicitly, e.g.::
@@ -162,7 +178,7 @@ def readme_declared_locales(readme: str | None) -> dict[str, str] | None:
     """
     if not readme:
         return None
-    data, _ = _frontmatter(readme)
+    data, _ = _frontmatter(readme, repo_name)
     value = data.get("locales")
     if not isinstance(value, dict):
         return None
@@ -223,9 +239,9 @@ def normalize_repo(
     ``localized_readme`` (e.g. ``README.pt-BR.md``) overlays the editorial
     fields of the base parse; absent fields fall back per-field.
     """
-    parsed = parse_readme(readme)
+    parsed = parse_readme(readme, repo_name=repo.name)
     if localized_readme:
-        parsed = _merge_localized(parsed, parse_readme(localized_readme))
+        parsed = _merge_localized(parsed, parse_readme(localized_readme, repo_name=repo.name))
     homepage = _strip_or_none(repo.homepage)
     return GithubProject(
         slug=repo.name,

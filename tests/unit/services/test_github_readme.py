@@ -4,6 +4,8 @@ from __future__ import annotations
 
 from typing import TypedDict, Unpack
 
+from structlog.testing import capture_logs
+
 from job_tracker_api.domain.github_projects import GithubRepo
 from job_tracker_api.services.github_readme import (
     normalize_repo,
@@ -111,6 +113,21 @@ Does things.
     def test_malformed_yaml_frontmatter_is_ignored(self) -> None:
         readme = "---\n: bad: yaml: [\n---\n## Project Summary\n\n- Bullet\n"
         assert parse_readme(readme).summary == ("Bullet",)
+
+    def test_malformed_yaml_frontmatter_logs_warning_with_repo(self) -> None:
+        readme = "---\n: bad: yaml: [\n---\n## Project Summary\n\n- Bullet\n"
+        with capture_logs() as logs:
+            parse_readme(readme, repo_name="demo-app")
+        assert any(
+            event.get("log_level") == "warning" and event.get("repo_name") == "demo-app"
+            for event in logs
+        )
+
+    def test_non_mapping_frontmatter_logs_warning(self) -> None:
+        readme = "---\n- just\n- a\n- list\n---\n# Demo\n"
+        with capture_logs() as logs:
+            parse_readme(readme)
+        assert any(event.get("log_level") == "warning" for event in logs)
 
     def test_locale_switcher_and_title_heading_are_not_description(self) -> None:
         readme = """---
