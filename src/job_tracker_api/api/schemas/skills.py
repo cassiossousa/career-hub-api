@@ -92,4 +92,3 @@ class DerivedSkillGroupResponse(ApiModel):
 
 class SkillsDerivationResponse(ApiModel):
     groups: list[DerivedSkillGroupResponse]
-    unmatched: list[str]

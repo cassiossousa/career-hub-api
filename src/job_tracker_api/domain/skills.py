@@ -3,11 +3,12 @@
 ``technical_skills`` is the canonical skill -> group catalog: each row maps a
 base technical skill (``react``) to a skill-group slug (``frontend``) — the
 same taxonomy used by resume ``skill_groups``. Groups are user-managed rows in
-``skill_groups`` (slug ``name`` + ``position`` ordering). Bullet-level skill
-tags (``ExperienceBullet.skills``) and project ``technologies`` resolve
-against this catalog (normalized, case-insensitive) to derive a grouped
-Technical Skills section — the derivation itself lives in
-``skill_derivation``. See ``.agents/context/0021-technical-skills.md``.
+``skill_groups`` (slug ``name`` + ``position`` ordering). Resume text —
+Work Experience bullets and project summary/highlights/technologies — is
+matched against this catalog (canonical names plus per-locale ``labels``,
+case-insensitive, phrase-boundary aware) to derive a grouped Technical
+Skills section — the derivation itself lives in ``skill_derivation`` and
+``skill_text_match``. See ``.agents/context/0021-technical-skills.md``.
 """
 
 from __future__ import annotations

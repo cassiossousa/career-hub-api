@@ -1,21 +1,25 @@
-"""Derived technical-skills section: grouped skills + evidence + unmatched.
+"""Derived technical-skills section: grouped skills + evidence.
 
-``derive_skill_groups`` resolves bullet-level skill tags
-(``ExperienceBullet.skills``) and project ``technologies`` against the
-technical-skill catalog (normalized, case-insensitive) to derive a grouped
-Technical Skills section where every skill carries the experience/project
-evidence that backs it. See ``.agents/context/0021-technical-skills.md``.
+``derive_skill_groups`` scans Work Experience bullet text and Projects
+summary/highlights/technologies through the deterministic catalog matcher
+(:mod:`skill_text_match`) so every catalog skill that appears in the resume
+text becomes a grouped Technical Skills entry backed by the text that
+evidences it. See ``.agents/context/0021-technical-skills.md``.
 """
 
 from __future__ import annotations
 
 from collections.abc import Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from enum import StrEnum
 
 from job_tracker_api.domain.portfolio import (
     ExperienceEntry,
     ProjectEntry,
+)
+from job_tracker_api.domain.skill_text_match import (
+    SkillPhraseMatcher,
+    compile_skill_matcher,
 )
 from job_tracker_api.domain.skills import TechnicalSkill, skill_name_key
 
@@ -56,10 +60,9 @@ class DerivedSkillGroup:
 
 @dataclass(frozen=True, slots=True)
 class SkillsDerivation:
-    """Derived technical-skills section: grouped skills + unmatched tags."""
+    """Derived technical-skills section: grouped skills with evidence."""
 
     groups: tuple[DerivedSkillGroup, ...]
-    unmatched: tuple[str, ...]
 
 
 def _append_evidence(
@@ -73,50 +76,47 @@ def _append_evidence(
     items.append(evidence)
 
 
-class _SkillCollector:
-    """Accumulates catalog-resolved evidence and unmatched tag names."""
+@dataclass(slots=True)
+class _Collector:
+    """Accumulates skill evidence while scanning resume text."""
 
-    def __init__(self, catalog: Mapping[str, TechnicalSkill]) -> None:
-        self.catalog = catalog
-        self.evidence_by_key: dict[str, list[SkillEvidence]] = {}
-        self.unmatched_names: dict[str, str] = {}
+    matcher: SkillPhraseMatcher
+    bucket: dict[str, list[SkillEvidence]] = field(default_factory=dict)
 
-    def collect(self, tag: str, evidence: SkillEvidence) -> None:
-        key = skill_name_key(tag)
-        if not key:
-            return
-        if key in self.catalog:
-            _append_evidence(self.evidence_by_key, key, evidence)
-        else:
-            self.unmatched_names.setdefault(key, tag.strip())
+    def add(self, text: str, source: SkillEvidenceSource, label: str) -> None:
+        """Match one text unit and credit every evidenced catalog skill."""
+        for skill in self.matcher.match(text):
+            key = skill_name_key(skill.name)
+            _append_evidence(self.bucket, key, SkillEvidence(source, label, text))
 
 
-def _collect_entry_tags(collector: _SkillCollector, entry: ExperienceEntry) -> None:
-    label = f"{entry.company} — {entry.role}"
-    for bullet in entry.bullets:
-        for tag in bullet.skills:
-            collector.collect(
-                tag, SkillEvidence(SkillEvidenceSource.EXPERIENCE, label, bullet.text)
-            )
+def _project_texts(project: ProjectEntry) -> tuple[str, ...]:
+    return (project.summary, *project.highlights, *project.technologies)
 
 
-def _collect_project_tags(collector: _SkillCollector, project: ProjectEntry) -> None:
-    for tag in project.technologies:
-        collector.collect(
-            tag,
-            SkillEvidence(SkillEvidenceSource.PROJECT, project.title, project.summary),
-        )
+def _collect_experience(collector: _Collector, experience: tuple[ExperienceEntry, ...]) -> None:
+    for entry in experience:
+        label = f"{entry.company} — {entry.role}"
+        for bullet in entry.bullets:
+            collector.add(bullet.text, SkillEvidenceSource.EXPERIENCE, label)
 
 
-def _collect_tags(
-    collector: _SkillCollector,
+def _collect_projects(collector: _Collector, projects: tuple[ProjectEntry, ...]) -> None:
+    for project in projects:
+        for text in _project_texts(project):
+            if text:
+                collector.add(text, SkillEvidenceSource.PROJECT, project.title)
+
+
+def _collect(
+    matcher: SkillPhraseMatcher,
     experience: tuple[ExperienceEntry, ...],
     projects: tuple[ProjectEntry, ...],
-) -> None:
-    for entry in experience:
-        _collect_entry_tags(collector, entry)
-    for project in projects:
-        _collect_project_tags(collector, project)
+) -> dict[str, list[SkillEvidence]]:
+    collector = _Collector(matcher=matcher)
+    _collect_experience(collector, experience)
+    _collect_projects(collector, projects)
+    return collector.bucket
 
 
 def _derived_groups(
@@ -149,14 +149,14 @@ def derive_skill_groups(
     catalog: Mapping[str, TechnicalSkill],
     group_positions: Mapping[str, int],
 ) -> SkillsDerivation:
-    """Group skill tags from resume experience/projects via the catalog.
+    """Derive grouped technical skills by scanning resume text against the catalog.
 
-    ``catalog`` maps :func:`skill_name_key` to the catalog row. Tags that do
-    not resolve are collected into ``unmatched`` so callers can see which
-    bullet/project skills still need cataloging.
+    ``catalog`` maps :func:`skill_name_key` to the catalog row. Skills are
+    evidenced by Work Experience bullet text and Projects
+    summary/highlights/technologies text; each evidence entry records the
+    source section, its label, and the exact text that matched.
     """
-    collector = _SkillCollector(catalog)
-    _collect_tags(collector, experience, projects)
-    groups = _derived_groups(collector.evidence_by_key, catalog, group_positions)
-    unmatched = tuple(sorted(collector.unmatched_names.values(), key=skill_name_key))
-    return SkillsDerivation(groups=groups, unmatched=unmatched)
+    matcher = compile_skill_matcher(catalog.values())
+    evidence_by_key = _collect(matcher, experience, projects)
+    groups = _derived_groups(evidence_by_key, catalog, group_positions)
+    return SkillsDerivation(groups=groups)
