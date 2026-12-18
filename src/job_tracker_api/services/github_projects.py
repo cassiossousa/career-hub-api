@@ -109,7 +109,7 @@ class GithubProjectsService:
         """
         if locale == BASE_LOCALE:
             return None
-        declared = readme_declared_locales(readme)
+        declared = readme_declared_locales(readme, repo_name=repo.name)
         filename = localized_readme_filename(locale) if declared is None else declared.get(locale)
         if filename is None:
             return None
