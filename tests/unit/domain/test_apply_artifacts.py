@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from dataclasses import replace
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime
 
 from job_tracker_api.domain.apply_artifacts import (
     cover_letter_template,
@@ -11,6 +11,7 @@ from job_tracker_api.domain.apply_artifacts import (
     submission_files,
 )
 from job_tracker_api.domain.apply_forms import COVER_LETTER_FILENAME, RESUME_FILENAME
+from job_tracker_api.domain.content_tokens import DEV_YEARS_PLACEHOLDER
 from job_tracker_api.domain.cover_letters import CoverLetter
 from job_tracker_api.domain.portfolio_content import (
     PortfolioBasics,
@@ -393,3 +394,41 @@ class TestArtifactEdgeRendering:
         basics = PortfolioBasics(full_name="Ada", headline="Dev X")
         text = cover_letter_template(job=job(7), resume=None, basics=basics)
         assert " Dev X." in text
+
+
+class TestContentTokenResolution:
+    TODAY = date(2026, 12, 18)
+
+    def _token_content(self) -> ResumeContent:
+        return replace(
+            resume_content(),
+            summary=f"Engineer with {DEV_YEARS_PLACEHOLDER}+ years",
+        )
+
+    def test_resume_to_text_resolves_dev_years(self) -> None:
+        text = resume_to_text(self._token_content(), today=self.TODAY)
+        assert "Engineer with 11+ years" in text
+        assert DEV_YEARS_PLACEHOLDER not in text
+
+    def test_cover_letter_template_resolves_resume_and_basics(self) -> None:
+        content = self._token_content()
+        basics = PortfolioBasics(full_name="Ada", headline=f"{DEV_YEARS_PLACEHOLDER} yrs")
+        text = cover_letter_template(job=job(7), resume=content, basics=basics, today=self.TODAY)
+        assert "Engineer with 11+ years" in text
+        assert "11 yrs." in text
+
+    def test_submission_files_resolves_resume_and_letter_body(self) -> None:
+        letter = CoverLetter(
+            id=CoverLetterId(1),
+            application_id=ApplicationId(1),
+            locale="en",
+            subject=None,
+            body_text=f"I have {DEV_YEARS_PLACEHOLDER} years of experience",
+            created_at=NOW,
+            updated_at=NOW,
+        )
+        files = submission_files(
+            resume=self._token_content(), cover_letter=letter, today=self.TODAY
+        )
+        assert b"Engineer with 11+ years" in files[RESUME_FILENAME]
+        assert files[COVER_LETTER_FILENAME] == b"I have 11 years of experience"

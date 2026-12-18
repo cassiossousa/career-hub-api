@@ -13,6 +13,7 @@ from __future__ import annotations
 
 from collections.abc import Mapping
 from dataclasses import dataclass
+from datetime import UTC, datetime
 
 from job_tracker_api.domain.application_events import (
     ApplicationEventDraft,
@@ -24,6 +25,7 @@ from job_tracker_api.domain.applications import (
     ApplicationRepository,
     ApplicationStatus,
 )
+from job_tracker_api.domain.content_tokens import resolve_content_tokens
 from job_tracker_api.domain.jobs import JobRepository
 from job_tracker_api.domain.resume_tailoring import (
     TailoringSuggestions,
@@ -98,10 +100,12 @@ class ResumeTailoringService:
             raise DomainValidationError("LLM resume tailoring is disabled")
         match = self._match.match_application(application.id)
         suggestions = suggest_tailoring(job, match)
+        # The drafter sees resolved text (``{{dev_years}}`` -> number); the
+        # stored base keeps the token so unsaved content stays self-updating.
         drafted = self._drafter.draft(
             application_id=application.id,
             job=job,
-            base=resume.content,
+            base=resolve_content_tokens(resume.content, today=datetime.now(UTC).date()),
             suggestions=suggestions,
         )
         if drafted is None:
