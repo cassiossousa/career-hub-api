@@ -16,7 +16,7 @@ _RESUME_WITH_SKILLS = {
             "company": "Acme",
             "role": "Software Engineer",
             "start": "2023-01",
-            "bullets": [{"text": "Built APIs", "skills": ["Python", "FastAPI"]}],
+            "bullets": [{"text": "Built APIs in Python and FastAPI"}],
         }
     ],
     "projects": [

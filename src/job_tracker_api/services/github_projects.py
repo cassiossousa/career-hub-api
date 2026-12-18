@@ -17,7 +17,7 @@ per-field fallback to the base README.
 from __future__ import annotations
 
 import time
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 
 from job_tracker_api.domain.github_projects import (
     BASE_LOCALE,
@@ -31,6 +31,8 @@ from job_tracker_api.domain.github_projects import (
     GithubRepo,
     localized_readme_filename,
 )
+from job_tracker_api.domain.skill_text_match import SkillPhraseMatcher
+from job_tracker_api.domain.skills import TechnicalSkill
 from job_tracker_api.services.github_readme import (
     normalize_repo,
     readme_declared_locales,
@@ -117,3 +119,19 @@ class GithubProjectsService:
             return self._source.get_readme_variant(self._username, repo.name, filename)
         except GithubApiError:
             return None
+
+
+def project_skill_names(
+    project: GithubProject,
+    matcher: SkillPhraseMatcher,
+    catalog: Sequence[TechnicalSkill],
+) -> list[str]:
+    """Canonical catalog skill names evidenced by the project's text.
+
+    Scans the same editorial fields the portfolio derivation uses —
+    summary, highlights, technologies — and returns names in catalog
+    order so the output is deterministic.
+    """
+    texts = (*project.summary, *project.highlights, *project.technologies)
+    names = {skill.name for text in texts if text for skill in matcher.match(text)}
+    return [skill.name for skill in catalog if skill.name in names]

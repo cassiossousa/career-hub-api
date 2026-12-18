@@ -234,5 +234,5 @@ def derive_resume_skills(
             )
             for group in derivation.groups
         ],
-        unmatched=list(derivation.unmatched),
+        unmatched=[],
     )

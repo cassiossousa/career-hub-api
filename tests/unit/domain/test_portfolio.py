@@ -45,10 +45,10 @@ class TestPortfolioDomain:
             location=None,
             start="2020-01",
             end=None,
-            bullets=(port_domain.ExperienceBullet(text="Did things", skills=("Python",)),),
+            bullets=(port_domain.ExperienceBullet(text="Did things"),),
         )
         assert entry.end is None
-        assert entry.bullets[0].skills == ("Python",)
+        assert entry.bullets[0].text == "Did things"
         for bad_start, bad_end in (("2021-13", None), ("2022-01", "2021-12"), ("bad", None)):
             with pytest.raises(val.DomainValidationError):
                 port_domain.ExperienceEntry(
@@ -58,8 +58,6 @@ class TestPortfolioDomain:
                     start=bad_start,
                     end=bad_end,
                 )
-        with pytest.raises(val.DomainValidationError):
-            port_domain.ExperienceBullet(text="x", skills=("x" * 101,))
 
     def test_experience_present_flag(self) -> None:
         ongoing = port_domain.ExperienceEntry(
@@ -152,31 +150,11 @@ class TestPortfolioDomain:
         restored = port_domain.PortfolioContent.from_dict(content.to_dict())
         assert restored.basics.full_name == "Ada Lovelace"
         assert restored.summary == "Builds APIs"
-        assert restored.skill_groups[0].items == ("Python",)
+        # ``skill_groups`` is derived output: from_dict discards stored values.
+        assert restored.skill_groups == ()
         empty = port_domain.PortfolioContent(basics=_base_basics())
         assert empty.experience == ()
         assert empty.summary == ""
-
-    def test_content_summary_skills_roundtrip_and_bounds(self) -> None:
-        content = port_domain.PortfolioContent(
-            basics=_base_basics(),
-            summary_skills=(" React ", "TypeScript"),
-        )
-        restored = port_domain.PortfolioContent.from_dict(content.to_dict())
-        assert restored.summary_skills == ("React", "TypeScript")
-        legacy = port_domain.PortfolioContent.from_dict({"basics": _base_basics().to_dict()})
-        assert legacy.summary_skills == ()
-        with pytest.raises(val.DomainValidationError):
-            port_domain.PortfolioContent(
-                basics=_base_basics(), summary_skills=("x" * (port_domain.ITEM_MAX_LENGTH + 1),)
-            )
-        with pytest.raises(val.DomainValidationError):
-            port_domain.PortfolioContent(
-                basics=_base_basics(),
-                summary_skills=tuple(
-                    f"skill-{index}" for index in range(port_domain.MAX_ITEMS_PER_GROUP + 1)
-                ),
-            )
 
     def test_content_summary_is_optional_and_bounded(self) -> None:
         legacy = port_domain.PortfolioContent.from_dict({"basics": _base_basics().to_dict()})
@@ -223,7 +201,7 @@ class TestPortfolioDomain:
             location="Remote",
             start="2021-03",
             end="2023-11",
-            bullets=(port_domain.ExperienceBullet(text="Shipped API", skills=("Go",)),),
+            bullets=(port_domain.ExperienceBullet(text="Shipped API"),),
         )
         assert port_domain.ExperienceEntry.from_dict(entry.to_dict()) == entry
 
@@ -256,10 +234,6 @@ class TestExperienceFieldMessages:
             val.DomainValidationError, match=r"^bullet text must be at most 2000 characters$"
         ):
             port_domain.ExperienceBullet(text="x" * 2001)
-        with pytest.raises(
-            val.DomainValidationError, match=r"^skill must be at most 100 characters$"
-        ):
-            port_domain.ExperienceBullet(text="ok", skills=("x" * 101,))
 
     def test_entry_month_field_names_in_errors(self) -> None:
         with pytest.raises(val.DomainValidationError, match=r"^start must be YYYY-MM$"):

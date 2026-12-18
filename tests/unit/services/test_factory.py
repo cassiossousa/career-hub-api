@@ -58,7 +58,7 @@ def test_build_job_service_wires_repositories() -> None:
     assert isinstance(service, JobService)
     deps = vars(service)
     assert _impl_name(deps["_jobs"]) == "SqlAlchemyJobRepository"
-    assert _impl_name(deps["_portfolio"]) == "SqlAlchemyPortfolioRepository"
+    assert _impl_name(deps["_portfolio"]) == "DerivedPortfolioRepository"
     assert _impl_name(deps["_applications"]) == "SqlAlchemyApplicationRepository"
     assert _impl_name(deps["_notes"]) == "SqlAlchemyJobNoteRepository"
 
@@ -69,8 +69,8 @@ def test_build_application_service_wires_deps() -> None:
     deps = vars(service)
     assert _impl_name(deps["_applications"]) == "SqlAlchemyApplicationRepository"
     assert _impl_name(deps["_jobs"]) == "SqlAlchemyJobRepository"
-    assert _impl_name(deps["_portfolio"]) == "SqlAlchemyPortfolioRepository"
-    assert _impl_name(deps["_resumes"]) == "SqlAlchemyResumeRepository"
+    assert _impl_name(deps["_portfolio"]) == "DerivedPortfolioRepository"
+    assert _impl_name(deps["_resumes"]) == "DerivedResumeRepository"
     assert _impl_name(deps["_events"]) == "SqlAlchemyApplicationEventRepository"
 
 
@@ -90,7 +90,7 @@ def test_build_touchpoint_service_wires_repositories() -> None:
     assert _impl_name(deps["_touchpoints"]) == "SqlAlchemyTouchpointRepository"
     assert _impl_name(deps["_contacts"]) == "SqlAlchemyContactRepository"
     assert _impl_name(deps["_applications"]) == "SqlAlchemyApplicationRepository"
-    assert _impl_name(deps["_resumes"]) == "SqlAlchemyResumeRepository"
+    assert _impl_name(deps["_resumes"]) == "DerivedResumeRepository"
 
 
 def test_build_contact_service_shares_contact_repo() -> None:
@@ -121,14 +121,14 @@ def test_build_offer_service_wires_repositories() -> None:
 def test_build_portfolio_service_wires_repository() -> None:
     service = build_portfolio_service(_session())
     assert isinstance(service, PortfolioService)
-    assert _impl_name(vars(service)["_portfolio"]) == "SqlAlchemyPortfolioRepository"
+    assert _impl_name(vars(service)["_portfolio"]) == "DerivedPortfolioRepository"
 
 
 def test_build_resume_service_wires_repositories() -> None:
     service = build_resume_service(_session())
     assert isinstance(service, ResumeService)
     deps = vars(service)
-    assert _impl_name(deps["_resumes"]) == "SqlAlchemyResumeRepository"
+    assert _impl_name(deps["_resumes"]) == "DerivedResumeRepository"
     assert _impl_name(deps["_applications"]) == "SqlAlchemyApplicationRepository"
 
 
@@ -137,8 +137,8 @@ def test_build_match_service_wires_repositories() -> None:
     assert isinstance(service, MatchService)
     deps = vars(service)
     assert _impl_name(deps["_jobs"]) == "SqlAlchemyJobRepository"
-    assert _impl_name(deps["_portfolio"]) == "SqlAlchemyPortfolioRepository"
-    assert _impl_name(deps["_resumes"]) == "SqlAlchemyResumeRepository"
+    assert _impl_name(deps["_portfolio"]) == "DerivedPortfolioRepository"
+    assert _impl_name(deps["_resumes"]) == "DerivedResumeRepository"
     assert _impl_name(deps["_applications"]) == "SqlAlchemyApplicationRepository"
 
 
@@ -156,7 +156,7 @@ def test_build_skill_service_wires_repositories() -> None:
     assert isinstance(service, SkillService)
     deps = vars(service)
     assert _impl_name(deps["_skills"]) == "SqlAlchemySkillRepository"
-    assert _impl_name(deps["_resumes"]) == "SqlAlchemyResumeRepository"
+    assert _impl_name(deps["_resumes"]) == "DerivedResumeRepository"
 
 
 def test_build_filter_preset_service_wires_repository() -> None:

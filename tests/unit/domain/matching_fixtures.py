@@ -46,12 +46,7 @@ def _candidate() -> PortfolioContent:
                 location=None,
                 start="2023-01",
                 end=None,
-                bullets=(
-                    ExperienceBullet(
-                        text="Built REST APIs in Python and FastAPI",
-                        skills=("Python", "FastAPI"),
-                    ),
-                ),
+                bullets=(ExperienceBullet(text="Built REST APIs in Python and FastAPI"),),
             ),
         ),
         skill_groups=(
@@ -84,12 +79,7 @@ def _resume() -> ResumeContent:
                 location=None,
                 start="2023-01",
                 end=None,
-                bullets=(
-                    ExperienceBullet(
-                        text="Built REST APIs in Python",
-                        skills=("Python",),
-                    ),
-                ),
+                bullets=(ExperienceBullet(text="Built REST APIs in Python"),),
             ),
         ),
         skill_groups=(SkillGroup(category="backend", items=("Python", "PostgreSQL")),),

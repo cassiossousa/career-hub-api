@@ -12,10 +12,7 @@ from dataclasses import dataclass
 
 from job_tracker_api.domain.portfolio_content import (
     COMPANY_MAX_LENGTH,
-    ITEM_MAX_LENGTH,
     MAX_BULLETS_PER_ENTRY,
-    _as_str_list,
-    _clean_items,
 )
 from job_tracker_api.domain.validation import (
     TEXT_MAX_LENGTH,
@@ -29,10 +26,14 @@ from job_tracker_api.domain.validation import (
 
 @dataclass(frozen=True, slots=True)
 class ExperienceBullet:
-    """One bullet of work experience with resolved skill tags."""
+    """One bullet of work experience text.
+
+    Skills are never stored per bullet — they are derived from the text
+    itself against the technical-skill catalog (``skill_derivation``).
+    Legacy ``skills`` keys in stored payloads are ignored on read.
+    """
 
     text: str
-    skills: tuple[str, ...] = ()
 
     def __post_init__(self) -> None:
         object.__setattr__(
@@ -40,21 +41,13 @@ class ExperienceBullet:
             "text",
             clean_text(self.text, field="bullet text", max_length=TEXT_MAX_LENGTH),
         )
-        object.__setattr__(
-            self,
-            "skills",
-            _clean_items(self.skills, field_name="skill", max_length=ITEM_MAX_LENGTH),
-        )
 
     def to_dict(self) -> dict[str, object]:
-        return {"text": self.text, "skills": list(self.skills)}
+        return {"text": self.text}
 
     @classmethod
     def from_dict(cls, data: Mapping[str, object]) -> ExperienceBullet:
-        return cls(
-            text=str(data["text"]),
-            skills=_as_str_list(data.get("skills")),
-        )
+        return cls(text=str(data["text"]))
 
 
 @dataclass(frozen=True, slots=True)

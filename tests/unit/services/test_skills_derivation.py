@@ -38,7 +38,7 @@ class TestDeriveForApplication:
                     location=None,
                     start="2023-01",
                     end=None,
-                    bullets=(ExperienceBullet(text="Built UI", skills=("React",)),),
+                    bullets=(ExperienceBullet(text="Built UI in React"),),
                 ),
             ),
         )
@@ -53,7 +53,7 @@ class TestDeriveForApplication:
         assert len(result.groups) == 1
         assert result.groups[0].category == "frontend"
         assert result.groups[0].items[0].name == "react"
-        assert result.groups[0].items[0].evidence[0].text == "Built UI"
+        assert result.groups[0].items[0].evidence[0].text == "Built UI in React"
 
     def test_missing_resume_404(self) -> None:
         service, _, _ = _service()

@@ -106,6 +106,36 @@ class TestCandidateEvidence:
         )
         assert "kubernetes" not in _candidate_evidence(doc)
 
+    def test_project_technologies_get_full_evidence(self) -> None:
+        doc = PortfolioContent(
+            basics=PortfolioBasics(full_name="C", headline="", subtitle="", location=""),
+            projects=(
+                ProjectEntry(
+                    slug="api",
+                    title="API",
+                    summary="API service",
+                    technologies=("Kubernetes",),
+                ),
+            ),
+        )
+        assert _candidate_evidence(doc)["kubernetes"] == 1.0
+
+    def test_experience_bullet_text_is_prose_evidence(self) -> None:
+        doc = PortfolioContent(
+            basics=PortfolioBasics(full_name="C", headline="", subtitle="", location=""),
+            experience=(
+                ExperienceEntry(
+                    company="Acme",
+                    role="Engineer",
+                    location=None,
+                    start="2023-01",
+                    end=None,
+                    bullets=(ExperienceBullet(text="Migrated services to Kubernetes"),),
+                ),
+            ),
+        )
+        assert _candidate_evidence(doc)["kubernetes"] == 0.5
+
     def test_prose_phrase_gets_half_evidence_under_canonical_key(self) -> None:
         doc = PortfolioContent(
             basics=PortfolioBasics(full_name="C", headline="", subtitle="", location=""),

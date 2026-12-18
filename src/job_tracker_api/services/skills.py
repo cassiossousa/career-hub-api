@@ -51,6 +51,10 @@ class SkillService:
         cleaned = clean_skill_group_name(group) if group is not None else None
         return self._skills.list_all(group=cleaned, limit=limit, offset=offset)
 
+    def list_catalog(self) -> list[TechnicalSkill]:
+        """Full catalog in display order — feeds text-derived skill matching."""
+        return self._skills.list_catalog()
+
     def get_skill(self, skill_id: SkillId) -> TechnicalSkill:
         skill = self._skills.get(skill_id)
         if skill is None:

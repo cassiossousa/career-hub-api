@@ -14,6 +14,7 @@ from fastapi import APIRouter, Depends, Query
 from job_tracker_api.api.dependencies import (
     get_github_projects_service_optional,
     get_portfolio_service,
+    get_skill_service,
     require_api_key,
 )
 from job_tracker_api.api.schemas import (
@@ -38,14 +39,24 @@ from job_tracker_api.domain.portfolio import (
     PortfolioContent,
     PortfolioFilters,
 )
+from job_tracker_api.domain.skill_text_match import (
+    SkillPhraseMatcher,
+    compile_skill_matcher,
+)
+from job_tracker_api.domain.skills import TechnicalSkill
 from job_tracker_api.domain.validation import PortfolioNotFoundError
-from job_tracker_api.services.github_projects import GithubProjectsService
+from job_tracker_api.services.github_projects import (
+    GithubProjectsService,
+    project_skill_names,
+)
 from job_tracker_api.services.portfolio import PortfolioService
+from job_tracker_api.services.skills import SkillService
 
 router = APIRouter(dependencies=[Depends(require_api_key)], route_class=SessionCommitRoute)
 public_router = APIRouter(route_class=SessionCommitRoute)
 
 PortfolioServiceDep = Annotated[PortfolioService, Depends(get_portfolio_service)]
+SkillServiceDep = Annotated[SkillService, Depends(get_skill_service)]
 
 
 def _to_response(portfolio: Portfolio) -> PortfolioResponse:
@@ -143,13 +154,17 @@ def _site_document(content: PortfolioContent, locale: str) -> PortfolioSiteDocum
 
 
 def _site_projects(
-    github: GithubProjectsService | None, locales: list[str]
+    github: GithubProjectsService | None,
+    locales: list[str],
+    matcher: SkillPhraseMatcher,
+    catalog: list[TechnicalSkill],
 ) -> dict[str, list[GithubProjectSchema]]:
     """Localized GitHub projects per site locale; degradable to empty.
 
     Documents are the critical payload — a missing service, missing
     ``GITHUB_USERNAME``, or an upstream failure yields an empty/partial
-    map rather than failing the whole site read (ADR 0047).
+    map rather than failing the whole site read (ADR 0047). Each project
+    carries catalog-derived ``skills`` like ``GET /api/github/projects``.
     """
     if github is None:
         return {}
@@ -160,7 +175,13 @@ def _site_projects(
         except (GithubProjectsNotConfiguredError, GithubProjectsUnavailableError):
             continue
         projects[locale] = [
-            GithubProjectSchema.model_validate(project.to_dict()) for project in feed
+            GithubProjectSchema.model_validate(
+                {
+                    **project.to_dict(),
+                    "skills": project_skill_names(project, matcher, catalog),
+                }
+            )
+            for project in feed
         ]
     return projects
 
@@ -172,6 +193,7 @@ def _site_projects(
 )
 def get_portfolio_site(
     service: PortfolioServiceDep,
+    skills: SkillServiceDep,
     github: Annotated[
         GithubProjectsService | None, Depends(get_github_projects_service_optional)
     ] = None,
@@ -190,4 +212,9 @@ def get_portfolio_site(
         locale: _site_document(content, locale) for locale, content in portfolio.documents.items()
     }
     locales = sorted({*documents, BASE_LOCALE})
-    return PortfolioSiteResponse(documents=documents, projects=_site_projects(github, locales))
+    catalog = skills.list_catalog()
+    matcher = compile_skill_matcher(catalog)
+    return PortfolioSiteResponse(
+        documents=documents,
+        projects=_site_projects(github, locales, matcher, catalog),
+    )

@@ -49,9 +49,12 @@ class TestPortfolio:
         assert body["documents"]["pt-BR"]["basics"]["fullName"] == "Ada"
         assert body["filters"]["remoteOnly"] is True
 
-    def test_skill_group_category_slug_boundary(
+    def test_portfolio_ignores_curated_skill_groups(
         self, api_client: TestClient, auth_headers: dict[str, str]
     ) -> None:
+        # ``skillGroups`` is derived output: request values are ignored and
+        # the response carries groups derived from resume text (empty here —
+        # the fake catalog has no skills).
         payload = {
             **PORTFOLIO_PAYLOAD,
             "skillGroups": [{"category": "Not A Slug", "items": ["Python"]}],
@@ -63,7 +66,7 @@ class TestPortfolio:
         response = api_client.put("/api/portfolio", json=payload, headers=auth_headers)
         assert response.status_code == 200
         doc = response.json()["documents"]["en"]
-        assert doc["skillGroups"][0]["category"] == "back-end"
+        assert doc["skillGroups"] == []
 
     def test_portfolio_basics_requires_only_identity(
         self, api_client: TestClient, auth_headers: dict[str, str]

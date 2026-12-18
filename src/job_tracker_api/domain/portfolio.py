@@ -32,8 +32,6 @@ from job_tracker_api.domain.portfolio_content import (
     PortfolioLink,
     PortfolioLinkKind,
     SkillGroup,
-    _as_str_list,
-    _clean_items,
 )
 from job_tracker_api.domain.portfolio_experience import (
     ExperienceBullet,
@@ -111,7 +109,6 @@ class PortfolioContent:
 
     basics: PortfolioBasics
     summary: str = ""
-    summary_skills: tuple[str, ...] = ()
     experience: tuple[ExperienceEntry, ...] = ()
     skill_groups: tuple[SkillGroup, ...] = ()
     projects: tuple[ProjectEntry, ...] = ()
@@ -121,19 +118,11 @@ class PortfolioContent:
         _require_content_bounds(self)
         summary = clean_optional_text(self.summary, field="summary", max_length=TEXT_MAX_LENGTH)
         object.__setattr__(self, "summary", summary or "")
-        object.__setattr__(
-            self,
-            "summary_skills",
-            _clean_items(
-                self.summary_skills, field_name="summary_skill", max_length=ITEM_MAX_LENGTH
-            ),
-        )
 
     def to_dict(self) -> dict[str, object]:
         return {
             "basics": self.basics.to_dict(),
             "summary": self.summary,
-            "summary_skills": list(self.summary_skills),
             "experience": [entry.to_dict() for entry in self.experience],
             "skill_groups": [group.to_dict() for group in self.skill_groups],
             "projects": [project.to_dict() for project in self.projects],
@@ -142,12 +131,13 @@ class PortfolioContent:
 
     @classmethod
     def from_dict(cls, data: Mapping[str, object]) -> PortfolioContent:
+        # ``skill_groups`` is derived output, not stored input: legacy
+        # curated values (and ``summary_skills``/bullet ``skills`` keys) are
+        # tolerated and discarded here; readers re-derive on every read.
         return cls(
             basics=PortfolioBasics.from_dict(as_mapping(data["basics"])),
             summary=str(data.get("summary") or ""),
-            summary_skills=_as_str_list(data.get("summary_skills")),
             experience=entries_from(data.get("experience"), ExperienceEntry.from_dict),
-            skill_groups=entries_from(data.get("skill_groups"), SkillGroup.from_dict),
             projects=entries_from(data.get("projects"), ProjectEntry.from_dict),
             languages=entries_from(data.get("languages"), PortfolioLanguage.from_dict),
         )
@@ -159,7 +149,6 @@ def _require_content_bounds(content: PortfolioContent) -> None:
         (content.skill_groups, MAX_SKILL_GROUPS, "skill_groups", "groups"),
         (content.projects, MAX_PROJECTS, "projects", "entries"),
         (content.languages, MAX_PORTFOLIO_LANGUAGES, "languages", "entries"),
-        (content.summary_skills, MAX_ITEMS_PER_GROUP, "summary_skills", "items"),
     ):
         if len(value) > limit:
             raise DomainValidationError(f"{name} must have at most {limit} {unit}")

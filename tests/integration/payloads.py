@@ -34,7 +34,7 @@ PORTFOLIO_PAYLOAD: dict[str, object] = {
             "company": "Acme",
             "role": "Software Engineer",
             "start": "2023-01",
-            "bullets": [{"text": "Built APIs", "skills": ["Python", "FastAPI"]}],
+            "bullets": [{"text": "Built APIs in Python and FastAPI"}],
         }
     ],
     "skillGroups": [{"category": "backend", "items": ["Python", "TypeScript"]}],
@@ -55,7 +55,7 @@ RESUME_PAYLOAD: dict[str, object] = {
             "company": "Acme",
             "role": "Software Engineer",
             "start": "2023-01",
-            "bullets": [{"text": "Built APIs", "skills": ["Python"]}],
+            "bullets": [{"text": "Built APIs in Python"}],
         }
     ],
     "education": [{"institution": "UFBA", "degree": "BSc", "start": "2019-03"}],

@@ -143,13 +143,10 @@ def _candidate_sections(doc: PortfolioContent | ResumeContent) -> list[str]:
 
 
 def _candidate_skill_texts(doc: PortfolioContent | ResumeContent) -> list[str]:
-    """Structured skill declarations only (groups, bullet skills, tech, topics)."""
+    """Structured skill declarations only (groups, technologies, topics)."""
     texts: list[str] = []
     for group in doc.skill_groups:
         texts.extend(group.items)
-    for entry in doc.experience:
-        for bullet in entry.bullets:
-            texts.extend(bullet.skills)
     for project in doc.projects:
         texts.extend(project.technologies)
         texts.extend(project.topics)

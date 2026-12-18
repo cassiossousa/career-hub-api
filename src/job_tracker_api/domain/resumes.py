@@ -130,6 +130,9 @@ class ResumeContent:
 
     @classmethod
     def from_dict(cls, data: Mapping[str, object]) -> ResumeContent:
+        # ``skill_groups`` is derived output, not stored input: legacy
+        # curated values are tolerated and discarded; readers re-derive on
+        # every read (see ``infrastructure.derived_content``).
         migrated = migrate_resume_document(data)
         return cls(
             locale=str(migrated["locale"]),
@@ -137,7 +140,6 @@ class ResumeContent:
             basics=PortfolioBasics.from_dict(as_mapping(migrated["basics"])),
             experience=entries_from(migrated.get("experience"), ExperienceEntry.from_dict),
             education=entries_from(migrated.get("education"), EducationEntry.from_dict),
-            skill_groups=entries_from(migrated.get("skill_groups"), SkillGroup.from_dict),
             certifications=entries_from(
                 migrated.get("certifications"), CertificationEntry.from_dict
             ),

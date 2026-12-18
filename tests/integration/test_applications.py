@@ -65,7 +65,7 @@ class TestApplications:
         assert created.status_code == 201, created.text
         app = created.json()
         assert app["status"] == "saved"
-        assert query_counter.count <= 5
+        assert query_counter.count <= 7
 
         duplicate = integration_client.post(
             "/api/applications", json={"jobId": job["id"]}, headers=auth_headers

@@ -197,6 +197,24 @@ class TestGithubProjects:
         assert body["projects"][0]["featured"] is True
         assert "cache-control" in response.headers
 
+    def test_projects_carry_catalog_derived_skills(
+        self, api_client: TestClient, auth_headers: dict[str, str]
+    ) -> None:
+        created = api_client.post(
+            "/api/skills", json={"name": "Python", "group": "backend"}, headers=auth_headers
+        )
+        assert created.status_code == 201, created.text
+        service = GithubProjectsService(StubGithubSource((_featured_repo(),)), username="octo")
+        app = api_client.app
+        assert isinstance(app, FastAPI)
+        app.dependency_overrides[get_github_projects_service] = lambda: service
+        try:
+            response = api_client.get("/api/github/projects")
+        finally:
+            app.dependency_overrides.pop(get_github_projects_service, None)
+        assert response.status_code == 200, response.text
+        assert response.json()["projects"][0]["skills"] == ["Python"]
+
     def test_upstream_failure_returns_502(self, api_client: TestClient) -> None:
         class FailingSource:
             def list_repos(self, username: str) -> tuple[GithubRepo, ...]:

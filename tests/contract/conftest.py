@@ -59,8 +59,8 @@ SKILLS_RESUME_PAYLOAD = {
             "role": "Engineer",
             "start": "2023-01",
             "bullets": [
-                {"text": "Built the dashboard", "skills": ["React", "Figma"]},
-                {"text": "Modeled data", "skills": ["Postgres"]},
+                {"text": "Built the dashboard in React"},
+                {"text": "Modeled data in Postgres"},
             ],
         }
     ],

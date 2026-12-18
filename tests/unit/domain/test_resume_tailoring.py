@@ -116,7 +116,7 @@ def _resume() -> ResumeContent:
                 start="2020-01",
                 end=None,
                 present=True,
-                bullets=(ExperienceBullet(text="Built APIs", skills=("Python",)),),
+                bullets=(ExperienceBullet(text="Built APIs in Python"),),
             ),
         ),
         education=(EducationEntry(institution="UFBA", degree="BS"),),
@@ -161,7 +161,7 @@ class TestValidateTailoredResume:
             experience=(
                 replace(
                     base.experience[0],
-                    bullets=(ExperienceBullet(text="Designed payment APIs", skills=("Go",)),),
+                    bullets=(ExperienceBullet(text="Designed payment APIs in Go"),),
                 ),
             ),
         )

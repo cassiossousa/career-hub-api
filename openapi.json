@@ -1506,15 +1506,6 @@
       "ExperienceBulletSchema": {
         "additionalProperties": false,
         "properties": {
-          "skills": {
-            "items": {
-              "maxLength": 100,
-              "minLength": 1,
-              "type": "string"
-            },
-            "title": "Skills",
-            "type": "array"
-          },
           "text": {
             "maxLength": 2000,
             "minLength": 1,
@@ -1924,6 +1915,15 @@
             "minLength": 1,
             "title": "Repourl",
             "type": "string"
+          },
+          "skills": {
+            "items": {
+              "maxLength": 100,
+              "minLength": 1,
+              "type": "string"
+            },
+            "title": "Skills",
+            "type": "array"
           },
           "slug": {
             "maxLength": 200,
@@ -3974,16 +3974,6 @@
             "maxLength": 2000,
             "title": "Summary",
             "type": "string"
-          },
-          "summarySkills": {
-            "items": {
-              "maxLength": 100,
-              "minLength": 1,
-              "type": "string"
-            },
-            "maxItems": 100,
-            "title": "Summaryskills",
-            "type": "array"
           }
         },
         "required": [
@@ -4053,16 +4043,6 @@
             "maxLength": 2000,
             "title": "Summary",
             "type": "string"
-          },
-          "summarySkills": {
-            "items": {
-              "maxLength": 100,
-              "minLength": 1,
-              "type": "string"
-            },
-            "maxItems": 100,
-            "title": "Summaryskills",
-            "type": "array"
           }
         },
         "required": [
@@ -4297,16 +4277,6 @@
             "maxLength": 2000,
             "title": "Summary",
             "type": "string"
-          },
-          "summarySkills": {
-            "items": {
-              "maxLength": 100,
-              "minLength": 1,
-              "type": "string"
-            },
-            "maxItems": 100,
-            "title": "Summaryskills",
-            "type": "array"
           }
         },
         "required": [
@@ -5601,6 +5571,7 @@
             "type": "array"
           },
           "unmatched": {
+            "deprecated": true,
             "items": {
               "type": "string"
             },
@@ -5656,7 +5627,6 @@
           "emphasize_matched_terms",
           "address_missing_terms",
           "strengthen_summary",
-          "tag_bullets_with_skills",
           "keep_facts_unchanged",
           "review_before_submit"
         ],
@@ -11415,7 +11385,7 @@
     },
     "/api/github/projects": {
       "get": {
-        "description": "Featured projects localized for ``locale``.\n\nEditorial fields resolve from ``README.<locale>.md`` when present,\nfalling back per-field to the default README (ADR 0047).",
+        "description": "Featured projects localized for ``locale``.\n\nEditorial fields resolve from ``README.<locale>.md`` when present,\nfalling back per-field to the default README (ADR 0047). ``skills``\nis derived per project from its text against the skill catalog.",
         "operationId": "get_github_projects_api_github_projects_get",
         "parameters": [
           {

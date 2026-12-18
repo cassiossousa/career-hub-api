@@ -112,11 +112,6 @@ class TestPortfolioEntity:
             ("skill_groups", skill_groups, "skill_groups must have at most 50 groups"),
             ("projects", projects, "projects must have at most 200 entries"),
             ("languages", languages, "languages must have at most 20 entries"),
-            (
-                "summary_skills",
-                tuple(f"s{i}" for i in range(101)),
-                "summary_skills must have at most 100 items",
-            ),
         ]
         for field_name, value, message in cases:
             content = port_domain.PortfolioContent(basics=basics)
@@ -151,7 +146,6 @@ class TestPortfolioEntity:
     def test_content_from_dict_missing_optionals(self) -> None:
         doc = port_domain.PortfolioContent.from_dict({"basics": _base_basics().to_dict()})
         assert doc.summary == ""
-        assert doc.summary_skills == ()
         assert doc.experience == ()
 
 
@@ -163,10 +157,6 @@ class TestPortfolioDetailBounds:
             port_domain.PortfolioContent(
                 basics=_base_basics(), summary="x" * (val.TEXT_MAX_LENGTH + 1)
             )
-
-    def test_summary_skill_item_too_long_names_field(self) -> None:
-        with pytest.raises(val.DomainValidationError, match=r"^summary_skill must be at most"):
-            port_domain.PortfolioContent(basics=_base_basics(), summary_skills=("x" * 101,))
 
     def test_portfolio_empty_documents_message(self) -> None:
         with pytest.raises(val.DomainValidationError) as excinfo:
