@@ -1916,6 +1916,15 @@
             "title": "Repourl",
             "type": "string"
           },
+          "skills": {
+            "items": {
+              "maxLength": 100,
+              "minLength": 1,
+              "type": "string"
+            },
+            "title": "Skills",
+            "type": "array"
+          },
           "slug": {
             "maxLength": 200,
             "minLength": 1,
@@ -5560,10 +5569,19 @@
             },
             "title": "Groups",
             "type": "array"
+          },
+          "unmatched": {
+            "deprecated": true,
+            "items": {
+              "type": "string"
+            },
+            "title": "Unmatched",
+            "type": "array"
           }
         },
         "required": [
-          "groups"
+          "groups",
+          "unmatched"
         ],
         "title": "SkillsDerivationResponse",
         "type": "object"
@@ -11367,7 +11385,7 @@
     },
     "/api/github/projects": {
       "get": {
-        "description": "Featured projects localized for ``locale``.\n\nEditorial fields resolve from ``README.<locale>.md`` when present,\nfalling back per-field to the default README (ADR 0047).",
+        "description": "Featured projects localized for ``locale``.\n\nEditorial fields resolve from ``README.<locale>.md`` when present,\nfalling back per-field to the default README (ADR 0047). ``skills``\nis derived per project from its text against the skill catalog.",
         "operationId": "get_github_projects_api_github_projects_get",
         "parameters": [
           {

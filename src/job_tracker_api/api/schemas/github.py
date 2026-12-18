@@ -13,6 +13,7 @@ from job_tracker_api.domain.portfolio_projects import (
     TITLE_MAX_LENGTH,
     TOPIC_MAX_LENGTH,
 )
+from job_tracker_api.domain.skills import SKILL_NAME_MAX_LENGTH
 from job_tracker_api.domain.validation import TEXT_MAX_LENGTH
 
 
@@ -39,6 +40,9 @@ class GithubProjectSchema(ApiModel):
     )
     category: str | None = Field(default=None, max_length=TOPIC_MAX_LENGTH)
     featured: bool = False
+    skills: list[Annotated[str, Field(min_length=1, max_length=SKILL_NAME_MAX_LENGTH)]] = Field(
+        default_factory=list
+    )
 
 
 class GithubProjectsResponse(ApiModel):

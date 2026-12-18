@@ -48,6 +48,13 @@ class TestCrud:
         service.delete_skill(created.id)
         assert skills.skills == []
 
+    def test_list_catalog_returns_full_unpaginated_catalog(self) -> None:
+        service, _, _ = _service()
+        service.create_skill(SkillDraft(name="React", group="frontend"))
+        service.create_skill(SkillDraft(name="FastAPI", group="backend"))
+        catalog = service.list_catalog()
+        assert {s.name for s in catalog} == {"React", "FastAPI"}
+
     def test_duplicate_name_conflicts_case_insensitive(self) -> None:
         service, _, _ = _service()
         service.create_skill(SkillDraft(name="React", group="frontend"))

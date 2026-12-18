@@ -13,7 +13,14 @@ from job_tracker_api.domain.github_projects import (
     GithubProjectsUnavailableError,
     GithubRepo,
 )
-from job_tracker_api.services.github_projects import GithubProjectsService
+from job_tracker_api.domain.skill_text_match import compile_skill_matcher
+from job_tracker_api.domain.skills import TechnicalSkill
+from job_tracker_api.domain.validation import SkillId
+from job_tracker_api.services.github_projects import (
+    GithubProjectsService,
+    project_skill_names,
+)
+from tests.support.fakes.builders import NOW
 
 
 class RepoOverrides(TypedDict, total=False):
@@ -304,3 +311,51 @@ Descrição traduzida.
         out = capsys.readouterr().out
         assert "repo_name" in out
         assert "demo-app" in out
+
+
+class TestProjectSkillNames:
+    """Derived per-project skills: catalog matches over editorial text."""
+
+    def _catalog(self) -> list[TechnicalSkill]:
+        return [
+            TechnicalSkill(
+                id=SkillId(skill_id),
+                name=name,
+                group=group,
+                created_at=NOW,
+                updated_at=NOW,
+                labels={},
+            )
+            for skill_id, name, group in (
+                (1, "React", "frontend"),
+                (2, "TypeScript", "frontend"),
+                (3, "Python", "backend"),
+            )
+        ]
+
+    def _project(
+        self,
+        *,
+        summary: tuple[str, ...] = ("A React dashboard",),
+        technologies: tuple[str, ...] = ("TypeScript", "Python"),
+    ) -> GithubProject:
+        return GithubProject(
+            slug="demo",
+            title="Demo",
+            description="",
+            repo_url="https://github.com/octo/demo",
+            summary=summary,
+            technologies=technologies,
+        )
+
+    def test_matches_summary_and_technologies_in_catalog_order(self) -> None:
+        catalog = self._catalog()
+        matcher = compile_skill_matcher(catalog)
+        names = project_skill_names(self._project(), matcher, catalog)
+        assert names == ["React", "TypeScript", "Python"]
+
+    def test_no_match_returns_empty(self) -> None:
+        catalog = self._catalog()
+        matcher = compile_skill_matcher(catalog)
+        project = self._project(summary=(), technologies=())
+        assert project_skill_names(project, matcher, catalog) == []
