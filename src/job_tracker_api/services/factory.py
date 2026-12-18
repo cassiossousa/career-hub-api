@@ -11,6 +11,10 @@ from job_tracker_api.domain.applications import ApplicationRepository
 from job_tracker_api.domain.portfolio import PortfolioRepository
 from job_tracker_api.domain.resumes import ResumeRepository
 from job_tracker_api.infrastructure.config import Settings
+from job_tracker_api.infrastructure.derived_content import (
+    DerivedPortfolioRepository,
+    DerivedResumeRepository,
+)
 from job_tracker_api.infrastructure.fx_rates import OpenErApiFxRateProvider
 from job_tracker_api.infrastructure.github import GithubRestClient
 from job_tracker_api.infrastructure.ingestion_fetchers import (
@@ -60,7 +64,9 @@ from job_tracker_api.services.touchpoints import TouchpointService
 
 
 def _portfolio_repo(session: Session) -> PortfolioRepository:
-    return SqlAlchemyPortfolioRepository(session)
+    return DerivedPortfolioRepository(
+        SqlAlchemyPortfolioRepository(session), SqlAlchemySkillRepository(session)
+    )
 
 
 def _application_repo(session: Session) -> ApplicationRepository:
@@ -68,7 +74,9 @@ def _application_repo(session: Session) -> ApplicationRepository:
 
 
 def _resume_repo(session: Session) -> ResumeRepository:
-    return SqlAlchemyResumeRepository(session)
+    return DerivedResumeRepository(
+        SqlAlchemyResumeRepository(session), SqlAlchemySkillRepository(session)
+    )
 
 
 def build_job_service(session: Session) -> JobService:

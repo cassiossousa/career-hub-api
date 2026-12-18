@@ -3,8 +3,8 @@
 ``suggest_tailoring`` turns a runtime ``MatchResult`` plus the job posting
 into concrete, honest guidance (which terms the matcher found missing, which
 requirements are unmet). ``validate_tailored_resume`` is the anti-fabrication
-guard for LLM-produced drafts: a tailored resume may reorder, reword, and
-retag — it must never change who the candidate is (name, employers, dates,
+guard for LLM-produced drafts: a tailored resume may reorder and reword —
+it must never change who the candidate is (name, employers, dates,
 education, certifications, languages, projects, contact links). See
 ``.agents/context/0035-resume-document-schema.md``.
 """
@@ -39,7 +39,6 @@ class TailoringGuidance(StrEnum):
     EMPHASIZE_MATCHED_TERMS = "emphasize_matched_terms"
     ADDRESS_MISSING_TERMS = "address_missing_terms"
     STRENGTHEN_SUMMARY = "strengthen_summary"
-    TAG_BULLETS_WITH_SKILLS = "tag_bullets_with_skills"
     KEEP_FACTS_UNCHANGED = "keep_facts_unchanged"
     REVIEW_BEFORE_SUBMIT = "review_before_submit"
 
@@ -86,7 +85,6 @@ def _guidance_for(match: MatchResult) -> tuple[TailoringGuidance, ...]:
         guidance.append(TailoringGuidance.STRENGTHEN_SUMMARY)
     return (
         *guidance,
-        TailoringGuidance.TAG_BULLETS_WITH_SKILLS,
         TailoringGuidance.KEEP_FACTS_UNCHANGED,
         TailoringGuidance.REVIEW_BEFORE_SUBMIT,
     )
@@ -178,8 +176,8 @@ def validate_tailored_resume(
 ) -> tuple[str, ...]:
     """Anti-fabrication guard: return violation codes for an LLM draft.
 
-    A tailored resume may reorder sections, reword summary/bullets, and
-    retag skills — it must not alter identity or factual anchors. Every
+    A tailored resume may reorder sections and reword summary/bullets —
+    it must not alter identity or factual anchors. Every
     check compares normalized fingerprints so cosmetic edits pass.
     """
     violations: list[str] = []

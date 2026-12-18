@@ -19,7 +19,7 @@ RESUME_PAYLOAD: dict[str, object] = {
             "company": "Acme",
             "role": "Software Engineer",
             "start": "2023-01",
-            "bullets": [{"text": "Built APIs", "skills": ["Python"]}],
+            "bullets": [{"text": "Built APIs in Python"}],
         }
     ],
     "education": [

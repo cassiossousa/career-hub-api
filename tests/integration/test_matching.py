@@ -51,7 +51,7 @@ class TestMatchEndpoints:
             "skill_coverage",
             "phrases",
         }
-        assert query_counter.count <= 4
+        assert query_counter.count <= 6
 
     def test_match_is_deterministic(
         self, integration_client: TestClient, auth_headers: dict[str, str]
@@ -82,7 +82,7 @@ class TestMatchEndpoints:
         baseline = response.json()["baseline"]
         assert baseline["kind"] == "resume"
         assert baseline["applicationId"] == app["id"]
-        assert query_counter.count <= 5
+        assert query_counter.count <= 7
 
     def test_match_application_endpoint(
         self,

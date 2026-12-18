@@ -42,7 +42,7 @@ class TestResumes:
         resume = put.json()
         resume_id = resume["id"]
         assert resume["submittedAt"] is None
-        assert query_counter.count <= 5
+        assert query_counter.count <= 7
 
         got = integration_client.get(f"/api/applications/{app_id}/resume", headers=auth_headers)
         assert got.status_code == 200

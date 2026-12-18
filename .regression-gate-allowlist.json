@@ -102,5 +102,9 @@
  {
   "path": "src/job_tracker_api/api/routes/jobs.py",
   "reason": "OpenAPI response-link metadata only (openapi_extra on create_job); no runtime behavior change — links ship in the committed openapi.json covered by the export freshness gate."
+ },
+ {
+  "path": "src/job_tracker_api/domain/portfolio_experience.py",
+  "reason": "Leaf value type: the change only removes the hand-tagged skills field from ExperienceBullet; construction/parsing coverage lives in test_portfolio.py and test_portfolio_entity.py, which the name-based gate cannot map to this module."
  }
 ]

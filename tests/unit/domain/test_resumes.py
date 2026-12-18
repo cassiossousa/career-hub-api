@@ -494,7 +494,8 @@ class TestResumeFieldMessages:
         assert entry.year is None
         assert entry.url is None
 
-    def test_from_dict_preserves_skill_groups(self) -> None:
+    def test_from_dict_discards_stored_skill_groups(self) -> None:
+        # ``skill_groups`` is derived output: stored values never round-trip.
         content = _full_content()
         restored = ResumeContent.from_dict(content.to_dict())
-        assert restored.skill_groups == content.skill_groups
+        assert restored.skill_groups == ()

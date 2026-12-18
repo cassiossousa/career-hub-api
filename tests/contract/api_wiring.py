@@ -33,6 +33,10 @@ from job_tracker_api.api.dependencies import (
 )
 from job_tracker_api.domain.ingestion import IngestedJob
 from job_tracker_api.domain.job_types import JobSource
+from job_tracker_api.infrastructure.derived_content import (
+    DerivedPortfolioRepository,
+    DerivedResumeRepository,
+)
 from job_tracker_api.services.applications import ApplicationService, ApplicationServiceDeps
 from job_tracker_api.services.apply_fill import ApplyFillDeps, ApplyFillService
 from job_tracker_api.services.apply_runs import ApplyRunService, ApplyRunServiceDeps
@@ -145,26 +149,30 @@ def _fakes() -> ContractFakes:
 
 
 def _wire_core_services(app: FastAPI, f: ContractFakes) -> None:
+    # Mirror production wiring: resume/portfolio reads derive skill_groups
+    # from resume text against the skill catalog.
+    portfolio_repo = DerivedPortfolioRepository(f.portfolio, f.skills)
+    resume_repo = DerivedResumeRepository(f.resumes, f.skills)
     app.dependency_overrides[get_job_service] = lambda: JobService(
-        f.jobs, f.portfolio, f.apps, f.job_notes
+        f.jobs, portfolio_repo, f.apps, f.job_notes
     )
     app.dependency_overrides[get_application_service] = lambda: ApplicationService(
         ApplicationServiceDeps(
             applications=f.apps,
             jobs=f.jobs,
-            portfolio=f.portfolio,
-            resumes=f.resumes,
+            portfolio=portfolio_repo,
+            resumes=resume_repo,
             events=f.events,
         )
     )
-    app.dependency_overrides[get_portfolio_service] = lambda: PortfolioService(f.portfolio)
-    app.dependency_overrides[get_resume_service] = lambda: ResumeService(f.resumes, f.apps)
-    match_service = MatchService(f.jobs, f.portfolio, f.resumes, f.apps)
+    app.dependency_overrides[get_portfolio_service] = lambda: PortfolioService(portfolio_repo)
+    app.dependency_overrides[get_resume_service] = lambda: ResumeService(resume_repo, f.apps)
+    match_service = MatchService(f.jobs, portfolio_repo, resume_repo, f.apps)
     app.dependency_overrides[get_match_service] = lambda: match_service
     app.dependency_overrides[get_resume_tailoring_service] = lambda: ResumeTailoringService(
         ResumeTailoringDeps(
             match=match_service,
-            resumes=f.resumes,
+            resumes=resume_repo,
             applications=f.apps,
             jobs=f.jobs,
             events=f.events,
@@ -174,7 +182,7 @@ def _wire_core_services(app: FastAPI, f: ContractFakes) -> None:
         f.interviews, f.apps, f.jobs
     )
     app.dependency_overrides[get_touchpoint_service] = lambda: TouchpointService(
-        f.touchpoints, f.contacts, f.apps, f.resumes
+        f.touchpoints, f.contacts, f.apps, resume_repo
     )
     app.dependency_overrides[get_contact_service] = lambda: ContactService(
         f.contacts, f.contacts, f.apps
@@ -183,13 +191,15 @@ def _wire_core_services(app: FastAPI, f: ContractFakes) -> None:
     app.dependency_overrides[get_cover_letter_service] = lambda: CoverLetterService(
         f.cover_letters, f.apps
     )
-    app.dependency_overrides[get_skill_service] = lambda: SkillService(f.skills, f.resumes)
+    app.dependency_overrides[get_skill_service] = lambda: SkillService(f.skills, resume_repo)
     app.dependency_overrides[get_filter_preset_service] = lambda: FilterPresetService(f.presets)
     app.dependency_overrides[get_export_service] = lambda: ExportService(f.apps, f.jobs)
     app.dependency_overrides[get_profile_fact_service] = lambda: ProfileFactService(f.facts)
 
 
 def _wire_apply_services(app: FastAPI, f: ContractFakes) -> None:
+    portfolio_repo = DerivedPortfolioRepository(f.portfolio, f.skills)
+    resume_repo = DerivedResumeRepository(f.resumes, f.skills)
     salary = SalaryBenchmarkService(f.jobs, f.apps)
     app.dependency_overrides[get_salary_benchmark_service] = lambda: salary
     app.dependency_overrides[get_apply_run_service] = lambda: ApplyRunService(
@@ -197,7 +207,7 @@ def _wire_apply_services(app: FastAPI, f: ContractFakes) -> None:
             runs=f.apply_runs,
             applications=f.apps,
             jobs=f.jobs,
-            resumes=f.resumes,
+            resumes=resume_repo,
             events=f.events,
             facts=f.facts,
         )
@@ -207,8 +217,8 @@ def _wire_apply_services(app: FastAPI, f: ContractFakes) -> None:
             runs=f.apply_runs,
             jobs=f.jobs,
             facts=f.facts,
-            resumes=f.resumes,
-            portfolio=f.portfolio,
+            resumes=resume_repo,
+            portfolio=portfolio_repo,
             events=f.events,
             salary=salary,
         )
@@ -217,7 +227,7 @@ def _wire_apply_services(app: FastAPI, f: ContractFakes) -> None:
         IngestionDeps(
             jobs=f.jobs,
             runs=f.ingestion_runs,
-            portfolio=f.portfolio,
+            portfolio=portfolio_repo,
             fetchers={JobSource.REMOTE: StubFetcher(JobSource.REMOTE, (STUB_INGESTED_JOB,))},
         )
     )

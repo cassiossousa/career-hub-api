@@ -16,7 +16,7 @@ RESUME_DOC = {
             "company": "Acme",
             "role": "Backend Engineer",
             "start": "2023-01",
-            "bullets": [{"text": "Built APIs in Python", "skills": ["Python"]}],
+            "bullets": [{"text": "Built APIs in Python"}],
         }
     ],
     "skillGroups": [{"category": "backend", "items": ["Python"]}],

@@ -16,7 +16,7 @@ _RESUME_WITH_SKILLS = {
             "company": "Acme",
             "role": "Software Engineer",
             "start": "2023-01",
-            "bullets": [{"text": "Built APIs", "skills": ["Python", "FastAPI"]}],
+            "bullets": [{"text": "Built APIs in Python and FastAPI"}],
         }
     ],
     "projects": [
@@ -177,7 +177,7 @@ class TestSkills:
         assert backend_names == {"python", "fastapi"}
         assert groups["databases"]["items"][0]["name"] == "postgresql"
         assert groups["databases"]["items"][0]["evidence"][0]["source"] == "project"
-        assert body["unmatched"] == []
+        assert "unmatched" not in body
 
     def test_group_lifecycle_and_delete_guard(
         self, integration_client: TestClient, auth_headers: dict[str, str]

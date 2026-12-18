@@ -136,14 +136,14 @@ class TestSkillsDerivation:
         assert react["name"] == "react"
         assert react["evidence"][0]["source"] == "experience"
         assert react["evidence"][0]["label"] == "Acme — Engineer"
-        assert react["evidence"][0]["text"] == "Built the dashboard"
+        assert react["evidence"][0]["text"] == "Built the dashboard in React"
 
         fastapi = groups["backend"]["items"][0]
         assert fastapi["evidence"][0]["source"] == "project"
         assert fastapi["evidence"][0]["label"] == "API Service"
 
-        # "Figma" is tagged on a bullet but absent from the catalog.
-        assert body["unmatched"] == ["Figma"]
+        # Text that matches no catalog skill simply produces no group.
+        assert "unmatched" not in body
 
     def test_derivation_without_resume_404(
         self, api_client: TestClient, auth_headers: dict[str, str]

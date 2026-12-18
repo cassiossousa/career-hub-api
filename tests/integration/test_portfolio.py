@@ -18,6 +18,14 @@ class TestPortfolio:
         auth_headers: dict[str, str],
         query_counter: QueryCounter,
     ) -> None:
+        # skill_groups is derived from resume text against the catalog:
+        # seed matching skills so the stored payload's curated groups are
+        # replaced by derived output.
+        for name in ("python", "fastapi"):
+            created = integration_client.post(
+                "/api/skills", json={"name": name, "group": "backend"}, headers=auth_headers
+            )
+            assert created.status_code == 201, created.text
         query_counter.count = 0
         put = integration_client.put("/api/portfolio", json=PORTFOLIO_PAYLOAD, headers=auth_headers)
         assert put.status_code == 200, put.text
@@ -25,8 +33,10 @@ class TestPortfolio:
         assert doc["documents"]["en"]["basics"]["fullName"] == "Ada"
         assert doc["filters"]["levels"] == ["mid", "senior"]
         assert doc["filters"]["remoteOnly"] is True
-        assert doc["documents"]["en"]["skillGroups"][0]["category"] == "backend"
-        assert query_counter.count <= 3
+        skill_groups = doc["documents"]["en"]["skillGroups"]
+        assert [group["category"] for group in skill_groups] == ["backend"]
+        assert set(skill_groups[0]["items"]) == {"python", "fastapi"}
+        assert query_counter.count <= 5
 
         # second PUT for another locale merges; same locale replaces that doc
         pt_basics = {
@@ -49,7 +59,5 @@ class TestPortfolio:
 
         got = integration_client.get("/api/portfolio", headers=auth_headers)
         assert got.status_code == 200
-        assert got.json()["documents"]["en"]["experience"][0]["bullets"][0]["skills"] == [
-            "Python",
-            "FastAPI",
-        ]
+        bullet = got.json()["documents"]["en"]["experience"][0]["bullets"][0]
+        assert bullet == {"text": "Built APIs in Python and FastAPI"}
