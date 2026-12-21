@@ -67,10 +67,9 @@ For each hill:
    coverage floor, lower a size cap, shrink a budget — as a visible,
    user-approved gate-config diff, then let the new target force real
    code changes in subsequent loops. Record the outcome as `ratcheted`.
-   EXCEPTION: hills whose file declares a standing rule (`dead-code`
-   must always be zeroed, `file-length`/`gate-times` get a reduction
-   attempt every loop) skip the ratchet and attempt the improvement
-   directly. A ratchet that requires a design decision (new gate,
+   EXCEPTION: hills whose file declares a standing rule (`file-length`
+   gets a reduction attempt every loop) skip the ratchet and attempt
+   the improvement directly. A ratchet that requires a design decision (new gate,
    dependency, ADR-level boundary change) stops and asks the user.
 3. **One improvement** — if there's a real gap, attempt ONE bounded
    change aimed at the largest measurable gap, respecting the hill's

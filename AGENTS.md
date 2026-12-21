@@ -58,9 +58,8 @@ reviewer panels plus a counselor synthesis for high-stakes reviews and
 upfront ideation. Edit both copies in the same change.
 
 `hill-climb` runs one measure→improve→record loop per registered hill in
-`.agents/hills/` (the metrics registry — test coverage, gate times,
-dead code, file length, clones, mutation testing, architecture,
-migration policy, OpenAPI contract, security scanners). It is not one of
+`.agents/hills/` (the metrics registry — currently `file-length`,
+`ingestion-sources`, `portfolio-quality`). It is not one of
 the mirrored skills; its registry is agent/human-maintained and the
 scout never writes there.
 
