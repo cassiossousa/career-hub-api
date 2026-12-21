@@ -111,6 +111,25 @@ def _job() -> JobDraft:
     )
 
 
+def _job_with_requirement(text: str) -> JobDraft:
+    return JobDraft(
+        source=JobSource.MANUAL,
+        url="https://example.com/job/1",
+        title="Backend Developer",
+        company="Acme",
+        location="Remote",
+        area=JobArea.BACKEND,
+        level=JobLevel.SENIOR,
+        requirements=(
+            Requirement(
+                text=text,
+                classification=RequirementClassification.UNPROVEN,
+                weight=5,
+            ),
+        ),
+    )
+
+
 def _pt_job(
     description: str,
     *,
