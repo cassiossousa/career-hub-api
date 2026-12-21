@@ -107,7 +107,8 @@ def test_build_github_projects_service_uses_settings() -> None:
 
 
 def test_build_ingestion_service_wires_deps() -> None:
-    service = build_ingestion_service(_session(), _settings())
+    session = _session()
+    service = build_ingestion_service(session, _settings())
     assert isinstance(service, IngestionService)
     deps = vars(service)
     assert isinstance(deps["_jobs"], SqlAlchemyJobRepository)
@@ -115,6 +116,7 @@ def test_build_ingestion_service_wires_deps() -> None:
     assert isinstance(deps["_portfolio"], DerivedPortfolioRepository)
     assert deps["_fetchers"] is not None
     assert deps["_requirement_extractor"] is None
+    _assert_session_wiring(service, session)
 
 
 def _ingestion_settings() -> Settings:
