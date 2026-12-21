@@ -7,19 +7,7 @@ import pytest
 from job_tracker_api.domain.job_types import SalaryPeriod
 from job_tracker_api.infrastructure.ingestion_parsers_boards import parse_greenhouse_board
 
-GREENHOUSE_PAYLOAD = {
-    "jobs": [
-        {
-            "id": 101,
-            "title": "Backend Engineer",
-            "absolute_url": "https://boards.greenhouse.io/acme/jobs/101",
-            "location": {"name": "Remote - US"},
-            "content": "<p>Build <b>APIs</b> &amp; services</p>",
-            "updated_at": "2025-05-01T12:00:00-04:00",
-        },
-        {"id": 102, "title": "", "absolute_url": "https://x", "location": {}},
-    ]
-}
+from .board_payloads import GREENHOUSE_PAYLOAD
 
 
 class TestParseGreenhouseBoard:
