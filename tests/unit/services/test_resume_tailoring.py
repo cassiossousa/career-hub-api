@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 from dataclasses import replace
+from datetime import UTC, datetime
 
 import pytest
 
@@ -13,6 +14,10 @@ from job_tracker_api.domain.applications import (
     ApplicationNotFoundError,
     ApplicationPatch,
     ApplicationStatus,
+)
+from job_tracker_api.domain.content_tokens import (
+    DEV_YEARS_PLACEHOLDER,
+    years_of_experience,
 )
 from job_tracker_api.domain.job_types import JobSource
 from job_tracker_api.domain.jobs import Job
@@ -146,6 +151,25 @@ class TestTailor:
         violations = draft.guard["violations"]
         assert isinstance(violations, list)
         assert "locale_changed" in violations
+
+    def test_drafter_prompt_sees_resolved_dev_years(self) -> None:
+        harness = _Harness()
+        token_base = replace(
+            resume_content(), summary=f"Engineer with {DEV_YEARS_PLACEHOLDER}+ years"
+        )
+        harness.resumes.upsert_for_application(harness.app_id, token_base, submitted=False)
+        llm = FakeLlmGateway(text=json.dumps({"document": token_base.to_dict()}))
+        service = harness.service(_drafter(harness.events, llm))
+
+        service.tailor(harness.app_id)
+
+        expected = str(years_of_experience(datetime.now(UTC).date()))
+        prompt = str(llm.calls[0]["user"])
+        assert f"Engineer with {expected}+ years" in prompt
+        assert DEV_YEARS_PLACEHOLDER not in prompt
+        stored = harness.resumes.get_by_application(harness.app_id)
+        assert stored is not None
+        assert stored.content.summary == token_base.summary
 
     def test_llm_failure_surfaces_as_validation_error(self) -> None:
         harness = _Harness()

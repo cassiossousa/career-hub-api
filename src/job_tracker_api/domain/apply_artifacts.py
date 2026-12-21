@@ -9,7 +9,13 @@ See ADR 0029 and ADR 0032.
 
 from __future__ import annotations
 
+from datetime import UTC, date, datetime
+
 from job_tracker_api.domain.apply_forms import COVER_LETTER_FILENAME, RESUME_FILENAME
+from job_tracker_api.domain.content_tokens import (
+    resolve_content_tokens,
+    resolve_tokens_text,
+)
 from job_tracker_api.domain.cover_letters import CoverLetter
 from job_tracker_api.domain.jobs import Job
 from job_tracker_api.domain.portfolio_content import (
@@ -20,6 +26,10 @@ from job_tracker_api.domain.resumes import ResumeContent
 
 RESUME_CONTENT_TYPE = "text/plain"
 _RESUME_TEXT_MAX_CHARS = 30_000
+
+
+def _resolve_on(today: date | None) -> date:
+    return today if today is not None else datetime.now(UTC).date()
 
 
 def _experience_lines(content: ResumeContent) -> list[str]:
@@ -85,8 +95,9 @@ def _section(title: str, lines: list[str]) -> list[str]:
     return ["", title, *lines, ""]
 
 
-def resume_to_text(content: ResumeContent) -> str:
+def resume_to_text(content: ResumeContent, *, today: date | None = None) -> str:
     """Render the resume JSON document as plain text for manual attachment."""
+    content = resolve_content_tokens(content, today=_resolve_on(today))
     basics = content.basics
     lines: list[str] = [basics.full_name]
     if basics.headline:
@@ -138,6 +149,7 @@ def cover_letter_template(
     job: Job,
     resume: ResumeContent | None,
     basics: PortfolioBasics,
+    today: date | None = None,
 ) -> str:
     """Deterministic cover-letter draft for runs without an LLM.
 
@@ -145,6 +157,10 @@ def cover_letter_template(
     summary/experience, and the portfolio basics. It is a starting
     point the human edits during review — never submitted automatically.
     """
+    on = _resolve_on(today)
+    basics = resolve_content_tokens(basics, today=on)
+    if resume is not None:
+        resume = resolve_content_tokens(resume, today=on)
     interest = f"I am writing to express my interest in the {job.title} position at {job.company}."
     if basics.headline:
         interest += f" {basics.headline.strip().rstrip('.')}."
@@ -166,15 +182,18 @@ def submission_files(
     *,
     resume: ResumeContent | None,
     cover_letter: CoverLetter | None,
+    today: date | None = None,
 ) -> dict[str, bytes]:
     """Generate attachment payloads keyed by their proposed-answer filename.
 
     Used for the review snapshot shown to the human before they submit
     manually — nothing here is ever posted to an ATS.
     """
+    on = _resolve_on(today)
     files: dict[str, bytes] = {}
     if resume is not None:
-        files[RESUME_FILENAME] = resume_to_text(resume).encode("utf-8")
+        files[RESUME_FILENAME] = resume_to_text(resume, today=on).encode("utf-8")
     if cover_letter is not None:
-        files[COVER_LETTER_FILENAME] = cover_letter.body_text.encode("utf-8")
+        body = resolve_tokens_text(cover_letter.body_text, today=on)
+        files[COVER_LETTER_FILENAME] = body.encode("utf-8")
     return files

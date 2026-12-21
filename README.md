@@ -16,10 +16,10 @@ summary:
   - "Job postings, application pipeline, tailored resumes and cover letters, skills catalog, ingestion pipeline"
   - "Deterministic match scoring and salary benchmarks; public portfolio endpoints"
 highlights:
-  - Layered architecture enforced by import-linter contracts and AST gates
-  - Alembic migrations with advisory-lock runner and readiness drift checks
-  - 90% branch-coverage gate across unit, contract, and integration suites
-  - Public GitHub-projects feed powering the portfolio site
+  - Layered architecture via import-linter contracts and AST gates
+  - Alembic migrations with advisory locks and readiness drift checks
+  - 90% branch coverage across unit, contract, and integration suites
+  - Public GitHub projects API powering the portfolio site
 ---
 
 [English](README.md) | [Português (pt-BR)](README.pt-BR.md)

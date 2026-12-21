@@ -16,10 +16,10 @@ summary:
   - "Vagas, pipeline de candidaturas, currículos e cover letters personalizados, catálogo de skills, pipeline de ingestão"
   - "Match scoring determinístico e benchmarks salariais; endpoints públicos do portfólio"
 highlights:
-  - Arquitetura em camadas com enforcement via import-linter e gates de AST
-  - Migrations Alembic com runner de advisory lock e checagens de readiness
-  - Gate de cobertura de branch de 90% com suítes unit, contract e integration
-  - Feed público de projetos do GitHub que alimenta o site do portfólio
+  - Arquitetura em camadas via import-linter e gates de AST
+  - Migrations Alembic com advisory locks e checagens de drift
+  - Gate de cobertura de branch de 90% nas suítes unit, contract e integration
+  - API pública de projetos do GitHub alimentando o site do portfólio
 ---
 
 [English](README.md) | [Português (pt-BR)](README.pt-BR.md)
