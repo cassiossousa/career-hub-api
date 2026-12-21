@@ -7,7 +7,15 @@ from collections.abc import Callable, Mapping
 
 import httpx
 
-from job_tracker_api.infrastructure.ingestion_fetchers_solides import SolidesFetcher
+from job_tracker_api.domain.job_types import JobSource
+from job_tracker_api.infrastructure.ingestion_fetchers import (
+    FetcherTuning,
+    build_fetchers,
+)
+from job_tracker_api.infrastructure.ingestion_fetchers_solides import (
+    SOLIDES_PROFILE_PAGE_LIMIT,
+    SolidesFetcher,
+)
 
 from .fetcher_fakes import (
     FakeHttp,
@@ -174,3 +182,35 @@ def test_solides_fetcher_profile_failure_degrades_to_standard() -> None:
         search_queries=("q",),
     ).fetch()
     assert [j.external_id for j in jobs] == ["solides-60"]
+
+
+def _tool_call_arguments(http: FakeHttp, tool: str) -> list[object]:
+    """``arguments`` payloads of every ``tools/call`` for ``tool``."""
+    found: list[object] = []
+    for _url, body in http.posts:
+        if not isinstance(body, dict) or body.get("method") != "tools/call":
+            continue
+        params = body.get("params")
+        if isinstance(params, dict) and params.get("name") == tool:
+            found.append(params.get("arguments"))
+    return found
+
+
+def test_build_fetchers_wires_solides_tuning() -> None:
+    """``build_fetchers`` must pass profile_context/search_queries through."""
+    http = FakeHttp()
+    empty = json.dumps({"vagas": [], "total_paginas": 0})
+    http.set_post_handler(_mcp_handler(lambda _name: _rpc_result(empty)))
+    tuning = FetcherTuning(
+        solides_profile_context="backend python dev",
+        solides_search_queries=("backend python",),
+    )
+    fetchers = build_fetchers(http, tuning=tuning)
+    assert fetchers[JobSource.SOLIDES].fetch() == ()
+    assert _tool_call_arguments(http, "buscar_vagas_por_perfil") == [
+        {
+            "profileContext": "backend python dev",
+            "searchQueries": ["backend python"],
+            "limit": SOLIDES_PROFILE_PAGE_LIMIT,
+        }
+    ]
