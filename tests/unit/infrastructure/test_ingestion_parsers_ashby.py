@@ -36,11 +36,11 @@ class TestParseAshbyBoard:
         assert item.emphasized == ("APIs",)
 
     def test_rejects_non_dict_payload(self) -> None:
-        with pytest.raises(ValueError, match="not an object"):
+        with pytest.raises(ValueError, match=r"^ashby payload is not an object$"):
             parse_ashby_board([], org="acme")
 
     def test_rejects_payload_missing_jobs(self) -> None:
-        with pytest.raises(ValueError, match="jobs"):
+        with pytest.raises(ValueError, match=r"^ashby payload missing 'jobs' list$"):
             parse_ashby_board({"not": "jobs"}, org="acme")
 
     def test_hybrid_is_remote_flag_only_via_location(self) -> None:
@@ -77,3 +77,29 @@ class TestParseAshbyBoard:
         payload = {"jobs": ["junk", _posting(jobUrl=""), _posting(id="ok", title="Dev")]}
         (item,) = parse_ashby_board(payload, org="acme")
         assert item.external_id == "acme:ok"
+
+    def test_skips_non_string_job_id(self) -> None:
+        assert parse_ashby_board({"jobs": [_posting(id=123)]}, org="acme") == ()
+
+    def test_workplace_remote_type_marks_remote(self) -> None:
+        posting = _posting(workplaceType="Remote", location="Berlin", title="Engineer")
+        (item,) = parse_ashby_board({"jobs": [posting]}, org="acme")
+        assert item.remote is True
+
+    def test_remote_flag_from_location_without_isremote(self) -> None:
+        posting = _posting(location="Remote - US")
+        (item,) = parse_ashby_board({"jobs": [posting]}, org="acme")
+        assert item.remote is True
+
+    def test_remote_flag_from_title_without_isremote(self) -> None:
+        posting = _posting(title="Remote Engineer", location="Berlin")
+        (item,) = parse_ashby_board({"jobs": [posting]}, org="acme")
+        assert item.remote is True
+
+    def test_location_and_remote_fallbacks(self) -> None:
+        onsite = _posting(location="Berlin", title="Engineer")
+        (item,) = parse_ashby_board({"jobs": [onsite]}, org="acme")
+        assert item.location == "Berlin"
+        untitled_remote = _posting(location="", title="Remote Engineer")
+        (item,) = parse_ashby_board({"jobs": [untitled_remote]}, org="acme")
+        assert item.location == "Remote"
