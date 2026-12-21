@@ -20,25 +20,7 @@ from job_tracker_api.domain.apply_forms import (
 from job_tracker_api.domain.portfolio_content import PortfolioBasics
 from job_tracker_api.domain.profile_facts import ProfileFact
 
-from .apply_answers_fixtures import _basics, _fact
-
-
-def _resolve(
-    fields: Sequence[ApplyFormField],
-    *,
-    facts: Sequence[ProfileFact],
-    basics: PortfolioBasics,
-    **flags: bool,
-) -> dict[str, ProposedAnswer]:
-    return resolve_answers(
-        fields,
-        context=AnswerContext(
-            facts=facts,
-            basics=basics,
-            has_resume=flags["has_resume"],
-            has_cover_letter=flags["has_cover_letter"],
-        ),
-    )
+from .apply_answers_fixtures import _basics, _fact, _resolve
 
 
 def _resolve_with_salary(
