@@ -37,6 +37,7 @@ class JobSource(StrEnum):
     REMOTE = "remote"
     GREENHOUSE = "greenhouse"
     LEVER = "lever"
+    ASHBY = "ashby"
     GOOGLE_JOBS = "google_jobs"
     MANUAL = "manual"
     OTHER = "other"

@@ -91,6 +91,7 @@ def test_build_fetchers_disabled_marks_live_sources_unsupported() -> None:
         JobSource.CASA_DO_TRABALHADOR,
         JobSource.GUPY,
         JobSource.GOOGLE_JOBS,
+        JobSource.ASHBY,
     ):
         with pytest.raises(IngestionUnsupportedError, match="live fetching disabled"):
             fetchers[source].fetch()

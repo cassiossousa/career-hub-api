@@ -9,15 +9,17 @@ import pytest
 from job_tracker_api.domain.ingestion import IngestionUnsupportedError
 from job_tracker_api.domain.job_types import JobSource
 from job_tracker_api.infrastructure.ingestion_fetchers_boards import (
+    AshbyBoardsFetcher,
     GreenhouseBoardsFetcher,
     LeverBoardsFetcher,
     board_fetchers,
 )
 from job_tracker_api.infrastructure.ingestion_http import FetchError, PoliteHttpClient
+from job_tracker_api.infrastructure.ingestion_parsers_ashby import ASHBY_BOARD_URL
 from job_tracker_api.infrastructure.ingestion_parsers_boards import GREENHOUSE_BOARD_URL
 from job_tracker_api.infrastructure.ingestion_parsers_lever import LEVER_BOARD_URL
 
-from .board_payloads import GREENHOUSE_PAYLOAD, LEVER_PAYLOAD
+from .board_payloads import ASHBY_PAYLOAD, GREENHOUSE_PAYLOAD, LEVER_PAYLOAD
 
 
 class _StubHttp(PoliteHttpClient):
@@ -92,12 +94,39 @@ class TestLeverBoardsFetcher:
             LeverBoardsFetcher(http, ("globex",)).fetch()
 
 
+class TestAshbyBoardsFetcher:
+    def test_empty_config_is_unsupported(self) -> None:
+        fetcher = AshbyBoardsFetcher(_StubHttp({}), ())
+        with pytest.raises(IngestionUnsupportedError):
+            fetcher.fetch()
+
+    def test_fetches_org_jobs(self) -> None:
+        http = _StubHttp({ASHBY_BOARD_URL.format(org="acme-corp"): ASHBY_PAYLOAD})
+        items = AshbyBoardsFetcher(http, ("acme-corp",)).fetch()
+        assert len(items) == 1
+        assert items[0].external_id == "acme-corp:8fb1615c-34bf-47c4-a1d1-b7b2f836bbd3"
+        assert http.calls == [ASHBY_BOARD_URL.format(org="acme-corp")]
+
+    def test_rejects_invalid_org_slug(self) -> None:
+        fetcher = AshbyBoardsFetcher(_StubHttp({}), ("bad org!",))
+        with pytest.raises(FetchError):
+            fetcher.fetch()
+
+    def test_malformed_payload_is_fetch_error(self) -> None:
+        http = _StubHttp({ASHBY_BOARD_URL.format(org="acme-corp"): {"jobs": "nope"}})
+        with pytest.raises(FetchError, match="acme-corp"):
+            AshbyBoardsFetcher(http, ("acme-corp",)).fetch()
+
+
 class TestBoardFetchersRegistry:
-    def test_registers_both_sources(self) -> None:
-        fetchers = board_fetchers(_StubHttp({}), greenhouse_boards=(), lever_companies=())
-        assert set(fetchers) == {JobSource.GREENHOUSE, JobSource.LEVER}
+    def test_registers_all_sources(self) -> None:
+        fetchers = board_fetchers(
+            _StubHttp({}), greenhouse_boards=(), lever_companies=(), ashby_orgs=()
+        )
+        assert set(fetchers) == {JobSource.GREENHOUSE, JobSource.LEVER, JobSource.ASHBY}
 
     def test_json_serialization_roundtrip(self) -> None:
         # Guard: payloads must be JSON-serializable for PoliteHttpClient.get_json.
         json.dumps(GREENHOUSE_PAYLOAD)
         json.dumps(LEVER_PAYLOAD)
+        json.dumps(ASHBY_PAYLOAD)

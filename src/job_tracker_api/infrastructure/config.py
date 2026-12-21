@@ -74,10 +74,12 @@ class Settings(BaseSettings):
     # requirement_extract_llm.py.
     llm_requirement_extraction_enabled: bool = False
     # Board ingestion sources (ADR 0036): comma-separated Greenhouse board
-    # tokens and Lever company slugs. Empty lists leave those fetchers
-    # honestly unsupported instead of scraping unbounded boards.
+    # tokens, Lever company slugs, and Ashby org slugs. Empty lists leave
+    # those fetchers honestly unsupported instead of scraping unbounded
+    # boards.
     ingestion_greenhouse_boards: str = ""
     ingestion_lever_companies: str = ""
+    ingestion_ashby_orgs: str = ""
     # Google Jobs via SerpApi (paid API): api_key + query are both
     # required — empty means the fetcher records an honest failed run.
     # ``gl`` is the two-letter country code; ``location`` is optional.
@@ -143,6 +145,10 @@ class Settings(BaseSettings):
             for company in self.ingestion_lever_companies.split(",")
             if company.strip()
         )
+
+    @property
+    def ashby_orgs(self) -> tuple[str, ...]:
+        return tuple(org.strip() for org in self.ingestion_ashby_orgs.split(",") if org.strip())
 
     @property
     def empregos_keywords(self) -> tuple[str, ...]:

@@ -27,3 +27,23 @@ LEVER_PAYLOAD = [
     },
     {"id": "def-456"},
 ]
+
+ASHBY_PAYLOAD = {
+    "jobs": [
+        {
+            "id": "8fb1615c-34bf-47c4-a1d1-b7b2f836bbd3",
+            "title": "Backend Engineer",
+            "jobUrl": "https://jobs.ashbyhq.com/acme-corp/8fb1615c",
+            "location": "Remote - US",
+            "isRemote": True,
+            "workplaceType": "Remote",
+            "publishedAt": "2025-05-01T12:00:00.000+00:00",
+            "employmentType": "FullTime",
+            "department": "Engineering",
+            "team": "Platform",
+            "descriptionPlain": "Build APIs",
+            "descriptionHtml": "<p>Build <b>APIs</b></p>",
+        },
+        {"id": "no-title", "jobUrl": "https://x"},
+    ]
+}
