@@ -53,6 +53,7 @@ from job_tracker_api.domain.portfolio_projects import (
     URL_MAX_LENGTH,
     ProjectEntry,
 )
+from job_tracker_api.domain.portfolio_typography import assert_no_banned_typography
 from job_tracker_api.domain.validation import (
     TEXT_MAX_LENGTH,
     DomainValidationError,
@@ -99,6 +100,7 @@ __all__ = [
     "PortfolioRepository",
     "ProjectEntry",
     "SkillGroup",
+    "assert_no_banned_typography",
     "documents_from",
 ]
 

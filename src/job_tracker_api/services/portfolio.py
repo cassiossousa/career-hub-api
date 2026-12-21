@@ -7,6 +7,7 @@ from job_tracker_api.domain.portfolio import (
     PortfolioContent,
     PortfolioFilters,
     PortfolioRepository,
+    assert_no_banned_typography,
 )
 from job_tracker_api.domain.validation import PortfolioNotFoundError, clean_locale
 
@@ -29,4 +30,5 @@ class PortfolioService:
         content: PortfolioContent,
         filters: PortfolioFilters | None,
     ) -> Portfolio:
+        assert_no_banned_typography(content)
         return self._portfolio.upsert(clean_locale(locale), content, filters)
