@@ -12,7 +12,8 @@ groups), ``portfolio_experience.py`` (experience entries), and
 
 from __future__ import annotations
 
-from collections.abc import Mapping
+import re
+from collections.abc import Iterator, Mapping
 from dataclasses import dataclass, field
 from datetime import datetime
 from enum import StrEnum
@@ -99,6 +100,7 @@ __all__ = [
     "PortfolioRepository",
     "ProjectEntry",
     "SkillGroup",
+    "assert_no_banned_typography",
     "documents_from",
 ]
 
@@ -152,6 +154,46 @@ def _require_content_bounds(content: PortfolioContent) -> None:
     ):
         if len(value) > limit:
             raise DomainValidationError(f"{name} must have at most {limit} {unit}")
+
+
+# AI-typography giveaways banned from stored portfolio prose: dash
+# codepoints U+2010-U+2015, ellipsis U+2026, curly quotes U+2018/U+2019/
+# U+201C/U+201D. Content uses plain "-" and straight quotes only;
+# accented letters stay legal for pt-BR text.
+BANNED_TYPOGRAPHY = re.compile(r"[\u2010-\u2015\u2026\u2018\u2019\u201C\u201D]")
+
+
+def _content_children(node: object, trail: str) -> Iterator[tuple[object, str]]:
+    if isinstance(node, Mapping):
+        for key, item in node.items():
+            yield item, f"{trail}.{key}" if trail else str(key)
+    elif isinstance(node, list):
+        for index, item in enumerate(node):
+            yield item, f"{trail}[{index}]"
+
+
+def _iter_content_text(value: object, trail: str = "") -> Iterator[tuple[str, str]]:
+    stack = [(value, trail)]
+    while stack:
+        node, node_trail = stack.pop()
+        if isinstance(node, str):
+            yield node_trail, node
+        else:
+            stack.extend(_content_children(node, node_trail))
+
+
+def assert_no_banned_typography(content: PortfolioContent) -> None:
+    """Reject AI-typography giveaways anywhere in portfolio text.
+
+    Write-side only: reads must keep tolerating legacy stored content, so
+    this runs from the upsert path, never from ``from_dict``.
+    """
+    for trail, text in _iter_content_text(content.to_dict()):
+        match = BANNED_TYPOGRAPHY.search(text)
+        if match is None:
+            continue
+        code = f"U+{ord(match[0]):04X}"
+        raise DomainValidationError(f"{trail or 'content'} contains banned typography {code}")
 
 
 def documents_from(value: object) -> dict[str, PortfolioContent]:
