@@ -15,9 +15,9 @@ global LOC + module cap, product-source coverage, and portfolio quality.
 
 | Hill                | Area                              | Fitness (summary)                                   | Metric vs target                 | Status     | Last loop |
 | ------------------- | --------------------------------- | --------------------------------------------------- | -------------------------------- | ---------- | --------- |
-| `file-length`       | repo-wide (global LOC)            | global non-generated line count + pylint cap       | cap ratchets down; global LOC reduced | passing  | 2026-12-02  |
-| `ingestion-sources` | `infrastructure/ingestion_*`      | scout → ONE change: unblock buggy parser > new source > targeting | +1 working source per loop | passing  | 2026-12-02  |
-| `portfolio-quality` | portfolio + profile-facts data    | gap diff → ONE truthful improvement per loop (needs prod API)      | ≥1 tailored resume first, then climb | registered | 2026-12-02  |
+| `file-length`       | repo-wide (global LOC)            | global non-generated line count + pylint cap       | cap ratchets down; global LOC reduced | passing  | 2026-12-21  |
+| `ingestion-sources` | `infrastructure/ingestion_*`      | scout → ONE change: unblock buggy parser > new source > targeting | +1 working source per loop | passing  | 2026-12-21  |
+| `portfolio-quality` | portfolio + profile-facts data    | gap diff → ONE truthful improvement per loop (needs prod API)      | ≥1 tailored resume first, then climb | open       | 2026-12-21  |
 
 Removed 2026-12-21 (registry prune — hills that only re-measured noise,
 mirrored a gate-enforced metric, or could never run in this
