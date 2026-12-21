@@ -1,7 +1,7 @@
 ---
 hill: portfolio-quality
 area: services/portfolio*, domain/portfolio*, api/routes/portfolio.py, api/routes/facts.py, infrastructure (portfolio + profile-facts persistence)
-last-measured: 2026-12-02 @ registered
+last-measured: 2026-12-21 @ measured (prod read-only)
 ---
 
 # Portfolio quality climb
@@ -11,8 +11,10 @@ last-measured: 2026-12-02 @ registered
 Precondition: **at least one resume must have been tailored for at least
 one role** (a `PUT /api/applications/{id}/resume` tailored document saved
 while the application was `saved`, with the tailoring registered per the
-AGENTS.md rule). Until that exists this hill is `registered` — loops must
-not run.
+AGENTS.md rule). ~~Until that exists this hill is `registered` — loops
+must not run.~~ **Met 2026-12-14** — applications 2 and 3 carry registered
+tailoring notes (SBM Java/Angular pt-BR resume; InterviewHelp EN
+resume+cover letter). Hill is active.
 
 Once unlocked, the portfolio under climb is the singleton `GET/PUT
 /api/portfolio` store (one content document per locale + shared `filters`)
@@ -88,16 +90,19 @@ ATS form evidence (manual step, documented in loop log).
 
 | Date | Gap | Evidence | Status |
 | ---- | --- | -------- | ------ |
-| 2026-12-02 | basics.location null, no email link | `GET /api/portfolio` pt-BR/en docs | open |
-| 2026-12-02 | `/api/facts` empty — no contact/auth/compensation/logistics facts | `GET /api/facts` total=0 | open |
-| 2026-12-02 | fill-plan slots = 5 (name×3, linkedin, github) only | `GET /api/apply-runs/1/fill-plan` | open |
+| 2026-12-02 | basics.location null, no email link | `GET /api/portfolio` pt-BR/en docs | open — still null 2026-12-21 (both locales) |
+| 2026-12-02 | `/api/facts` empty — no contact/auth/compensation/logistics facts | `GET /api/facts` total=0 | closed — facts populated (address_*, cpf, phone, work_authorization, etc.) |
+| 2026-12-02 | fill-plan slots = 5 (name×3, linkedin, github) only | `GET /api/apply-runs/1/fill-plan` | closed — 30 slots on run 2 (Sólides pt-BR: cpf, rg, address, cnh, marital_status, referral, ...) |
 | 2026-12-02 | Sólides pt-BR field labels unmatched by backend `_FIELD_SLOTS` (EN-only patterns) | extension `SLOT_PATTERNS` diff | mitigated — pt-BR patterns + diacritic normalization added; deploy pending |
-| 2026-12-02 | Sólides "Outras" step fields have no canonical slots: RG, CNH, estado civil, CEP/endereço (bairro/rua/num/complemento), indicado, e-mail secundário | live `/curriculo?aba=outras-informacoes` walkthrough | open |
-| 2026-12-02 | Sólides diversity/estado civil/cidade/estado fields are `role=combobox` custom dropdowns — extension `extractFields` skips them entirely | live walkthrough + `fillEngine.ts` classify | open |
+| 2026-12-02 | Sólides "Outras" step fields have no canonical slots: RG, CNH, estado civil, CEP/endereço (bairro/rua/num/complemento), indicado, e-mail secundário | live `/curriculo?aba=outras-informacoes` walkthrough | closed — all resolve in fill-plan run 2 slots |
+| 2026-12-02 | Sólides diversity/estado civil/cidade/estado fields are `role=combobox` custom dropdowns — extension `extractFields` skips them entirely | live walkthrough + `fillEngine.ts` classify | open — verify against latest extension |
 | 2026-12-02 | Vídeo apresentação + Instagram/Facebook must NEVER be filled (user rule: required video ⇒ don't apply) | user directive 2026-12-02 | done — `NEVER_FILL` denylist in extension `matchSlot` |
+| 2026-12-21 | app 3 tailoring: "Experiência comprovada em desenvolvimento fullstack com Java" unmet (matched=false, score 40) | `GET /api/applications/3/tailoring` | open — needs truthful Java/Spring evidence surfacing (content-quality loop) |
+| 2026-12-21 | missingTerms across apps 1-3 are mostly pt-BR/EN stopwords + generic keywords; no systemic slot gap visible | `GET /api/applications/{1,2,3}/tailoring` | watch — content-quality signal, not a contract gap |
 
 ## Loop log
 
 | Date | HEAD | Metric before→after | Change | Outcome |
 | ---- | ---- | ------------------- | ------ | ------- |
 | 2026-12-02 | — | precondition pending | hill registered; awaiting first tailored resume | registered |
+| 2026-12-21 | — | measured: fill-plan slots 5→30, facts 0→populated, basics.location still null | prod READ-ONLY measurement pass (user constraint): precondition confirmed met (apps 2+3 tailored), gap log refreshed — 4 of 7 open gaps closed by prior work; remaining open: basics.location/email link, combobox fields, app-3 Java requirement | needs-env: prod-write-access (improve step blocked; measure-only per user) |

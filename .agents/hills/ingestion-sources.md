@@ -1,22 +1,22 @@
 ---
 hill: ingestion-sources
 area: src/job_tracker_api/infrastructure/ingestion_*, domain/job_types.py, infrastructure/config.py
-last-measured: 931090d+ — 2026-12-02
+last-measured: 2dfedd3 — 2026-12-21
 ---
 
 # Ingestion source scouting & coverage
 
 ## Baseline
 
-8 live fetcher sources registered in `build_fetchers`
-(`ingestion_fetchers.py`): `REMOTE` (RemoteOK + WeWorkRemotely
-aggregator), `SOLIDES`, `EMPREGOS_COM_BR`, `CASA_DO_TRABALHADOR` (Cate
-SP), `GUPY`, `GREENHOUSE` + `LEVER` (config-gated board lists), and
-`GOOGLE_JOBS` (SerpApi, key-gated). `SINE_BAHIA` is the known
-**buggy/auth-gated** source — `UnsupportedFetcher` records an honest
-failed run ("candidate-login-gated portal; no public feed"). `MANUAL`
-is intentionally empty; `OTHER` is not ingestible. Candidate backlog:
-empty — first loop establishes the scored map.
+9 live fetcher sources registered in `build_fetchers`
+(`ingestion_fetchers.py`): `REMOTE` (RemoteOK + WeWorkRemotely +
+Remotive aggregator), `SOLIDES`, `EMPREGOS_COM_BR`,
+`CASA_DO_TRABALHADOR` (Cate SP), `GUPY`, `GREENHOUSE` + `LEVER` +
+`ASHBY` (config-gated board lists), and `GOOGLE_JOBS` (SerpApi,
+key-gated). `SINE_BAHIA` is the known **buggy/auth-gated** source —
+`UnsupportedFetcher` records an honest failed run
+("candidate-login-gated portal; no public feed"). `MANUAL` is
+intentionally empty; `OTHER` is not ingestible.
 
 ## Fitness
 
@@ -89,10 +89,17 @@ API keys (`INGESTION_*` secrets — user provides, never committed).
 
 | Location | Public surface | Auth? | Relevance rationale | Effort | Risk | Status |
 | -------- | -------------- | ----- | ------------------- | ------ | ---- | ------ |
-| _(empty — first loop populates)_ | | | | | | |
+| Ashby ATS boards | `api.ashbyhq.com/posting-api/job-board/{org}` — full list, one GET, inline descriptions | none | Major ATS for remote-first tech cos; org list is config-curated | low | low | **landed 2026-12-21** (`JobSource.ASHBY`, `INGESTION_ASHBY_ORGS`) |
+| SmartRecruiters ATS boards | `api.smartrecruiters.com/v1/companies/{co}/postings` — `totalFound` + offset paging | none | Large global ATS, many BR-remote roles | medium (pagination per company) | low | candidate — next loop if yield justifies |
+| Arbeitnow | `arbeitnow.com/api/job-board-api` — free JSON, 300/page by `created_at` | none | EU-heavy board, some remote | medium | low | rejected for `REMOTE` (paginated ≠ enumeration); viable only as own non-enumerating source |
+| Jobicy | `jobicy.com/api/v2/remote-jobs` — cursor pagination, `hasMore` unbounded | none | Remote-only board, good stack match | medium | low | rejected — no provable complete listing |
+| Working Nomads | `workingnomads.com/api/remote-jobs` — returns ~38 "exposed" jobs only | none | Remote-only aggregator | low | low | rejected — partial feed, would break `full_enumeration` honesty |
+| Himalayas | `himalayas.app/jobs/api` — cursor pagination (`nextCursor`) | none | Remote tech board | medium | low | rejected — paginated, same enumeration problem |
+| SINE Bahia | candidate-login portal | login | BR public-sector jobs | — | — | blocked — no public surface; stays `UnsupportedFetcher` |
 
 ## Loop log
 
 | Date | HEAD | Metric before→after | Change | Outcome |
 | ---- | ---- | ------------------- | ------ | ------- |
 | 2026-12-02 | 931090d+ | live sources 8 → 9 | added Remotive public job-board API: `ingestion_parsers_remotive.py` parser aggregated into `RemoteBoardsFetcher` (RemoteOK + WWR + Remotive); `test_ingestion_parsers_remotive.py` + fetcher test updates; SINE_BAHIA stays honest `UnsupportedFetcher` | improved |
+| 2026-12-21 | 2dfedd3 | live sources 8 → 9 (+1 ATS) | populated candidate map (Ashby/SmartRecruiters/Arbeitnow/Jobicy/WorkingNomads/Himalayas probed live); landed `JobSource.ASHBY` + `AshbyBoardsFetcher`/`parse_ashby_board` + `INGESTION_ASHBY_ORGS` config — verified against live `api.ashbyhq.com` (one GET, full list, inline `descriptionPlain`); remote semantics: `workplaceType=="remote"` wins, bare `isRemote` counts only without workplaceType (Ashby sets it on hybrid roles) | improved |

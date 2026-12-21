@@ -7,17 +7,7 @@ import pytest
 from job_tracker_api.domain.job_types import SalaryPeriod
 from job_tracker_api.infrastructure.ingestion_parsers_lever import parse_lever_board
 
-LEVER_PAYLOAD = [
-    {
-        "id": "abc-123",
-        "text": "Frontend Developer",
-        "hostedUrl": "https://jobs.lever.co/globex/abc-123",
-        "categories": {"location": "Berlin", "workplaceType": "remote"},
-        "descriptionPlain": "React and TypeScript",
-        "createdAt": 1746057600000,
-    },
-    {"id": "def-456"},
-]
+from .board_payloads import LEVER_PAYLOAD
 
 
 class TestParseLeverBoard:

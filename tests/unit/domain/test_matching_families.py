@@ -10,12 +10,7 @@ MongoDB can never satisfy a relational-SQL requirement.
 
 from __future__ import annotations
 
-from job_tracker_api.domain.job_documents import (
-    JobDraft,
-    Requirement,
-    RequirementClassification,
-)
-from job_tracker_api.domain.job_types import JobArea, JobLevel, JobSource
+from job_tracker_api.domain.job_documents import JobDraft
 from job_tracker_api.domain.matching import MatchAlgorithm, score_match
 from job_tracker_api.domain.matching_engine import FAMILIES, family_members
 from job_tracker_api.domain.matching_text import _canonical_tokens
@@ -25,7 +20,7 @@ from job_tracker_api.domain.portfolio import (
     SkillGroup,
 )
 
-from .matching_fixtures import BASELINE
+from .matching_fixtures import BASELINE, _job_with_requirement
 
 
 def _basics() -> PortfolioBasics:
@@ -36,25 +31,6 @@ def _candidate_with_skills(*skills: str) -> PortfolioContent:
     return PortfolioContent(
         basics=_basics(),
         skill_groups=(SkillGroup(category="databases", items=skills),),
-    )
-
-
-def _job_with_requirement(text: str) -> JobDraft:
-    return JobDraft(
-        source=JobSource.MANUAL,
-        url="https://example.com/job/1",
-        title="Backend Developer",
-        company="Acme",
-        location="Remote",
-        area=JobArea.BACKEND,
-        level=JobLevel.SENIOR,
-        requirements=(
-            Requirement(
-                text=text,
-                classification=RequirementClassification.UNPROVEN,
-                weight=5,
-            ),
-        ),
     )
 
 

@@ -6,7 +6,7 @@ Sólides (official public MCP server), Empregos.com.br (public search
 API), Cate SP (Prefeitura de São Paulo vacancies board, backing
 ``JobSource.CASA_DO_TRABALHADOR``), and Gupy (public job portal). The
 Brazilian sources live in ``ingestion_fetchers_br`` (Sólides MCP in
-``ingestion_fetchers_solides``). Greenhouse/Lever
+``ingestion_fetchers_solides``). Greenhouse/Lever/Ashby
 boards are config-gated (``ingestion_fetchers_boards``). Google Jobs
 uses the SerpApi ``google_jobs`` engine and needs
 ``INGESTION_GOOGLE_JOBS_API_KEY`` + ``INGESTION_GOOGLE_JOBS_QUERY``
@@ -114,6 +114,7 @@ _LIVE_FETCH_SOURCES = (
     JobSource.CASA_DO_TRABALHADOR,
     JobSource.GREENHOUSE,
     JobSource.LEVER,
+    JobSource.ASHBY,
     JobSource.GUPY,
     JobSource.GOOGLE_JOBS,
 )
@@ -125,6 +126,7 @@ class FetcherTuning:
 
     greenhouse_boards: tuple[str, ...] = ()
     lever_companies: tuple[str, ...] = ()
+    ashby_orgs: tuple[str, ...] = ()
     google_jobs_api_key: str = ""
     google_jobs_query: str = ""
     google_jobs_location: str = ""
@@ -182,6 +184,7 @@ def build_fetchers(
             http,
             greenhouse_boards=resolved.greenhouse_boards,
             lever_companies=resolved.lever_companies,
+            ashby_orgs=resolved.ashby_orgs,
         )
     )
     for source, reason in _UNSUPPORTED_REASONS.items():

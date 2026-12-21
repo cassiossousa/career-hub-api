@@ -7,21 +7,13 @@ label tweak cannot silently turn the checklist into blank fields.
 
 from __future__ import annotations
 
-from collections.abc import Sequence
-
-from job_tracker_api.domain.apply_answers import (
-    AnswerContext,
-    llm_candidate_fields,
-    resolve_answers,
-)
+from job_tracker_api.domain.apply_answers import llm_candidate_fields
 from job_tracker_api.domain.apply_forms import (
     APPLY_MAX_FIELDS,
     COVER_LETTER_FILENAME,
     RESUME_FILENAME,
     ApplyAnswerSource,
-    ApplyFormField,
     ApplyFormFieldKind,
-    ProposedAnswer,
 )
 from job_tracker_api.domain.apply_generic_form import (
     GENERIC_FORM_FIELDS,
@@ -32,24 +24,9 @@ from job_tracker_api.domain.portfolio_content import (
     PortfolioLink,
     PortfolioLinkKind,
 )
-from job_tracker_api.domain.profile_facts import (
-    FactCategory,
-    FactSensitivity,
-    ProfileFact,
-)
-from tests.support.fakes.builders import NOW
+from job_tracker_api.domain.profile_facts import ProfileFact
 
-
-def _fact(key: str, value: str) -> ProfileFact:
-    return ProfileFact(
-        id=1,
-        key=key,
-        category=FactCategory.WORK_AUTHORIZATION,
-        value=value,
-        sensitivity=FactSensitivity.NORMAL,
-        created_at=NOW,
-        updated_at=NOW,
-    )
+from .apply_answers_fixtures import _fact, _resolve
 
 
 def _basics() -> PortfolioBasics:
@@ -71,24 +48,6 @@ def _facts() -> list[ProfileFact]:
         _fact("sponsorship", "No"),
         _fact("salary_expectation", "Negotiable"),
     ]
-
-
-def _resolve(
-    fields: Sequence[ApplyFormField],
-    *,
-    facts: Sequence[ProfileFact],
-    basics: PortfolioBasics,
-    **flags: bool,
-) -> dict[str, ProposedAnswer]:
-    return resolve_answers(
-        fields,
-        context=AnswerContext(
-            facts=facts,
-            basics=basics,
-            has_resume=flags["has_resume"],
-            has_cover_letter=flags["has_cover_letter"],
-        ),
-    )
 
 
 class TestGenericFormShape:

@@ -1,4 +1,4 @@
-"""Greenhouse and Lever board fetchers (config-driven, ADR 0036).
+"""Greenhouse, Lever, and Ashby board fetchers (config-driven, ADR 0036).
 
 Each configured board token / company slug becomes one HTTP GET against
 the provider's public JSON API — the same endpoints jobfit uses. An
@@ -24,6 +24,10 @@ from job_tracker_api.infrastructure.ingestion_http import (
     PoliteHttpClient,
 )
 from job_tracker_api.infrastructure.ingestion_parsers import dedupe_jobs
+from job_tracker_api.infrastructure.ingestion_parsers_ashby import (
+    ASHBY_BOARD_URL,
+    parse_ashby_board,
+)
 from job_tracker_api.infrastructure.ingestion_parsers_boards import (
     GREENHOUSE_BOARD_URL,
     parse_greenhouse_board,
@@ -48,6 +52,13 @@ def _greenhouse_parser(board: str) -> BoardParser:
 def _lever_parser(company: str) -> BoardParser:
     def parse(payload: object) -> tuple[IngestedJob, ...]:
         return parse_lever_board(payload, company=company)
+
+    return parse
+
+
+def _ashby_parser(org: str) -> BoardParser:
+    def parse(payload: object) -> tuple[IngestedJob, ...]:
+        return parse_ashby_board(payload, org=org)
 
     return parse
 
@@ -121,14 +132,41 @@ class LeverBoardsFetcher:
         return tuple(items)
 
 
+class AshbyBoardsFetcher:
+    """Aggregates every configured Ashby org under ``JobSource.ASHBY``."""
+
+    source = JobSource.ASHBY
+    full_enumeration = False
+
+    def __init__(self, http: PoliteHttpClient, orgs: tuple[str, ...]) -> None:
+        self._http = http
+        self._orgs = orgs
+
+    def fetch(self) -> tuple[IngestedJob, ...]:
+        if not self._orgs:
+            raise IngestionUnsupportedError("ashby: no orgs configured")
+        items: list[IngestedJob] = []
+        seen: set[str] = set()
+        for org in self._orgs:
+            _check_token(org, "org slug", "ashby")
+            label = f"ashby org {org}"
+            url = ASHBY_BOARD_URL.format(org=org)
+            payload = _board_payload(self._http, url, label)
+            page_jobs = _board_jobs(payload, label, _ashby_parser(org))
+            dedupe_jobs(items, seen, page_jobs)
+        return tuple(items)
+
+
 def board_fetchers(
     http: PoliteHttpClient,
     *,
     greenhouse_boards: tuple[str, ...],
     lever_companies: tuple[str, ...],
+    ashby_orgs: tuple[str, ...] = (),
 ) -> dict[JobSource, JobFetcher]:
-    """Build the two board fetchers keyed by JobSource."""
+    """Build the board fetchers keyed by JobSource."""
     return {
         JobSource.GREENHOUSE: GreenhouseBoardsFetcher(http, greenhouse_boards),
         JobSource.LEVER: LeverBoardsFetcher(http, lever_companies),
+        JobSource.ASHBY: AshbyBoardsFetcher(http, ashby_orgs),
     }

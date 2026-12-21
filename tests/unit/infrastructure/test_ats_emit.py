@@ -7,14 +7,12 @@ headings), label cleaning, and option propagation — driven through
 
 from __future__ import annotations
 
-import contextlib
-from collections.abc import Iterator
-
 import httpx
 
 from job_tracker_api.domain.apply_forms import ApplyFormField
 from job_tracker_api.infrastructure.ats import lever
-from job_tracker_api.infrastructure.ingestion_http import PoliteHttpClient
+
+from .fetcher_fakes import client_ctx
 
 LEVER_URL = "https://jobs.lever.co/acme/44bb4814-7712-4d02-868a-733a5f82e3db"
 
@@ -44,31 +42,8 @@ EMIT_HTML = """
 """
 
 
-@contextlib.contextmanager
-def _client_ctx(
-    responses: list[httpx.Response],
-) -> Iterator[tuple[PoliteHttpClient, list[httpx.Request]]]:
-    calls: list[httpx.Request] = []
-
-    def handle(request: httpx.Request) -> httpx.Response:
-        calls.append(request)
-        if request.url.path == "/robots.txt":
-            return httpx.Response(404)
-        return responses.pop(0)
-
-    client = PoliteHttpClient(
-        min_interval_seconds=0,
-        sleep=lambda _s: None,
-        transport=httpx.MockTransport(handle),
-    )
-    try:
-        yield client, calls
-    finally:
-        client.close()
-
-
 def _fields() -> dict[str, ApplyFormField]:
-    with _client_ctx([httpx.Response(200, text=EMIT_HTML)]) as (client, _calls):
+    with client_ctx([httpx.Response(200, text=EMIT_HTML)]) as (client, _calls):
         return {f.key: f for f in lever.inspect(client, LEVER_URL).fields}
 
 

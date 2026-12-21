@@ -9,8 +9,14 @@ from __future__ import annotations
 
 from datetime import UTC, datetime
 from enum import StrEnum
+from typing import TYPE_CHECKING
 
 from job_tracker_api.domain.validation import DomainValidationError, clean_text
+
+if TYPE_CHECKING:
+    from pydantic import GetJsonSchemaHandler
+    from pydantic.json_schema import JsonSchemaValue
+    from pydantic_core import CoreSchema
 
 TITLE_MAX_LENGTH = 200
 COMPANY_MAX_LENGTH = 200
@@ -37,9 +43,21 @@ class JobSource(StrEnum):
     REMOTE = "remote"
     GREENHOUSE = "greenhouse"
     LEVER = "lever"
+    ASHBY = "ashby"
     GOOGLE_JOBS = "google_jobs"
     MANUAL = "manual"
     OTHER = "other"
+
+    @classmethod
+    def __get_pydantic_json_schema__(
+        cls, core_schema: CoreSchema, handler: GetJsonSchemaHandler
+    ) -> JsonSchemaValue:
+        # Job boards are added over time; declare the enum extensible so
+        # oasdiff does not flag each new member as a breaking response change.
+        schema = handler(core_schema)
+        if isinstance(schema, dict):
+            schema["x-extensible-enum"] = True
+        return schema
 
 
 class JobLevel(StrEnum):

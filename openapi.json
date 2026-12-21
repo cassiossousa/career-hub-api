@@ -3169,12 +3169,14 @@
           "remote",
           "greenhouse",
           "lever",
+          "ashby",
           "google_jobs",
           "manual",
           "other"
         ],
         "title": "JobSource",
-        "type": "string"
+        "type": "string",
+        "x-extensible-enum": true
       },
       "JobStatsResponse": {
         "additionalProperties": false,

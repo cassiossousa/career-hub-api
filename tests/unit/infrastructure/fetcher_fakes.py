@@ -2,8 +2,9 @@
 
 from __future__ import annotations
 
+import contextlib
 import json
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Iterator, Mapping
 
 import httpx
 
@@ -13,6 +14,30 @@ from job_tracker_api.infrastructure.ingestion_http import (
 )
 
 PostHandler = Callable[[str, object, Mapping[str, str] | None], httpx.Response]
+
+
+@contextlib.contextmanager
+def client_ctx(
+    responses: list[httpx.Response],
+) -> Iterator[tuple[PoliteHttpClient, list[httpx.Request]]]:
+    """Yield a PoliteHttpClient over canned responses plus its request log."""
+    calls: list[httpx.Request] = []
+
+    def handle(request: httpx.Request) -> httpx.Response:
+        calls.append(request)
+        if request.url.path == "/robots.txt":
+            return httpx.Response(404)
+        return responses.pop(0)
+
+    client = PoliteHttpClient(
+        min_interval_seconds=0,
+        sleep=lambda _s: None,
+        transport=httpx.MockTransport(handle),
+    )
+    try:
+        yield client, calls
+    finally:
+        client.close()
 
 
 class FakeHttp(PoliteHttpClient):

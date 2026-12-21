@@ -219,6 +219,7 @@ def build_ingestion_service(session: Session, settings: Settings) -> IngestionSe
                 tuning=FetcherTuning(
                     greenhouse_boards=settings.greenhouse_boards,
                     lever_companies=settings.lever_companies,
+                    ashby_orgs=settings.ashby_orgs,
                     google_jobs_api_key=settings.ingestion_google_jobs_api_key.get_secret_value(),
                     google_jobs_query=settings.ingestion_google_jobs_query,
                     google_jobs_location=settings.ingestion_google_jobs_location,

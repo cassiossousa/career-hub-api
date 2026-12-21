@@ -26,7 +26,7 @@ from job_tracker_api.domain.portfolio import (
     SkillGroup,
 )
 
-from .matching_fixtures import BASELINE, _basics, _candidate, _job
+from .matching_fixtures import BASELINE, _basics, _candidate, _job, _job_with_requirement
 
 
 class TestAlgorithmDispatch:
@@ -178,25 +178,6 @@ class TestRequirementFamilyCoverage:
     """Requirement tokens count family-member evidence (matching_engine equivalence families)."""
 
     @staticmethod
-    def _job(text: str) -> JobDraft:
-        return JobDraft(
-            source=JobSource.MANUAL,
-            url="https://example.com/job/1",
-            title="Backend Developer",
-            company="Acme",
-            location="Remote",
-            area=JobArea.BACKEND,
-            level=JobLevel.SENIOR,
-            requirements=(
-                Requirement(
-                    text=text,
-                    classification=RequirementClassification.UNPROVEN,
-                    weight=5,
-                ),
-            ),
-        )
-
-    @staticmethod
     def _candidate(*skills: str) -> PortfolioContent:
         return PortfolioContent(
             basics=_basics(),
@@ -209,13 +190,14 @@ class TestRequirementFamilyCoverage:
         return result.requirements[0].matched
 
     def test_nosql_requirement_matches_mongodb_evidence(self) -> None:
-        assert self._matched(self._job("NoSQL databases"), self._candidate("MongoDB"))
+        assert self._matched(_job_with_requirement("NoSQL databases"), self._candidate("MongoDB"))
 
     def test_sql_requirement_matches_postgresql_evidence(self) -> None:
-        assert self._matched(self._job("SQL databases"), self._candidate("PostgreSQL"))
+        assert self._matched(_job_with_requirement("SQL databases"), self._candidate("PostgreSQL"))
 
     def test_mongodb_does_not_satisfy_sql_requirement(self) -> None:
-        assert not self._matched(self._job("SQL databases"), self._candidate("MongoDB"))
+        assert not self._matched(_job_with_requirement("SQL databases"), self._candidate("MongoDB"))
 
     def test_postgresql_does_not_satisfy_nosql_requirement(self) -> None:
-        assert not self._matched(self._job("NoSQL databases"), self._candidate("PostgreSQL"))
+        job = _job_with_requirement("NoSQL databases")
+        assert not self._matched(job, self._candidate("PostgreSQL"))

@@ -56,8 +56,14 @@ class TestJobDraftSalaryAndDates:
 
     def test_currency_edges(self) -> None:
         assert replace(_base_draft(), currency=" usd ").currency == "USD"
-        for bad in ("EURO", "U$D", "U1D"):
-            with pytest.raises(val.DomainValidationError):
+        with pytest.raises(
+            val.DomainValidationError, match=r"^currency must be at most 3 characters$"
+        ):
+            replace(_base_draft(), currency="EURO")
+        for bad in ("U$D", "U1D"):
+            with pytest.raises(
+                val.DomainValidationError, match=r"^currency must be a 3-letter code$"
+            ):
                 replace(_base_draft(), currency=bad)
 
     def test_posted_at_rejects_future(self) -> None:

@@ -74,3 +74,11 @@ def test_openapi_job_response_enum_refs(client: TestClient) -> None:
         {"format": "date-time", "type": "string"},
         {"type": "null"},
     ]
+
+
+def test_job_source_enum_is_extensible(client: TestClient) -> None:
+    """JobSource grows with each new board; the schema must declare
+    ``x-extensible-enum`` so oasdiff does not flag member additions as
+    breaking response changes."""
+    spec = client.get("/openapi.json").json()
+    assert spec["components"]["schemas"]["JobSource"]["x-extensible-enum"] is True
