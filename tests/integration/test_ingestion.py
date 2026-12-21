@@ -20,14 +20,14 @@ from job_tracker_api.infrastructure.repositories import (
 )
 from job_tracker_api.services.ingestion import IngestionDeps, IngestionService
 from tests.integration.conftest import QueryCounter
-from tests.integration.payloads import PORTFOLIO_PAYLOAD
+from tests.integration.payloads import PORTFOLIO_PAYLOAD, create_job
 
 pytestmark = pytest.mark.integration
 
 
 class _StubFetcher:
     def __init__(self, items: tuple[IngestedJob, ...], *, full_enumeration: bool = False) -> None:
-        self._items = items
+        self.items = items
         self._full_enumeration = full_enumeration
 
     @property
@@ -39,7 +39,7 @@ class _StubFetcher:
         return self._full_enumeration
 
     def fetch(self) -> tuple[IngestedJob, ...]:
-        return self._items
+        return self.items
 
 
 def _item(
@@ -83,6 +83,28 @@ def stub_ingestion(integration_app: FastAPI) -> Iterator[None]:
 
     integration_app.dependency_overrides[get_ingestion_service] = override
     yield
+    integration_app.dependency_overrides.pop(get_ingestion_service, None)
+
+
+@pytest.fixture
+def enumeration_fetcher(integration_app: FastAPI) -> Iterator[_StubFetcher]:
+    """Full-enumeration stub the test can re-arm between runs."""
+    fetcher = _StubFetcher((), full_enumeration=True)
+
+    def override(
+        session: Annotated[Session, Depends(get_db_session)],
+    ) -> IngestionService:
+        return IngestionService(
+            IngestionDeps(
+                jobs=SqlAlchemyJobRepository(session),
+                runs=SqlAlchemyIngestionRunRepository(session),
+                portfolio=SqlAlchemyPortfolioRepository(session),
+                fetchers={JobSource.REMOTE: fetcher},
+            )
+        )
+
+    integration_app.dependency_overrides[get_ingestion_service] = override
+    yield fetcher
     integration_app.dependency_overrides.pop(get_ingestion_service, None)
 
 
@@ -173,3 +195,35 @@ class TestIngestionPipeline:
         )
         assert response.status_code == 200, response.text
         assert response.json()["evaluated"] == 3
+
+    def test_full_enumeration_closes_jobs_missing_from_listing(
+        self,
+        integration_client: TestClient,
+        auth_headers: dict[str, str],
+        enumeration_fetcher: _StubFetcher,
+    ) -> None:
+        manual = create_job(integration_client, auth_headers)
+        kept = _item("https://remoteok.com/j/keep", "ext-keep", level=JobLevel.MID)
+        dropped = _item("https://remoteok.com/j/drop", "ext-drop", level=JobLevel.MID)
+
+        enumeration_fetcher.items = (kept, dropped)
+        first = integration_client.post(
+            "/api/ingestion/runs", json={"source": "remote"}, headers=auth_headers
+        )
+        assert first.status_code == 201, first.text
+        assert first.json()["runs"][0]["inserted"] == 2
+
+        enumeration_fetcher.items = (kept,)
+        second = integration_client.post(
+            "/api/ingestion/runs", json={"source": "remote"}, headers=auth_headers
+        )
+        assert second.status_code == 201, second.text
+
+        jobs = {
+            j["url"]: j
+            for j in integration_client.get("/api/jobs", headers=auth_headers).json()["jobs"]
+        }
+        assert jobs["https://remoteok.com/j/keep"]["closedAt"] is None
+        assert jobs["https://remoteok.com/j/drop"]["closedAt"] is not None
+        # Manual jobs carry no last_seen_at and must never be auto-closed.
+        assert jobs[str(manual["url"])]["closedAt"] is None
