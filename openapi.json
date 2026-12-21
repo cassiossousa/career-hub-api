@@ -3175,7 +3175,8 @@
           "other"
         ],
         "title": "JobSource",
-        "type": "string"
+        "type": "string",
+        "x-extensible-enum": true
       },
       "JobStatsResponse": {
         "additionalProperties": false,

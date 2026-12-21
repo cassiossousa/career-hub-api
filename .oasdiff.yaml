@@ -1,0 +1,2 @@
+# oasdiff configuration — auto-loaded by `oasdiff breaking` in CI.
+err-ignore: oasdiff-err-ignore.txt

@@ -1,0 +1,23 @@
+# Accepted oasdiff ERR ignores. Each line must contain the method, the path,
+# and the full change text (see docs/BREAKING-CHANGES.md in oasdiff). Add a
+# line only for a deliberate contract change; unmatched lines are harmless,
+# but a stale line hides nothing — it simply never matches.
+#
+# 2026-12-21 — JobSource gains `ashby` (new Ashby ingestion board, API+web
+# shipped together). Source enums are extensible by design: clients must
+# tolerate unknown values. JobSource also declares x-extensible-enum for
+# oasdiff versions that honor it on responses (oasdiff/oasdiff#1614).
+
+GET /api/applications/{application_id}/salary-benchmark added the new `ashby` enum value to the `stats/anyOf[subschema #1: SalaryBenchmarkStatsSchema]/sources/items/source` response property for the response status `200`
+GET /api/ingestion/runs added the new `ashby` enum value to the `runs/items/source` response property for the response status `200`
+POST /api/ingestion/runs added the new `ashby` enum value to the `runs/items/source` response property for the response status `201`
+GET /api/ingestion/runs/{run_id} added the new `ashby` enum value to the `source` response property for the response status `200`
+GET /api/jobs added the new `ashby` enum value to the `jobs/items/source` response property for the response status `200`
+POST /api/jobs added the new `ashby` enum value to the `source` response property for the response status `201`
+GET /api/jobs/{job_id} added the new `ashby` enum value to the `source` response property for the response status `200`
+PATCH /api/jobs/{job_id} added the new `ashby` enum value to the `source` response property for the response status `200`
+POST /api/jobs/{job_id}/discard added the new `ashby` enum value to the `source` response property for the response status `200`
+DELETE /api/jobs/{job_id}/favorite added the new `ashby` enum value to the `source` response property for the response status `200`
+PUT /api/jobs/{job_id}/favorite added the new `ashby` enum value to the `source` response property for the response status `200`
+POST /api/jobs/{job_id}/restore added the new `ashby` enum value to the `source` response property for the response status `200`
+GET /api/jobs/{job_id}/salary-benchmark added the new `ashby` enum value to the `stats/anyOf[subschema #1: SalaryBenchmarkStatsSchema]/sources/items/source` response property for the response status `200`
