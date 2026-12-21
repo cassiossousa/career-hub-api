@@ -121,3 +121,9 @@ def test_get_database_url_requires_env(monkeypatch: pytest.MonkeyPatch) -> None:
     with pytest.raises(RuntimeError) as excinfo:
         get_database_url()
     assert str(excinfo.value) == "DATABASE_URL environment variable is required"
+
+
+def test_normalize_is_idempotent() -> None:
+    url = "postgres://u:p@h/db"
+    once = normalize_database_url(url)
+    assert normalize_database_url(once) == once

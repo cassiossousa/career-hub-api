@@ -15,8 +15,6 @@ MIN_API_KEY_LENGTH = 32
 
 def normalize_database_url(url: str) -> str:
     """Normalize Render/Postgres URLs to the SQLAlchemy psycopg3 driver."""
-    if url.startswith("postgresql+psycopg://"):
-        return url
     if url.startswith("postgresql://"):
         return f"postgresql+psycopg://{url.removeprefix('postgresql://')}"
     if url.startswith("postgres://"):
