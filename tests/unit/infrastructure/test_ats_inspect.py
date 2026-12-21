@@ -2,9 +2,6 @@
 
 from __future__ import annotations
 
-import contextlib
-from collections.abc import Iterator
-
 import httpx
 import pytest
 
@@ -13,31 +10,8 @@ from job_tracker_api.domain.apply_forms import (
 )
 from job_tracker_api.domain.apply_runs import AtsFetchError, AtsUnsupportedError
 from job_tracker_api.infrastructure.ats import lever
-from job_tracker_api.infrastructure.ingestion_http import PoliteHttpClient
 
-
-@contextlib.contextmanager
-def _client_ctx(
-    responses: list[httpx.Response],
-) -> Iterator[tuple[PoliteHttpClient, list[httpx.Request]]]:
-    calls: list[httpx.Request] = []
-
-    def handle(request: httpx.Request) -> httpx.Response:
-        calls.append(request)
-        if request.url.path == "/robots.txt":
-            return httpx.Response(404)
-        return responses.pop(0)
-
-    client = PoliteHttpClient(
-        min_interval_seconds=0,
-        sleep=lambda _s: None,
-        transport=httpx.MockTransport(handle),
-    )
-    try:
-        yield client, calls
-    finally:
-        client.close()
-
+from .fetcher_fakes import client_ctx
 
 LEVER_URL = "https://jobs.lever.co/acme/44bb4814-7712-4d02-868a-733a5f82e3db"
 LEVER_APPLY_URL = f"{LEVER_URL}/apply"
@@ -135,7 +109,7 @@ class TestLever:
             lever.apply_page_url("https://jobs.lever.co/acme")
 
     def test_inspect_maps_standard_and_card_fields(self) -> None:
-        with _client_ctx([httpx.Response(200, text=LEVER_HTML)]) as (client, calls):
+        with client_ctx([httpx.Response(200, text=LEVER_HTML)]) as (client, calls):
             inspection = lever.inspect(client, LEVER_URL)
 
         # Fetched the /apply page, not the posting.
@@ -170,13 +144,13 @@ class TestLever:
 
     def test_fetch_error_wraps(self) -> None:
         with (
-            _client_ctx([httpx.Response(500)]) as (client, _calls),
+            client_ctx([httpx.Response(500)]) as (client, _calls),
             pytest.raises(AtsFetchError, match="lever inspect failed"),
         ):
             lever.inspect(client, LEVER_URL)
 
     def test_empty_form_returns_no_fields(self) -> None:
-        with _client_ctx([httpx.Response(200, text="<html><body></body></html>")]) as (
+        with client_ctx([httpx.Response(200, text="<html><body></body></html>")]) as (
             client,
             _calls,
         ):
