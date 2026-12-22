@@ -13,7 +13,11 @@ last-measured: 2dfedd3 — 2026-12-21
 Remotive aggregator), `SOLIDES`, `EMPREGOS_COM_BR`,
 `CASA_DO_TRABALHADOR` (Cate SP), `GUPY`, `GREENHOUSE` + `LEVER` +
 `ASHBY` (config-gated board lists), and `GOOGLE_JOBS` (SerpApi,
-key-gated). `SINE_BAHIA` is the known **buggy/auth-gated** source —
+key-gated). Since the source-diet change the five zero-config sources
+(`REMOTE`, `SOLIDES`, `EMPREGOS_COM_BR`, `CASA_DO_TRABALHADOR`, `GUPY`)
+are opt-in via `INGESTION_SOURCES` (default `solides`) — new-source
+work should weigh whether the source belongs behind that gate or a
+config-gated path. `SINE_BAHIA` is the known **buggy/auth-gated** source —
 `UnsupportedFetcher` records an honest failed run
 ("candidate-login-gated portal; no public feed"). `MANUAL` is
 intentionally empty; `OTHER` is not ingestible.

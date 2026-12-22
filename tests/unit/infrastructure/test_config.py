@@ -5,6 +5,7 @@ from __future__ import annotations
 import pytest
 from pydantic import SecretStr, ValidationError
 
+from job_tracker_api.domain.job_types import JobSource
 from job_tracker_api.infrastructure.config import (
     MIN_API_KEY_LENGTH,
     Settings,
@@ -83,6 +84,26 @@ def test_allowed_origins_parses_csv() -> None:
 
 def test_allowed_origins_empty_by_default() -> None:
     assert _settings().allowed_origins == []
+
+
+def test_ingestion_sources_defaults_to_solides() -> None:
+    assert _settings().ingestion_source_set == frozenset({JobSource.SOLIDES})
+
+
+def test_ingestion_sources_parses_csv() -> None:
+    settings = _settings(ingestion_sources="solides, gupy,remote,")
+    assert settings.ingestion_source_set == frozenset(
+        {JobSource.SOLIDES, JobSource.GUPY, JobSource.REMOTE}
+    )
+
+
+def test_ingestion_sources_empty_disables_all() -> None:
+    assert _settings(ingestion_sources="").ingestion_source_set == frozenset()
+
+
+def test_ingestion_sources_rejects_unknown_value() -> None:
+    with pytest.raises(ValidationError):
+        _settings(ingestion_sources="solides,bogus")
 
 
 def test_ashby_orgs_parses_csv() -> None:

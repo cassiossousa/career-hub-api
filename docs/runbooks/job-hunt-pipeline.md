@@ -6,11 +6,23 @@ flow. See ADRs 0015, 0024, 0032, 0035, 0036.
 
 ## 1. Configure ingestion sources
 
-Most sources need no configuration: RemoteOK/WeWorkRemotely, Sólides,
-Empregos.com.br, Cate SP, and the **Gupy public portal**
-(`portal.gupy.io`, ~80k postings, newest-first page-capped window)
-ingest out of the box. Config-gated sources stay honest — nothing
-scrapes until you list boards/keys in `.env` (or the deployment env):
+Zero-config sources are **opt-in** via `INGESTION_SOURCES` (default:
+`solides` only). RemoteOK/WeWorkRemotely/Remotive (`remote`),
+Empregos.com.br, Cate SP (`casa_do_trabalhador`), and the **Gupy public
+portal** (`gupy`, ~80k postings) ingest nothing until listed:
+
+```bash
+INGESTION_SOURCES=solides,gupy,remote
+```
+
+- Comma-separated `JobSource` values; whitespace is trimmed. Empty
+  disables every zero-config source. Unlisted sources get no fetcher —
+  `run_all` skips them silently (no failed-run noise), and an explicit
+  `POST /api/ingestion/runs {"source": "gupy"}` records an honest
+  `"no fetcher registered"` failure.
+- Config-gated sources are NOT listed in `INGESTION_SOURCES` — they
+  activate via their own settings and stay honest (empty config records
+  a `failed` run, visible in `GET /api/ingestion/runs`):
 
 ```bash
 # Greenhouse board tokens — the {board} slug in boards.greenhouse.io/{board}
@@ -18,6 +30,9 @@ INGESTION_GREENHOUSE_BOARDS=acme-corp,globex
 
 # Lever company slugs — the {company} in jobs.lever.co/{company}
 INGESTION_LEVER_COMPANIES=initech,umbrella
+
+# Ashby org slugs — the {org} in jobs.ashbyhq.com/{org}
+INGESTION_ASHBY_ORGS=acme-corp
 
 # Google Jobs via SerpApi (paid) — api key + query both required
 INGESTION_GOOGLE_JOBS_API_KEY=...

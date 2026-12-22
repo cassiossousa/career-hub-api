@@ -91,7 +91,10 @@ class IngestionService:
     ) -> list[IngestionRun]:
         """Run every ingestible source; used by the worker/cron path.
 
-        ``manual`` and ``other`` are not feeds and are skipped. ``on_run``
+        ``manual`` and ``other`` are not feeds and are skipped, as are
+        sources with no registered fetcher (opted out via
+        ``INGESTION_SOURCES``) — disabled sources must not record failed
+        runs every cycle. ``on_run``
         fires after each source so callers can end the DB transaction before
         the next (potentially slow) network fetch — a single transaction held
         across all fetches trips ``idle_in_transaction_session_timeout``.
@@ -99,7 +102,7 @@ class IngestionService:
         skipped = {JobSource.MANUAL, JobSource.OTHER}
         runs: list[IngestionRun] = []
         for source in JobSource:
-            if source in skipped:
+            if source in skipped or source not in self._fetchers:
                 continue
             run = self.run_source(source)
             runs.append(run)

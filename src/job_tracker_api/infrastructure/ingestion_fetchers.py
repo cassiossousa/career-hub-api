@@ -10,7 +10,10 @@ Brazilian sources live in ``ingestion_fetchers_br`` (Sólides MCP in
 boards are config-gated (``ingestion_fetchers_boards``). Google Jobs
 uses the SerpApi ``google_jobs`` engine and needs
 ``INGESTION_GOOGLE_JOBS_API_KEY`` + ``INGESTION_GOOGLE_JOBS_QUERY``
-(``ingestion_fetchers_google``). SINE Bahia and ``other`` have no
+(``ingestion_fetchers_google``). The five zero-config sources above are
+opt-in via ``INGESTION_SOURCES`` (default: ``solides`` only); config-gated
+sources stay registered so empty config still records an honest failed
+run. SINE Bahia and ``other`` have no
 public feed — they return ``IngestionUnsupportedError`` so runs are
 recorded honestly as failed instead of fabricating data. See
 ``.agents/context/0024-ingestion-pipeline.md``.
@@ -119,6 +122,18 @@ _LIVE_FETCH_SOURCES = (
     JobSource.GOOGLE_JOBS,
 )
 
+# Sources that scrape with zero extra configuration; each must be opted
+# in via ``INGESTION_SOURCES`` or it never registers a fetcher.
+_ZERO_CONFIG_SOURCES = frozenset(
+    {
+        JobSource.REMOTE,
+        JobSource.SOLIDES,
+        JobSource.EMPREGOS_COM_BR,
+        JobSource.CASA_DO_TRABALHADOR,
+        JobSource.GUPY,
+    }
+)
+
 
 @dataclass(frozen=True, slots=True)
 class FetcherTuning:
@@ -164,11 +179,25 @@ def _configured_fetchers(
     }
 
 
+def _gate_zero_config(
+    fetchers: dict[JobSource, JobFetcher], sources: frozenset[JobSource] | None
+) -> dict[JobSource, JobFetcher]:
+    """Drop zero-config fetchers whose source is not opted in."""
+    if sources is None:
+        return fetchers
+    return {
+        source: fetcher
+        for source, fetcher in fetchers.items()
+        if source not in _ZERO_CONFIG_SOURCES or source in sources
+    }
+
+
 def build_fetchers(
     http: PoliteHttpClient,
     *,
     live: bool = True,
     tuning: FetcherTuning | None = None,
+    sources: frozenset[JobSource] | None = None,
 ) -> dict[JobSource, JobFetcher]:
     """Registry of fetchers keyed by JobSource.
 
@@ -176,9 +205,12 @@ def build_fetchers(
     ``UnsupportedFetcher`` so callers like the API fuzz harness get fast,
     honest failed runs instead of unbounded third-party scraping. Board
     fetchers activate only when their config lists are non-empty.
+    ``sources`` opts zero-config sources in (``None`` keeps all of them,
+    for tests and tooling); gated-out sources get no fetcher, so
+    ``run_all`` skips them without recording failed runs.
     """
     resolved = tuning or FetcherTuning()
-    fetchers = _configured_fetchers(http, resolved)
+    fetchers = _gate_zero_config(_configured_fetchers(http, resolved), sources)
     fetchers.update(
         board_fetchers(
             http,
@@ -191,5 +223,6 @@ def build_fetchers(
         fetchers[source] = UnsupportedFetcher(source, reason)
     if not live:
         for source in _LIVE_FETCH_SOURCES:
-            fetchers[source] = UnsupportedFetcher(source, "live fetching disabled")
+            if source in fetchers:
+                fetchers[source] = UnsupportedFetcher(source, "live fetching disabled")
     return fetchers

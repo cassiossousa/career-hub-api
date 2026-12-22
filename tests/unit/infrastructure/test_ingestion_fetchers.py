@@ -86,6 +86,31 @@ def test_build_fetchers_registry() -> None:
     assert fetchers[JobSource.MANUAL].fetch() == ()
 
 
+def test_build_fetchers_sources_gates_zero_config_fetchers() -> None:
+    """INGESTION_SOURCES opt-in: only listed zero-config sources register."""
+    fetchers = build_fetchers(FakeHttp(), sources=frozenset({JobSource.SOLIDES}))
+    assert JobSource.SOLIDES in fetchers
+    assert JobSource.MANUAL in fetchers
+    for gated in (
+        JobSource.REMOTE,
+        JobSource.EMPREGOS_COM_BR,
+        JobSource.CASA_DO_TRABALHADOR,
+        JobSource.GUPY,
+    ):
+        assert gated not in fetchers
+    # Config-gated sources stay registered — their own INGESTION_* config
+    # decides whether they succeed or record an honest failed run.
+    assert JobSource.GREENHOUSE in fetchers
+    assert JobSource.GOOGLE_JOBS in fetchers
+
+
+def test_build_fetchers_live_disabled_keeps_gated_sources_out() -> None:
+    fetchers = build_fetchers(FakeHttp(), live=False, sources=frozenset({JobSource.SOLIDES}))
+    assert JobSource.GUPY not in fetchers
+    with pytest.raises(IngestionUnsupportedError, match="live fetching disabled"):
+        fetchers[JobSource.SOLIDES].fetch()
+
+
 def test_build_fetchers_disabled_marks_live_sources_unsupported() -> None:
     fetchers = build_fetchers(FakeHttp(), live=False)
     for source in (
