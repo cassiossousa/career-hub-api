@@ -63,3 +63,16 @@ class TestSlotValues:
             salary_expectation="R$ 10.000",
         )
         assert values["salary_expectation"] == "R$ 20.000"
+
+    def test_suffix_collision_does_not_shadow_exact_slot(self) -> None:
+        # "relocation" ends with "location" but is a different canonical
+        # answer — it must not claim the location slot (live fill bug).
+        values = slot_values(
+            facts=[
+                _fact("location", "Salvador, BA"),
+                _fact("relocation", "Yes"),
+            ],
+            basics=None,
+        )
+        assert values["location"] == "Salvador, BA"
+        assert values["relocation"] == "Yes"

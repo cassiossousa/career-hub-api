@@ -81,3 +81,10 @@ class TestFindFact:
     def test_four_char_fact_key_matches(self) -> None:
         facts = [_fact("mail", "a@x.com")]
         assert _find_fact(facts, "mail") is facts[0]
+
+    def test_suffix_collision_rejected_at_boundary(self) -> None:
+        # "relocation" affix-matches "location" on normalized text but has no
+        # "_" boundary — it must not claim the location slot.
+        facts = [_fact("location", "Salvador"), _fact("relocation", "Yes")]
+        assert _find_fact(facts, "location") is facts[0]
+        assert _find_fact(facts, "relocation") is facts[1]

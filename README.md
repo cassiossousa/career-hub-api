@@ -147,6 +147,21 @@ Migrations run explicitly — never at app startup:
 uv run alembic upgrade head
 ```
 
+### Local apply-fill loop (Almost Apply)
+
+To exercise the browser-extension fill flow locally, seed a demo run and
+start the apply worker:
+
+```bash
+docker compose --profile apply up -d apply-worker   # drains queued runs
+API_KEY=... python scripts/seed_dev.py              # seeds job+run, parks it at awaiting_fill
+```
+
+`scripts/seed_dev.py` creates a portfolio doc, non-PII profile facts, one
+Sólides job + application, and an apply run; pass a real vacancy URL as the
+first argument to fill a real form. Point the extension's options page at
+`API_URL` + `API_KEY`, then use the popup's **Start fill**.
+
 ## Verification gates
 
 ```bash
