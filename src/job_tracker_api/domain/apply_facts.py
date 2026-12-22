@@ -31,6 +31,16 @@ def _key_matches_slot(key: str, slot_norm: str) -> bool:
     )
 
 
+def _boundary_ok(fact_key: str, slot: str) -> bool:
+    """Slot must align to a ``_`` boundary (or glued prefix) in the raw key.
+
+    ``_key_matches_slot`` works on separator-free text, so ``relocation``
+    affix-matches ``location``; the raw key keeps the boundary information
+    that rejects it while ``work_email``/``email_backup`` still match.
+    """
+    return fact_key == slot or fact_key.startswith(slot) or f"_{slot}" in fact_key
+
+
 def _find_fact(facts: Sequence[ProfileFact], slot: str) -> ProfileFact | None:
     """Match a canonical slot to a fact key (exact or affix match)."""
     slot_norm = _norm(slot)
@@ -39,6 +49,8 @@ def _find_fact(facts: Sequence[ProfileFact], slot: str) -> ProfileFact | None:
     for fact in facts:
         key = _norm(fact.key)
         if len(key) < 4 or not _key_matches_slot(key, slot_norm):
+            continue
+        if not _boundary_ok(fact.key, slot):
             continue
         if len(key) > best_len:
             best, best_len = fact, len(key)
