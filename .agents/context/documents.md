@@ -24,6 +24,10 @@ The candidate-side documents: per-application tailored resumes (JSON documents, 
 - `GET .../tailoring` returns deterministic suggestions derived from the runtime match score — always works, no LLM needed. `POST .../resume/tailor` is a **dry run**: optional LLM rewrite (`services/resume_tailoring_llm.py`, gated by `llm_resume_tailoring_enabled` + shared monthly token budget) passed through fabrication guards (`domain/resume_tailoring.py` `validate_tailored_resume`/`guard_report`).
 - **Nothing is persisted** — the human reviews the preview and saves via the existing `PUT /resume`, keeping the lock rule and schema versioning. Audit: attempts append `resume_tailoring` application events (counts toward the same `llm_tokens_since` budget as `apply_llm_draft`). Runbook: `docs/runbooks/job-hunt-pipeline.md`.
 
+## Freeze status (2026-12 reorientation)
+
+Resume tailoring (`/tailoring`, `/resume/tailor`) is frozen — deterministic suggestions and the LLM dry-run stay functional, no new work unless reopened. Portfolio documents and the public endpoints remain active (they feed the real portfolio site and the match baseline).
+
 ## Portfolio (`/api/portfolio`)
 
 - Singleton JSONB holding `documents` (one content doc per locale) + shared `filters`. `GET|PUT /api/portfolio`; PUT body is `{locale, ...content, filters?}` — merges that locale's document; absent `filters` preserves stored rules.

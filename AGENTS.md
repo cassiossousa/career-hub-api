@@ -584,6 +584,34 @@ suite:
 - OpenTelemetry is a no-op unless `OTEL_EXPORTER_OTLP_ENDPOINT` is set;
   FastAPI + SQLAlchemy instrumentors activate together.
 
+## Frozen surfaces (2026-12 reorientation — no new work)
+
+The real application channel is Sólides + manual/direct applications.
+Everything below stays fully functional and re-enableable (env config,
+existing endpoints, no code removal), but gets no new features or
+refactors unless the user explicitly reopens it:
+
+- ATS form-inspection adapters (`infrastructure/ats/`) — only used by
+  non-Sólides applications.
+- LLM stack (`services/apply_llm*.py`, `requirement_extract_llm*`,
+  `resume_tailoring_llm*`, `factory_llm.py`, `infrastructure/llm.py`) —
+  active only when `llm_*` env is configured; TEMPLATE fallback covers
+  the no-LLM path.
+- Salary benchmarking (`services/salary_benchmark.py`,
+  `domain/salary_benchmark.py`, `domain/salary_norm.py`,
+  `infrastructure/fx_rates.py`).
+- Resume tailoring (`services/resume_tailoring*.py`).
+- CRM depth: contacts, interviews + calendar.ics, offers, cover
+  letters, touchpoints, job annotations, export, filter presets,
+  jobs/duplicates.
+- Non-Sólides ingestion fetchers remain code-complete but are
+  opt-in via `INGESTION_SOURCES` (default `solides` only).
+
+NOT frozen: never-submit invariant, apply-run state machine +
+fill-plan/claim/report endpoints, profile facts, Sólides ingestion,
+pipeline status/follow-ups/notes/tags, portfolio public endpoints,
+skills catalog read path, all gates.
+
 ## Agent context
 
 - `.agents/context/` holds committed, scout-maintained per-area markdown
