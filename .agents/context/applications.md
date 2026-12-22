@@ -41,6 +41,10 @@ The tracker core: one application per job, moving through a hiring pipeline with
 
 - One plain-text single-locale letter per application; PUT upserts; editable for the application's whole life — no lock-on-submit (ADR 0020). Deliberately unlike resumes.
 
+## Freeze status (2026-12 reorientation)
+
+CRM-depth surfaces — contacts, interviews + calendar.ics, offers, cover letters, touchpoints, annotations, export, filter presets, duplicates — are frozen: fully functional, no new work unless explicitly reopened. Pipeline status transitions, `application_events`, follow-ups, tags, and notes remain the active surface.
+
 ## Pitfalls
 
 - Resume lock: once an application leaves `saved`, its resume document is frozen — PUT returns 409 `resume_locked` (see documents.md).

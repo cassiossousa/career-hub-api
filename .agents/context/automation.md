@@ -63,6 +63,10 @@ The pipeline that does the busywork: scrape job boards into the jobs table, insp
 
 - Key→value canonical answers for employer forms (`FactCategory`-categorized); `GET|PUT|DELETE /api/facts[/{key}]`, list with `?category=`. Feeds `resolve_answers` when drafting.
 
+## Freeze status (2026-12 reorientation)
+
+No-new-work unless the user explicitly reopens (code stays live and toggleable — env config or existing endpoints, nothing removed): the ATS adapters (`infrastructure/ats/`), the whole LLM stack (`apply_llm*`, `requirement_extract_llm*`, `resume_tailoring_llm*`, `factory_llm.py`, `infrastructure/llm.py`), salary benchmarking, resume tailoring, and the CRM-depth endpoints (contacts/interviews/offers/cover-letters/touchpoints/annotations/export/filter-presets/duplicates). Non-Sólides ingestion fetchers are config-gated by `INGESTION_SOURCES` (default `solides` only) — they are not deleted. The active surface is the Sólides ingestion → jobs → match → apply-run fill loop, profile facts, and pipeline status/follow-ups/notes.
+
 ## Pitfalls
 
 - `claim_queued` must stay atomic (`with_for_update`) — two workers must never inspect the same run.
