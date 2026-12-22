@@ -9,6 +9,8 @@ from typing import Literal
 from pydantic import SecretStr, field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
+from job_tracker_api.domain.job_types import JobSource
+
 # SecretStr + fail-closed API key rationale: .agents/context/0003-pydantic-settings-validation.md
 MIN_API_KEY_LENGTH = 32
 
@@ -56,6 +58,13 @@ class Settings(BaseSettings):
     # instead of live third-party scraping — scripts/fuzz_api.py sets this
     # so contract fuzzing never performs unbounded network fetches.
     ingestion_live_fetch: bool = True
+    # Zero-config ingestion sources (remote boards, Empregos, Cate SP,
+    # Gupy) scrape with no extra setup — each must be opted in here.
+    # Default keeps only Sólides. Board (Greenhouse/Lever/Ashby) and
+    # Google Jobs sources are gated by their own INGESTION_* settings
+    # below and are not listed here. Empty disables every zero-config
+    # source.
+    ingestion_sources: str = "solides"
     # LLM answer drafting (apply runs): all three must be set and the
     # monthly token budget must be positive, otherwise drafting is off.
     llm_base_url: str = ""
@@ -114,6 +123,16 @@ class Settings(BaseSettings):
             raise ValueError(f"API_KEY must be at least {MIN_API_KEY_LENGTH} characters")
         return value
 
+    @field_validator("ingestion_sources")
+    @classmethod
+    def _ingestion_sources_valid(cls, value: str) -> str:
+        for token in (t.strip() for t in value.split(",") if t.strip()):
+            try:
+                JobSource(token)
+            except ValueError:
+                raise ValueError(f"unknown ingestion source {token!r}") from None
+        return value
+
     @model_validator(mode="after")
     def _secrets_present(self) -> Settings:
         if not self.database_url.get_secret_value():
@@ -147,6 +166,12 @@ class Settings(BaseSettings):
     @property
     def ashby_orgs(self) -> tuple[str, ...]:
         return tuple(org.strip() for org in self.ingestion_ashby_orgs.split(",") if org.strip())
+
+    @property
+    def ingestion_source_set(self) -> frozenset[JobSource]:
+        return frozenset(
+            JobSource(token.strip()) for token in self.ingestion_sources.split(",") if token.strip()
+        )
 
     @property
     def empregos_keywords(self) -> tuple[str, ...]:

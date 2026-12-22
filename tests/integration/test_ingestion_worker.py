@@ -17,6 +17,7 @@ from pydantic import SecretStr
 from sqlalchemy.orm import Session
 
 from job_tracker_api import ingestion_worker
+from job_tracker_api.domain.ingestion import IngestionUnsupportedError
 from job_tracker_api.domain.job_types import JobSource
 from job_tracker_api.infrastructure.config import MIN_API_KEY_LENGTH, Settings
 from job_tracker_api.services.ingestion import IngestionDeps, IngestionService
@@ -25,6 +26,7 @@ from tests.support.fakes import (
     FakeJobRepository,
     FakePortfolioRepository,
 )
+from tests.support.ingestion_stubs import StubFetcher
 
 
 class _FakeSession:
@@ -66,7 +68,16 @@ def test_run_once_forwards_settings_to_service_builder(
                 jobs=FakeJobRepository(),
                 runs=FakeIngestionRunRepository(),
                 portfolio=FakePortfolioRepository(),
-                fetchers={},
+                # run_all only visits registered fetchers, so register one
+                # failing fetcher per ingestible source to keep one recorded
+                # run (and one checkpoint commit) per source.
+                fetchers={
+                    source: StubFetcher(
+                        source, error=IngestionUnsupportedError(f"{source.value}: stub")
+                    )
+                    for source in JobSource
+                    if source not in {JobSource.MANUAL, JobSource.OTHER}
+                },
             )
         )
 

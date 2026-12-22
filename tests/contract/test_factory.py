@@ -135,6 +135,7 @@ def _ingestion_settings() -> Settings:
         ingestion_empregos_keywords="django, fastapi",
         ingestion_solides_profile_context="backend ctx",
         ingestion_solides_search_queries="q1;q2",
+        ingestion_sources="solides, gupy",
         _env_file=None,
     )
 
@@ -146,11 +147,16 @@ def test_build_ingestion_service_wires_fetcher_tuning(
     captured: dict[str, object] = {}
 
     def fake_fetchers(
-        http: PoliteHttpClient, *, live: bool, tuning: FetcherTuning
+        http: PoliteHttpClient,
+        *,
+        live: bool,
+        tuning: FetcherTuning,
+        sources: frozenset[JobSource] | None = None,
     ) -> dict[JobSource, JobFetcher]:
         captured["http"] = http
         captured["live"] = live
         captured["tuning"] = tuning
+        captured["sources"] = sources
         return {}
 
     monkeypatch.setattr("job_tracker_api.services.factory.build_fetchers", fake_fetchers)
@@ -160,6 +166,7 @@ def test_build_ingestion_service_wires_fetcher_tuning(
     http = captured["http"]
     assert isinstance(http, PoliteHttpClient)
     assert captured["live"] is False
+    assert captured["sources"] == frozenset({JobSource.SOLIDES, JobSource.GUPY})
     tuning = captured["tuning"]
     assert isinstance(tuning, FetcherTuning)
     assert tuning.greenhouse_boards == ("acme", "globex")
@@ -188,7 +195,11 @@ def test_build_ingestion_service_wires_requirement_extractor(
         return sentinel
 
     def fake_fetchers(
-        http: PoliteHttpClient, *, live: bool, tuning: FetcherTuning
+        http: PoliteHttpClient,
+        *,
+        live: bool,
+        tuning: FetcherTuning,
+        sources: frozenset[JobSource] | None = None,
     ) -> dict[JobSource, JobFetcher]:
         captured["fetcher_http"] = http
         return {}

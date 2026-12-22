@@ -157,21 +157,33 @@ def test_ingested_job_requirements_extracted_from_description() -> None:
     assert all(r.weight == 7 for r in requirements)
 
 
-def test_run_all_skips_manual_and_other() -> None:
-    service, _, _ = build_ingestion_service(
+def test_run_all_skips_manual_other_and_unregistered() -> None:
+    service, runs, _ = build_ingestion_service(
         {JobSource.REMOTE: StubFetcher(JobSource.REMOTE, (ingested_item(),))}
     )
     runs_out = service.run_all()
     sources = {r.source for r in runs_out}
-    assert JobSource.MANUAL not in sources
-    assert JobSource.OTHER not in sources
-    assert JobSource.REMOTE in sources
+    # Only registered fetchers run: manual/other are not feeds and sources
+    # without a fetcher (e.g. disabled via INGESTION_SOURCES) are skipped
+    # silently instead of recording failed runs every cycle.
+    assert sources == {JobSource.REMOTE}
     remote_run = next(r for r in runs_out if r.source is JobSource.REMOTE)
     assert remote_run.status is IngestionRunStatus.SUCCEEDED
-    # Sources without registered fetchers record honest failures.
-    assert all(
-        r.status is IngestionRunStatus.FAILED for r in runs_out if r.source is not JobSource.REMOTE
+    assert len(runs.runs) == 1
+
+
+def test_run_all_records_failure_for_registered_unsupported() -> None:
+    service, _, _ = build_ingestion_service(
+        {
+            JobSource.REMOTE: StubFetcher(JobSource.REMOTE, (ingested_item(),)),
+            JobSource.SINE_BAHIA: StubFetcher(
+                JobSource.SINE_BAHIA, error=IngestionUnsupportedError("no feed")
+            ),
+        }
     )
+    runs_out = service.run_all()
+    sine_run = next(r for r in runs_out if r.source is JobSource.SINE_BAHIA)
+    assert sine_run.status is IngestionRunStatus.FAILED
 
 
 def test_run_all_invokes_on_run_after_each_source() -> None:

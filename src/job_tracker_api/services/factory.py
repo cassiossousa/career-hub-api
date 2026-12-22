@@ -229,6 +229,7 @@ def build_ingestion_service(session: Session, settings: Settings) -> IngestionSe
                     solides_profile_context=settings.ingestion_solides_profile_context,
                     solides_search_queries=settings.solides_search_queries,
                 ),
+                sources=settings.ingestion_source_set,
             ),
             requirement_extractor=build_requirement_extractor(settings, http=http),
         )
