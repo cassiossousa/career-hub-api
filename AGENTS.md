@@ -187,9 +187,12 @@ scout never writes there.
   `python -m job_tracker_api.ingestion_worker` (compose profile
   `ingestion`, GitHub Actions schedule in `ingestion.yml`) — see ADR 0024. Fetchers live in
   `infrastructure/ingestion/`; unsupported sources record honest
-  `failed` runs; dedup via `JobRepository.upsert_seen`. Greenhouse/Lever
+  `failed` runs; dedup via `JobRepository.upsert_seen`. Zero-config
+  sources (remote boards, Empregos, Cate SP, Gupy) are opt-in via
+  `INGESTION_SOURCES` (default `solides`); Greenhouse/Lever/Ashby
   board fetchers activate only when `INGESTION_GREENHOUSE_BOARDS` /
-  `INGESTION_LEVER_COMPANIES` are configured; Google Jobs needs
+  `INGESTION_LEVER_COMPANIES` / `INGESTION_ASHBY_ORGS` are configured;
+  Google Jobs needs
   `INGESTION_GOOGLE_JOBS_API_KEY` + `INGESTION_GOOGLE_JOBS_QUERY`
   (SerpApi); Gupy ingests from its public portal feed (ADR 0024/0036).
 - `GET|POST /api/applications`, `GET|PATCH /api/applications/{id}` — Bearer

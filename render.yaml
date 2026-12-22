@@ -26,6 +26,9 @@ services:
       - key: UVICORN_MAX_REQUESTS_JITTER
         value: "100"
       # Ingestion source config — set values in the Render dashboard.
+      # INGESTION_SOURCES opts zero-config sources in (default: solides).
+      - key: INGESTION_SOURCES
+        sync: false
       - key: INGESTION_GREENHOUSE_BOARDS
         sync: false
       - key: INGESTION_LEVER_COMPANIES
