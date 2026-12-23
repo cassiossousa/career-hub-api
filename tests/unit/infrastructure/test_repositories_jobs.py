@@ -11,6 +11,7 @@ from job_tracker_api.domain.job_documents import (
     Requirement,
     RequirementClassification,
 )
+from job_tracker_api.domain.job_repository import SeenSnapshot
 from job_tracker_api.domain.jobs import (
     JobArea,
     JobDiscardedFilter,
@@ -24,10 +25,19 @@ from job_tracker_api.domain.jobs import (
 from job_tracker_api.domain.validation import JobId
 from job_tracker_api.infrastructure.models import JobModel
 from job_tracker_api.infrastructure.repositories.jobs.repo import (
+    SqlAlchemyJobRepository,
     _new_model,
     _order_by,
     _to_domain,
     _where_clauses,
+)
+from job_tracker_api.infrastructure.repositories.jobs_close import (
+    close_stale_jobs,
+    close_unseen_jobs,
+)
+from tests.support.fakes.capturing_session import (
+    capturing_session,
+    compiled_statement,
 )
 
 NOW = datetime(2026, 1, 1, tzinfo=UTC)
@@ -245,6 +255,22 @@ class TestWhereClauses:
         assert "DESC" in str(clauses[1])
 
 
+class TestCloseStale:
+    def test_repository_delegates_to_stale_update(self) -> None:
+        session, inner = capturing_session()
+        repo = SqlAlchemyJobRepository(session)
+        closed = repo.close_stale(
+            source=JobSource.GUPY,
+            closed_at=NOW,
+            seen_before=datetime(2025, 12, 1, tzinfo=UTC),
+        )
+        assert closed == 0
+        sql, params = compiled_statement(inner)
+        assert "UPDATE jobs" in sql
+        assert "jobs.last_seen_at <" in sql
+        assert NOW in params.values()
+
+
 class TestCategoricalClauses:
     def test_location_and_locations_add_like_clauses(self) -> None:
         from job_tracker_api.infrastructure.repositories._job_rows import categorical_clauses
@@ -256,3 +282,58 @@ class TestCategoricalClauses:
         from job_tracker_api.infrastructure.repositories._job_rows import categorical_clauses
 
         assert categorical_clauses(JobFilter()) == []
+
+
+SEEN_BEFORE = datetime(2025, 12, 1, tzinfo=UTC)
+CLOSED_AT = datetime(2026, 1, 2, tzinfo=UTC)
+
+
+class TestCloseStaleJobs:
+    """Statement shape for ``close_stale_jobs`` (real-DB: test_ingestion)."""
+
+    def test_marks_only_same_source_stale_open_rows(self) -> None:
+        session, inner = capturing_session()
+        closed = close_stale_jobs(
+            session,
+            source=JobSource.GUPY,
+            closed_at=CLOSED_AT,
+            seen_before=SEEN_BEFORE,
+        )
+        assert closed == 0
+        sql, params = compiled_statement(inner)
+        assert "UPDATE jobs" in sql
+        assert "jobs.source =" in sql
+        assert "gupy" in params.values()
+        # Manual/never-ingested rows (last_seen_at NULL) must survive.
+        assert "jobs.last_seen_at IS NOT NULL" in sql
+        # Already-closed rows are not re-stamped.
+        assert "jobs.closed_at IS NULL" in sql
+        # Only rows unseen since the cutoff expire.
+        assert "jobs.last_seen_at <" in sql
+        assert SEEN_BEFORE in params.values()
+        assert CLOSED_AT in params.values()
+
+
+class TestCloseUnseenJobs:
+    """Statement shape for ``close_unseen_jobs`` shields."""
+
+    def test_shields_refreshed_ids_and_still_listed_urls(self) -> None:
+        session, inner = capturing_session()
+        close_unseen_jobs(
+            session,
+            source=JobSource.REMOTE,
+            closed_at=CLOSED_AT,
+            seen=SeenSnapshot(
+                refreshed_ids=(JobId(7),),
+                seen_urls=("https://example.com/j/1",),
+                seen_external_ids=("ext-9",),
+            ),
+        )
+        sql, params = compiled_statement(inner)
+        assert "jobs.id NOT IN" in sql
+        assert [7] in params.values()
+        assert "jobs.url IN" in sql
+        assert ["https://example.com/j/1"] in params.values()
+        # external_id shield must not match NULL external_ids.
+        assert "jobs.external_id IS NOT NULL" in sql
+        assert ["ext-9"] in params.values()

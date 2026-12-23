@@ -61,3 +61,33 @@ def close_unseen_jobs(
     if not isinstance(result, CursorResult):
         return 0
     return int(result.rowcount)
+
+
+def close_stale_jobs(
+    session: Session,
+    *,
+    source: JobSource,
+    closed_at: datetime,
+    seen_before: datetime,
+) -> int:
+    """Mark a source's jobs not re-ingested since ``seen_before`` as closed.
+
+    Staleness expiry for partial feeds: a posting absent from one page
+    window proves nothing, but one unseen for the whole window is
+    expired. Same eligibility as ``close_unseen_jobs`` minus the
+    still-listed shields — a row that keeps failing draft validation
+    while still listed has not been *seen*, so it still expires.
+    """
+    result = session.execute(
+        sa.update(JobModel)
+        .where(
+            JobModel.source == source.value,
+            JobModel.last_seen_at.is_not(None),
+            JobModel.closed_at.is_(None),
+            JobModel.last_seen_at < seen_before,
+        )
+        .values(closed_at=closed_at)
+    )
+    if not isinstance(result, CursorResult):
+        return 0
+    return int(result.rowcount)

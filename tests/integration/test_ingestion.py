@@ -6,8 +6,10 @@ from collections.abc import Iterator
 from typing import Annotated
 
 import pytest
+import sqlalchemy as sa
 from fastapi import Depends, FastAPI
 from fastapi.testclient import TestClient
+from sqlalchemy.engine import Connection
 from sqlalchemy.orm import Session
 
 from job_tracker_api.api.dependencies import get_db_session, get_ingestion_service
@@ -100,6 +102,29 @@ def enumeration_fetcher(integration_app: FastAPI) -> Iterator[_StubFetcher]:
                 runs=SqlAlchemyIngestionRunRepository(session),
                 portfolio=SqlAlchemyPortfolioRepository(session),
                 fetchers={JobSource.REMOTE: fetcher},
+            )
+        )
+
+    integration_app.dependency_overrides[get_ingestion_service] = override
+    yield fetcher
+    integration_app.dependency_overrides.pop(get_ingestion_service, None)
+
+
+@pytest.fixture
+def stale_fetcher(integration_app: FastAPI) -> Iterator[_StubFetcher]:
+    """Partial-enumeration stub with a 1-day stale window the test can trip."""
+    fetcher = _StubFetcher(())
+
+    def override(
+        session: Annotated[Session, Depends(get_db_session)],
+    ) -> IngestionService:
+        return IngestionService(
+            IngestionDeps(
+                jobs=SqlAlchemyJobRepository(session),
+                runs=SqlAlchemyIngestionRunRepository(session),
+                portfolio=SqlAlchemyPortfolioRepository(session),
+                fetchers={JobSource.REMOTE: fetcher},
+                stale_after_days=1,
             )
         )
 
@@ -227,3 +252,31 @@ class TestIngestionPipeline:
         assert jobs["https://remoteok.com/j/drop"]["closedAt"] is not None
         # Manual jobs carry no last_seen_at and must never be auto-closed.
         assert jobs[str(manual["url"])]["closedAt"] is None
+
+    def test_stale_job_closes_after_successful_partial_run(
+        self,
+        integration_client: TestClient,
+        auth_headers: dict[str, str],
+        db_connection: tuple[Connection, QueryCounter],
+        stale_fetcher: _StubFetcher,
+    ) -> None:
+        stale_fetcher.items = (_item("https://remoteok.com/j/stale", "ext-stale"),)
+        first = integration_client.post(
+            "/api/ingestion/runs", json={"source": "remote"}, headers=auth_headers
+        )
+        assert first.status_code == 201, first.text
+        assert first.json()["runs"][0]["inserted"] == 1
+
+        # Age the posting past the 1-day stale window, then re-run with an
+        # empty partial listing: absence proves nothing, staleness does.
+        connection = db_connection[0]
+        connection.execute(sa.text("UPDATE jobs SET last_seen_at = now() - interval '2 days'"))
+        stale_fetcher.items = ()
+        second = integration_client.post(
+            "/api/ingestion/runs", json={"source": "remote"}, headers=auth_headers
+        )
+        assert second.status_code == 201, second.text
+
+        jobs = integration_client.get("/api/jobs", headers=auth_headers).json()["jobs"]
+        assert len(jobs) == 1
+        assert jobs[0]["closedAt"] is not None

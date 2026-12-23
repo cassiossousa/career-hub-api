@@ -1,19 +1,19 @@
 [
  {
   "path": "scripts/backup_prod_db.py",
-  "reason": "Manual prod ops wrapper around pg_dump/pg_restore via scripts/db_utils; exercising it requires live PROD_DATABASE_URL credentials and a real dump — the testable logic lives in db_utils."
+  "reason": "Manual prod ops wrapper around pg_dump/pg_restore via scripts/db_utils; exercising it requires live PROD_DATABASE_URL credentials and a real dump \u00e2\u20ac\u201d the testable logic lives in db_utils."
  },
  {
   "path": "scripts/restore_prod_db.py",
-  "reason": "Manual destructive-restore wrapper around pg_restore via scripts/db_utils; requires live prod DB credentials and a real dump — meaningful logic lives in db_utils."
+  "reason": "Manual destructive-restore wrapper around pg_restore via scripts/db_utils; requires live prod DB credentials and a real dump \u00e2\u20ac\u201d meaningful logic lives in db_utils."
  },
  {
   "path": "scripts/pgbench_smoke.py",
-  "reason": "Manual runbook tool shelling out to `docker compose exec pgbench` against a throwaway database; requires a live compose stack — not unit-testable."
+  "reason": "Manual runbook tool shelling out to `docker compose exec pgbench` against a throwaway database; requires a live compose stack \u00e2\u20ac\u201d not unit-testable."
  },
  {
   "path": "scripts/chaos_db.py",
-  "reason": "Manual chaos tool using `docker network disconnect` against the live compose stack plus HTTP timing assertions; requires Docker and a running API — not unit-testable."
+  "reason": "Manual chaos tool using `docker network disconnect` against the live compose stack plus HTTP timing assertions; requires Docker and a running API \u00e2\u20ac\u201d not unit-testable."
  },
  {
   "path": "scripts/check_migrations.py",
@@ -21,7 +21,7 @@
  },
  {
   "path": "scripts/check_migration_roundtrip.py",
-  "reason": "Migration roundtrip gate requiring a live Postgres database; exercised by verify_all — the refactor was behavior-preserving."
+  "reason": "Migration roundtrip gate requiring a live Postgres database; exercised by verify_all \u00e2\u20ac\u201d the refactor was behavior-preserving."
  },
  {
   "path": "scripts/check_mutation_diff.py",
@@ -69,7 +69,7 @@
  },
  {
   "path": "src/job_tracker_api/domain/job_repository.py",
-  "reason": "Repository Protocol signature only; list_salary_candidates is implemented by the SQLAlchemy and fake repos and covered by tests/unit/services/test_salary_benchmark.py plus tests/integration/test_salary_benchmark.py."
+  "reason": "Repository Protocol signatures only; close_stale/close_unseen are implemented by the SQLAlchemy and fake repos and covered by tests/unit/infrastructure/test_repositories_jobs.py, tests/unit/services/test_ingestion_closure.py, and tests/integration/test_ingestion.py."
  },
  {
   "path": "src/job_tracker_api/infrastructure/models/catalog.py",
@@ -97,14 +97,18 @@
  },
  {
   "path": "src/job_tracker_api/api/routes/applications.py",
-  "reason": "OpenAPI response-link metadata only (openapi_extra); no runtime behavior change — links ship in the committed openapi.json covered by the export freshness gate."
+  "reason": "OpenAPI response-link metadata only (openapi_extra); no runtime behavior change \u00e2\u20ac\u201d links ship in the committed openapi.json covered by the export freshness gate."
  },
  {
   "path": "src/job_tracker_api/api/routes/jobs.py",
-  "reason": "OpenAPI response-link metadata only (openapi_extra on create_job); no runtime behavior change — links ship in the committed openapi.json covered by the export freshness gate."
+  "reason": "OpenAPI response-link metadata only (openapi_extra on create_job); no runtime behavior change \u00e2\u20ac\u201d links ship in the committed openapi.json covered by the export freshness gate."
  },
  {
   "path": "src/job_tracker_api/domain/portfolio_experience.py",
   "reason": "Leaf value type: the change only removes the hand-tagged skills field from ExperienceBullet; construction/parsing coverage lives in test_portfolio.py and test_portfolio_entity.py, which the name-based gate cannot map to this module."
+ },
+ {
+  "path": "src/job_tracker_api/infrastructure/repositories/jobs_close.py",
+  "reason": "Nested repository module the test-name mapping cannot see (test_repositories_jobs_close has no matching src module); statement-shape specs live in tests/unit/infrastructure/test_repositories_jobs.py and real-DB expiry behavior in tests/integration/test_ingestion.py."
  }
 ]

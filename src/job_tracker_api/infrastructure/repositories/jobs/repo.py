@@ -33,7 +33,10 @@ from job_tracker_api.infrastructure.repositories._job_rows import (
     requirements_from_json,
     requirements_to_json,
 )
-from job_tracker_api.infrastructure.repositories.jobs_close import close_unseen_jobs
+from job_tracker_api.infrastructure.repositories.jobs_close import (
+    close_stale_jobs,
+    close_unseen_jobs,
+)
 from job_tracker_api.infrastructure.repositories.jobs_stats import job_stats
 from job_tracker_api.infrastructure.resilience import retry_read
 
@@ -222,6 +225,20 @@ class SqlAlchemyJobRepository:
             source=source,
             closed_at=closed_at,
             seen=seen,
+        )
+
+    def close_stale(
+        self,
+        *,
+        source: JobSource,
+        closed_at: datetime,
+        seen_before: datetime,
+    ) -> int:
+        return close_stale_jobs(
+            self._session,
+            source=source,
+            closed_at=closed_at,
+            seen_before=seen_before,
         )
 
     def update(self, job_id: JobId, patch: JobPatch) -> Job | None:

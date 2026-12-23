@@ -106,6 +106,14 @@ def test_ingestion_sources_rejects_unknown_value() -> None:
         _settings(ingestion_sources="solides,bogus")
 
 
+def test_ingestion_stale_days_defaults_to_30() -> None:
+    assert _settings().ingestion_stale_days == 30
+
+
+def test_ingestion_stale_days_is_configurable() -> None:
+    assert _settings(ingestion_stale_days=7).ingestion_stale_days == 7
+
+
 def test_ashby_orgs_parses_csv() -> None:
     settings = _settings(ingestion_ashby_orgs="acme-corp, globex,")
     assert settings.ashby_orgs == ("acme-corp", "globex")

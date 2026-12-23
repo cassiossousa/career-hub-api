@@ -2,16 +2,37 @@
 
 from __future__ import annotations
 
+from dataclasses import replace
+from datetime import UTC, datetime, timedelta
+
 from job_tracker_api.domain.job_types import JobFilterResult, JobLevel, JobSource
+from job_tracker_api.domain.jobs import Job
 from job_tracker_api.domain.portfolio_filters import PortfolioFilters
-from tests.support.fakes import FakeJobRepository
-from tests.support.fakes.builders import job
+from job_tracker_api.services.ingestion import IngestionDeps, IngestionService
+from tests.support.fakes import FakeJobRepository, FakePortfolioRepository
+from tests.support.fakes.builders import job, portfolio
 from tests.support.ingestion_stubs import (
     StubFetcher,
     ingested_item,
 )
 
 from .ingestion_helpers import build_ingestion_service
+
+
+def _seen_job(
+    job_id: int,
+    source: JobSource,
+    *,
+    days_ago: float | None,
+    url: str | None = None,
+) -> Job:
+    seen_at = None if days_ago is None else datetime.now(UTC) - timedelta(days=days_ago)
+    return replace(
+        job(job_id),
+        source=source,
+        url=url or f"https://example.com/stale{job_id}",
+        last_seen_at=seen_at,
+    )
 
 
 def test_reevaluate_filters_updates_stale_jobs() -> None:
@@ -104,5 +125,75 @@ def test_failed_run_never_closes() -> None:
     service.run_source(JobSource.REMOTE)
     fetcher.error = RuntimeError("boom")
     fetcher.items = ()
+    service.run_source(JobSource.REMOTE)
+    assert jobs.jobs[0].closed_at is None
+
+
+def test_stale_job_closes_after_successful_partial_run() -> None:
+    # Partial feeds cannot prove absence, but a posting unseen for longer
+    # than the stale window is expired anyway.
+    jobs = FakeJobRepository(
+        [
+            _seen_job(1, JobSource.REMOTE, days_ago=40),
+            _seen_job(2, JobSource.REMOTE, days_ago=1),
+        ]
+    )
+    fetcher = StubFetcher(JobSource.REMOTE, (ingested_item("https://remoteok.com/j/new"),))
+    service, _, _ = build_ingestion_service({JobSource.REMOTE: fetcher}, jobs=jobs)
+    service.run_source(JobSource.REMOTE)
+    assert jobs.jobs[0].closed_at is not None
+    assert jobs.jobs[1].closed_at is None
+
+
+def test_stale_expiry_is_scoped_to_the_run_source() -> None:
+    jobs = FakeJobRepository(
+        [
+            _seen_job(1, JobSource.REMOTE, days_ago=40),
+            _seen_job(2, JobSource.GUPY, days_ago=40),
+        ]
+    )
+    fetcher = StubFetcher(JobSource.REMOTE, ())
+    service, _, _ = build_ingestion_service({JobSource.REMOTE: fetcher}, jobs=jobs)
+    service.run_source(JobSource.REMOTE)
+    assert jobs.jobs[0].closed_at is not None
+    assert jobs.jobs[1].closed_at is None
+
+
+def test_stale_expiry_never_touches_unseen_or_other_source_rows() -> None:
+    jobs = FakeJobRepository(
+        [
+            # Ingested-source row that was never seen by a fetcher.
+            _seen_job(1, JobSource.REMOTE, days_ago=None),
+            # Manual jobs are never auto-closed even when old.
+            _seen_job(2, JobSource.MANUAL, days_ago=400),
+        ]
+    )
+    fetcher = StubFetcher(JobSource.REMOTE, ())
+    service, _, _ = build_ingestion_service({JobSource.REMOTE: fetcher}, jobs=jobs)
+    service.run_source(JobSource.REMOTE)
+    assert all(j.closed_at is None for j in jobs.jobs)
+
+
+def test_stale_expiry_disabled_when_window_nonpositive() -> None:
+    jobs = FakeJobRepository([_seen_job(1, JobSource.REMOTE, days_ago=400)])
+    fetcher = StubFetcher(JobSource.REMOTE, ())
+    _, runs, job_repo = build_ingestion_service({JobSource.REMOTE: fetcher}, jobs=jobs)
+    service = IngestionService(
+        IngestionDeps(
+            jobs=job_repo,
+            runs=runs,
+            portfolio=FakePortfolioRepository(portfolio()),
+            fetchers={JobSource.REMOTE: fetcher},
+            stale_after_days=0,
+        )
+    )
+    service.run_source(JobSource.REMOTE)
+    assert jobs.jobs[0].closed_at is None
+
+
+def test_failed_run_never_stale_closes() -> None:
+    jobs = FakeJobRepository([_seen_job(1, JobSource.REMOTE, days_ago=40)])
+    fetcher = StubFetcher(JobSource.REMOTE, (), error=RuntimeError("boom"))
+    service, _, _ = build_ingestion_service({JobSource.REMOTE: fetcher}, jobs=jobs)
     service.run_source(JobSource.REMOTE)
     assert jobs.jobs[0].closed_at is None

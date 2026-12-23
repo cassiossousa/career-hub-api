@@ -65,6 +65,11 @@ class Settings(BaseSettings):
     # below and are not listed here. Empty disables every zero-config
     # source.
     ingestion_sources: str = "solides"
+    # Staleness expiry: after a successful source run, jobs of that
+    # source not re-ingested for this many days get closed_at stamped.
+    # Covers partial feeds where absence from one listing proves
+    # nothing. <= 0 disables.
+    ingestion_stale_days: int = 30
     # LLM answer drafting (apply runs): all three must be set and the
     # monthly token budget must be positive, otherwise drafting is off.
     llm_base_url: str = ""
