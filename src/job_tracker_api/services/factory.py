@@ -232,5 +232,6 @@ def build_ingestion_service(session: Session, settings: Settings) -> IngestionSe
                 sources=settings.ingestion_source_set,
             ),
             requirement_extractor=build_requirement_extractor(settings, http=http),
+            stale_after_days=settings.ingestion_stale_days,
         )
     )

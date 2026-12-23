@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 
 from job_tracker_api.domain.ingestion import (
     IngestedJob,
@@ -44,6 +44,9 @@ class IngestionDeps:
     portfolio: PortfolioRepository
     fetchers: Mapping[JobSource, JobFetcher]
     requirement_extractor: RequirementExtractor | None = None
+    # Days without a successful re-ingest after which a source's jobs
+    # expire; <= 0 disables staleness expiry (INGESTION_STALE_DAYS).
+    stale_after_days: int = 30
 
 
 @dataclass(frozen=True, slots=True)
@@ -68,6 +71,7 @@ class IngestionService:
         self._portfolio = deps.portfolio
         self._fetchers = deps.fetchers
         self._requirement_extractor = deps.requirement_extractor
+        self._stale_after_days = deps.stale_after_days
         self._upserter = JobUpserter(deps.jobs, deps.requirement_extractor)
 
     def run_source(self, source: JobSource) -> IngestionRun:
@@ -164,6 +168,7 @@ class IngestionService:
         results, failed = self._upserter.upsert_all(source, items, filters)
         if complete:
             self._upserter.close_unseen(source, items, results)
+        self._expire_stale(source)
         inserted = sum(1 for _id, created, _c in results if created)
         llm_candidates = [c for _id, _created, c in results if c is not None]
         enrich_requirements(self._requirement_extractor, self._jobs, llm_candidates)
@@ -179,6 +184,21 @@ class IngestionService:
                 error=_failure_error(failed),
                 started=started,
             ),
+        )
+
+    def _expire_stale(self, source: JobSource) -> None:
+        """Close the source's jobs not re-ingested within the stale window.
+
+        Runs only after a successful fetch+upsert — a failed run must
+        never expire postings it could not observe.
+        """
+        if self._stale_after_days <= 0:
+            return
+        now = datetime.now(UTC)
+        self._jobs.close_stale(
+            source=source,
+            closed_at=now,
+            seen_before=now - timedelta(days=self._stale_after_days),
         )
 
     def _record_failure(self, source: JobSource, started: datetime, error: str) -> IngestionRun:

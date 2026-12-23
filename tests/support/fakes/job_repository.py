@@ -207,6 +207,30 @@ class FakeJobRepository:
         self.jobs = updated_jobs
         return closed
 
+    def close_stale(
+        self,
+        *,
+        source: JobSource,
+        closed_at: datetime,
+        seen_before: datetime,
+    ) -> int:
+        closed = 0
+        updated_jobs: list[Job] = []
+        for j in self.jobs:
+            stale = (
+                j.source == source
+                and j.last_seen_at is not None
+                and j.last_seen_at < seen_before
+                and j.closed_at is None
+            )
+            if stale:
+                updated_jobs.append(replace(j, closed_at=closed_at))
+                closed += 1
+            else:
+                updated_jobs.append(j)
+        self.jobs = updated_jobs
+        return closed
+
     def find_by_dedup(self, *, source: JobSource, external_id: str | None, url: str) -> Job | None:
         for j in self.jobs:
             if j.url == url or (

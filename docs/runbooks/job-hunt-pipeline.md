@@ -52,6 +52,18 @@ INGESTION_GOOGLE_JOBS_GL=br                          # optional, default br
   `google:{job_id}` (SerpApi).
 - `INGESTION_LIVE_FETCH=false` disables ALL live fetchers (used by
   `scripts/fuzz_api.py`).
+- Job expiry has two triggers, both stamping `closed_at` (reopened
+  automatically if the posting reappears):
+  - **Complete enumeration** (`full_enumeration=True` — `remote`,
+    `casa_do_trabalhador`): a previously-seen job missing from the
+    listing is closed at the end of that run.
+  - **Staleness** (`INGESTION_STALE_DAYS`, default 30, `<= 0` disables):
+    after any successful source run, that source's jobs whose
+    `last_seen_at` is older than the window are closed — the safety net
+    for partial feeds (Gupy, Empregos, Solides, Google Jobs, boards)
+    where absence from one page window proves nothing. A failed fetch
+    never expires anything, and manual jobs (`last_seen_at` NULL) are
+    never auto-closed.
 - SINE Bahia remains unsupported: the portal is candidate-login-gated
   with no public feed.
 

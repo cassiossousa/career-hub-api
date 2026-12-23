@@ -83,6 +83,24 @@ class JobRepository(Protocol):
         the number of jobs marked.
         """
 
+    def close_stale(
+        self,
+        *,
+        source: JobSource,
+        closed_at: datetime,
+        seen_before: datetime,
+    ) -> int:
+        """Mark a source's jobs unseen since ``seen_before`` as closed.
+
+        Staleness expiry complements ``close_unseen`` for partial feeds:
+        absence from a page window proves nothing, but a posting that has
+        not been successfully re-ingested within the window is treated
+        as expired. A job qualifies when it belongs to ``source``, was
+        previously seen by ingestion (``last_seen_at`` set — manual jobs
+        are never closed), is not already closed, and has
+        ``last_seen_at < seen_before``. Returns the number marked.
+        """
+
     def stats(self) -> JobStats:
         """Return aggregated statistics for the dashboard."""
 
