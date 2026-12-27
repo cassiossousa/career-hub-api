@@ -39,9 +39,10 @@ def slot_values(
         value = _slot_value(slot, facts=facts, basics=basics)
         if value is not None:
             values[slot] = value
-    # Service-resolved salary (job range or market benchmark) fills the slot
-    # only when no fact/builtin claimed it — facts always win.
-    if salary_expectation and "salary_expectation" not in values:
+    # The service-resolved salary already encodes the full precedence
+    # (job range > benchmark > currency-aware fact), so it overrides any
+    # raw fact claim.
+    if salary_expectation:
         values["salary_expectation"] = salary_expectation
     return values
 

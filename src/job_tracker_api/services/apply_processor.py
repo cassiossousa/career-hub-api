@@ -206,7 +206,7 @@ class ApplyRunProcessor:
         return answers, artifacts
 
     def _salary_answer(self, run: ApplyRun, facts: Sequence[ProfileFact]) -> ProposedAnswer | None:
-        """Salary expectation proposal: fact > job range > market benchmark."""
+        """Salary expectation proposal: job range > market benchmark > fact."""
         job = self._jobs.get(run.job_id)
         if job is None:
             return None

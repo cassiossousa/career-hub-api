@@ -176,23 +176,73 @@ class TestBenchmarkApplication:
 
 
 class TestResolveSalaryExpectation:
-    def test_fact_wins(self) -> None:
+    """Role-derived sources win; the personal preference fact is the last
+    resort before giving up."""
+
+    def test_job_range_beats_fact(self) -> None:
         target = _job(1, 5000, 8000)
+        service = _service([target])
+        facts = (_fact("salary_expectation", "R$ 9.000"),)
+        resolution = service.resolve_salary_expectation(job=target, facts=facts)
+        assert resolution.source == "job"
+        assert "5.000" in resolution.value
+        assert "8.000" in resolution.value
+
+    def test_benchmark_beats_fact(self) -> None:
+        target = _job(1, None, None)
+        peers = [_job(i, 1000, 3000) for i in range(2, 6)]
+        service = _service([target, *peers])
+        facts = (_fact("salary_expectation", "R$ 9.000"),)
+        resolution = service.resolve_salary_expectation(job=target, facts=facts)
+        assert resolution.source == "benchmark"
+        assert resolution.value.isdigit()
+
+    def test_fact_wins_without_role_data(self) -> None:
+        target = _job(1, None, None)
         service = _service([target])
         facts = (_fact("salary_expectation", "R$ 9.000"),)
         resolution = service.resolve_salary_expectation(job=target, facts=facts)
         assert resolution.value == "R$ 9.000"
         assert resolution.source == "fact"
 
-    def test_fact_with_salary_key_wins(self) -> None:
-        target = _job(1, 5000, 8000)
+    def test_fact_with_salary_key_wins_without_role_data(self) -> None:
+        target = _job(1, None, None)
         service = _service([target])
         facts = (_fact("salary", "9000"),)
         resolution = service.resolve_salary_expectation(job=target, facts=facts)
         assert resolution.value == "9000"
         assert resolution.source == "fact"
 
-    def test_job_range_second(self) -> None:
+    def test_currency_suffixed_fact_matches_us_job(self) -> None:
+        target = replace(_job(1, None, None), location="United States")
+        service = _service([target])
+        facts = (
+            _fact("salary_expectation", "R$ 15.000"),
+            _fact("salary_expectation_usd", "US$ 60.000"),
+        )
+        resolution = service.resolve_salary_expectation(job=target, facts=facts)
+        assert resolution.value == "US$ 60.000"
+        assert resolution.source == "fact"
+
+    def test_generic_fact_serves_br_job_despite_usd_sibling(self) -> None:
+        target = _job(1, None, None)  # Salvador -> BRL
+        service = _service([target])
+        facts = (
+            _fact("salary_expectation", "R$ 15.000"),
+            _fact("salary_expectation_usd", "US$ 60.000"),
+        )
+        resolution = service.resolve_salary_expectation(job=target, facts=facts)
+        assert resolution.value == "R$ 15.000"
+        assert resolution.source == "fact"
+
+    def test_currency_suffixed_fact_ignored_for_other_currency(self) -> None:
+        target = _job(1, None, None)  # Salvador -> BRL; only a USD fact exists
+        service = _service([target])
+        facts = (_fact("salary_expectation_usd", "US$ 60.000"),)
+        resolution = service.resolve_salary_expectation(job=target, facts=facts)
+        assert resolution.source == "none"
+
+    def test_job_range_without_fact(self) -> None:
         target = _job(1, 5000, 8000)
         service = _service([target])
         resolution = service.resolve_salary_expectation(job=target, facts=())

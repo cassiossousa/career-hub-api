@@ -94,14 +94,15 @@ class TestResolveAnswers:
         assert answers["q1"].confidence == 0.8
 
     def test_slot_fact_match_reports_confidence(self) -> None:
-        fields = (ApplyFormField(key="salary", label="Salary expectation"),)
-        answers = _resolve_with_salary(
+        fields = (ApplyFormField(key="auth", label="Authorized to work?"),)
+        answers = _resolve(
             fields,
-            facts=[_fact("salary_expectation_usd", "15000")],
+            facts=[_fact("work_authorization", "Yes")],
             basics=_basics(),
-            salary_expectation=ProposedAnswer("12000", ApplyAnswerSource.JOB, 0.95),
+            has_resume=True,
+            has_cover_letter=False,
         )
-        assert answers["salary"].confidence == 0.9
+        assert answers["auth"].confidence == 0.9
 
     def test_curriculum_vitae_label_maps_resume_upload(self) -> None:
         fields = (
@@ -166,7 +167,7 @@ class TestResolveAnswers:
         assert answers["salary"].value == "12000"
         assert answers["salary"].source is ApplyAnswerSource.JOB
 
-    def test_salary_fact_wins_over_context_proposal(self) -> None:
+    def test_salary_context_proposal_wins_over_fact(self) -> None:
         fields = (ApplyFormField(key="salary", label="Salary expectation"),)
         answers = _resolve_with_salary(
             fields,
@@ -174,8 +175,8 @@ class TestResolveAnswers:
             basics=_basics(),
             salary_expectation=ProposedAnswer("12000", ApplyAnswerSource.JOB, 0.95),
         )
-        assert answers["salary"].value == "15000"
-        assert answers["salary"].source is ApplyAnswerSource.FACT
+        assert answers["salary"].value == "12000"
+        assert answers["salary"].source is ApplyAnswerSource.JOB
 
     def test_salary_without_proposal_stays_unanswered(self) -> None:
         fields = (ApplyFormField(key="salary", label="Salary expectation"),)
