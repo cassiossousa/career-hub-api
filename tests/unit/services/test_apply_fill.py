@@ -93,10 +93,18 @@ class TestClaim:
         assert stored is not None
         assert stored.status is ApplyRunStatus.FILLING
 
-    def test_claim_rejects_non_awaiting_run(self, harness: ApplyHarness) -> None:
-        run = harness.inspected()
+    def test_claim_rejects_non_fillable_run(self, harness: ApplyHarness) -> None:
+        run, _ = harness.approved()
+        assert run.status is ApplyRunStatus.APPROVED
         with pytest.raises(InvalidApplyRunTransitionError):
             _service(harness).claim(run.id)
+
+    def test_claim_accepts_fillable_statuses(self, harness: ApplyHarness) -> None:
+        # Fillable statuses claim straight into ``filling``; the
+        # inspection/review pipeline is not a prerequisite (ADR 0039).
+        inspected = harness.inspected()
+        plan = _service(harness).claim(inspected.id)
+        assert plan.run.status is ApplyRunStatus.FILLING
 
 
 class TestReport:
