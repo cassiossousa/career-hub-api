@@ -49,6 +49,12 @@ class TestTransitions:
     def test_extension_fill_edges(self) -> None:
         assert can_transition(ApplyRunStatus.READY_FOR_REVIEW, ApplyRunStatus.AWAITING_FILL)
         assert can_transition(ApplyRunStatus.NEEDS_HUMAN, ApplyRunStatus.AWAITING_FILL)
+        # The extension may claim a fill directly from any fillable status;
+        # the inspection/review pipeline is not a prerequisite (Sólides has
+        # no server-side inspector anyway).
+        assert can_transition(ApplyRunStatus.QUEUED, ApplyRunStatus.FILLING)
+        assert can_transition(ApplyRunStatus.READY_FOR_REVIEW, ApplyRunStatus.FILLING)
+        assert can_transition(ApplyRunStatus.NEEDS_HUMAN, ApplyRunStatus.FILLING)
         assert can_transition(ApplyRunStatus.AWAITING_FILL, ApplyRunStatus.FILLING)
         assert can_transition(ApplyRunStatus.FILLING, ApplyRunStatus.FILLED)
         assert can_transition(ApplyRunStatus.FILLING, ApplyRunStatus.NEEDS_HUMAN)
@@ -63,6 +69,8 @@ class TestTransitions:
         assert not can_transition(ApplyRunStatus.FILLED, ApplyRunStatus.FILLING)
         assert not can_transition(ApplyRunStatus.FILLED, ApplyRunStatus.QUEUED)
         assert not can_transition(ApplyRunStatus.APPROVED, ApplyRunStatus.FILLING)
+        assert not can_transition(ApplyRunStatus.INSPECTING, ApplyRunStatus.FILLING)
+        assert not can_transition(ApplyRunStatus.QUEUED, ApplyRunStatus.FILLED)
 
     def test_illegal_edges_rejected(self) -> None:
         assert not can_transition(ApplyRunStatus.QUEUED, ApplyRunStatus.APPROVED)

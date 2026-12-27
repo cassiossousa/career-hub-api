@@ -9313,7 +9313,7 @@
     },
     "/api/apply-runs/{run_id}/fill-claim": {
       "post": {
-        "description": "Claim an ``awaiting_fill`` run for the extension -> ``filling``.",
+        "description": "Claim a fillable run for the extension -> ``filling``.",
         "operationId": "claim_apply_fill_api_apply_runs__run_id__fill_claim_post",
         "parameters": [
           {

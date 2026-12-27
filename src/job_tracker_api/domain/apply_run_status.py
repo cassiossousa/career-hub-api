@@ -58,7 +58,15 @@ _ACTIVE_STATUSES = frozenset(
 )
 
 _TRANSITIONS: dict[ApplyRunStatus, frozenset[ApplyRunStatus]] = {
-    ApplyRunStatus.QUEUED: frozenset({ApplyRunStatus.INSPECTING}),
+    ApplyRunStatus.QUEUED: frozenset(
+        {
+            ApplyRunStatus.INSPECTING,
+            # The extension may claim a fill without waiting for the
+            # inspection/review pipeline - the human reviews the filled
+            # form in the browser before submitting (ADR 0039).
+            ApplyRunStatus.FILLING,
+        }
+    ),
     ApplyRunStatus.INSPECTING: frozenset(
         {
             ApplyRunStatus.READY_FOR_REVIEW,
@@ -73,6 +81,7 @@ _TRANSITIONS: dict[ApplyRunStatus, frozenset[ApplyRunStatus]] = {
         {
             ApplyRunStatus.APPROVED,
             ApplyRunStatus.AWAITING_FILL,
+            ApplyRunStatus.FILLING,
             ApplyRunStatus.SKIPPED,
             ApplyRunStatus.NEEDS_HUMAN,
         }
@@ -101,6 +110,7 @@ _TRANSITIONS: dict[ApplyRunStatus, frozenset[ApplyRunStatus]] = {
             ApplyRunStatus.QUEUED,
             ApplyRunStatus.READY_FOR_REVIEW,
             ApplyRunStatus.AWAITING_FILL,
+            ApplyRunStatus.FILLING,
             ApplyRunStatus.SKIPPED,
         }
     ),
