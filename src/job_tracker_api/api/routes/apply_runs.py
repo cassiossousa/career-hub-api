@@ -195,7 +195,7 @@ def get_apply_fill_plan(run_id: RunIdPath, service: ApplyFillServiceDep) -> Appl
     openapi_extra=_apply_run_links(200, "$response.body#/run/id"),
 )
 def claim_apply_fill(run_id: RunIdPath, service: ApplyFillServiceDep) -> ApplyFillPlanResponse:
-    """Claim an ``awaiting_fill`` run for the extension -> ``filling``."""
+    """Claim a fillable run for the extension -> ``filling``."""
     return to_apply_fill_plan_response(service.claim(ApplyRunId(run_id)))
 
 

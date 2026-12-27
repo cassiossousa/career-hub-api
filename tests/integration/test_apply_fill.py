@@ -108,6 +108,32 @@ class TestApplyFillLifecycle:
 
         _assert_manual_submit(h, app_id, filled)
 
+    def test_claim_directly_from_queued(
+        self,
+        integration_client: TestClient,
+        auth_headers: dict[str, str],
+        db_connection: tuple[Connection, QueryCounter],
+    ) -> None:
+        """The extension claims a fill without waiting for inspection:
+        ``queued -> filling`` is a legal edge and the plan still resolves."""
+        app_id = seed_apply_application(
+            integration_client,
+            auth_headers,
+            "https://acme.vagas.solides.com.br/vaga/970442",
+        )
+        h = WorkerHarness(db_connection[0])
+        queued = h.service.enqueue(app_id)
+        assert queued.status is ApplyRunStatus.QUEUED
+
+        claimed = h.fill.claim(queued.id)
+        assert claimed.run.status is ApplyRunStatus.FILLING
+        assert claimed.apply_url == (
+            "https://perfil.vagas.solides.com.br/curriculo?vacancyId=970442"
+        )
+
+        filled = h.fill.report(queued.id, FillReport(done=True))
+        assert filled.status is ApplyRunStatus.FILLED
+
     def test_blocker_parks_run_at_needs_human(
         self,
         integration_client: TestClient,

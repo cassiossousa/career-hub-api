@@ -99,7 +99,14 @@ class ApplyFillService:
         )
 
     def claim(self, run_id: ApplyRunId) -> ApplyFillPlan:
-        """Claim an ``awaiting_fill`` run for the extension: -> ``filling``."""
+        """Claim a fillable run for the extension: -> ``filling``.
+
+        Any fillable status may claim directly (``queued``,
+        ``ready_for_review``, ``needs_human``, ``awaiting_fill``) - the
+        inspection/review pipeline is not a prerequisite for browser
+        fill, since the extension resolves answers from the fill-plan
+        slots and the live DOM.
+        """
         run = self._get_run(run_id)
         require_transition(run.status, ApplyRunStatus.FILLING)
         updated = self._runs.update(

@@ -29,11 +29,28 @@ class TestApplyFill:
         response = api_client.get("/api/apply-runs/9999/fill-plan", headers=auth_headers)
         assert response.status_code == 404
 
-    def test_fill_claim_rejects_queued_run(
+    def test_fill_claim_accepts_queued_run(
+        self, api_client: TestClient, auth_headers: dict[str, str]
+    ) -> None:
+        """The extension may claim directly from ``queued`` - the
+        inspection/review pipeline is not a prerequisite for browser fill."""
+        app = create_application(api_client, auth_headers)
+        run = enqueue_apply(api_client, auth_headers, app["id"])
+        response = api_client.post(f"/api/apply-runs/{run['id']}/fill-claim", headers=auth_headers)
+        assert response.status_code == 200, response.text
+        assert response.json()["run"]["status"] == "filling"
+
+    def test_fill_claim_rejects_terminal_run(
         self, api_client: TestClient, auth_headers: dict[str, str]
     ) -> None:
         app = create_application(api_client, auth_headers)
         run = enqueue_apply(api_client, auth_headers, app["id"])
+        api_client.post(f"/api/apply-runs/{run['id']}/fill-claim", headers=auth_headers)
+        api_client.post(
+            f"/api/apply-runs/{run['id']}/fill-report",
+            json={"done": True},
+            headers=auth_headers,
+        )
         response = api_client.post(f"/api/apply-runs/{run['id']}/fill-claim", headers=auth_headers)
         assert response.status_code == 409
 
