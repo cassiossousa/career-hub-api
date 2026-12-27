@@ -80,10 +80,10 @@ class TestSlotValues:
         values = slot_values(facts=[], basics=None, salary_expectation="12000")
         assert values == {"salary_expectation": "12000"}
 
-    def test_salary_expectation_fact_wins_over_injected(self) -> None:
+    def test_salary_expectation_injected_wins_over_fact(self) -> None:
         values = slot_values(
             facts=[_fact("salary_expectation", "15000")],
             basics=None,
             salary_expectation="12000",
         )
-        assert values["salary_expectation"] == "15000"
+        assert values["salary_expectation"] == "12000"

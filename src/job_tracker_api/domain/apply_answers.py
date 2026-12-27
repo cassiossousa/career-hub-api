@@ -119,17 +119,28 @@ def _answer_for_field(
     if field.kind is ApplyFormFieldKind.FILE:
         return _file_answer(field, context)
     text, starts = _field_text_and_starts(field)
+    slot = _match_slot(text, starts)
+    # Salary is service-resolved (job range > benchmark > fact): a substring
+    # fact claim must not pre-empt that precedence for the canonical slot.
+    if slot == "salary_expectation":
+        return _slot_answer(slot, context)
     fact = _fact_for_text(text, context.facts)
     if fact is not None:
         return ProposedAnswer(fact.value, ApplyAnswerSource.FACT, _FACT_SUBSTRING_CONFIDENCE)
-    slot = _match_slot(text, starts)
     if slot is None:
         return None
     return _slot_answer(slot, context)
 
 
 def _slot_answer(slot: str, context: AnswerContext) -> ProposedAnswer | None:
-    """Fact > resume builtin > service-resolved salary for one slot."""
+    """Service-resolved salary > fact > resume builtin.
+
+    ``salary_expectation`` is special: the service resolution already
+    applies role-first precedence (job range > benchmark > fact), so it
+    must not be pre-empted by a raw fact claim.
+    """
+    if slot == "salary_expectation" and context.salary_expectation is not None:
+        return context.salary_expectation
     fact = _find_fact(context.facts, slot)
     if fact is not None:
         return ProposedAnswer(fact.value, ApplyAnswerSource.FACT, _SLOT_FACT_CONFIDENCE)

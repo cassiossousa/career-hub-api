@@ -56,13 +56,13 @@ class TestSlotValues:
         values = slot_values(facts=[], basics=None, salary_expectation="R$ 10.000")
         assert values["salary_expectation"] == "R$ 10.000"
 
-    def test_fact_claimed_salary_blocks_expectation(self) -> None:
+    def test_resolved_expectation_wins_over_fact(self) -> None:
         values = slot_values(
             facts=[_fact("salary_expectation", "R$ 20.000")],
             basics=None,
             salary_expectation="R$ 10.000",
         )
-        assert values["salary_expectation"] == "R$ 20.000"
+        assert values["salary_expectation"] == "R$ 10.000"
 
     def test_suffix_collision_does_not_shadow_exact_slot(self) -> None:
         # "relocation" ends with "location" but is a different canonical
