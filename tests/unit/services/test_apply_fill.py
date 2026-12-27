@@ -165,7 +165,7 @@ class TestReport:
 
 
 class TestSalaryExpectationSlot:
-    """``salary_expectation`` slot: fact > job range > benchmark P50."""
+    """``salary_expectation`` slot: job range > benchmark P50 > fact."""
 
     def _peer(self, job_id: int, low: int, high: int) -> Job:
         return replace(
@@ -188,13 +188,25 @@ class TestSalaryExpectationSlot:
         plan = _service(harness).fill_plan(run.id)
         assert plan.slots["salary_expectation"] == "R$ 4.000 - R$ 6.000"
 
-    def test_compensation_fact_wins_over_job_range(self, harness: ApplyHarness) -> None:
+    def test_job_range_wins_over_compensation_fact(self, harness: ApplyHarness) -> None:
         harness.jobs.jobs[0] = replace(
             harness.jobs.jobs[0],
             salary_min=4000,
             salary_max=6000,
             salary_period=SalaryPeriod.MONTHLY,
         )
+        harness.facts.upsert(
+            ProfileFactDraft(
+                key="salary_expectation",
+                category=FactCategory.COMPENSATION,
+                value="R$ 99.000",
+            )
+        )
+        run = harness.inspected()
+        plan = _service(harness).fill_plan(run.id)
+        assert plan.slots["salary_expectation"] == "R$ 4.000 - R$ 6.000"
+
+    def test_compensation_fact_fills_slot_without_role_data(self, harness: ApplyHarness) -> None:
         harness.facts.upsert(
             ProfileFactDraft(
                 key="salary_expectation",

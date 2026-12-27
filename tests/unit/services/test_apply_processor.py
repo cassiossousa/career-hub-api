@@ -69,7 +69,7 @@ class TestInspect:
         assert answer.source is ApplyAnswerSource.JOB
         assert answer.confidence == 0.95
 
-    def test_inspect_salary_fact_wins_over_job_range(self, harness: ApplyHarness) -> None:
+    def test_inspect_job_range_wins_over_salary_fact(self, harness: ApplyHarness) -> None:
         harness.jobs.update(JobId(7), JobPatch(salary_min=5000, salary_max=8000))
         harness.facts.upsert(
             ProfileFactDraft(
@@ -80,8 +80,8 @@ class TestInspect:
         )
         run = self._inspect_with_salary_field(harness)
         answer = run.proposed_answers["salary"]
-        assert answer.value == "20000"
-        assert answer.source is ApplyAnswerSource.FACT
+        assert answer.value == "R$ 5.000 - R$ 8.000"
+        assert answer.source is ApplyAnswerSource.JOB
 
     def test_inspect_proposes_salary_from_benchmark(self, harness: ApplyHarness) -> None:
         fresh = datetime.now(UTC)

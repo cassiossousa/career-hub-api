@@ -123,11 +123,8 @@ class SalaryBenchmarkService:
     def resolve_salary_expectation(
         self, *, job: Job, facts: Sequence[ProfileFact]
     ) -> SalaryExpectationResolution:
-        """Priority: explicit fact -> job's disclosed range -> benchmark P50."""
+        """Priority: job's disclosed range -> benchmark P50 -> explicit fact."""
         benchmark = self.benchmark_job(job.id)
-        fact = _salary_fact(facts)
-        if fact is not None:
-            return SalaryExpectationResolution(fact.value, "fact", 1.0, benchmark)
         if job.salary_min is not None and job.salary_max is not None:
             low = format_salary_expectation(
                 job.salary_min, currency=job.currency, period=job.salary_period
@@ -145,6 +142,9 @@ class SalaryBenchmarkService:
                 style="plain",
             )
             return SalaryExpectationResolution(value, "benchmark", 0.85, benchmark)
+        fact = _salary_fact(facts, currency=_target_currency(job, None))
+        if fact is not None:
+            return SalaryExpectationResolution(fact.value, "fact", 1.0, benchmark)
         return SalaryExpectationResolution("", "none", 0.0, benchmark)
 
     @staticmethod
@@ -202,9 +202,36 @@ def _target_period(job: Job, currency: str, period: SalaryPeriod | None) -> Sala
     return SalaryPeriod.MONTHLY if currency == "BRL" else SalaryPeriod.ANNUAL
 
 
-def _salary_fact(facts: Sequence[ProfileFact]) -> ProfileFact | None:
-    """Explicit compensation facts win; match the canonical slot key first."""
-    for fact in facts:
-        if fact.category == FactCategory.COMPENSATION and "salary" in fact.key.casefold():
-            return fact
+def _fact_currency_suffix(key: str) -> str | None:
+    """Trailing ``_<ccy>`` segment of a fact key (``salary_expectation_usd``)."""
+    tail = key.rsplit("_", 1)
+    if len(tail) == 2 and len(tail[1]) == 3 and tail[1].isalpha():
+        return tail[1].casefold()
     return None
+
+
+def _salary_candidates(facts: Sequence[ProfileFact]) -> list[ProfileFact]:
+    return [
+        fact
+        for fact in facts
+        if fact.category == FactCategory.COMPENSATION and "salary" in fact.key.casefold()
+    ]
+
+
+def _salary_fact(facts: Sequence[ProfileFact], *, currency: str) -> ProfileFact | None:
+    """Explicit compensation facts are the last resort.
+
+    A ``_<ccy>`` key suffix selects the locale default for the job's target
+    currency (``salary_expectation_usd`` vs ``salary_expectation_brl``);
+    keys without a currency suffix (``salary_expectation``, ``salary``)
+    are the generic fallback for every currency.
+    """
+    target = currency.casefold()
+    fallback: ProfileFact | None = None
+    for fact in _salary_candidates(facts):
+        suffix = _fact_currency_suffix(fact.key)
+        if suffix == target:
+            return fact
+        if suffix is None and fallback is None:
+            fallback = fact
+    return fallback
