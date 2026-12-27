@@ -46,3 +46,20 @@ class TestWordBoundaryMatching:
     def test_phone_inside_saxophone_does_not_match(self) -> None:
         field = ApplyFormField(key="saxophone", label="Saxophone")
         assert _slot_for(field) is None
+
+
+class TestSolidesFieldKeys:
+    """Sólides wizard keys are ``about.<camelCase>`` prop names; the label
+    is often just a placeholder, so the machine key must resolve the slot."""
+
+    def test_birthday_key_resolves_birth_date(self) -> None:
+        field = ApplyFormField(key="about.birthday", label="Ex: dd/mm/aaaa")
+        assert _slot_for(field) == "birth_date"
+
+    def test_is_disabled_person_key_resolves_disability(self) -> None:
+        field = ApplyFormField(key="about.isDisabledPerson", label="Selecione")
+        assert _slot_for(field) == "disability_status"
+
+    def test_pcd_label_resolves_disability(self) -> None:
+        field = ApplyFormField(key="pcd", label="Possui PCD?", section="")
+        assert _slot_for(field) == "disability_status"
