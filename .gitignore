@@ -250,3 +250,6 @@ backups/
 schemathesis-junit.xml
 locust_report.html
 .schemathesis/
+
+# mutmut diff-scoped mutation sandbox (regenerated per run)
+mutants/

@@ -109,6 +109,23 @@ class TestOffers:
         )
         assert bad_salary.status_code == 422
 
+    def test_decided_at_out_of_utc_range_is_422(
+        self, api_client: TestClient, auth_headers: dict[str, str]
+    ) -> None:
+        # Year-1 + positive offset underflows to year 0 in UTC; the wire
+        # serializer must never see it (fuzz-found 500, schemathesis ST101).
+        app = _create_application(api_client, auth_headers)
+        response = api_client.post(
+            f"/api/applications/{app['id']}/offers",
+            json={
+                "currency": "BRL",
+                "status": "expired",
+                "decidedAt": "0001-01-01T00:00:00+06:00",
+            },
+            headers=auth_headers,
+        )
+        assert response.status_code == 422
+
     def test_unknown_application_404(
         self, api_client: TestClient, auth_headers: dict[str, str]
     ) -> None:

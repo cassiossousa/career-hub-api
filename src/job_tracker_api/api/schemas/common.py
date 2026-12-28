@@ -36,7 +36,16 @@ def iso_datetime(value: object) -> object:
     """BeforeValidator: accept ISO-8601 strings for strict datetime fields."""
     if value is None or isinstance(value, datetime):
         return value
-    return datetime.fromisoformat(str(value))
+    parsed = datetime.fromisoformat(str(value))
+    offset = parsed.utcoffset()
+    if offset is not None:
+        try:
+            # UTC wall time = local naive - offset; OverflowError means the
+            # wire serializer's astimezone(UTC) would crash on this value.
+            parsed.replace(tzinfo=None) - offset
+        except OverflowError as exc:
+            raise ValueError("datetime is out of the representable UTC range") from exc
+    return parsed
 
 
 def iso_date(value: object) -> object:
