@@ -1,10 +1,9 @@
 # AGENTS.md — Repository Engineering Constitution
 
-You are working in a strictly typed Python backend. Your goal is to ship small,
-deterministic, verifiable changes — NEVER large unverified file dumps.
-
-This is a **backend API** (FastAPI + SQLAlchemy + PostgreSQL). See
-See the ADRs in `.agents/context/` (`adr-index.md`) for the reasoning behind every major library/architecture choice, and DO update them whenever a new library or architecture decision is added/made to the project.
+Strictly typed Python backend (FastAPI + SQLAlchemy + PostgreSQL). Ship
+small, deterministic, verifiable changes — never large unverified dumps.
+ADRs live in `.agents/context/` (`adr-index.md`); update them on every new
+library/architecture decision.
 
 ## 1. Architectural Boundaries
 
@@ -12,10 +11,10 @@ Layered architecture under `src/job_tracker_api/` (enforced by
 `lint-imports` contracts in `pyproject.toml` AND `scripts/check_architecture.py`):
 
 - `api/` — HTTP layer only: routers, Pydantic schemas, dependencies,
-  middleware, error envelope. Handlers are thin: parse → delegate → serialize.
+  middleware, error envelope. Handlers: parse → delegate → serialize.
   May import `services/`, `infrastructure.config`, `infrastructure.database`
   (session-factory seam only). NEVER import `infrastructure.models` or
-  `infrastructure.repositories`, and never import `sqlalchemy` directly.
+  `infrastructure.repositories`; never import `sqlalchemy` directly.
 - `services/` — application logic. Depends on domain protocols only; may use
   `services/factory.py` to wire infrastructure. Never imports `api/`,
   `fastapi`, `starlette`, `pydantic`, or `sqlalchemy`.
@@ -23,8 +22,7 @@ Layered architecture under `src/job_tracker_api/` (enforced by
   `os.environ`/`os.getenv`), `database.py` (engine/session), `models.py`
   (ORM), `repositories.py` (persistence). Never imports `api/` or `services/`.
 - `domain/` — pure Python: dataclasses, invariants, repository `Protocol`s.
-  Stdlib imports plus intra-`domain/` imports ONLY (e.g. `jobs.py` may import
-  `validation.py`). No framework or third-party imports.
+  Stdlib plus intra-`domain/` imports ONLY. No framework or third-party imports.
 - `main.py` — Uvicorn entrypoint; reads config via `get_settings()` only.
 
 Dependency direction is strictly downward: `api → services → infrastructure →
@@ -34,34 +32,30 @@ domain`. Cycles are forbidden.
 
 Skills live in `.agents/skills/<name>/SKILL.md` — consult every skill whose
 description matches the work at planning start and again before implementing.
-`multi-part-change` is mandatory for any change that also touches the
-`career-hub` monorepo (`apps/professional-portfolio`, `apps/job-tracker`,
-`packages/ui`) or the API contract they consume: one agent per part,
-backend → `openapi.json` sync → frontend sequencing. The file is mirrored
-byte-identically in `career-hub/.agents/skills/multi-part-change/SKILL.md` —
-edit both copies in the same change.
 
-Four writing skills live alongside it, mirrored byte-identically in
-`career-hub/.agents/` (skills + the `pr-writer` subagent under
-`.agents/agents/`): `pr-description-writing` for every PR body create/draft/
-rewrite, `pr-thread-replies` for answering review comments on the user's own
-PR, `pr-review-lens` for reviewing someone else's PR/branch/diff, and
-`code-comment-style` whenever adding or tightening code comments. They
-govern GitHub-facing prose only — nothing they produce is published without
-explicit user approval.
-
-Two delegation skills are mirrored the same way (skills + the `reviewer`
-subagent profile under `.agents/agents/`): `epic-chunk` decomposes any
-change estimated at >~15 files into independently verifiable chunks with a
-written DoD and file budget, and `review-council` runs blind parallel
-reviewer panels plus a counselor synthesis for high-stakes reviews and
-upfront ideation. Edit both copies in the same change.
-
-`hill-climb` runs one measure→improve→record loop per registered hill in
-`.agents/hills/` (the metrics registry — currently `file-length`,
-`ingestion-sources`, `portfolio-quality`). It is not one of
-the mirrored skills; its registry is agent/human-maintained and the
-scout never writes there.
+- `multi-part-change` — mandatory for any change that also touches the
+  `career-hub` monorepo (`apps/professional-portfolio`, `apps/job-tracker`,
+  `packages/ui`) or the API contract they consume: one agent per part,
+  backend → `openapi.json` sync → frontend sequencing. Mirrored
+  byte-identically in `career-hub/.agents/skills/multi-part-change/SKILL.md` —
+  edit both copies in the same change.
+- `pr-description-writing` — every PR body create/draft/rewrite;
+  `pr-thread-replies` — answering review comments on the user's own PR;
+  `pr-review-lens` — reviewing someone else's PR/branch/diff;
+  `code-comment-style` — adding or tightening code comments. All mirrored
+  byte-identically in `career-hub/.agents/` (skills + `pr-writer` subagent
+  under `.agents/agents/`). They govern GitHub-facing prose only — nothing
+  they produce is published without explicit user approval.
+- `epic-chunk` — decomposes any change estimated at >~15 files into
+  independently verifiable chunks with a written DoD and file budget;
+  `review-council` — blind parallel reviewer panels plus counselor synthesis
+  for high-stakes reviews and upfront ideation. Mirrored the same way
+  (skills + `reviewer` subagent profile under `.agents/agents/`). Edit both
+  copies in the same change.
+- `hill-climb` — one measure→improve→record loop per registered hill in
+  `.agents/hills/` (`file-length`, `ingestion-sources`, `portfolio-quality`).
+  Not mirrored; its registry is agent/human-maintained and the scout never
+  writes there.
 
 ## 2. Hard Forbidden Anti-Patterns (Instant Rejection)
 
@@ -129,15 +123,15 @@ scout never writes there.
 - **NO force-push to `main`:** never run `git push --force`,
   `--force-with-lease`, or any history-rewriting push against `main` in this
   repo or the sibling `career-hub` repo. All changes to `main` MUST merge
-  through a pull request - never push commits directly to `main`; fix
+  through a pull request — never push commits directly to `main`; fix
   mistakes with a new commit on the PR branch, and restrict force-pushes to
   your own unshared feature branches. Instant rejection.
 - **ALWAYS WORK ON A FEATURE BRANCH:** never commit or push directly on
-  `main` - cut a `feat/`/`fix/`/`chore/`/`refactor/` branch before staging
+  `main` — cut a `feat/`/`fix/`/`chore/`/`refactor/` branch before staging
   anything, land all work there, and open a PR. If you discover uncommitted
   work sitting on `main`, run `git checkout -b <branch>` first (dirty files
   carry over), and if a commit already landed on local `main`, move it with
-  `git branch -f main origin/main` AFTER branching - never `git reset`/
+  `git branch -f main origin/main` AFTER branching — never `git reset`/
   `rebase` while on `main`.
 
 ## 3. API Contract (frozen — see .agents/context/0007)
@@ -185,16 +179,16 @@ scout never writes there.
   `POST /api/ingestion/reevaluate` — Bearer auth; scraper pipeline
   triggers + run audit. The same `IngestionService` backs
   `python -m job_tracker_api.ingestion_worker` (compose profile
-  `ingestion`, GitHub Actions schedule in `ingestion.yml`) — see ADR 0024. Fetchers live in
-  `infrastructure/ingestion/`; unsupported sources record honest
-  `failed` runs; dedup via `JobRepository.upsert_seen`. Zero-config
-  sources (remote boards, Empregos, Cate SP, Gupy) are opt-in via
+  `ingestion`, GitHub Actions schedule in `ingestion.yml`) — see ADR 0024.
+  Fetchers live in `infrastructure/ingestion/`; unsupported sources record
+  honest `failed` runs; dedup via `JobRepository.upsert_seen`.
+  Zero-config sources (remote boards, Empregos, Cate SP, Gupy) are opt-in via
   `INGESTION_SOURCES` (default `solides`); Greenhouse/Lever/Ashby
   board fetchers activate only when `INGESTION_GREENHOUSE_BOARDS` /
   `INGESTION_LEVER_COMPANIES` / `INGESTION_ASHBY_ORGS` are configured;
-  Google Jobs needs
-  `INGESTION_GOOGLE_JOBS_API_KEY` + `INGESTION_GOOGLE_JOBS_QUERY`
-  (SerpApi); Gupy ingests from its public portal feed (ADR 0024/0036).
+  Google Jobs needs `INGESTION_GOOGLE_JOBS_API_KEY` +
+  `INGESTION_GOOGLE_JOBS_QUERY` (SerpApi); Gupy ingests from its public
+  portal feed (ADR 0024/0036).
 - `GET|POST /api/applications`, `GET|PATCH /api/applications/{id}` — Bearer
   auth; one application per job, status pipeline `saved → applied →
   screening → interview → offer`, plus `rejected`/`withdrawn`. Applications
@@ -290,7 +284,7 @@ scout never writes there.
 - All request bodies: `extra="forbid"`, camelCase aliases, strict types.
 - Auth: `Authorization: Bearer $API_KEY`, constant-time `compare_digest`.
   **Caveat:** a browser-embedded key is extractable — interim anti-abuse
-  only, NOT confidentiality. Real user auth is planned future work.
+  only, NOT confidentiality.
 - Errors: `{"error":{"code","message","details"}}` — 400 malformed JSON,
   401 missing/invalid key (`WWW-Authenticate: Bearer`), 404 not found,
   409 dedup conflict / `resume_locked`, 413 body > 256 KiB, 422 validation,
@@ -310,37 +304,33 @@ error — do not claim completion on partial runs:
 uv run python scripts/verify_all.py
 ```
 
-`verify_all.py` runs 28 steps, aborting on first failure: Ruff lint, Black
-format check (Black is the formatter — Ruff format is NOT used; Black/ruff-format
-are hardcoded to 4-space indent), strict mypy (with `pydantic.mypy` plugin),
-import-linter contracts, the AST architecture check, case-sensitivity check,
-the diff-size blast-radius gate (`check_diff_size.py` — fails when the
-merge-base diff vs `origin/main` exceeds 120 files unless a commit carries
-the `large-change` marker; warns above 40),
-the new-code regression-test gate (`check_new_code_tests.py` — diff-scoped:
+`verify_all.py` runs 28 steps, aborting on first failure: Ruff lint; Black
+format check (Black/ruff-format hardcoded to 4-space indent — Ruff format is
+NOT used); strict mypy (with `pydantic.mypy` plugin); import-linter
+contracts; AST architecture check; case-sensitivity check; diff-size
+blast-radius gate (`check_diff_size.py` — fails when the merge-base diff vs
+`origin/main` exceeds 120 files unless a commit carries `large-change`;
+warns above 40); new-code regression-test gate (`check_new_code_tests.py` —
 every changed `src/`/`scripts/` file needs a mapped `tests/**/test_*.py`
-with a real assertion in the same diff — no allowlist exemptions —
-ADR 0043), the or-chain gate (`check_or_chains.py` — no `or` BoolOp with >5 operands;
-lookup tables belong in data contracts like `apply_slot_rules.json`), the
+with a real assertion in the same diff, no allowlist exemptions — ADR 0043);
+or-chain gate (`check_or_chains.py` — no `or` BoolOp with >5 operands;
+lookup tables belong in data contracts like `apply_slot_rules.json`);
 data-literal gate (`check_data_literals.py` — no new module-level collection
-literals >15 elements in `src/`; baselined counts may only shrink), the
+literals >15 elements in `src/`; baselined counts may only shrink);
 complexity gate (`check_complexity.py` — career-hub ESLint-pack parity:
 cyclomatic ≤6, cognitive ≤8, depth ≤3, length ≤45, params ≤4 per function;
-baselined counts may only shrink),
-Alembic revision lint, the single-migration gate, the single-use import
-gate (`check_single_use.py` — R1 helper modules need >=2 consumers, R2
-single-consumer symbols must be inlined or merged), vulture dead-code, deptry,
-Semgrep (via `uvx` — keeps
-Semgrep's vulnerable transitive deps out of the project env so pip-audit stays
-clean), ALL test suites (unit + contract + integration) in one pytest run with
-branch-coverage ≥ 90% (pytest runs with `-p no:randomly` — order
-randomization lives only in the CI `test-shuffle` job), Bandit, pip-audit,
-clone detection, the module-length
-cap plus pylint design checkers (`too-many-lines` 250 physical lines,
+baselined counts may only shrink); Alembic revision lint; single-migration
+gate; single-use import gate (`check_single_use.py` — R1 helper modules need
+>=2 consumers, R2 single-consumer symbols must be inlined or merged); vulture
+dead-code; deptry; Semgrep (via `uvx`); ALL test suites (unit + contract +
+integration) in one pytest run with branch-coverage ≥ 90% (pytest runs with
+`-p no:randomly` — order randomization lives only in the CI `test-shuffle`
+job); Bandit; pip-audit; clone detection; module-length cap plus pylint
+design checkers (`too-many-lines` 250 physical lines,
 `arguments-differ`/`arguments-renamed`/`signature-differs`/
 `inconsistent-return-statements`/`unnecessary-pass`/`too-many-branches`/
-`too-many-statements` — see ADR 0028 for deferred threshold checkers), the
-`openapi.json` snapshot check, and `uv lock --check`.
+`too-many-statements` — see ADR 0028 for deferred threshold checkers);
+`openapi.json` snapshot check; `uv lock --check`.
 
 After AI-assisted generation or refactors touching runtime behavior, ALSO run:
 
@@ -352,8 +342,7 @@ uv run python scripts/audit_deep.py
 `up --build`, `/api/readyz` health poll, authenticated API round-trip
 (including `POST /api/jobs` dedup → 409), deploy-config validation, Alembic
 drift check, and a backup→wipe→`pg_restore`→API-verify drill, then tears down.
-Set `AUDIT_DEEP_KEEP_UP=1` to leave the compose stack (and volumes) running —
-useful when the stack is already up and you don't want duplicate containers.
+Set `AUDIT_DEEP_KEEP_UP=1` to leave the stack (and volumes) running.
 
 Manual resilience tools (see `docs/runbooks/incident-response.md`):
 
@@ -388,12 +377,11 @@ so the gate parses `mutmut export-cicd-stats` and enforces a kill-rate floor.
 
 ### Guardrail effectiveness log
 
-`docs/guardrail-effectiveness.md` is the living scorecard of what each gate
-actually caught. When a gate catches a real defect (CI failure needing a
-code fix, a fuzz finding, a mutation survivor exposing a weak test), update
-or add its row in the same PR and bump `last-reviewed`. New tool/gate
-suggestions must be checked against ADR 0009 and ADR 0025 first — do not
-re-adopt covered or N/A items.
+`docs/guardrail-effectiveness.md` tracks what each gate caught. When a gate
+catches a real defect (CI failure needing a code fix, a fuzz finding, a
+mutation survivor exposing a weak test), update or add its row in the same
+PR and bump `last-reviewed`. New tool/gate suggestions must be checked
+against ADR 0009 and ADR 0025 first — do not re-adopt covered or N/A items.
 
 ## 5. Database & Migration Discipline
 
@@ -408,13 +396,11 @@ re-adopt covered or N/A items.
   `# pylint: disable=too-many-lines` — applied history is not refactored.
 - Schema migrations are applied at process start by
   `infrastructure/migrations.py::run_pending_migrations` (entrypoints:
-  `main.py`, `apply_worker.py`, `ingestion_worker.py`): it holds a Postgres
-  advisory lock so concurrent workers serialize, then runs
-  `alembic upgrade head` as a subprocess — idempotent, fail-closed. Render's
-  `preDeployCommand`, the Compose command, and native
-  `uv run alembic upgrade head` remain as belt-and-suspenders. `/api/readyz`
-  additionally fails (503) when `alembic_version` is missing or not at head,
-  so schema drift can never silently serve 500s again.
+  `main.py`, `apply_worker.py`, `ingestion_worker.py`): Postgres advisory
+  lock serializes concurrent workers, then `alembic upgrade head` as a
+  subprocess — idempotent, fail-closed. Render `preDeployCommand`, Compose,
+  and native `uv run alembic upgrade head` remain as belt-and-suspenders.
+  `/api/readyz` returns 503 when `alembic_version` is missing or not at head.
 - Migration history was rewritten for the job-tracker schema (`0001_initial_job_tracker`).
   Deploying over a database that ran the old messages migration: take a backup,
   then `alembic stamp 0001_initial_job_tracker` only if the schema already
@@ -422,13 +408,13 @@ re-adopt covered or N/A items.
 - Engine: `pool_pre_ping`, `pool_size=5`, `max_overflow=10`,
   `pool_recycle=1800`; request-scoped `sessionmaker(expire_on_commit=False)`.
   Connect args: `connect_timeout` (`DB_CONNECT_TIMEOUT_SECONDS`, default 3)
-  and `tcp_user_timeout` — together they make a severed DB connection fail
-  fast instead of hanging workers (verified by `scripts/chaos_db.py`).
+  and `tcp_user_timeout` — severed connections fail fast
+  (verified by `scripts/chaos_db.py`).
 - Uvicorn workers recycle after `UVICORN_MAX_REQUESTS` requests (default 1000)
-  plus `UVICORN_MAX_REQUESTS_JITTER` (default 100) — bounds latent memory
-  growth per worker. Set in Dockerfile CMD and `docker-compose.yml`.
-- Route handlers are sync `def` on purpose — DB work runs in Starlette's
-  threadpool; do NOT convert to `async def` without an async driver plan.
+  plus `UVICORN_MAX_REQUESTS_JITTER` (default 100) — bounds per-worker memory
+  growth. Set in Dockerfile CMD and `docker-compose.yml`.
+- Route handlers are sync `def` — DB work runs in Starlette's threadpool;
+  do NOT convert to `async def` without an async driver plan.
 
 ## 6. Testing Expectations
 
@@ -474,26 +460,24 @@ re-adopt covered or N/A items.
   staged files, gitleaks secret scan, commitizen conventional-commit check
   on the `commit-msg` stage.
 - **Pre-push**: `no-direct-push-main` (`scripts/check_no_direct_push_main.py`)
-  rejects ALL pushes to `main` - changes merge through PRs only. This private
-  repo cannot use GitHub branch protection on the free plan, so the hook is
-  the local enforcement (coverage limits in its docstring). Then
+  rejects ALL pushes to `main` — changes merge through PRs only (free plan
+  has no branch protection; hook is the local enforcement — coverage limits
+  in its docstring). Then
   `verify_pre_push.py` — a
   balanced subset (static/type/migration/openapi/lock checks plus
   unit+contract tests, no coverage integration suite). `verify_all.py`
   remains the mandatory DoD and CI gate.
 - **Windows limitations:** mutmut is POSIX-only (skips on win32); Testcontainers
   and `audit_deep.py` need Docker Desktop; everything else runs natively.
-  Case-sensitivity is enforced by `scripts/check_case_sensitivity.py` because
+  Case-sensitivity is enforced by `scripts/check_case_sensitivity.py` —
   Windows' case-insensitive FS hides casing bugs that break Linux CI.
-- **Compose stack is the runtime of choice:** before triggering anything that
-  brings the stack up (`audit_deep.py`, `docker compose up`, a manual uvicorn),
-  check `docker compose ps` first. If the stack is already running, reuse it —
-  point live checks (`fuzz_api.py --base-url`, curl smoke) at
-  `http://127.0.0.1:8000` and prefer it over booting a parallel `.venv`
-  instance. Recreating/restarting the stack is fine when the change actually
-  requires it (new image, migrations), but never run a second concurrent
-  instance. `AUDIT_DEEP_KEEP_UP=1` leaves the stack up afterward for exactly
-  this reuse.
+- **Compose stack is the runtime of choice:** before anything that brings
+  the stack up (`audit_deep.py`, `docker compose up`, a manual uvicorn),
+  run `docker compose ps` first — reuse a running stack
+  (`fuzz_api.py --base-url http://127.0.0.1:8000`, curl smoke) over booting
+  a parallel `.venv` instance; never run a second concurrent instance.
+  Recreate/restart only when the change requires it (new image,
+  migrations). `AUDIT_DEEP_KEEP_UP=1` leaves the stack up for this reuse.
 - **Green-CI guarantee:** every change must merge green. Check PR-scoped CI
   steps against the files you changed. Never weaken CI, thresholds, baselines,
   or gate logic to pass — fix the underlying code. Workflow changes require
@@ -501,8 +485,8 @@ re-adopt covered or N/A items.
 
 ## 8. Documentation
 
-- `.agents/context/` — one ADR per major decision, each citing prior art (which
-  organizations use the technology). Update ADRs when decisions change.
+- `.agents/context/` — one ADR per major decision, each citing prior art.
+  Update ADRs when decisions change.
 - `README.md` — setup, dev commands, API contract, auth caveat, Docker,
   Render, migrations, backup/restore, future work (user auth, rate limiting).
 - Key source files carry a one-line pointer to their governing ADR.
@@ -533,8 +517,7 @@ suite:
   counts may only shrink.
 - `deptry src alembic tests` — dependency usage vs `pyproject.toml`.
 - `uvx --from semgrep semgrep scan --config .semgrep.yml` — 6 surgical rules incl. no
-  `.commit()` outside `api/dependencies.py` (transaction boundary lives in
-  the request-scoped session teardown).
+  `.commit()` outside `api/dependencies.py`.
 - `scripts/check_migration_drift.py` — testcontainers Postgres →
   `alembic upgrade head` → `alembic check`.
 - `scripts/check_migration_roundtrip.py` — CI-only testcontainers Postgres →
@@ -542,17 +525,15 @@ suite:
   `alembic check`.
 - `scripts/fuzz_api.py` — bounded schemathesis run (60 examples) against a
   real Postgres + live uvicorn; CI `api-fuzz` job.
-  `schemathesis.toml` (repo root) extends ST201's expected statuses with 413 —
-  the documented body-cap rejection on every mutating route.
+  `schemathesis.toml` (repo root) extends ST201's expected statuses with 413
+  (body-cap rejection on mutating routes).
 - `scripts/export_openapi.py --check` — committed `openapi.json` snapshot
-  must match generated schema (update in the same change, like visual
-  baselines).
+  must match generated schema (update in the same change).
 - `tests/load/locustfile.py` + `.github/workflows/load.yml` — nightly/manual
   load smoke, non-blocking by design.
 - `tests/unit/infrastructure/test_model_indexes.py` — every `ForeignKey`
   column must be index-covered (PK/unique/leading index column) over
-  `Base.metadata`; the deterministic core of pghero/dexter's
-  missing-index finding (ADR 0028).
+  `Base.metadata` (ADR 0028).
 - CI `test-shuffle` job — `pytest-randomly` over unit+contract; the only
   randomized-order run (deterministic gates pin `-p no:randomly`).
 - Ruff `select` covers 30+ families incl. `A C4 ERA FLY G ICN INT ISC LOG
@@ -616,25 +597,25 @@ skills catalog read path, all gates.
 
 - `.agents/context/` holds committed, scout-maintained per-area markdown
   docs (index + area files with `last-reviewed:` SHAs) plus the ADRs
-  (`NNNN-*.md`, indexed by `adr-index.md` — formerly `docs/adr/`). Read
-  the relevant area file before editing that area — they capture product
-  purpose, architecture, invariants, and pitfalls.
+  (`NNNN-*.md`, indexed by `adr-index.md`). Read the relevant area file
+  before editing that area — they capture product purpose, architecture,
+  invariants, and pitfalls.
 - `index.md` is auto-injected into agent sessions by lifecycle hooks:
   `.devin/hooks.v1.json` (committed) routes context events to
   `scripts/context_hook.py` (stdlib-only Python port of career-hub's
-  `context-hook.mjs`; the `DEVIN_CONTEXT_HOOK=global` env flag dedupes
-  the global `%APPDATA%\devin\config.json` dispatcher path) and carries a
-  `PreToolUse` entry to `scripts/guard_hook.py` — the policy hook that
-  blocks writes to secret `.env*` files (except `*.example`) and
-  destructive/forbidden git ops. `.devin/config.json` (committed) holds
-  the shared `permissions.deny`/`ask` rules; `.devin/config.local.json`
-  stays gitignored for per-machine overrides.
+  `context-hook.mjs`; `DEVIN_CONTEXT_HOOK=global` dedupes the global
+  `%APPDATA%\devin\config.json` dispatcher path) and carries a
+  `PreToolUse` entry to `scripts/guard_hook.py` — blocks writes to secret
+  `.env*` files (except `*.example`) and destructive/forbidden git ops.
+  `.devin/config.json` (committed) holds the shared
+  `permissions.deny`/`ask` rules; `.devin/config.local.json` stays
+  gitignored for per-machine overrides.
 - After meaningful changes run `/api-context-scout` (scout subagent,
   `.agents/agents/SCOUT.md`) or let the stop-hook nudge handle it; the
   scout may only write under `.agents/context/`.
 - Scout scope follows the repo that changed: when the only changes came
   from career-hub, do NOT update this repo's `.agents/context/` (and
-  vice versa — API-only sessions leave career-hub's context untouched).
+  vice versa).
 - These files orient; they never replace the rules in this file or the
   ADR bodies (`NNNN-*.md` in `.agents/context/`). No secrets or env values
   belong in them.
