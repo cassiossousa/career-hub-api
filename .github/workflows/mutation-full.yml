@@ -20,7 +20,6 @@ jobs:
   mutmut-full:
     runs-on: ubuntu-latest
     timeout-minutes: 120
-    continue-on-error: true
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -32,6 +31,7 @@ jobs:
       - name: mutmut run (full codebase)
         run: uv run python -m mutmut run
       - name: Export + report score
+        if: always()
         run: |
           uv run python -m mutmut export-cicd-stats
           uv run python - <<'PY'
@@ -51,4 +51,5 @@ jobs:
         with:
           name: mutmut-cicd-stats
           path: mutants/mutmut-cicd-stats.json
+          if-no-files-found: error
           retention-days: 90

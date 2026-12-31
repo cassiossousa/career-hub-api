@@ -82,7 +82,7 @@ jobs:
         with:
           name: mutation-stats-shard-${{ matrix.shard }}
           path: mutation-stats/
-          if-no-files-found: ignore
+          if-no-files-found: error
           retention-days: 7
 
   mutation-gate:
