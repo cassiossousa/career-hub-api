@@ -26,7 +26,7 @@ highlights:
 
 # career-hub-api
 
-API privada de acompanhamento de candidaturas. FastAPI + SQLAlchemy 2 + Alembic + PostgreSQL, implantada como container único (Render) ou via Docker Compose localmente.
+API privada de acompanhamento de candidaturas: FastAPI + SQLAlchemy 2 + Alembic + PostgreSQL. Docker Compose localmente, container único no Render.
 
 ## Arquitetura
 
